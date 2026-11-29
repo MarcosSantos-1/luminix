@@ -20,6 +20,7 @@ import {
   missingSteps,
   questionVisible,
   stepComplete,
+  stepEmoji,
   stepsFor,
   type AnamnesisRecord,
   type Answers,
@@ -184,8 +185,8 @@ function QuestionField({
           <View style={styles.row}>
             {(
               [
-                ['no', 'Não'],
-                ['yes', 'Sim'],
+                ['no', '🙅‍♀️  Não'],
+                ['yes', '🙋‍♀️  Sim'],
               ] as const
             ).map(([value, text]) => (
               <Option
@@ -557,6 +558,8 @@ export function AnamnesisWizard({
       </View>
 
       <ScrollView
+        bounces={false}
+        overScrollMode="never"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 22, paddingBottom: 30, gap: 18, flexGrow: 1 }}
       >
@@ -574,7 +577,7 @@ export function AnamnesisWizard({
                   marginTop: 20,
                 }}
               >
-                <Icon name={mode === 'renew' ? 'refresh-cw' : 'clipboard'} size={28} color="#fff" />
+                <Text style={{ fontSize: 34 }}>{mode === 'renew' ? '🔄' : '📋'}</Text>
               </View>
               <Text style={[type.kicker, { color: palette.accent }]}>{levelNames[level]}</Text>
               <Text style={type.h1}>{intro.title}</Text>
@@ -600,6 +603,18 @@ export function AnamnesisWizard({
           )}
           {step && (
             <>
+              <View
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: 22,
+                  backgroundColor: palette.light,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 32 }}>{stepEmoji[step.id] ?? '📝'}</Text>
+              </View>
               <Text style={type.h1}>{step.title}</Text>
               <Text style={[type.body, { color: palette.muted }]}>{step.subtitle}</Text>
               {step.questions.map((question, position) =>
@@ -660,6 +675,7 @@ export function AnamnesisWizard({
           )}
           {atConsent && (
             <>
+              <Text style={{ fontSize: 40 }}>🤝</Text>
               <Text style={type.h1}>Último passo</Text>
               <Text style={[type.body, { color: palette.muted }]}>
                 Confirme para salvar sua ficha.

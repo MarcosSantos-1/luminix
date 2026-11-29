@@ -74,6 +74,8 @@ export function TabPage({
   const palette = paletteFor(space?.summary.theme)
   return (
     <ScrollView
+      bounces={false}
+      overScrollMode="never"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{
         padding: 20,

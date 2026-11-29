@@ -774,3 +774,21 @@ export function extraStep(extra: ExtraQuestion[], level: Level): Step | null {
     ),
   }
 }
+
+/** A friendly emoji per step (site and app show it above the question). */
+export const stepEmoji: Record<string, string> = {
+  photo: '📸',
+  about: '🙋‍♀️',
+  allergies: '🌸',
+  health: '🩺',
+  medications: '💊',
+  moment: '🤰',
+  attention: '⚠️',
+  body: '🧘‍♀️',
+  habits: '☕',
+  activity: '🏃‍♀️',
+  skin: '✨',
+  procedures: '💉',
+  goals: '🎯',
+  'space-extra': '📝',
+}

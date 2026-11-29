@@ -15,6 +15,8 @@ export default function Notices() {
   useFocusEffect(refreshNotices)
   return (
     <ScrollView
+      bounces={false}
+      overScrollMode="never"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{
         padding: 20,

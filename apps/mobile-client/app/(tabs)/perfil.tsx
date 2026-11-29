@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Modal, Pressable, Switch, Text, View } from 'react-native'
 import { useStore } from '../../src/store'
-import { colors, fonts, shadow } from '../../src/theme'
+import { brand, colors, fonts, shadow } from '../../src/theme'
+import { ConfirmSheet, useSignOut } from '../../src/ui/confirm'
 import {
   Button,
   ErrorText,
@@ -38,8 +39,7 @@ const faq = [
 export default function Profile() {
   const router = useRouter()
   const palette = usePalette()
-  const { account, space, anamnesis, signOut, saveProfile, changePassword, notify, setNotify } =
-    useStore()
+  const { account, space, anamnesis, saveProfile, changePassword, notify, setNotify } = useStore()
   const [panel, setPanel] = useState<Panel>(null)
   const [name, setName] = useState(account?.name ?? '')
   const [phone, setPhone] = useState(account?.phone ?? '')
@@ -47,6 +47,8 @@ export default function Profile() {
   const [next, setNext] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const leave = useSignOut()
   if (!account || !space) return null
 
   const close = () => {
@@ -222,14 +224,38 @@ export default function Profile() {
       </Enter>
 
       <Enter delay={240}>
-        <Button
+        <Press
+          onPress={() => setLeaving(true)}
           label="Sair da conta"
-          variant="ghost"
-          icon="log-out"
-          onPress={() => {
-            signOut()
-            router.replace('/')
+          style={{
+            height: 54,
+            borderRadius: 18,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            backgroundColor: brand.blush,
+            borderWidth: 1,
+            borderColor: 'rgba(216,22,95,0.22)',
           }}
+        >
+          <Icon name="log-out" size={18} color={brand.pink} />
+          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: brand.pink }}>
+            Sair da conta
+          </Text>
+        </Press>
+        <ConfirmSheet
+          visible={leaving}
+          emoji="👋"
+          title="Sair da conta?"
+          body="Seus espaços, ficha e agendamentos continuam salvos. É só entrar de novo quando quiser."
+          confirmLabel="Sair"
+          tone="brand"
+          onConfirm={() => {
+            setLeaving(false)
+            leave()
+          }}
+          onCancel={() => setLeaving(false)}
         />
       </Enter>
 

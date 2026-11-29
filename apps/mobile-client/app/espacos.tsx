@@ -1,3 +1,4 @@
+import { ConfirmSheet, useSignOut } from '../src/ui/confirm'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
@@ -161,7 +162,9 @@ function ChoiceCard({
 export default function FindSpace() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const { account, space: active, unreadBySpace, signOut, leaveSpace, enterSpace } = useStore()
+  const { account, space: active, unreadBySpace, leaveSpace, enterSpace } = useStore()
+  const [signingOut, setSigningOut] = useState(false)
+  const leave = useSignOut()
   const linked = [...(account?.spaces ?? [])].sort(
     (a, b) =>
       Number(b.summary.slug === active?.summary.slug) -
@@ -232,6 +235,8 @@ export default function FindSpace() {
 
   return (
     <ScrollView
+      bounces={false}
+      overScrollMode="never"
       style={{ flex: 1, backgroundColor: colors.bg }}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
@@ -269,12 +274,7 @@ export default function FindSpace() {
             Luminix
           </Text>
         )}
-        <Press
-          onPress={() => {
-            signOut()
-            router.replace('/')
-          }}
-        >
+        <Press onPress={() => setSigningOut(true)} label="Sair da conta">
           <Text
             style={{ fontFamily: fonts.bodySemi, fontSize: 14, color: palette.muted, padding: 8 }}
           >
@@ -283,6 +283,38 @@ export default function FindSpace() {
         </Press>
       </View>
 
+      <ConfirmSheet
+        visible={removing !== null}
+        emoji="🏷️"
+        title={`Remover ${removing?.name ?? 'espaço'}?`}
+        body="O espaço mantém seu cadastro e histórico. Você pode adicioná-lo de novo quando quiser."
+        confirmLabel="Remover da lista"
+        busy={leaving}
+        error={removeError}
+        onConfirm={async () => {
+          if (!removing) return
+          setLeaving(true)
+          const failure = await leaveSpace(removing.slug)
+          setLeaving(false)
+          if (failure) return setRemoveError(failure)
+          setRemoving(null)
+          setView(null)
+        }}
+        onCancel={() => setRemoving(null)}
+      />
+      <ConfirmSheet
+        visible={signingOut}
+        emoji="👋"
+        title="Sair da conta?"
+        body="Seus espaços, ficha e agendamentos continuam salvos."
+        confirmLabel="Sair"
+        tone="brand"
+        onConfirm={() => {
+          setSigningOut(false)
+          leave()
+        }}
+        onCancel={() => setSigningOut(false)}
+      />
       <Enter key={view} style={{ gap: 18 }}>
         {view === 'list' && (
           <>
@@ -290,33 +322,6 @@ export default function FindSpace() {
             <Text style={[type.body, { color: palette.muted }]}>
               {linked.length === 1 ? 'Seu espaço' : 'Escolha um espaço'}
             </Text>
-            {removing && (
-              <View
-                style={{ gap: 12, padding: 18, borderRadius: 18, backgroundColor: colors.card }}
-              >
-                <Text style={type.strong}>Remover {removing.name}?</Text>
-                <Text style={type.body}>
-                  O espaço mantém seu cadastro e histórico. Você pode voltar a adicioná-lo.
-                </Text>
-                {!!removeError && <Text style={type.small}>{removeError}</Text>}
-                <Press
-                  disabled={leaving}
-                  onPress={async () => {
-                    setLeaving(true)
-                    const failure = await leaveSpace(removing.slug)
-                    setLeaving(false)
-                    if (failure) return setRemoveError(failure)
-                    setRemoving(null)
-                    setView(null)
-                  }}
-                >
-                  <Text style={type.strong}>Remover da lista</Text>
-                </Press>
-                <Press disabled={leaving} onPress={() => setRemoving(null)}>
-                  <Text style={type.body}>Voltar</Text>
-                </Press>
-              </View>
-            )}
             {linked.map((item) => (
               <SpaceCard
                 key={item.summary.slug}

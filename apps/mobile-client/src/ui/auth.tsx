@@ -78,6 +78,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        overScrollMode="never"
         contentContainerStyle={{ flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         bounces={false}

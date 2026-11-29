@@ -261,6 +261,8 @@ export default function Home() {
 
   return (
     <ScrollView
+      bounces={false}
+      overScrollMode="never"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: insets.bottom + 120, gap: 22 }}
       refreshControl={
