@@ -71,7 +71,7 @@ export function ConfirmSheet({
             }}
           >
             {emoji ? (
-              <Text style={{ fontSize: 28 }}>{emoji}</Text>
+              <Text style={{ fontSize: 28, lineHeight: 34, textAlign: 'center' }}>{emoji}</Text>
             ) : (
               <Icon name={icon} size={26} color={strong} />
             )}
@@ -140,6 +140,6 @@ export function useSignOut() {
   return () => {
     if (router.canDismiss()) router.dismissAll()
     router.replace('/entrar')
-    setTimeout(signOut, 60)
+    setTimeout(signOut, 250)
   }
 }

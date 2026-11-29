@@ -311,7 +311,8 @@ export default function FindSpace() {
         tone="brand"
         onConfirm={() => {
           setSigningOut(false)
-          leave()
+          // Let the sheet close first: otherwise the lifted finger lands on the screen below.
+          setTimeout(leave, 280)
         }}
         onCancel={() => setSigningOut(false)}
       />

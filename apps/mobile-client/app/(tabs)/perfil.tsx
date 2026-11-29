@@ -253,7 +253,7 @@ export default function Profile() {
           tone="brand"
           onConfirm={() => {
             setLeaving(false)
-            leave()
+            setTimeout(leave, 280)
           }}
           onCancel={() => setLeaving(false)}
         />
