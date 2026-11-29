@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Modal, Pressable, Text, View } from 'react-native'
+import { Modal, Pressable, Switch, Text, View } from 'react-native'
 import { useStore } from '../../src/store'
 import { colors, fonts, shadow } from '../../src/theme'
 import {
@@ -17,7 +17,7 @@ import {
 } from '../../src/ui'
 import { Avatar, TabPage, usePalette } from '../../src/ui/space'
 
-type Panel = 'data' | 'password' | 'help' | null
+type Panel = 'data' | 'password' | 'help' | 'notify' | 'language' | 'about' | null
 
 const faq = [
   [
@@ -38,7 +38,8 @@ const faq = [
 export default function Profile() {
   const router = useRouter()
   const palette = usePalette()
-  const { account, space, anamnesis, signOut, saveProfile, changePassword } = useStore()
+  const { account, space, anamnesis, signOut, saveProfile, changePassword, notify, setNotify } =
+    useStore()
   const [panel, setPanel] = useState<Panel>(null)
   const [name, setName] = useState(account?.name ?? '')
   const [phone, setPhone] = useState(account?.phone ?? '')
@@ -75,6 +76,24 @@ export default function Profile() {
       label: 'Notificações',
       hint: 'Avisos do espaço',
       onPress: () => router.push('/notificacoes'),
+    },
+    {
+      icon: 'sliders',
+      label: 'Preferências de avisos',
+      hint: 'Lembretes e promoções',
+      onPress: () => setPanel('notify'),
+    },
+    {
+      icon: 'globe',
+      label: 'Idioma',
+      hint: 'Português (Brasil)',
+      onPress: () => setPanel('language'),
+    },
+    {
+      icon: 'info',
+      label: 'Sobre o Luminix',
+      hint: 'Área do cliente',
+      onPress: () => setPanel('about'),
     },
     {
       icon: 'shield',
@@ -307,6 +326,48 @@ export default function Profile() {
                     close()
                   }}
                 />
+              </>
+            )}
+            {panel === 'notify' && (
+              <>
+                <Text style={type.h2}>Preferências de avisos</Text>
+                {(
+                  [
+                    ['reminders', 'Lembretes de horário'],
+                    ['promotions', 'Promoções do espaço'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <View
+                    key={key}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={type.body}>{label}</Text>
+                    <Switch
+                      accessibilityLabel={label}
+                      value={notify[key]}
+                      onValueChange={(value) => setNotify({ ...notify, [key]: value })}
+                    />
+                  </View>
+                ))}
+              </>
+            )}
+            {panel === 'language' && (
+              <>
+                <Text style={type.h2}>Idioma</Text>
+                <Text style={type.body}>Português (Brasil)</Text>
+                <Text style={type.small}>English e Español em breve</Text>
+              </>
+            )}
+            {panel === 'about' && (
+              <>
+                <Text style={type.h2}>Sobre o Luminix</Text>
+                <Text style={type.body}>
+                  Seus espaços de beleza e bem-estar, horários, histórico e avisos em uma conta só.
+                </Text>
               </>
             )}
             {panel === 'help' && (

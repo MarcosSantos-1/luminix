@@ -158,10 +158,12 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
 export default function TabsLayout() {
   const { ready, account, space, anamnesis } = useStore()
   // Deep links and reloads land here directly: anything missing goes back through the gate.
-  if (ready && (!account || !space || recordState(anamnesis, space.requiredLevel) !== 'ok'))
+  if (!ready) return null
+  if (!account || !space || recordState(anamnesis, space.requiredLevel) !== 'ok')
     return <Redirect href="/" />
   return (
     <Tabs
+      key={`${account.uid}:${space.summary.slug}`}
       initialRouteName="index"
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}

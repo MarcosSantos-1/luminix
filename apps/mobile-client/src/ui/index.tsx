@@ -152,6 +152,7 @@ export function Button({
   return (
     <Press
       onPress={onPress}
+      label={label}
       disabled={disabled}
       style={[
         styles.button,

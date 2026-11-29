@@ -1,12 +1,21 @@
-import { recordState } from '@luminix/contracts/anamnesis'
 import { Redirect } from 'expo-router'
-import { ActivityIndicator, View } from 'react-native'
+import { ActivityIndicator, Text, View } from 'react-native'
 import { useStore } from '../src/store'
+import { Button } from '../src/ui'
 import { palettes } from '../src/theme'
 
 /** Single place that decides where a person lands, from what the account already has. */
 export default function Gate() {
-  const { ready, seenIntro, permissionsSeen, account, space, anamnesis } = useStore()
+  const { ready, account, accountError, retryAccount, signOut } = useStore()
+  if (accountError)
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 16 }}>
+        <Text>Não foi possível carregar sua conta.</Text>
+        <Text>{accountError}</Text>
+        <Button label="Tentar novamente" onPress={retryAccount} />
+        <Button label="Sair" variant="ghost" onPress={signOut} />
+      </View>
+    )
   if (!ready)
     return (
       <View
@@ -20,12 +29,7 @@ export default function Gate() {
         <ActivityIndicator color="#ffffff" />
       </View>
     )
-  if (!account) return <Redirect href={seenIntro ? '/entrar' : '/boas-vindas'} />
-  if (!permissionsSeen) return <Redirect href="/permissoes" />
+  if (!account) return <Redirect href="/entrar" />
   if (!account.anamnesis) return <Redirect href="/anamnese" />
-  if (!space) return <Redirect href="/espacos" />
-  // The space needs more of the record (higher level, own record or yearly renewal).
-  if (recordState(anamnesis, space.requiredLevel) !== 'ok')
-    return <Redirect href={`/anamnese?espaco=${space.summary.slug}`} />
-  return <Redirect href="/(tabs)" />
+  return <Redirect href="/espacos" />
 }

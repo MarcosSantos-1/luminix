@@ -1,10 +1,17 @@
-import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { durationLabel, priceLabel } from '../../src/api'
 import { colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Field, Icon, Press, type } from '../../src/ui'
-import { EmptyState, TabPage, usePalette, useServices } from '../../src/ui/space'
+import {
+  EmptyState,
+  TabPage,
+  money,
+  usePackages,
+  usePalette,
+  useServices,
+} from '../../src/ui/space'
 
 const fold = (text: string) =>
   text
@@ -16,7 +23,15 @@ export default function Services() {
   const router = useRouter()
   const services = useServices()
   const palette = usePalette()
-  const [query, setQuery] = useState('')
+  const params = useLocalSearchParams<{ q?: string; promocao?: string }>()
+  const [query, setQuery] = useState(params.q ?? '')
+  const [onlyPromo, setOnlyPromo] = useState(params.promocao === '1')
+  const catalog = usePackages()
+  useEffect(() => {
+    setQuery(params.q ?? '')
+    setOnlyPromo(params.promocao === '1')
+    setCategory('')
+  }, [params.q, params.promocao])
   const [category, setCategory] = useState('')
   const categories = useMemo(
     () => [...new Set((services ?? []).map((item) => item.category))],
@@ -24,6 +39,7 @@ export default function Services() {
   )
   const visible = (services ?? []).filter(
     (item) =>
+      (!onlyPromo || Boolean(item.promoPercent)) &&
       (!category || item.category === category) &&
       fold(`${item.name} ${item.category}`).includes(fold(query.trim())),
   )
@@ -42,6 +58,28 @@ export default function Services() {
           </View>
         }
       />
+      {!!services?.some((item) => item.promoPercent) && (
+        <Press selected={onlyPromo} onPress={() => setOnlyPromo(!onlyPromo)}>
+          <Text style={type.strong}>{onlyPromo ? '✓ Promoções' : 'Promoções'}</Text>
+        </Press>
+      )}
+      {!onlyPromo &&
+        !category &&
+        catalog?.packages
+          .filter((pack) => fold(pack.name).includes(fold(query.trim())))
+          .map((pack) => (
+            <Press
+              key={pack.id}
+              label={`Agendar pacote ${pack.name}`}
+              onPress={() => router.push(`/agendar?pack=${encodeURIComponent(pack.id)}`)}
+              style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}
+            >
+              <Text style={type.strong}>{pack.name}</Text>
+              <Text style={type.small}>
+                Pacote · {pack.sessions} sessões · {money(pack.priceCents)}
+              </Text>
+            </Press>
+          ))}
       {categories.length > 1 && (
         <ScrollView
           horizontal

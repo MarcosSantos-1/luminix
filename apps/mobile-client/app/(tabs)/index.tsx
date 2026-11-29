@@ -1,12 +1,21 @@
 import { useRouter } from 'expo-router'
-import { useRef } from 'react'
-import { Animated, RefreshControl, ScrollView, Text, View, useWindowDimensions } from 'react-native'
+import { useRef, useState } from 'react'
+import {
+  Animated,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel, type Service } from '../../src/api'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
 import { Enter, Icon, Press, Rings, SpaceLogo, type, type IconName } from '../../src/ui'
+import { PendingPayment } from '../../src/ui/pending-payment'
 import { Avatar, StatusBadge, money, useServices } from '../../src/ui/space'
 
 type Slide = { key: string; tone: 'deep' | 'accent' | 'light'; node: React.ReactNode }
@@ -88,6 +97,7 @@ function Slider({ slides }: { slides: Slide[] }) {
 }
 
 export default function Home() {
+  const [query, setQuery] = useState('')
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
@@ -163,7 +173,7 @@ export default function Home() {
         </>
       ),
     },
-    ...promos.slice(0, 3).map((service: Service): Slide => ({
+    ...promos.slice(0, 1).map((service: Service): Slide => ({
       key: `promo-${service.id}`,
       tone: 'accent',
       node: (
@@ -178,7 +188,7 @@ export default function Home() {
             )}
           </View>
           <Press
-            onPress={() => router.push(`/agendar?servico=${service.id}`)}
+            onPress={() => router.push('/servicos?promocao=1')}
             style={{
               alignSelf: 'flex-start',
               flexDirection: 'row',
@@ -191,7 +201,7 @@ export default function Home() {
             }}
           >
             <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13.5, color: palette.deep }}>
-              Aproveitar
+              Ver promoções
             </Text>
             <Icon name="arrow-right" size={16} color={palette.deep} />
           </Press>
@@ -215,7 +225,7 @@ export default function Home() {
                   </Text>
                 </View>
                 <Press
-                  onPress={() => router.push(`/espaco/${space.summary.slug}`)}
+                  onPress={() => router.push('/localizacao')}
                   style={{
                     alignSelf: 'flex-start',
                     flexDirection: 'row',
@@ -247,7 +257,6 @@ export default function Home() {
     { label: 'Agendar', icon: 'plus', href: '/agendar' },
     { label: 'Meus horários', icon: 'calendar', href: '/agenda' },
     { label: 'Histórico', icon: 'clock', href: '/historico' },
-    { label: 'Avisos', icon: 'bell', href: '/notificacoes' },
   ]
 
   return (
@@ -339,9 +348,7 @@ export default function Home() {
           </Text>
           <Text style={[type.h1, { color: '#fff', marginTop: 4 }]}>O que vamos cuidar hoje?</Text>
         </Enter>
-        <Press
-          onPress={() => router.push('/servicos')}
-          label="Buscar serviço"
+        <View
           style={{
             marginTop: 16,
             flexDirection: 'row',
@@ -354,10 +361,19 @@ export default function Home() {
           }}
         >
           <Icon name="search" size={18} color={palette.muted} />
-          <Text style={[type.body, { color: '#a2a2ae' }]}>Buscar serviço</Text>
-        </Press>
+          <TextInput
+            accessibilityLabel="Buscar serviço"
+            placeholder="Buscar serviço"
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            onSubmitEditing={() => router.push(`/servicos?q=${encodeURIComponent(query)}`)}
+            style={[type.body, { flex: 1 }]}
+          />
+        </View>
       </View>
 
+      <PendingPayment />
       <Enter delay={120}>
         <Slider slides={slides} />
       </Enter>

@@ -4,8 +4,15 @@ import { Image, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { loadSpace, type Service } from '../api'
 import { initials } from '../format'
-import { displayStatus, useStore, type Appointment } from '../store'
+import {
+  displayStatus,
+  fetchPackages,
+  type SpacePackages,
+  useStore,
+  type Appointment,
+} from '../store'
 import { colors, fonts, paletteFor, radius } from '../theme'
+import { PendingPayment } from './pending-payment'
 import { Enter, Icon, type, type IconName } from './index'
 
 /** Services of the active space, from the public projection. `null` while loading. */
@@ -24,6 +31,25 @@ export function useServices() {
     }
   }, [slug])
   return result && result.slug === slug ? result.services : null
+}
+
+export function usePackages() {
+  const { space } = useStore()
+  const slug = space?.summary.slug
+  const [catalog, setCatalog] = useState<{ slug: string; data: SpacePackages } | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void fetchPackages(slug)
+      .then((data) => {
+        if (active) setCatalog({ slug, data })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [slug])
+  return catalog && catalog.slug === slug ? catalog.data : null
 }
 
 export function usePalette() {
@@ -68,6 +94,7 @@ export function TabPage({
         </View>
         {action}
       </Enter>
+      <PendingPayment />
       {children}
     </ScrollView>
   )

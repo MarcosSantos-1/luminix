@@ -9,7 +9,7 @@ Problema:
 1. Foto da ficha guardada como data URL no banco (`client_profiles.photo_data`,
    `clinic_clients.client_photo_data`, até ~400 kB) em vez do bucket privado de mídia.
 2. Ficha nível I e foto não aparecem para a equipe no admin.
-3. Regras de cliente (mapeamento de horários, avisos derivados, pagamentos simulados) duplicadas
+3. Regras de cliente (mapeamento de horários, avisos derivados, estados dos pagamentos) duplicadas
    entre web e app.
 4. Avisos derivados no cliente: sem push; "lido" é por aparelho. O voucher de uso único fica
    persistido e aparece na central enquanto disponível. A entrega do e-mail atual é assíncrona,
@@ -22,6 +22,11 @@ Problema:
    `packages/contracts` (a API não importa o pacote).
 8. Recursos (salas/equipamentos), atendimento a domicílio e feriados da profissional não entram no
    cálculo de horários livres.
+
+9. O projeto Firebase consultado em 2026-11-29 não continha apps iOS/Android registrados.
+   O login Google nativo depende dos clientes OAuth de plataforma, do SHA-1 do build Android e
+   de teste em binários assinados. Validar também o fluxo Apple com uma conta do provedor e
+   o retorno após checkout em modo de teste.
 
 Impacto atual: baixo (sem clientes reais).
 Risco futuro: custo/tamanho do banco (1), equipe sem a ficha (2), divergência web/app (3).

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Alert, Text, View } from 'react-native'
 import { dateLabel } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, radius, shadow } from '../../src/theme'
@@ -8,11 +8,11 @@ import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/u
 
 const methodIcon: Record<string, IconName> = { pix: 'zap', card: 'credit-card', local: 'home' }
 const methodLabel = { pix: 'Pix pelo app', card: 'Cartão pelo app', local: 'No espaço' }
-const paymentLabel = { paid: 'Pago', pending: 'A pagar no espaço', refunded: 'Estornado' }
+const paymentLabel = { paid: 'Pago', pending: 'A pagar', refunded: 'Estornado' }
 
 export default function History() {
   const palette = usePalette()
-  const { appointments, payments } = useStore()
+  const { appointments, payments, appointmentAction } = useStore()
   const [tab, setTab] = useState<'visits' | 'payments'>('visits')
   const visits = (appointments ?? [])
     .filter((item) => ['done', 'cancelled'].includes(displayStatus(item)))
@@ -197,6 +197,17 @@ export default function History() {
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  {item.receipt && (
+                    <Press
+                      label="Abrir comprovante"
+                      onPress={async () => {
+                        const failure = await appointmentAction(item.appointmentId, 'receipt')
+                        if (failure) Alert.alert('Comprovante', failure)
+                      }}
+                    >
+                      <Text style={type.small}>Comprovante</Text>
+                    </Press>
+                  )}
                   <Text style={type.strong}>{money(item.amountCents)}</Text>
                   <View
                     style={{

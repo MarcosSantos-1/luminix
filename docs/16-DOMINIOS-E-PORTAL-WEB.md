@@ -250,17 +250,19 @@ Pendências conhecidas em TD-012. Espaços de demonstração não aceitam víncu
 ### Aplicativo Expo — iniciado em 2026-11-15
 
 `apps/mobile-client` usa Expo 57 com `expo-router`. Preview web local: `pnpm dev:mobile-client`
-e abrir a versão web (porta 8081); Android/iOS não foram executados nesta etapa.
+e abrir a versão web (porta 8081). Para usar o diretório publicado no simulador ou aparelho,
+configure as duas origens HTTPS do exemplo. Depois de mudar as origens, reinicie o Metro com
+`pnpm --filter @luminix/mobile-client exec expo start --clear`.
 
-| Rota                   | Conteúdo                                                              |
-| ---------------------- | --------------------------------------------------------------------- |
-| `/` (`app/index`)      | Porteiro: decide entre apresentação, login, permissões, espaço e abas |
-| `/boas-vindas`         | Apresentação em três páginas com paralaxe e troca de tom              |
-| `/entrar`, `/cadastro` | Login e cadastro por e-mail e senha                                   |
-| `/permissoes`          | Notificações, localização e câmera, pedidas uma a uma, com o motivo   |
-| `/espacos`             | Encontrar espaço: código com máscara `AA-0000` ou nome (parcial)      |
-| `/espaco/<slug>`       | Confirmação: localização, nome, endereço e tela de preparação         |
-| `/(tabs)`              | Início (centro), Serviços, Agenda, Histórico e Perfil                 |
+| Rota                   | Conteúdo                                                            |
+| ---------------------- | ------------------------------------------------------------------- |
+| `/` (`app/index`)      | Login, ficha inicial quando necessária e seleção em Meus espaços    |
+| `/boas-vindas`         | Apresentação em três páginas com paralaxe e troca de tom            |
+| `/entrar`, `/cadastro` | Login e cadastro por e-mail, com provedores conforme a plataforma   |
+| `/permissoes`          | Notificações, localização e câmera, pedidas uma a uma, com o motivo |
+| `/espacos`             | Encontrar espaço: código com máscara `AA-0000` ou nome (parcial)    |
+| `/espaco/<slug>`       | Confirmação: localização, nome, endereço e tela de preparação       |
+| `/(tabs)`              | Início (centro), Serviços, Agenda, Histórico e Perfil               |
 
 Organização: rotas em `app/`, tema e paletas em `src/theme.ts` (as mesmas seis do web), estado em
 `src/store.tsx` (AsyncStorage), leitura pública em `src/api.ts` e componentes animados em `src/ui`.
@@ -269,9 +271,15 @@ leitura cross-origin. Animações usam só `Animated` do React Native, sem depen
 
 Estado e limites:
 
-- Conta e espaços ficam só no aparelho, como no web; a senha é apenas um hash local.
-- Início e Serviços leem dados reais do espaço. Agenda, Histórico, ficha de anamnese e ajuda são
-  telas de espera: o agendamento ainda acontece só no web.
+- O login usa Firebase. A API fornece a conta, os vínculos e a ficha.
+- Início e Serviços leem o diretório publicado. Agenda e Histórico usam os agendamentos da API.
+  A cliente pode confirmar presença pelos detalhes de um horário futuro na Agenda.
+- A agenda consulta os dias de abertura, os pacotes e os meios de pagamento do espaço. Sinal Pix,
+  confirmação de presença, retomada do checkout e comprovantes usam os endpoints autenticados.
+- No iOS, Apple usa a capability do App ID. Google nativo precisa de um build com o SDK e
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. O iOS também usa `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`;
+  no Android, registrar o package e a impressão SHA-1 de cada assinatura no projeto Google.
+  Os IDs são públicos. As chaves privadas dos provedores ficam fora do app.
 - No celular a localização abre o aplicativo de mapas; o minimapa embutido existe só na versão
   web do app. Mapa nativo (`react-native-maps` ou WebView) fica para a próxima etapa.
 - Faltam: ícone e splash, EAS/builds, push real, deep link `luminix://espaco/<slug>`, armazenamento

@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { durationLabel } from '../../src/api'
 import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '../../src/format'
@@ -11,10 +11,22 @@ import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/u
 export default function Agenda() {
   const router = useRouter()
   const palette = usePalette()
-  const { space, appointments, policy, cancel } = useStore()
+  const { space, appointments, policy, cancel, confirmPresence, appointmentAction } = useStore()
   const today = useMemo(() => new Date(), [])
   const [selected, setSelected] = useState(() => dayKey(today))
   const [open, setOpen] = useState<Appointment | null>(null)
+  const { horario } = useLocalSearchParams<{ horario?: string }>()
+  const openedLink = useRef<string | null>(null)
+  useEffect(() => {
+    if (!horario || openedLink.current === horario) return
+    const item = appointments?.find((row) => row.id === horario)
+    if (item) {
+      openedLink.current = horario
+      setOpen(item)
+      setSelected(item.start.slice(0, 10))
+      setError('')
+    }
+  }, [horario, appointments])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -315,8 +327,56 @@ export default function Agenda() {
                 <Text style={[type.small, { color: palette.muted }]}>{policy.instructions}</Text>
               ) : null}
               {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
+              {open.deposit?.status === 'awaiting' && open.deposit.pix && (
+                <View style={{ gap: 8 }}>
+                  <Text style={type.strong}>Sinal por Pix · {money(open.deposit.cents)}</Text>
+                  <Text selectable style={type.small}>
+                    {open.deposit.pix.code}
+                  </Text>
+                  <Button
+                    label="Já paguei o sinal"
+                    disabled={busy}
+                    palette={palette}
+                    onPress={async () => {
+                      setBusy(true)
+                      const failure = await appointmentAction(open.id, 'deposit-paid')
+                      setBusy(false)
+                      if (failure) return setError(failure)
+                      setOpen(null)
+                    }}
+                  />
+                </View>
+              )}
+              {open.onlinePayment?.status === 'awaiting' && (
+                <Button
+                  label="Continuar pagamento"
+                  palette={palette}
+                  disabled={busy}
+                  onPress={async () => {
+                    setBusy(true)
+                    const failure = await appointmentAction(open.id, 'payment')
+                    setBusy(false)
+                    if (failure) setError(failure)
+                  }}
+                />
+              )}
               {canChange ? (
                 <>
+                  {!open.presenceConfirmed &&
+                    new Date(`${open.start}:00-03:00`).getTime() > Date.now() && (
+                      <Button
+                        label="Confirmar presença"
+                        palette={palette}
+                        disabled={busy}
+                        onPress={async () => {
+                          setBusy(true)
+                          const failure = await confirmPresence(open.id)
+                          setBusy(false)
+                          if (failure) return setError(failure)
+                          setOpen(null)
+                        }}
+                      />
+                    )}
                   <Button
                     label="Remarcar"
                     palette={palette}

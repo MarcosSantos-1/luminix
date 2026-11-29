@@ -11,7 +11,7 @@ export default function Notices() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = usePalette()
-  const { notices, unread, markRead, refreshNotices } = useStore()
+  const { notices, unread, hideNotices, markRead, refreshNotices } = useStore()
   useFocusEffect(refreshNotices)
   return (
     <ScrollView
@@ -50,6 +50,14 @@ export default function Notices() {
           <Text style={{ fontFamily: fonts.bodySemi, fontSize: 14, color: palette.accent }}>
             Marcar todas como lidas
           </Text>
+        </Press>
+      )}
+      {notices.length > 0 && (
+        <Press
+          label="Limpar notificações"
+          onPress={() => hideNotices(notices.map((item) => item.id))}
+        >
+          <Text style={type.small}>Limpar notificações</Text>
         </Press>
       )}
       {notices.length ? (
@@ -100,6 +108,9 @@ export default function Notices() {
               <Text style={[type.small, { color: palette.muted, fontSize: 12 }]}>
                 {timeAgo(item.at)}
               </Text>
+            </Press>
+            <Press label={`Apagar aviso: ${item.title}`} onPress={() => hideNotices([item.id])}>
+              <Text style={type.small}>Apagar aviso</Text>
             </Press>
           </Enter>
         ))

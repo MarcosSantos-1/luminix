@@ -9,7 +9,8 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.luminix.client"
+      "bundleIdentifier": "app.luminix.client",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "app.luminix.client"
@@ -34,7 +35,8 @@
           "photosPermission": "O Luminix acessa suas fotos para você escolher a foto da sua ficha."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-apple-authentication"
     ]
   }
 }

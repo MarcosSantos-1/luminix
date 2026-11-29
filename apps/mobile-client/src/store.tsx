@@ -1,4 +1,4 @@
-import { Linking } from 'react-native'
+import { AppState, Linking } from 'react-native'
 // Client state backed by Firebase Authentication and the Luminix API (`/client/*`, ADR-029).
 // Same account as the site: whatever is saved on one appears on the other. The phone keeps only
 // conveniences: intro seen, permissions screen seen, active space and read notices.
@@ -34,6 +34,40 @@ const LOCAL_KEY = 'luminix.app.v2'
 export type Anamnesis = AnamnesisRecord
 export type AppointmentStatus = 'requested' | 'confirmed' | 'done' | 'cancelled'
 export type PaymentMethod = 'local' | 'pix' | 'card'
+export type OnlinePayment = {
+  status: 'awaiting' | 'paid' | 'expired' | 'refunded'
+  dueAt: string | null
+  /** Only the deposit, or the whole visit (ADR-042). */
+  kind: 'full' | 'deposit'
+  amountCents: number | null
+}
+
+export type Deposit = {
+  cents: number
+  status: 'awaiting' | 'reported' | 'confirmed' | 'expired'
+  dueAt: string
+  /** Only while it is still owed. */
+  pix: { code: string; key: string; keyType: string; holder: string } | null
+}
+
+export type PackagePayment = { clinic: boolean; app: boolean }
+export type SpacePackages = { payment: PackagePayment; packages: SpacePackage[] }
+
+/** A package the space sells (sessions of one service, or a combo). Sold by the team. */
+export type SpacePackage = {
+  id: string
+  name: string
+  kind: 'sessions' | 'combo'
+  sessions: number
+  priceCents: number
+  validityDays: number | null
+  /** One visit of a combo (all its services together); null: each service's own. */
+  durationMinutes?: number | null
+  /** The same sessions one by one, when cheaper in the package. */
+  singleCents: number | null
+  items: { serviceId: string; name: string; sessions: number }[]
+}
+
 export type Appointment = {
   id: string
   serviceId: string
@@ -48,17 +82,22 @@ export type Appointment = {
   durationMinutes: number
   priceCents: number
   status: AppointmentStatus
+  presenceConfirmed: boolean
   source: 'client' | 'manager' | 'import'
   professionalId: string | null
   professionalName: string | null
   previousStart: string | null
   rescheduledAt: string | null
   paymentMethod: PaymentMethod | null
+  onlinePayment?: OnlinePayment | null
+  deposit?: Deposit | null
   paid: boolean
   createdAt: string
   updatedAt: string
 }
 export type Payment = {
+  appointmentId: string
+  receipt?: boolean
   id: string
   label: string
   amountCents: number
@@ -95,6 +134,7 @@ export type Availability = {
   bookingMode: 'instant' | 'request' | 'manual_release'
   choose: boolean
   /** Pix/card are offered only when the space accepts payments in the app. */
+  deposit?: { percent: number | null; cents?: number | null; online: boolean; pix: boolean } | null
   inAppPayments: boolean
   professionals: Professional[]
   slots: Record<string, string[]>
@@ -142,6 +182,7 @@ type ApiAppointment = {
   startsAt: string
   endsAt: string
   status: 'scheduled' | 'confirmed' | 'completed' | 'canceled' | 'no_show'
+  presenceConfirmed?: boolean
   source: Appointment['source']
   priceCents: number | null
   previousStartsAt: string | null
@@ -149,6 +190,8 @@ type ApiAppointment = {
   updatedAt: string
   createdAt: string
   paymentMethod: PaymentMethod | null
+  onlinePayment?: OnlinePayment | null
+  deposit?: Deposit | null
   paid: boolean
   rentalDates?: string[] | null
   canceledBySpace?: boolean
@@ -160,6 +203,8 @@ type Local = {
   seenIntro: boolean
   permissionsSeen: boolean
   activeSlug: string | null
+  hidden?: string[]
+  notify?: { reminders: boolean; promotions: boolean }
   read: string[]
 }
 
@@ -186,6 +231,16 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
   const data = (await response.json().catch(() => ({}))) as { error?: string }
   if (!response.ok) throw new ApiError(response.status, data.error ?? 'Request failed')
   return data as T
+}
+
+export function fetchOpenDays(slug: string, serviceId: string) {
+  return api<{ days: string[] }>(
+    `/client/spaces/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId })}`,
+  )
+}
+
+export function fetchPackages(slug: string) {
+  return api<SpacePackages>(`/client/spaces/${encodeURIComponent(slug)}/packages`)
 }
 
 const messages: Record<string, string> = {
@@ -252,12 +307,15 @@ function toAppointment(row: ApiAppointment): Appointment {
     priceCents: row.priceCents ?? 0,
     status: statusMap[row.status],
     source: row.source,
+    presenceConfirmed: row.presenceConfirmed ?? row.source === 'client',
     professionalId: row.professional?.id ?? null,
     professionalName: row.professional?.name ?? null,
     previousStart: row.previousStartsAt ? toLocal(row.previousStartsAt) : null,
     rescheduledAt: row.rescheduledAt,
     paymentMethod: row.paymentMethod,
     paid: row.paid,
+    onlinePayment: row.onlinePayment,
+    deposit: row.deposit,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -279,17 +337,48 @@ export function paymentsOf(appointments: Appointment[]): Payment[] {
     .filter((item) => item.priceCents > 0)
     .flatMap((item): Payment[] => {
       const method = item.paymentMethod ?? 'local'
-      const prepaid = method !== 'local'
-      if (item.status === 'cancelled' && !prepaid && !item.paid) return []
+      const online = item.onlinePayment?.status
+      if (online === 'expired' || online === 'refunded') return []
+      if (item.status === 'cancelled' && !item.paid) return []
+      // Deposit paid in the app (ADR-042): the deposit, then the rest owed at the space.
+      if (online === 'paid' && item.onlinePayment?.kind === 'deposit') {
+        const deposit = item.onlinePayment.amountCents ?? item.deposit?.cents ?? 0
+        return [
+          {
+            id: `deposit-${item.id}`,
+            appointmentId: item.id,
+            label: `Sinal · ${item.serviceName}`,
+            amountCents: deposit,
+            method,
+            status: 'paid',
+            at: item.createdAt,
+            receipt: true,
+          },
+          ...(item.priceCents > deposit
+            ? [
+                {
+                  id: `rest-${item.id}`,
+                  appointmentId: item.id,
+                  label: `Restante · ${item.serviceName}`,
+                  amountCents: item.priceCents - deposit,
+                  method: 'local' as const,
+                  status: item.paid ? ('paid' as const) : ('pending' as const),
+                  at: item.createdAt,
+                },
+              ]
+            : []),
+        ]
+      }
       return [
         {
           id: `pay-${item.id}`,
+          appointmentId: item.id,
           label: item.serviceName,
           amountCents: item.priceCents,
           method,
-          status:
-            item.status === 'cancelled' ? 'refunded' : prepaid || item.paid ? 'paid' : 'pending',
+          status: item.paid || online === 'paid' ? 'paid' : 'pending',
           at: item.createdAt,
+          receipt: online === 'paid',
         },
       ]
     })
@@ -360,6 +449,8 @@ function noticesOf(space: LinkedSpace, appointments: Appointment[], read: Set<st
 }
 
 type Store = {
+  accountError: string | null
+  retryAccount: () => void
   ready: boolean
   seenIntro: boolean
   permissionsSeen: boolean
@@ -371,6 +462,7 @@ type Store = {
   policy: Policy | null
   payments: Payment[]
   notices: Notice[]
+  unreadBySpace: Record<string, number>
   unread: number
   refreshing: boolean
   refreshNotices: () => void
@@ -395,15 +487,35 @@ type Store = {
   enterSpace: (slug: string) => void
   leaveSpace: (slug: string) => Promise<string | null>
   refresh: () => Promise<void>
-  availability: (serviceId: string, date: string, ignore?: string) => Promise<Availability | null>
+  appointmentAction: (
+    id: string,
+    action: 'deposit-paid' | 'receipt' | 'payment',
+  ) => Promise<string | null>
+  availability: (
+    serviceId: string,
+    date: string,
+    ignore?: string,
+    packageId?: string,
+  ) => Promise<Availability | null>
   book: (input: {
     serviceId: string
     professionalId: string | null
     start: string
     method: PaymentMethod
-  }) => Promise<{ error: string | null; status?: 'confirmed' | 'scheduled' }>
+    packageId?: string
+    payAmount?: 'deposit' | 'full'
+  }) => Promise<{
+    error: string | null
+    status?: 'confirmed' | 'scheduled'
+    paymentUrl?: string
+    deposit?: Deposit | null
+  }>
   reschedule: (id: string, start: string) => Promise<string | null>
+  confirmPresence: (id: string) => Promise<string | null>
   cancel: (id: string) => Promise<string | null>
+  notify: { reminders: boolean; promotions: boolean }
+  setNotify: (value: { reminders: boolean; promotions: boolean }) => void
+  hideNotices: (ids: string[]) => void
   markRead: (id?: string) => void
 }
 
@@ -419,6 +531,8 @@ export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [local, setLocal] = useState<Local | null>(null)
+  const [accountError, setAccountError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [authReady, setAuthReady] = useState(false)
   const [user, setUser] = useState<{ uid: string; email: string } | null>(null)
   const [me, setMe] = useState<Me | null>(null)
@@ -451,12 +565,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const loadAppointments = useCallback(async (slug: string) => {
+    const owner = clientAuth().currentUser?.uid
     try {
       const result = await api<{
         policy: Policy
         appointments: ApiAppointment[]
         voucherNotices?: VoucherNotice[]
       }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`)
+      if (clientAuth().currentUser?.uid !== owner) return
       setData((current) => ({
         ...current,
         [slug]: {
@@ -471,11 +587,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const loadMe = useCallback(async () => {
+    const owner = clientAuth().currentUser?.uid
     const next = await api<Me>('/client/me')
     const missing = next.spaces
       .map((item) => item.slug)
       .filter((slug) => !summariesRef.current[slug])
     const found = await Promise.all(missing.map((slug) => loadSpace(slug)))
+    if (clientAuth().currentUser?.uid !== owner) throw new Error('Sessão encerrada.')
     setSummaries((current) => {
       const copy = { ...current }
       found.forEach((item, index) => {
@@ -490,6 +608,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onAuthStateChanged(clientAuth(), (current) => {
+        setAccountError(null)
         if (!current) {
           setUser(null)
           setMe(null)
@@ -511,13 +630,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               })
               await loadMe()
             }
-          } catch {
-            // Offline: screens show what they can and retry on refresh.
+          } catch (error) {
+            if (clientAuth().currentUser?.uid === current.uid) setAccountError(friendly(error))
           }
-          setAuthReady(true)
+          if (clientAuth().currentUser?.uid === current.uid) setAuthReady(true)
         })()
       }),
-    [loadMe],
+    [loadMe, attempt],
   )
 
   const account = useMemo<Account | null>(() => {
@@ -532,36 +651,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       phone: profile.phone ?? '',
       createdAt: profile.createdAt,
       anamnesis: toRecord(profile.anamnesis, profile.photo),
-      spaces: me.spaces.flatMap((item) =>
-        summaries[item.slug]
-          ? [
-              {
-                summary: summaries[item.slug],
-                linkedAt: item.linkedAt,
-                shareAnamnesis: item.shareAnamnesis,
-                ownAnamnesis: toRecord(item.ownAnamnesis, item.ownPhoto),
-                requiredLevel: item.requiredLevel ?? 1,
-              },
-            ]
-          : [],
-      ),
+      spaces: me.spaces.map((item) => ({
+        // Membership comes from the authenticated account even if the public directory is offline.
+        summary: summaries[item.slug] ?? {
+          slug: item.slug,
+          name: item.slug,
+          theme: 'luminix',
+          code: null,
+          logoUrl: null,
+          city: null,
+          address: null,
+          category: null,
+          mapQuery: null,
+          demo: false,
+        },
+        linkedAt: item.linkedAt,
+        shareAnamnesis: item.shareAnamnesis,
+        ownAnamnesis: toRecord(item.ownAnamnesis, item.ownPhoto),
+        requiredLevel: item.requiredLevel ?? 1,
+      })),
     }
   }, [user, me, summaries])
 
-  // A new phone has no preference yet: the oldest linked space opens.
-  const space =
-    account?.spaces.find((item) => item.summary.slug === local?.activeSlug) ??
-    account?.spaces[0] ??
-    null
+  const space = account?.spaces.find((item) => item.summary.slug === local?.activeSlug) ?? null
   const slug = space?.summary.slug ?? null
 
   useEffect(() => {
-    if (slug && !data[slug]) void loadAppointments(slug)
-  }, [slug, data, loadAppointments])
+    if (!slug) return
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadAppointments(slug)
+    })
+    return () => listener.remove()
+  }, [slug, loadAppointments])
 
   const current = slug ? data[slug] : undefined
   const appointments = current?.appointments ?? null
   const read = useMemo(() => new Set(local?.read ?? []), [local?.read])
+  const hidden = useMemo(() => new Set(local?.hidden), [local?.hidden])
   const notices = useMemo(
     () =>
       [
@@ -571,9 +697,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           kind: 'promo' as const,
           read: read.has(item.id),
         })),
-      ].sort((a, b) => b.at.localeCompare(a.at)),
-    [space, appointments, current?.voucherNotices, read],
+      ]
+        .filter((item) => !hidden.has(item.id))
+        .sort((a, b) => b.at.localeCompare(a.at)),
+    [space, appointments, current?.voucherNotices, read, hidden],
   )
+
+  const unreadBySpace = useMemo(
+    () =>
+      Object.fromEntries(
+        (account?.spaces ?? []).map((link) => {
+          const loaded = data[link.summary.slug]
+          const notices = noticesOf(link, loaded?.appointments ?? [], read)
+          return [
+            link.summary.slug,
+            notices.filter((item) => !item.read && !hidden.has(item.id)).length +
+              (loaded?.voucherNotices ?? []).filter(
+                (item) => !read.has(item.id) && !hidden.has(item.id),
+              ).length,
+          ]
+        }),
+      ),
+    [account, data, read, hidden],
+  )
+
+  useEffect(() => {
+    for (const link of account?.spaces ?? []) void loadAppointments(link.summary.slug)
+  }, [account, loadAppointments])
 
   const refreshNotices = useCallback(() => {
     if (slug) void loadAppointments(slug)
@@ -581,6 +731,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const store = useMemo<Store>(
     () => ({
+      accountError,
+      retryAccount: () => {
+        setAccountError(null)
+        setAttempt((value) => value + 1)
+      },
       ready: Boolean(local) && authReady && (!user || Boolean(me)),
       seenIntro: local?.seenIntro ?? false,
       permissionsSeen: local?.permissionsSeen ?? false,
@@ -595,6 +750,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       policy: current?.policy ?? null,
       payments: appointments ? paymentsOf(appointments) : [],
       notices,
+      unreadBySpace,
       unread: notices.filter((item) => !item.read).length,
       refreshing,
       refreshNotices,
@@ -674,7 +830,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut: () => {
-        patchLocal({ activeSlug: null })
+        patchLocal({ activeSlug: null, read: [], hidden: [], notify: undefined })
         void firebaseSignOut(clientAuth())
       },
       async saveProfile({ name, phone }) {
@@ -746,10 +902,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setRefreshing(false)
       },
-      async availability(serviceId, date, ignore) {
+      async availability(serviceId, date, ignore, packageId) {
         if (!slug) return null
         try {
-          const query = `serviceId=${serviceId}&date=${date}${ignore ? `&ignore=${ignore}` : ''}`
+          const query = new URLSearchParams({
+            serviceId,
+            date,
+            ...(ignore ? { ignore } : {}),
+            ...(packageId ? { packageId } : {}),
+          })
           return await api<Availability>(
             `/client/spaces/${encodeURIComponent(slug)}/availability?${query}`,
           )
@@ -757,11 +918,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return null
         }
       },
-      async book({ serviceId, professionalId, start, method }) {
+      async book({ serviceId, professionalId, start, method, packageId, payAmount }) {
         if (!slug) return { error: 'Escolha um espaço.' }
         try {
           const result = await api<{
             status: 'confirmed' | 'scheduled'
+            deposit?: Deposit | null
             payment?: { url: string } | null
           }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`, {
             method: 'POST',
@@ -770,12 +932,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(professionalId ? { professionalId } : {}),
               localStartsAt: start,
               paymentMethod: method,
+              ...(packageId
+                ? { packageId }
+                : method === 'local'
+                  ? { deposit: 'pix' }
+                  : { payAmount: payAmount ?? 'full' }),
             },
           })
           await loadAppointments(slug)
           // Pix/card in the app (ADR-040): the payment happens on the Stripe page.
-          if (result.payment?.url) await Linking.openURL(result.payment.url)
-          return { error: null, status: result.status }
+          return {
+            error: null,
+            status: result.status,
+            paymentUrl: result.payment?.url,
+            deposit: result.deposit,
+          }
         } catch (error) {
           return { error: friendly(error) }
         }
@@ -786,6 +957,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           await api(`/client/spaces/${encodeURIComponent(slug)}/appointments/${id}/reschedule`, {
             method: 'POST',
             body: { localStartsAt: start },
+          })
+          await loadAppointments(slug)
+          return null
+        } catch (error) {
+          return friendly(error)
+        }
+      },
+      async appointmentAction(id, action) {
+        if (!slug) return 'Escolha um espaço.'
+        try {
+          const result = await api<{ url?: string }>(
+            `/client/spaces/${encodeURIComponent(slug)}/appointments/${encodeURIComponent(id)}/${action}`,
+            { method: action === 'receipt' ? 'GET' : 'POST' },
+          )
+          if (result.url) await Linking.openURL(result.url)
+          await loadAppointments(slug)
+          return null
+        } catch (error) {
+          return friendly(error)
+        }
+      },
+      async confirmPresence(id) {
+        if (!slug) return 'Escolha um espaço.'
+        try {
+          await api(`/client/spaces/${encodeURIComponent(slug)}/appointments/${id}/confirm`, {
+            method: 'POST',
           })
           await loadAppointments(slug)
           return null
@@ -805,6 +1002,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return friendly(error)
         }
       },
+      notify: local?.notify ?? { reminders: true, promotions: true },
+      setNotify: (notify) => patchLocal({ notify }),
+      hideNotices: (ids) =>
+        patchLocal({ hidden: [...new Set([...(local?.hidden ?? []), ...ids])].slice(-600) }),
       markRead: (id) => {
         const ids = id ? [id] : notices.map((item) => item.id)
         patchLocal({ read: [...new Set([...(local?.read ?? []), ...ids])].slice(-400) })
@@ -813,6 +1014,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [
       local,
       authReady,
+      unreadBySpace,
+      accountError,
       user,
       me,
       account,
