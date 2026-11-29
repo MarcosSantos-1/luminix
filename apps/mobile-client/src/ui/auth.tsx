@@ -1,11 +1,14 @@
 import { Link, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import FontAwesome from '@expo/vector-icons/FontAwesome'
+import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import logoMark from '../../assets/brand/logo-mark.png'
+import logoWord from '../../assets/brand/logo-word.png'
 import { availableProviders, socialSignIn } from '../social-auth'
 import { useStore } from '../store'
-import { colors, fonts, palettes } from '../theme'
-import { Button, Enter, ErrorText, Field, Icon, Press, Rings, type } from './index'
+import { brand, colors, fonts, palettes, radius } from '../theme'
+import { Button, Enter, Field, Icon, Press, Rings, type } from './index'
 
 export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
   const router = useRouter()
@@ -43,6 +46,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
       if (await socialSignIn(provider)) router.replace('/')
     } catch (cause) {
       const code = (cause as { code?: string }).code
+      console.warn('[social-auth]', provider, code, (cause as Error)?.message)
       if (
         ![
           'ERR_REQUEST_CANCELED',
@@ -70,7 +74,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: palette.deep }}
+      style={{ flex: 1, backgroundColor: brand.wineDeep }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -80,26 +84,66 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
       >
         <View
           style={{
-            paddingTop: insets.top + 18,
+            paddingTop: insets.top + 14,
             paddingHorizontal: 24,
-            paddingBottom: 60,
-            gap: 30,
+            paddingBottom: 64,
+            gap: 26,
             overflow: 'hidden',
+            backgroundColor: brand.wine,
           }}
         >
-          <Rings />
-          <Text
-            style={{ fontFamily: fonts.display, fontSize: 22, color: '#fff', letterSpacing: -0.6 }}
-          >
-            Luminix
-          </Text>
+          <Glow />
+          <Rings color={brand.pinkSoft} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Image
+              source={logoMark}
+              style={{ width: 38, height: 38 }}
+              accessibilityIgnoresInvertColors
+            />
+            <Image
+              source={logoWord}
+              style={{ width: 118, height: 40, marginLeft: -12 }}
+              resizeMode="contain"
+              accessibilityLabel="Luminix"
+            />
+          </View>
           <Enter>
-            <Text style={[type.h1, { color: '#fff', fontSize: 34, lineHeight: 38 }]}>
-              {signingUp ? 'Crie sua conta em um minuto.' : 'Que bom ver você de novo.'}
+            <Text style={[type.h1, { color: '#fff', fontSize: 34, lineHeight: 39 }]}>
+              {signingUp ? 'Crie sua conta em ' : 'Que bom ver você '}
+              <Text style={{ color: brand.pinkSoft }}>{signingUp ? 'um minuto.' : 'de novo.'}</Text>
             </Text>
-            <Text style={[type.body, { color: 'rgba(255,255,255,0.74)', marginTop: 10 }]}>
-              Uma conta vale para todos os espaços que você frequenta.
+            <Text style={[type.body, { color: 'rgba(255,232,240,0.78)', marginTop: 10 }]}>
+              Uma conta vale para todos os espaços de beleza e bem-estar que você frequenta.
             </Text>
+          </Enter>
+          <Enter delay={80} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(
+              [
+                ['calendar', 'Agende em segundos'],
+                ['clipboard', 'Ficha única'],
+                ['bell', 'Lembretes'],
+              ] as const
+            ).map(([icon, text]) => (
+              <View
+                key={text}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 11,
+                  paddingVertical: 7,
+                  borderRadius: radius.pill,
+                  backgroundColor: 'rgba(255,255,255,0.09)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(255,111,163,0.28)',
+                }}
+              >
+                <Icon name={icon} size={13} color={brand.pinkSoft} />
+                <Text style={{ fontFamily: fonts.bodySemi, fontSize: 12.5, color: '#fff' }}>
+                  {text}
+                </Text>
+              </View>
+            ))}
           </Enter>
         </View>
 
@@ -117,27 +161,43 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
             gap: 16,
           }}
         >
-          <Text style={type.h2}>{signingUp ? 'Criar conta' : 'Entrar'}</Text>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <Text style={type.h2}>{signingUp ? 'Criar conta' : 'Entrar'}</Text>
+            {emailForm && providers.length ? (
+              <Press onPress={() => setEmailForm(false)} label="Outras formas de entrar">
+                <Text style={{ fontFamily: fonts.bodySemi, color: brand.pink, fontSize: 14 }}>
+                  ← Outras formas
+                </Text>
+              </Press>
+            ) : null}
+          </View>
           {providers.length > 0 && !emailForm ? (
             <>
               {providers.map((provider) => (
-                <Button
+                <SocialButton
                   key={provider}
-                  label={provider === 'google' ? 'Continuar com Google' : 'Continuar com Apple'}
+                  provider={provider}
                   disabled={busy}
-                  palette={palette}
                   onPress={() => void social(provider)}
                 />
               ))}
-              <Button
-                label="Continuar com e-mail"
-                variant="ghost"
-                onPress={() => setEmailForm(true)}
-              />
-              <Text style={type.small}>
-                Ao continuar, você aceita os Termos e a Política de Privacidade do Luminix.
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+                <Text style={[type.small, { color: palette.muted }]}>ou</Text>
+                <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+              </View>
+              <SocialButton provider="email" onPress={() => setEmailForm(true)} />
+              <Text style={[type.small, { color: palette.muted, textAlign: 'center' }]}>
+                Ao continuar, você aceita os{' '}
+                <Text style={{ fontFamily: fonts.bodySemi, color: brand.berry }}>Termos</Text> e a{' '}
+                <Text style={{ fontFamily: fonts.bodySemi, color: brand.berry }}>
+                  Política de Privacidade
+                </Text>{' '}
+                do Luminix.
               </Text>
-              <ErrorText>{error}</ErrorText>
+              <AuthError text={error} />
             </>
           ) : (
             <>
@@ -214,7 +274,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
                   </Text>
                 </Press>
               )}
-              <ErrorText>{error}</ErrorText>
+              <AuthError text={error} />
               <Button
                 label={signingUp ? 'Criar conta' : 'Entrar'}
                 icon="arrow-right"
@@ -272,5 +332,143 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
         </Enter>
       </ScrollView>
     </KeyboardAvoidingView>
+  )
+}
+
+/** Soft pink light behind the header (no gradient dependency: layered translucent discs). */
+function Glow() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+      <View
+        style={{
+          position: 'absolute',
+          width: 420,
+          height: 420,
+          borderRadius: 210,
+          right: -170,
+          top: -150,
+          backgroundColor: brand.pink,
+          opacity: 0.32,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          width: 300,
+          height: 300,
+          borderRadius: 150,
+          right: -90,
+          top: -60,
+          backgroundColor: brand.pinkSoft,
+          opacity: 0.18,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          width: 360,
+          height: 360,
+          borderRadius: 180,
+          left: -200,
+          bottom: -220,
+          backgroundColor: brand.berry,
+          opacity: 0.55,
+        }}
+      />
+    </View>
+  )
+}
+
+function SocialButton({
+  provider,
+  onPress,
+  disabled,
+}: {
+  provider: 'google' | 'apple' | 'email'
+  onPress: () => void
+  disabled?: boolean
+}) {
+  const look = {
+    google: {
+      bg: '#ffffff',
+      fg: colors.ink,
+      border: 'rgba(23,23,28,0.12)',
+      label: 'Continuar com Google',
+    },
+    apple: { bg: '#000000', fg: '#ffffff', border: '#000000', label: 'Continuar com Apple' },
+    email: { bg: brand.pink, fg: '#ffffff', border: brand.pink, label: 'Continuar com e-mail' },
+  }[provider]
+  return (
+    <Press
+      onPress={onPress}
+      disabled={disabled}
+      label={look.label}
+      style={{
+        height: 56,
+        borderRadius: radius.button,
+        borderWidth: 1.5,
+        borderColor: look.border,
+        backgroundColor: look.bg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        opacity: disabled ? 0.6 : 1,
+        shadowColor: provider === 'email' ? brand.pink : '#17171c',
+        shadowOpacity: provider === 'email' ? 0.3 : 0.06,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 8 },
+      }}
+    >
+      {provider === 'google' ? (
+        <GoogleMark />
+      ) : (
+        <FontAwesome name={provider === 'apple' ? 'apple' : 'envelope'} size={19} color={look.fg} />
+      )}
+      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: look.fg }}>{look.label}</Text>
+    </Press>
+  )
+}
+
+/** Google "G" in the four brand colours, drawn with quarter-coloured text layers. */
+function GoogleMark() {
+  const quarter = (color: string, clip: object) => (
+    <View style={[{ position: 'absolute', overflow: 'hidden', width: 22, height: 22 }, clip]}>
+      <View style={{ position: 'absolute', left: 0, top: 0 }}>
+        <FontAwesome name="google" size={22} color={color} />
+      </View>
+    </View>
+  )
+  return (
+    <View style={{ width: 22, height: 22 }}>
+      <FontAwesome name="google" size={22} color="#4285F4" />
+      {quarter('#EA4335', { left: 0, top: 0, width: 22, height: 9 })}
+      {quarter('#FBBC05', { left: 0, top: 6, width: 9, height: 10 })}
+      {quarter('#34A853', { left: 0, top: 13, width: 18, height: 9 })}
+    </View>
+  )
+}
+
+function AuthError({ text }: { text: string }) {
+  if (!text) return null
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        flexDirection: 'row',
+        gap: 10,
+        alignItems: 'flex-start',
+        padding: 12,
+        borderRadius: 14,
+        backgroundColor: brand.blush,
+        borderWidth: 1,
+        borderColor: 'rgba(216,22,95,0.25)',
+      }}
+    >
+      <Icon name="alert-circle" size={18} color={brand.pink} style={{ marginTop: 1 }} />
+      <Text style={{ flex: 1, fontFamily: fonts.body, fontSize: 14, color: brand.berry }}>
+        {text}
+      </Text>
+    </View>
   )
 }

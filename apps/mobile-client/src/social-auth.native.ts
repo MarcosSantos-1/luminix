@@ -1,3 +1,4 @@
+import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin'
 import * as Apple from 'expo-apple-authentication'
 import Constants from 'expo-constants'
 import * as Crypto from 'expo-crypto'
@@ -38,8 +39,6 @@ export async function socialSignIn(provider: 'google' | 'apple') {
     )
     return true
   }
-  const { GoogleSignin, isSuccessResponse } =
-    await import('@react-native-google-signin/google-signin')
   GoogleSignin.configure({
     webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
     iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,

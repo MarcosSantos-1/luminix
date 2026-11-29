@@ -3,7 +3,7 @@
 export type Palette = { deep: string; accent: string; light: string; muted: string }
 
 export const palettes: Record<string, Palette> = {
-  luminix: { deep: '#1c1c22', accent: '#4a4a57', light: '#ececf1', muted: '#6d6d78' },
+  luminix: { deep: '#5a0b2e', accent: '#d8165f', light: '#fde8f0', muted: '#7a5a68' },
   rosa: { deep: '#780033', accent: '#b31b58', light: '#fbeaf1', muted: '#745d69' },
   grafite: { deep: '#0d0f13', accent: '#445061', light: '#edf0f3', muted: '#606770' },
   violeta: { deep: '#210a45', accent: '#7144a3', light: '#f0eafa', muted: '#6e627c' },
@@ -42,4 +42,14 @@ export const shadow = {
   shadowRadius: 18,
   shadowOffset: { width: 0, height: 10 },
   elevation: 4,
+}
+
+/** Luminix brand (logo pétala): vinho profundo ao rosa vivo. */
+export const brand = {
+  wine: '#3b0a20',
+  wineDeep: '#24040f',
+  berry: '#7d0f3c',
+  pink: '#e0115f',
+  pinkSoft: '#ff6fa3',
+  blush: '#fde8f0',
 }
