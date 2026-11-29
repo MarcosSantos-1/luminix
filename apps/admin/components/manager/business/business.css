@@ -4969,3 +4969,162 @@
 .deposit-list b {
   font-size: 16px;
 }
+
+/* Salários e comissões: managers isolated on the left, team cards wrapping inline. */
+.tp-sum {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.tp-layout {
+  display: grid;
+  gap: 14px;
+}
+.tp-layout.has-managers {
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+}
+.tp-group h4 {
+  margin: 0 0 8px;
+  color: var(--manager-muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tp-group.is-managers {
+  padding-right: 14px;
+  border-right: 1px solid #ffffff14;
+}
+.tp-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tp-group.is-managers .tp-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tp-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #ffffff1f;
+  border-radius: 18px;
+  background: #ffffff0b;
+}
+.tp-card.is-on {
+  border-color: #5fc98a66;
+  background: linear-gradient(180deg, #5fc98a14, #ffffff08);
+}
+.tp-card.is-away {
+  border-color: #8ab8ff80;
+}
+.tp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tp-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.tp-avatar.is-initials {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--space-highlight, #ffb5d3) 30%, transparent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.tp-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.tp-who strong,
+.tp-who small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tp-who small,
+.tp-meta {
+  color: var(--manager-muted);
+  font-size: 12px;
+}
+.tp-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.tp-away {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #8ab8ff26;
+  font-size: 12px;
+}
+.tp-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.tp-facts div {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #ffffff08;
+}
+.tp-facts dt {
+  color: var(--manager-muted);
+  font-size: 11.5px;
+}
+.tp-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+.tp-setup {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--space-highlight, #ffb5d3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.tp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tp-history-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 800px) {
+  .tp-layout.has-managers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-group.is-managers {
+    padding: 0 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid #ffffff14;
+  }
+  .tp-group.is-managers .tp-cards {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+}

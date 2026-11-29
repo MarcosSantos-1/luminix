@@ -57,7 +57,12 @@ import { useKeyboardAwareSheet, useNoKeyboardOnOpen } from '../quick-modal'
 import { FilterMenu, KpiCards, type FilterValue } from '../data-kit'
 import { QuickModal } from '../quick-modal'
 import { VoucherModal } from '../clients/voucher-modal'
-import { ClinicApiError, useClinicApi, type ClinicApi } from '../settings/clinic-api'
+import {
+  ClinicApiError,
+  useClinicApi,
+  useClinicResource,
+  type ClinicApi,
+} from '../settings/clinic-api'
 import { useSearchFocus, type SearchFocus } from '../workspace/workspace-signals'
 import { ToastNotice } from '@/components/ui/toast-notice'
 import {
@@ -1589,6 +1594,10 @@ function AnamnesisTab({
   requiredLevel: Level
   onSaved: (message: string) => void
 }) {
+  const extraQuestions = useClinicResource<{ extra: { id: string; label: string }[] }>(
+    api,
+    'settings/anamnesis',
+  ).data?.extra
   const record = detail?.record ?? null
   const [filling, setFilling] = useState<{
     index: number
@@ -1732,7 +1741,7 @@ function AnamnesisTab({
           clínica.
         </p>
       ) : null}
-      {record ? <AnamnesisView record={record} /> : null}
+      {record ? <AnamnesisView record={record} extra={extraQuestions} /> : null}
     </section>
   )
 }

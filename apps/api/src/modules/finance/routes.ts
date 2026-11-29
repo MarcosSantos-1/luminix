@@ -14,8 +14,42 @@ import {
 } from '../../shared/tenant/route-helpers.js'
 
 import { packagesDue, packagesDueQuery } from '../catalog/package-money.js'
+import { publicMediaUrl } from '../clinics/media-storage.js'
 
 const monthPattern = '^[0-9]{4}-(0[1-9]|1[0-2])$'
+
+// Per person: photo, whether they manage, pay settings, the month in appointments and time off.
+const teamInfoQuery = 'SELECT * FROM luminix.finance_team_details($1, $2::date)'
+
+function teamDetails(row: Record<string, unknown> | undefined) {
+  if (!row) return { kind: 'team', photoUrl: null, settings: null, month: null, away: null }
+  const awayDays = toNumber(row.away_days)
+  return {
+    kind: String(row.kind ?? 'team'),
+    role: row.role ? String(row.role) : '',
+    photoUrl: row.photo_key
+      ? publicMediaUrl(String(row.photo_key))
+      : row.photo_data
+        ? String(row.photo_data)
+        : null,
+    settings: {
+      salaryCents: row.salary_cents == null ? null : toNumber(row.salary_cents),
+      benefitsCents: row.benefits_cents == null ? null : toNumber(row.benefits_cents),
+      payDay: row.pay_day == null ? null : toNumber(row.pay_day),
+      contract: row.contract ? String(row.contract) : null,
+      note: row.note ? String(row.note) : '',
+    },
+    month: {
+      done: toNumber(row.done),
+      upcoming: toNumber(row.upcoming),
+      missed: toNumber(row.missed),
+      producedCents: toNumber(row.produced),
+    },
+    away: awayDays
+      ? { days: awayDays, kind: String(row.away_kind ?? 'other'), now: row.away_now === true }
+      : null,
+  }
+}
 
 /**
  * Manual ledger (entradas e saídas), recurring bills (contas fixas) and estimates crossed from
@@ -62,6 +96,7 @@ export async function financeRoutes(
           stockUsed,
           packages,
           team,
+          teamInfo,
         ] = await Promise.all([
           connection.query(
             `SELECT e.id, e.kind, e.amount_cents, e.occurred_on, e.description, e.category, e.method,
@@ -184,7 +219,9 @@ export async function financeRoutes(
             tenant.clinicId,
             first,
           ]),
+          connection.query(teamInfoQuery, [tenant.clinicId, first]),
         ])
+        const info = new Map(teamInfo.rows.map((row) => [String(row.id), row]))
         const income = toNumber(totals.rows[0]?.income)
         const expense = toNumber(totals.rows[0]?.expense)
         return {
@@ -220,6 +257,7 @@ export async function financeRoutes(
             baseCents: toNumber(row.base_cents),
             commissionBps: toNumber(row.configured_commission_bps),
             attends: row.attends === true,
+            ...teamDetails(info.get(String(row.recipient_id))),
             paid: row.entry_id
               ? {
                   salaryCents: toNumber(row.salary_cents),
@@ -389,6 +427,102 @@ export async function financeRoutes(
           ],
         )
         return { id: String(rows[0]?.id) }
+      }),
+  )
+
+  // Pay settings of one person (salário, benefícios, dia, contrato, comissão). All optional.
+  app.put<{
+    Params: { clinicId: string; recipientId: string }
+    Body: {
+      professional: boolean
+      commissionBps?: number | null
+      salaryCents?: number | null
+      benefitsCents?: number | null
+      payDay?: number | null
+      contract?: string | null
+      note?: string
+    }
+  }>(
+    '/clinics/:clinicId/finance/team/:recipientId/settings',
+    {
+      schema: {
+        params: clinicItemParams('recipientId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['professional'],
+          properties: {
+            professional: { type: 'boolean' },
+            commissionBps: { type: ['integer', 'null'], minimum: 0, maximum: 10000 },
+            salaryCents: { type: ['integer', 'null'], minimum: 0, maximum: 100000000 },
+            benefitsCents: { type: ['integer', 'null'], minimum: 0, maximum: 100000000 },
+            payDay: { type: ['integer', 'null'], minimum: 1, maximum: 31 },
+            contract: {
+              type: ['string', 'null'],
+              enum: ['clt', 'pj', 'freelancer', 'partner', 'other', null],
+            },
+            note: { type: 'string', maxLength: 240 },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'finance:manage', async (connection, tenant) => {
+        const { professional, ...settings } = request.body
+        await connection.query('SELECT luminix.save_team_pay_settings($1, $2, $3, $4::jsonb)', [
+          tenant.clinicId,
+          request.params.recipientId,
+          professional,
+          JSON.stringify(settings),
+        ])
+        return { ok: true }
+      }),
+  )
+
+  // Appointments of one professional in a month (histórico do card), newest first.
+  app.get<{ Params: { clinicId: string; recipientId: string }; Querystring: { month?: string } }>(
+    '/clinics/:clinicId/finance/team/:recipientId/appointments',
+    {
+      schema: {
+        params: clinicItemParams('recipientId'),
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { month: { type: 'string', pattern: monthPattern } },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'finance:manage', async (connection, tenant) => {
+        const today = isoDate(
+          (await connection.query('SELECT luminix.clinic_today() AS today')).rows[0]?.today,
+        )!
+        const month = request.query.month ?? today.slice(0, 7)
+        const { rows } = await connection.query(
+          `SELECT a.id, a.starts_at, a.status, a.price_cents, c.display_name AS client,
+                  s.name AS service, luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents
+             FROM luminix.appointments a
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+            WHERE a.clinic_id = $1 AND a.professional_id = $2
+              AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date >= $3::date
+              AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date
+                < ($3::date + interval '1 month')
+            ORDER BY a.starts_at DESC LIMIT 300`,
+          [tenant.clinicId, request.params.recipientId, `${month}-01`],
+        )
+        return {
+          month,
+          appointments: rows.map((row) => ({
+            id: String(row.id),
+            startsAt: new Date(String(row.starts_at)).toISOString(),
+            status: String(row.status),
+            priceCents: toNumber(row.price_cents),
+            paidCents: toNumber(row.paid_cents),
+            client: String(row.client),
+            service: String(row.service),
+          })),
+        }
       }),
   )
 

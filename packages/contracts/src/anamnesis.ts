@@ -32,6 +32,7 @@ export type Question =
     }
   | { kind: 'date'; key: string; label: string }
   | { kind: 'counter'; key: string; label: string; min: number; max: number; unit: string }
+  | { kind: 'text'; key: string; label: string; placeholder?: string }
   | { kind: 'photo'; key: 'photo' }
 
 export type Step = {
@@ -751,5 +752,25 @@ export function anamnesisGoals(answers: Answers) {
   return {
     goals: optionLabels('goals', 'goals', answers.goals),
     regions: optionLabels('goals', 'regions', answers.regions),
+  }
+}
+
+/** Question a space adds to its ficha (configured in the admin, ADR-030 revisão 2026-11-29). */
+export type ExtraQuestion = { id: string; label: string; kind: 'yesno' | 'text'; required: boolean }
+
+/** The space's own questions as one more step, after the level steps. */
+export function extraStep(extra: ExtraQuestion[], level: Level): Step | null {
+  if (!extra.length) return null
+  return {
+    id: 'space-extra',
+    level,
+    title: 'Perguntas do espaço',
+    subtitle: 'Algumas informações que este espaço pede a mais.',
+    required: extra.filter((item) => item.required).map((item) => item.id),
+    questions: extra.map((item) =>
+      item.kind === 'yesno'
+        ? { kind: 'yesno' as const, key: item.id, label: item.label }
+        : { kind: 'text' as const, key: item.id, label: item.label, placeholder: 'Sua resposta' },
+    ),
   }
 }

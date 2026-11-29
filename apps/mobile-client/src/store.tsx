@@ -20,6 +20,7 @@ import {
   type AnamnesisRecord,
   type Answers,
   type Level,
+  type ExtraQuestion,
 } from '@luminix/contracts/anamnesis'
 import { loadSpace, type SpaceSummary } from './api'
 import { clientAuth } from './firebase'
@@ -236,6 +237,13 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 export function fetchOpenDays(slug: string, serviceId: string) {
   return api<{ days: string[] }>(
     `/client/spaces/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId })}`,
+  )
+}
+
+/** Extra questions the space added to its ficha (empty when it uses only the level). */
+export function fetchSpaceAnamnesis(slug: string) {
+  return api<{ level: number; extra: ExtraQuestion[] }>(
+    `/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`,
   )
 }
 

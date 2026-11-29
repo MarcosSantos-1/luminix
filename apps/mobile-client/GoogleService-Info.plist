@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCOBALB5aXCh330U_IYC30StwU-D2WX4Dc</string>
+	<key>GCM_SENDER_ID</key>
+	<string>159866669976</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>app.luminix.client</string>
+	<key>PROJECT_ID</key>
+	<string>luminix-316aa</string>
+	<key>STORAGE_BUCKET</key>
+	<string>luminix-316aa.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:159866669976:ios:9999e18b07aae3df11f9ed</string>
+</dict>
+</plist>

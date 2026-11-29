@@ -10,10 +10,12 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.luminix.client",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
-      "package": "app.luminix.client"
+      "package": "app.luminix.client",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",

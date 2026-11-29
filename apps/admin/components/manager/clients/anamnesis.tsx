@@ -377,7 +377,28 @@ export function AnamnesisAlerts({ answers, compact }: { answers: Answers; compac
 }
 
 /** The filled record as a short, scannable summary grouped by step. */
-export function AnamnesisView({ record }: { record: StaffAnamnesis }) {
+export function AnamnesisView({
+  record,
+  extra = [],
+}: {
+  record: StaffAnamnesis
+  /** Questions the space added; answers live in the same record under their ids. */
+  extra?: { id: string; label: string }[]
+}) {
+  const extraRows = extra
+    .filter((item) => record.answers[item.id] !== undefined && record.answers[item.id] !== '')
+    .map((item) => {
+      const value = record.answers[item.id]
+      return {
+        label: item.label,
+        value:
+          value === true || value === 'yes'
+            ? 'Sim'
+            : value === false || value === 'no'
+              ? 'Não'
+              : String(value),
+      }
+    })
   const groups = allSteps
     .filter((step) => step.level <= record.level && step.id !== 'photo')
     .map((step) => ({
@@ -401,6 +422,19 @@ export function AnamnesisView({ record }: { record: StaffAnamnesis }) {
           </dl>
         </section>
       ))}
+      {extraRows.length ? (
+        <section>
+          <h4>Perguntas do espaço</h4>
+          <dl>
+            {extraRows.map((row) => (
+              <div key={row.label}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
     </div>
   )
 }

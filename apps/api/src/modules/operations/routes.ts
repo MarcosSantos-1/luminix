@@ -869,6 +869,72 @@ export async function operationRoutes(
       }),
   )
 
+  // Ficha chosen by the space: level (null = automático pelos serviços) and extra questions.
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/settings/anamnesis',
+    { schema: { params: clinicParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        const { rows } = await connection.query(
+          'SELECT luminix.clinic_anamnesis_settings($1) AS settings',
+          [tenant.clinicId],
+        )
+        return rows[0]?.settings ?? { level: null, suggestedLevel: 1, effectiveLevel: 1, extra: [] }
+      }),
+  )
+
+  app.put<{
+    Params: { clinicId: string }
+    Body: {
+      level: 1 | 2 | 3 | null
+      extra: { id: string; label: string; kind: 'yesno' | 'text'; required: boolean }[]
+    }
+  }>(
+    '/clinics/:clinicId/settings/anamnesis',
+    {
+      schema: {
+        params: clinicParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['level', 'extra'],
+          properties: {
+            level: { type: ['integer', 'null'], enum: [1, 2, 3, null] },
+            extra: {
+              type: 'array',
+              maxItems: 10,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['id', 'label', 'kind', 'required'],
+                properties: {
+                  id: { type: 'string', pattern: '^x[a-zA-Z]{4,20}$' },
+                  label: { type: 'string', minLength: 2, maxLength: 160 },
+                  kind: { type: 'string', enum: ['yesno', 'text'] },
+                  required: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'settings:manage', async (connection, tenant) => {
+        await connection.query(
+          'SELECT luminix.save_clinic_anamnesis_settings($1, $2::smallint, $3::jsonb)',
+          [
+            tenant.clinicId,
+            request.body.level,
+            JSON.stringify(
+              request.body.extra.map((item) => ({ ...item, label: item.label.trim() })),
+            ),
+          ],
+        )
+        return { ok: true }
+      }),
+  )
+
   // Anamnese filled by the team (ADR-032): same script as the client area, without the photo
   // (the client's photo lives in the record's media). Never overwrites a shared account record.
   app.put<{

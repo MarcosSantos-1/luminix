@@ -854,6 +854,62 @@ describe('remuneração da equipe', () => {
     expect(
       saved.entries.filter((entry: { category: string }) => entry.category === 'Equipe'),
     ).toEqual([expect.objectContaining({ kind: 'expense', amountCents: 101063 })])
+
+    const settingsPath = '/finance/team/' + professional + '/settings'
+    expect(
+      (
+        await call('owner-a', 'PUT', '/clinics/' + c('a').id + settingsPath, {
+          professional: true,
+          salaryCents: 1,
+        })
+      ).statusCode,
+    ).not.toBe(200)
+    expect(
+      (
+        await call('owner-b', 'PUT', root + settingsPath, {
+          professional: true,
+          commissionBps: 3000,
+          salaryCents: 150000,
+          payDay: 5,
+          contract: 'pj',
+          note: 'Férias em janeiro',
+        })
+      ).statusCode,
+    ).toBe(200)
+    const configured = (await call('owner-b', 'GET', root + '/finance')).json()
+    expect(configured.team).toContainEqual(
+      expect.objectContaining({
+        id: professional,
+        commissionBps: 3000,
+        settings: expect.objectContaining({ salaryCents: 150000, payDay: 5, contract: 'pj' }),
+        month: expect.objectContaining({ done: 1 }),
+      }),
+    )
+    const history = (
+      await call('owner-b', 'GET', root + '/finance/team/' + professional + '/appointments')
+    ).json()
+    expect(history.appointments).toEqual([
+      expect.objectContaining({ id: visit, status: 'completed', paidCents: 8500 }),
+    ])
+  })
+})
+
+describe('ficha de anamnese do espaço', () => {
+  it('escolhe o nível, guarda perguntas extras e recusa dados inválidos', async () => {
+    const root = '/clinics/' + c('b').id + '/settings/anamnesis'
+    const initial = (await call('owner-b', 'GET', root)).json()
+    expect(initial).toEqual(expect.objectContaining({ level: null, extra: [] }))
+    const extra = [{ id: 'xAbcdef', label: 'Usa lente de contato?', kind: 'yesno', required: true }]
+    expect((await call('owner-b', 'PUT', root, { level: 3, extra })).statusCode).toBe(200)
+    expect((await call('owner-b', 'GET', root)).json()).toEqual(
+      expect.objectContaining({ level: 3, effectiveLevel: 3, extra }),
+    )
+    expect(
+      (await call('owner-b', 'PUT', root, { level: 2, extra: [{ ...extra[0], id: 'bad1' }] }))
+        .statusCode,
+    ).toBe(400)
+    expect((await call('owner-b', 'PUT', root, { level: null, extra: [] })).statusCode).toBe(200)
+    expect((await call('owner-b', 'GET', root)).json().level).toBeNull()
   })
 })
 

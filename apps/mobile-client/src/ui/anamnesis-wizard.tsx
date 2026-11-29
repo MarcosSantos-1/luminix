@@ -26,6 +26,7 @@ import {
   type AnswerValue,
   type Level,
   type Question,
+  type Step,
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../api'
 import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
@@ -289,6 +290,21 @@ function QuestionField({
           />
         </View>
       )
+    case 'text':
+      return (
+        <View style={styles.field}>
+          {label}
+          <TextInput
+            value={String(answers[question.key] ?? '')}
+            onChangeText={(text) => set(question.key, text.slice(0, 500) || undefined)}
+            placeholder={question.placeholder}
+            placeholderTextColor="#a2a2ae"
+            multiline
+            maxLength={500}
+            style={[styles.input, { minHeight: 80, textAlignVertical: 'top' }]}
+          />
+        </View>
+      )
     case 'counter': {
       const value = Number(answers[question.key] ?? 3)
       return (
@@ -361,7 +377,10 @@ export function AnamnesisWizard({
   error,
   onSave,
   onClose,
+  extra = null,
 }: {
+  /** Step with the space's own questions (asked after the level steps). */
+  extra?: Step | null
   mode: WizardMode
   level: Level
   initial: AnamnesisRecord | null
@@ -388,7 +407,10 @@ export function AnamnesisWizard({
   const [problem, setProblem] = useState('')
   const progress = useRef(new Animated.Value(0)).current
 
-  const visible = stepsFor(level, answers).filter((step) => !plan || plan.includes(step.id))
+  const visible = [
+    ...stepsFor(level, answers).filter((step) => !plan || plan.includes(step.id)),
+    ...(extra && (!plan || !stepComplete(extra, answers)) ? [extra] : []),
+  ]
   const total = visible.length
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total

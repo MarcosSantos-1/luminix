@@ -438,6 +438,21 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       }),
   )
 
+  // Level and extra questions the space asks (the client app adds them as one more step).
+  app.get<{ Params: { slug: string } }>(
+    '/client/spaces/:slug/anamnesis-settings',
+    { schema: { params: slugParams } },
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection, scope) => {
+        const { rows } = await connection.query(
+          'SELECT luminix.clinic_anamnesis_settings($1) AS settings',
+          [scope!.clinicId],
+        )
+        const settings = rows[0]?.settings as { effectiveLevel?: number; extra?: unknown[] } | null
+        return { level: settings?.effectiveLevel ?? 1, extra: settings?.extra ?? [] }
+      }),
+  )
+
   app.get<{ Params: { slug: string } }>(
     '/client/spaces/:slug/appointments',
     { schema: { params: slugParams } },

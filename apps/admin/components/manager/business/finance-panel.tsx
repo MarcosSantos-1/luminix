@@ -48,19 +48,10 @@ import {
   timeBr,
   todayIso,
 } from './format'
+import { TeamPaySection, expectedPay, type TeamPayee } from './team-pay'
 import { BillWizard, billEmoji, EntryWizard, expenseCategories } from './finance-wizards'
 import './business.css'
 import { ToastNotice } from '@/components/ui/toast-notice'
-
-type TeamPayee = {
-  id: string
-  name: string
-  professional: boolean
-  baseCents: number
-  commissionBps: number
-  attends: boolean
-  paid: { salaryCents: number; commissionCents: number; commissionBps: number; date: string } | null
-}
 
 type Entry = {
   id: string
@@ -540,49 +531,6 @@ export function FinancePanel({
         </SettingsCard>
       ) : null}
 
-      <SettingsCard
-        icon={<UsersRound size={20} />}
-        title="Salários e comissões"
-        description="Remuneração da equipe por mês. A comissão usa os recebimentos vinculados a atendimentos concluídos."
-      >
-        {data.team?.length ? (
-          <ul className="biz-list">
-            {data.team.map((person) => (
-              <li key={person.id}>
-                <div className="biz-row-main">
-                  <strong>{person.name}</strong>
-                  <span className="biz-row-meta">
-                    {person.paid ? (
-                      <>
-                        Pago em {dateBr(person.paid.date)} · Salário{' '}
-                        {money(person.paid.salaryCents)} · Comissão{' '}
-                        {money(person.paid.commissionCents)}
-                      </>
-                    ) : person.attends || person.baseCents > 0 ? (
-                      <>
-                        Recebimentos vinculados em {monthOf(data.month)} · {money(person.baseCents)}
-                      </>
-                    ) : (
-                      'Equipe administrativa'
-                    )}
-                  </span>
-                </div>
-                {person.paid ? (
-                  <StatusPill tone="on">Pago</StatusPill>
-                ) : (
-                  <Button size="sm" onPress={() => setTeamPayment(person)}>
-                    Registrar pagamento
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="settings-muted">
-            Cadastre as pessoas da equipe para registrar os pagamentos.
-          </p>
-        )}
-      </SettingsCard>
       {packageReceipt ? (
         <FinancePaymentDialog
           key={packageReceipt.clientPackageId}
@@ -728,6 +676,15 @@ export function FinancePanel({
           </div>
         )}
       </SettingsCard>
+
+      <TeamPaySection
+        api={api}
+        team={data.team ?? []}
+        month={data.month}
+        monthName={monthOf(data.month)}
+        onPay={setTeamPayment}
+        onChanged={done}
+      />
 
       <div className="fin-grid">
         <SettingsCard
@@ -1383,7 +1340,13 @@ function FinancePaymentDialog({
   onClose: () => void
   onSaved: () => void
 }) {
-  const [amount, setAmount] = useState(item ? moneyInput(item.dueCents) : '')
+  const [amount, setAmount] = useState(
+    item
+      ? moneyInput(item.dueCents)
+      : person && expectedPay(person).fixed
+        ? moneyInput(expectedPay(person).fixed)
+        : '',
+  )
   const [date, setDate] = useState(today)
   const [method, setMethod] = useState('pix')
   const [error, setError] = useState('')
@@ -1450,7 +1413,7 @@ function FinancePaymentDialog({
     >
       <div className="manager-form-grid">
         <MoneyField
-          label={item ? 'Valor recebido' : 'Salário fixo'}
+          label={item ? 'Valor recebido' : 'Salário e benefícios'}
           value={amount}
           onChange={setAmount}
         />

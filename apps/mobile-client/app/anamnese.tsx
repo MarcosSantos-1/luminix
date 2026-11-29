@@ -1,7 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { useState } from 'react'
-import { recordState, type Answers, type Level } from '@luminix/contracts/anamnesis'
-import { useStore } from '../src/store'
+import { useEffect, useState } from 'react'
+import {
+  extraStep,
+  recordState,
+  type Answers,
+  type Level,
+  type Step,
+} from '@luminix/contracts/anamnesis'
+import { fetchSpaceAnamnesis, useStore } from '../src/store'
 import { AnamnesisWizard, type WizardMode } from '../src/ui/anamnesis-wizard'
 import { Preparing } from '../src/ui/preparing'
 
@@ -58,6 +64,17 @@ function Form(props: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(entering && alreadyOk)
+  const [extra, setExtra] = useState<Step | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let live = true
+    fetchSpaceAnamnesis(slug)
+      .then((settings) => live && setExtra(extraStep(settings.extra, level)))
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [slug, level])
   const space = slug ? (account?.spaces.find((item) => item.summary.slug === slug) ?? null) : null
   const initial = own ? (space?.ownAnamnesis ?? null) : (account?.anamnesis ?? null)
 
@@ -92,6 +109,7 @@ function Form(props: {
       space={space?.summary ?? null}
       saving={saving}
       error={error}
+      extra={extra}
       onSave={(record) => void save(record)}
       onClose={mode === 'edit' && router.canGoBack() ? () => router.back() : undefined}
     />

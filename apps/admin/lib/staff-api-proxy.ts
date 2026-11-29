@@ -79,7 +79,7 @@ export async function staffApiGet(
     } else if (path.endsWith('/search')) {
       const q = new URL(request.url).searchParams.get('q')?.slice(0, 80) ?? ''
       url.searchParams.set('q', q)
-    } else if (path.endsWith('/finance')) {
+    } else if (path.endsWith('/finance') || path.endsWith('/appointments')) {
       const month = new URL(request.url).searchParams.get('month')
       if (month && /^\d{4}-\d{2}$/.test(month)) url.searchParams.set('month', month)
     } else if (path.endsWith('/reports')) {

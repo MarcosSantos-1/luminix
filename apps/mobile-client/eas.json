@@ -1,0 +1,57 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyA8lIA8JOS9mKbdcdVeqFfzhv_W-AZGIn4",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "luminix-316aa.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "luminix-316aa",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "luminix-316aa.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "159866669976",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:159866669976:web:7db1fbbfc5cc5e8411f9ed",
+        "EXPO_PUBLIC_API_URL": "https://luminix-api.fly.dev",
+        "EXPO_PUBLIC_WEB_URL": "https://luminix.beauty",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "159866669976-jbb2e9iolki4s53cjmtj2uc7vhlqjrt8.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyA8lIA8JOS9mKbdcdVeqFfzhv_W-AZGIn4",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "luminix-316aa.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "luminix-316aa",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "luminix-316aa.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "159866669976",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:159866669976:web:7db1fbbfc5cc5e8411f9ed",
+        "EXPO_PUBLIC_API_URL": "https://luminix-api.fly.dev",
+        "EXPO_PUBLIC_WEB_URL": "https://luminix.beauty",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "159866669976-jbb2e9iolki4s53cjmtj2uc7vhlqjrt8.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyA8lIA8JOS9mKbdcdVeqFfzhv_W-AZGIn4",
+        "EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN": "luminix-316aa.firebaseapp.com",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "luminix-316aa",
+        "EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET": "luminix-316aa.firebasestorage.app",
+        "EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID": "159866669976",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:159866669976:web:7db1fbbfc5cc5e8411f9ed",
+        "EXPO_PUBLIC_API_URL": "https://luminix-api.fly.dev",
+        "EXPO_PUBLIC_WEB_URL": "https://luminix.beauty",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "159866669976-jbb2e9iolki4s53cjmtj2uc7vhlqjrt8.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

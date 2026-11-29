@@ -36,6 +36,7 @@ import {
   pixKeyProblem,
   type PixKeyType,
 } from '@/lib/pix-key'
+import { AnamnesisSettings } from './anamnesis-settings'
 import { ClinicApiError, useClinicApi, useClinicResource, type ClinicApi } from './clinic-api'
 import { LoadError, SaveBar, SettingsCard, SettingsSkeleton, type SaveState } from './settings-kit'
 
@@ -741,6 +742,7 @@ function RulesEditor({
               ) : null}
             </SettingsCard>
           ) : null}
+          {!focusPayments ? <AnamnesisSettings api={api} /> : null}
         </div>
 
         <aside className="manager-panel rules-preview" aria-label="Como a cliente vê">
