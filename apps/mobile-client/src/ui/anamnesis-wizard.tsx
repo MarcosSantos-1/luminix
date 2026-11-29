@@ -185,8 +185,8 @@ function QuestionField({
           <View style={styles.row}>
             {(
               [
-                ['no', '🙅‍♀️  Não'],
-                ['yes', '🙋‍♀️  Sim'],
+                ['no', 'Não'],
+                ['yes', 'Sim'],
               ] as const
             ).map(([value, text]) => (
               <Option
@@ -406,6 +406,9 @@ export function AnamnesisWizard({
   const [direction, setDirection] = useState<1 | -1>(1)
   const [consent, setConsent] = useState(false)
   const [problem, setProblem] = useState('')
+  // Long steps: tell the person there is more below the fold (it used to look hidden).
+  const [box, setBox] = useState({ view: 0, content: 0, offset: 0 })
+  const more = box.content - box.view - box.offset > 24
   const progress = useRef(new Animated.Value(0)).current
 
   const visible = [
@@ -495,7 +498,16 @@ export function AnamnesisWizard({
       style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 22, gap: 14 }}>
+      <View
+        style={{
+          paddingTop: insets.top + 12,
+          paddingHorizontal: 22,
+          paddingBottom: 10,
+          gap: 14,
+          backgroundColor: colors.bg,
+          zIndex: 2,
+        }}
+      >
         <View
           style={{
             flexDirection: 'row',
@@ -561,7 +573,23 @@ export function AnamnesisWizard({
         bounces={false}
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 22, paddingBottom: 30, gap: 18, flexGrow: 1 }}
+        scrollEventThrottle={64}
+        onLayout={(event) => {
+          const view = event.nativeEvent.layout.height
+          setBox((current) => ({ ...current, view }))
+        }}
+        onContentSizeChange={(_, content) => setBox((current) => ({ ...current, content }))}
+        onScroll={(event) => {
+          const offset = event.nativeEvent.contentOffset.y
+          setBox((current) => ({ ...current, offset }))
+        }}
+        contentContainerStyle={{
+          padding: 22,
+          paddingTop: 8,
+          paddingBottom: 30,
+          gap: 18,
+          flexGrow: 1,
+        }}
       >
         <Stage key={index} direction={direction}>
           {index < 0 && (
@@ -584,7 +612,9 @@ export function AnamnesisWizard({
               <Text style={[type.body, { color: palette.muted }]}>{intro.body}</Text>
               {[
                 'Uma pergunta por vez, sem textos longos.',
-                `Só ${who} verá as respostas.`,
+                space
+                  ? `Só ${space.name} verá as respostas.`
+                  : 'Só os espaços que você permitir verão as respostas.',
                 ...(level > 1 ? ['Fichas de saúde são confirmadas uma vez por ano.'] : []),
               ].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
@@ -710,7 +740,39 @@ export function AnamnesisWizard({
         </Stage>
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 22, paddingBottom: insets.bottom + 16, gap: 10 }}>
+      <View
+        style={{
+          paddingHorizontal: 22,
+          paddingTop: 12,
+          paddingBottom: insets.bottom + 16,
+          gap: 10,
+          backgroundColor: colors.bg,
+          borderTopWidth: more ? 1 : 0,
+          borderTopColor: colors.line,
+        }}
+      >
+        {more ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: -40,
+              alignSelf: 'center',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: radius.pill,
+              backgroundColor: palette.deep,
+            }}
+          >
+            <Icon name="chevrons-down" size={15} color="#fff" />
+            <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13, color: '#fff' }}>
+              Role para ver mais
+            </Text>
+          </View>
+        ) : null}
         <ErrorText>{problem || error}</ErrorText>
         {index < 0 ? (
           <>

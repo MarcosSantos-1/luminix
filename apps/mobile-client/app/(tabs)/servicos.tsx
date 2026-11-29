@@ -6,8 +6,8 @@ import { colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Field, Icon, Press, type } from '../../src/ui'
 import {
   EmptyState,
+  PackageCard,
   TabPage,
-  money,
   usePackages,
   usePalette,
   useServices,
@@ -59,8 +59,27 @@ export default function Services() {
         }
       />
       {!!services?.some((item) => item.promoPercent) && (
-        <Press selected={onlyPromo} onPress={() => setOnlyPromo(!onlyPromo)}>
-          <Text style={type.strong}>{onlyPromo ? '✓ Promoções' : 'Promoções'}</Text>
+        <Press
+          selected={onlyPromo}
+          label="Só promoções"
+          onPress={() => setOnlyPromo(!onlyPromo)}
+          style={{
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: radius.pill,
+            backgroundColor: onlyPromo ? palette.accent : colors.card,
+            borderWidth: onlyPromo ? 0 : 1,
+            borderColor: colors.line,
+          }}
+        >
+          <Icon name="tag" size={15} color={onlyPromo ? '#fff' : palette.accent} />
+          <Text style={[type.strong, { color: onlyPromo ? '#fff' : colors.ink }]}>
+            {onlyPromo ? 'Mostrando promoções' : 'Só promoções'}
+          </Text>
         </Press>
       )}
       {!onlyPromo &&
@@ -68,17 +87,14 @@ export default function Services() {
         catalog?.packages
           .filter((pack) => fold(pack.name).includes(fold(query.trim())))
           .map((pack) => (
-            <Press
+            <PackageCard
               key={pack.id}
-              label={`Agendar pacote ${pack.name}`}
+              name={pack.name}
+              sessions={pack.sessions}
+              priceCents={pack.priceCents}
+              palette={palette}
               onPress={() => router.push(`/agendar?pack=${encodeURIComponent(pack.id)}`)}
-              style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card }}
-            >
-              <Text style={type.strong}>{pack.name}</Text>
-              <Text style={type.small}>
-                Pacote · {pack.sessions} sessões · {money(pack.priceCents)}
-              </Text>
-            </Press>
+            />
           ))}
       {categories.length > 1 && (
         <ScrollView

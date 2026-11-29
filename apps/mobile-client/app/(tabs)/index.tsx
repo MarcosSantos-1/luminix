@@ -14,7 +14,16 @@ import { durationLabel, priceLabel, type Service } from '../../src/api'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
-import { Enter, Icon, Press, Rings, SpaceLogo, type, type IconName } from '../../src/ui'
+import {
+  Enter,
+  Icon,
+  Press,
+  Rings,
+  SpaceLogo,
+  type,
+  type IconName,
+  useTopBounce,
+} from '../../src/ui'
 import { PendingPayment } from '../../src/ui/pending-payment'
 import { Avatar, StatusBadge, money, useServices } from '../../src/ui/space'
 
@@ -100,6 +109,7 @@ export default function Home() {
   const [query, setQuery] = useState('')
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const bounce = useTopBounce()
   const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
   const services = useServices()
   if (!account || !space) return null
@@ -261,8 +271,7 @@ export default function Home() {
 
   return (
     <ScrollView
-      bounces={false}
-      overScrollMode="never"
+      {...bounce}
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: insets.bottom + 120, gap: 22 }}
       refreshControl={

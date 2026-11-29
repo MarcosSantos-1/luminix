@@ -7,7 +7,7 @@ import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
 import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
 import { colors, fonts, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, Rings, type, type IconName } from '../src/ui'
-import { Avatar, money, usePalette, usePackages, useServices } from '../src/ui/space'
+import { Avatar, PackageCard, money, usePalette, usePackages, useServices } from '../src/ui/space'
 
 /** "" = no preference: the space gives the time to the first professional free. */
 const ANY = ''
@@ -374,9 +374,11 @@ export default function Book() {
                   bookableServices.some((service) => service.id === item.items[0]?.serviceId),
                 )
                 .map((item) => (
-                  <Button
+                  <PackageCard
                     key={item.id}
-                    label={`${item.name} · ${item.sessions} sessões · ${money(item.priceCents)}`}
+                    name={item.name}
+                    sessions={item.sessions}
+                    priceCents={item.priceCents}
                     palette={palette}
                     onPress={() => {
                       setPackId(item.id)
@@ -589,7 +591,8 @@ export default function Book() {
                       selected={active}
                       style={[
                         {
-                          width: 52,
+                          minWidth: dates ? 64 : 52,
+                          paddingHorizontal: 8,
                           paddingVertical: 12,
                           borderRadius: 26,
                           alignItems: 'center',
@@ -610,7 +613,7 @@ export default function Book() {
                       <Text
                         style={{
                           fontFamily: fonts.display,
-                          fontSize: 18,
+                          fontSize: dates ? 15 : 18,
                           color: active ? '#fff' : colors.ink,
                         }}
                       >
@@ -774,15 +777,32 @@ export default function Book() {
         {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
       </ScrollView>
 
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top,
+          backgroundColor: colors.bg,
+        }}
+      />
       {view !== 'review' && (
         <View
           style={{
             position: 'absolute',
-            left: 16,
-            right: 16,
-            bottom: insets.bottom + 16,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: insets.bottom + 16,
             flexDirection: 'row',
             gap: 10,
+            backgroundColor: colors.bg,
+            borderTopWidth: 1,
+            borderTopColor: colors.line,
           }}
         >
           {position > 0 && (

@@ -133,7 +133,11 @@ export default function History() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Icon name="check-circle" size={18} color={palette.deep} />
+                  <Icon
+                    name={displayStatus(item) === 'cancelled' ? 'x-circle' : 'check-circle'}
+                    size={18}
+                    color={displayStatus(item) === 'cancelled' ? colors.danger : palette.deep}
+                  />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={type.strong} numberOfLines={1}>

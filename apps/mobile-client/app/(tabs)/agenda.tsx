@@ -23,11 +23,13 @@ export default function Agenda() {
     if (item) {
       openedLink.current = horario
       setOpen(item)
+      setAsking(false)
       setSelected(item.start.slice(0, 10))
       setError('')
     }
   }, [horario, appointments])
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
 
   const list = useMemo(
@@ -168,6 +170,7 @@ export default function Agenda() {
                   onPress={() => {
                     setError('')
                     setOpen(item)
+                    setAsking(false)
                   }}
                   style={{
                     flex: 1,
@@ -222,6 +225,7 @@ export default function Agenda() {
             onPress={() => {
               setError('')
               setOpen(item)
+              setAsking(false)
             }}
             style={[
               {
@@ -288,7 +292,7 @@ export default function Agenda() {
                 borderTopLeftRadius: 30,
                 borderTopRightRadius: 30,
                 padding: 22,
-                paddingBottom: 36,
+                paddingBottom: 40,
                 gap: 14,
               }}
             >
@@ -307,7 +311,11 @@ export default function Agenda() {
                 ['Quando', `${dateLabel(open.start)} às ${open.start.slice(11, 16)}`],
                 ['Duração', durationLabel(open.durationMinutes)],
                 ...(open.professionalName ? [['Com', open.professionalName]] : []),
-                ...(open.priceCents ? [['Valor', money(open.priceCents)]] : []),
+                ...(open.packageName
+                  ? [['Pacote', open.packageName]]
+                  : open.priceCents
+                    ? [['Valor', money(open.priceCents)]]
+                    : []),
               ].map(([label, value]) => (
                 <View
                   key={label}
@@ -386,18 +394,86 @@ export default function Agenda() {
                       router.push(`/agendar?remarcar=${id}`)
                     }}
                   />
-                  <Button
-                    label={busy ? 'Cancelando…' : 'Cancelar horário'}
-                    variant="ghost"
-                    disabled={busy}
-                    onPress={async () => {
-                      setBusy(true)
-                      const failure = await cancel(open.id)
-                      setBusy(false)
-                      if (failure) return setError(failure)
-                      setOpen(null)
-                    }}
-                  />
+                  {asking ? (
+                    <View
+                      style={{
+                        gap: 10,
+                        padding: 14,
+                        borderRadius: 18,
+                        backgroundColor: '#fde8ee',
+                        borderWidth: 1,
+                        borderColor: 'rgba(196,32,79,0.25)',
+                      }}
+                    >
+                      <Text style={[type.strong, { color: '#8a1236' }]}>
+                        Cancelar este horário?
+                      </Text>
+                      <Text style={[type.small, { color: '#8a1236' }]}>
+                        O espaço é avisado e o horário volta a ficar livre.
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Press
+                            onPress={() => setAsking(false)}
+                            disabled={busy}
+                            label="Manter horário"
+                            style={{
+                              height: 48,
+                              borderRadius: 14,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: colors.card,
+                            }}
+                          >
+                            <Text style={type.strong}>Manter</Text>
+                          </Press>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Press
+                            disabled={busy}
+                            label="Sim, cancelar"
+                            onPress={async () => {
+                              setBusy(true)
+                              const failure = await cancel(open.id)
+                              setBusy(false)
+                              setAsking(false)
+                              if (failure) return setError(failure)
+                              setOpen(null)
+                            }}
+                            style={{
+                              height: 48,
+                              borderRadius: 14,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: '#c4204f',
+                            }}
+                          >
+                            <Text style={[type.strong, { color: '#fff' }]}>
+                              {busy ? 'Cancelando…' : 'Sim, cancelar'}
+                            </Text>
+                          </Press>
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
+                    <Press
+                      onPress={() => setAsking(true)}
+                      label="Cancelar horário"
+                      style={{
+                        height: 54,
+                        borderRadius: 18,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        borderWidth: 1.5,
+                        borderColor: 'rgba(196,32,79,0.35)',
+                      }}
+                    >
+                      <Icon name="x-circle" size={18} color="#c4204f" />
+                      <Text style={[type.strong, { color: '#c4204f' }]}>Cancelar horário</Text>
+                    </Press>
+                  )}
                 </>
               ) : (
                 <Button

@@ -11,9 +11,9 @@ import {
   useStore,
   type Appointment,
 } from '../store'
-import { colors, fonts, paletteFor, radius } from '../theme'
+import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
 import { PendingPayment } from './pending-payment'
-import { Enter, Icon, type, type IconName } from './index'
+import { Enter, Icon, Press, type, type IconName, useTopBounce } from './index'
 
 /** Services of the active space, from the public projection. `null` while loading. */
 export function useServices() {
@@ -72,33 +72,47 @@ export function TabPage({
   const insets = useSafeAreaInsets()
   const { space, refresh, refreshing } = useStore()
   const palette = paletteFor(space?.summary.theme)
+  const bounce = useTopBounce()
   return (
-    <ScrollView
-      bounces={false}
-      overScrollMode="never"
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{
-        padding: 20,
-        paddingTop: insets.top + 20,
-        paddingBottom: insets.bottom + 120,
-        gap: 18,
-      }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.deep} />
-      }
-    >
-      <Enter style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={[type.small, { color: palette.muted }]}>
-            {kicker ?? space?.summary.name}
-          </Text>
-          <Text style={[type.h1, { marginTop: 2 }]}>{title}</Text>
-        </View>
-        {action}
-      </Enter>
-      <PendingPayment />
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView
+        {...bounce}
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        contentContainerStyle={{
+          padding: 20,
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom + 120,
+          gap: 18,
+        }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={palette.deep} />
+        }
+      >
+        <Enter style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.small, { color: palette.muted }]}>
+              {kicker ?? space?.summary.name}
+            </Text>
+            <Text style={[type.h1, { marginTop: 2 }]}>{title}</Text>
+          </View>
+          {action}
+        </Enter>
+        <PendingPayment />
+        {children}
+      </ScrollView>
+      {/* Solid strip under the status bar: content never scrolls behind the clock. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top,
+          backgroundColor: colors.bg,
+        }}
+      />
+    </View>
   )
 }
 
@@ -206,3 +220,67 @@ export const money = (cents: number) =>
     .toFixed(2)
     .replace('.', ',')
     .replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`
+
+/** A package the space sells: same card in Serviços and in Agendar. */
+export function PackageCard({
+  name,
+  sessions,
+  priceCents,
+  palette,
+  onPress,
+}: {
+  name: string
+  sessions: number
+  priceCents: number
+  palette: Palette
+  onPress: () => void
+}) {
+  return (
+    <Press
+      label={`Agendar pacote ${name}`}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        padding: 16,
+        borderRadius: 20,
+        backgroundColor: palette.deep,
+      }}
+    >
+      <View
+        style={{
+          width: 46,
+          height: 46,
+          borderRadius: 15,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'rgba(255,255,255,0.14)',
+        }}
+      >
+        <Icon name="gift" size={21} color="#fff" />
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text
+          style={{
+            fontFamily: fonts.bodySemi,
+            fontSize: 11.5,
+            color: 'rgba(255,255,255,0.7)',
+            letterSpacing: 0.6,
+          }}
+        >
+          PACOTE · {sessions} {sessions === 1 ? 'SESSÃO' : 'SESSÕES'}
+        </Text>
+        <Text
+          numberOfLines={2}
+          style={{ fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#fff' }}
+        >
+          {name.replace(/\s·\s\d+\s+sess(ões|ão)$/i, '')}
+        </Text>
+      </View>
+      <Text style={{ fontFamily: fonts.display, fontSize: 16, color: '#fff' }}>
+        {money(priceCents)}
+      </Text>
+    </Press>
+  )
+}

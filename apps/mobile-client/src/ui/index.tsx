@@ -315,3 +315,20 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 })
+
+/**
+ * iOS bounce only near the top: pull-to-refresh keeps working, but the end of the list never
+ * stretches to show the empty space below the last card.
+ */
+export function useTopBounce() {
+  const [top, setTop] = useState(true)
+  return {
+    bounces: top,
+    overScrollMode: 'never' as const,
+    scrollEventThrottle: 32,
+    onScroll: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+      const near = event.nativeEvent.contentOffset.y < 80
+      if (near !== top) setTop(near)
+    },
+  }
+}

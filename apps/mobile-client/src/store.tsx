@@ -77,6 +77,8 @@ export type Appointment = {
   canceledBySpace?: boolean
   cancelReason?: string | null
   serviceName: string
+  /** Visit of a package: its name (the price shown is the package's, not the visit's). */
+  packageName?: string | null
   category: string
   /** Clinic local time, 2026-11-20T14:30 */
   start: string
@@ -178,6 +180,7 @@ type Me = {
   }[]
 }
 type ApiAppointment = {
+  package?: { name: string; kind: 'combo' | 'sessions'; workMinutes: number | null } | null
   id: string
   start: { date: string; clock: string }
   startsAt: string
@@ -309,6 +312,7 @@ function toAppointment(row: ApiAppointment): Appointment {
     cancelReason: row.cancelReason ?? null,
     serviceId: row.service.id,
     serviceName: row.service.name,
+    packageName: row.package?.name ?? null,
     category: row.service.category ?? '',
     start: `${row.start.date}T${row.start.clock}`,
     durationMinutes: Math.round((Date.parse(row.endsAt) - Date.parse(row.startsAt)) / 60_000),
