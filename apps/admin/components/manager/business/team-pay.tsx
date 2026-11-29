@@ -49,6 +49,16 @@ const contracts: Record<string, string> = {
   partner: 'Parceria',
   other: 'Outro vínculo',
 }
+const roleLabels: Record<string, string> = {
+  owner: 'Proprietária(o)',
+  manager: 'Gestão',
+  admin: 'Administração',
+  reception: 'Recepção',
+  team: '',
+  professional: '',
+}
+const roleLabel = (role?: string) => (role ? (roleLabels[role.trim().toLowerCase()] ?? role) : '')
+
 const awayLabels: Record<string, string> = {
   vacation: 'Férias',
   collective_vacation: 'Férias coletivas',
@@ -97,11 +107,33 @@ export function TeamPaySection({
   const [editing, setEditing] = useState<TeamPayee | null>(null)
   const [history, setHistory] = useState<TeamPayee | null>(null)
   // A space run by one person has no payroll to show.
-  if (team.length < 2) return null
 
-  const managers = team.filter((person) => person.kind === 'manager')
-  const staff = team.filter((person) => person.kind !== 'manager')
-  const totals = team.reduce(
+  // The owner's access and the owner's professional profile can be two records with one name:
+  // show the professional (it has the appointments) in the managers column.
+  const managerNames = new Set(
+    team
+      .filter((person) => !person.professional && person.kind === 'manager')
+      .map((person) => person.name.trim().toLowerCase()),
+  )
+  const merged = team
+    .filter(
+      (person) =>
+        person.professional ||
+        !team.some(
+          (other) =>
+            other.professional &&
+            other.name.trim().toLowerCase() === person.name.trim().toLowerCase(),
+        ),
+    )
+    .map((person) =>
+      person.professional && managerNames.has(person.name.trim().toLowerCase())
+        ? { ...person, kind: 'manager' }
+        : person,
+    )
+  if (merged.length < 2) return null
+  const managers = merged.filter((person) => person.kind === 'manager')
+  const staff = merged.filter((person) => person.kind !== 'manager')
+  const totals = merged.reduce(
     (sum, person) => {
       const pay = expectedPay(person)
       const paid = person.paid ? person.paid.salaryCents + person.paid.commissionCents : 0
@@ -222,7 +254,7 @@ function TeamCard({
         <div className="tp-who">
           <strong title={person.name}>{person.name}</strong>
           <small>
-            {[person.role, contract].filter(Boolean).join(' · ') ||
+            {[roleLabel(person.role), contract].filter(Boolean).join(' · ') ||
               (person.attends ? 'Atende clientes' : 'Equipe')}
           </small>
         </div>
