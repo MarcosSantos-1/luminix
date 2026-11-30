@@ -4,3 +4,7 @@
 dist/
 .expo/
 expo-env.d.ts
+
+# Public Firebase app configs: EAS Build needs them (they hold no secret).
+!google-services.json
+!GoogleService-Info.plist
