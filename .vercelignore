@@ -10,7 +10,7 @@
 apps/api/
 apps/mobile-admin/
 apps/mobile-client/legacy-source/
-assets/
+/assets/
 docs/
 legacy/
 scripts/
