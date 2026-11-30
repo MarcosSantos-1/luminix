@@ -117,18 +117,25 @@ export type Notice = {
   body: string
   at: string
   read: boolean
+  appointmentId?: string
 }
 export type Policy = {
   allowCancellation: boolean
   cancellationNoticeMinutes: number
   reschedulingNoticeMinutes: number | null
   instructions: string
+  deposit?: {
+    percent: number
+    serviceIds: string[]
+    amounts: { id: string; percent: number | null; cents: number | null }[]
+  } | null
 }
 export type Professional = {
   id: string
   name: string
   role: string | null
   photoUrl: string | null
+  gender?: 'male' | 'female' | null
 }
 export type Availability = {
   date: string
@@ -416,6 +423,7 @@ function noticesOf(space: LinkedSpace, appointments: Appointment[], read: Set<st
       if (now - Date.parse(item.updatedAt) < 30 * 86_400_000)
         list.push({
           id: `cancel-${item.id}`,
+          appointmentId: item.id,
           kind: 'booking',
           title: item.canceledBySpace ? 'O espaço cancelou seu horário' : 'Horário cancelado',
           body: item.canceledBySpace
@@ -428,6 +436,7 @@ function noticesOf(space: LinkedSpace, appointments: Appointment[], read: Set<st
     if (item.rescheduledAt)
       list.push({
         id: `moved-${item.id}-${item.rescheduledAt}`,
+        appointmentId: item.id,
         kind: 'booking',
         title: 'Horário remarcado',
         body: `${item.serviceName}: novo horário ${short(item.start)}.`,
@@ -436,6 +445,7 @@ function noticesOf(space: LinkedSpace, appointments: Appointment[], read: Set<st
     if (when < now) continue
     list.push({
       id: `${item.status}-${item.id}`,
+      appointmentId: item.id,
       kind: 'booking',
       title:
         item.source !== 'client'
@@ -449,6 +459,7 @@ function noticesOf(space: LinkedSpace, appointments: Appointment[], read: Set<st
     if (when - now < 48 * 3_600_000)
       list.push({
         id: `reminder-${item.id}-${item.start}`,
+        appointmentId: item.id,
         kind: 'booking',
         title: 'Lembrete de horário',
         body: `${item.serviceName}, ${short(item.start)}. Até lá!`,

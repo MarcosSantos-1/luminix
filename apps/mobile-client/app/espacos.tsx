@@ -1,7 +1,7 @@
 import { ConfirmSheet, useSignOut } from '../src/ui/confirm'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { recordState } from '@luminix/contracts/anamnesis'
 import { isCompleteSpaceCode, maskSpaceCode, searchSpaces, type SpaceSummary } from '../src/api'
@@ -95,6 +95,36 @@ function SpaceCard({
           )}
         </View>
       </Press>
+      <View style={{ position: 'absolute', right: 18, bottom: single ? 30 : 22 }}>
+        <Press
+          label={'Ver localização de ' + space.name}
+          onPress={() => {
+            const query =
+              space.mapQuery ??
+              (space.address ? space.name + ' ' + space.address + ' ' + (space.city ?? '') : null)
+            if (!query)
+              return Alert.alert(
+                'Localização indisponível',
+                'O espaço ainda não publicou o endereço.',
+              )
+            void Linking.openURL(
+              'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query),
+            ).catch(() => Alert.alert('Não foi possível abrir o mapa.'))
+          }}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 16,
+            backgroundColor: 'rgba(255,255,255,0.18)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.4)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="map-pin" size={19} color="#fff" />
+        </Press>
+      </View>
       <View style={{ position: 'absolute', right: 14, top: 14 }}>
         <Press
           onPress={onRemove}

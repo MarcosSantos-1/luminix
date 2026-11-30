@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Modal, Pressable, Switch, Text, View } from 'react-native'
+import { Alert, Linking, Modal, Pressable, Switch, Text, View } from 'react-native'
 import { useStore } from '../../src/store'
 import { brand, colors, fonts, shadow } from '../../src/theme'
 import { ConfirmSheet, useSignOut } from '../../src/ui/confirm'
@@ -111,6 +111,14 @@ export default function Profile() {
     },
   ]
 
+  if (__DEV__)
+    rows.push({
+      icon: 'play-circle',
+      label: 'Debug: rever onboarding',
+      hint: 'Abrir apresentação desde o início',
+      onPress: () => router.push('/boas-vindas?debug=1'),
+    })
+
   return (
     <TabPage title="Perfil" kicker="Sua conta Luminix">
       <Enter delay={60}>
@@ -138,48 +146,105 @@ export default function Profile() {
       </Enter>
 
       <Enter delay={120}>
-        <Press
-          onPress={() => router.push('/espacos')}
-          style={[
-            {
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 12,
-              padding: 14,
-              borderRadius: 22,
-              backgroundColor: colors.card,
-            },
-            shadow,
-          ]}
+        <View
+          style={[{ backgroundColor: colors.card, borderRadius: 22, overflow: 'hidden' }, shadow]}
         >
-          <SpaceLogo space={space.summary} size={46} />
-          <View style={{ flex: 1 }}>
-            <Text style={type.strong} numberOfLines={1}>
-              {space.summary.name}
-            </Text>
-            <Text style={[type.small, { color: palette.muted }]}>
-              {account.spaces.length > 1
-                ? `Espaço atual · ${account.spaces.length} vinculados`
-                : 'Seu espaço atual'}
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-              borderRadius: 999,
-              backgroundColor: palette.light,
-            }}
+          <Press
+            onPress={() => router.push('/espacos')}
+            label="Trocar de espaço"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}
           >
-            <Icon name="repeat" size={14} color={palette.deep} />
-            <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13, color: palette.deep }}>
-              Trocar
-            </Text>
+            <SpaceLogo space={space.summary} size={46} />
+            <View style={{ flex: 1 }}>
+              <Text style={type.strong} numberOfLines={1}>
+                {space.summary.name}
+              </Text>
+              <Text style={[type.small, { color: palette.muted }]}>
+                {account.spaces.length > 1
+                  ? 'Espaço atual · ' + account.spaces.length + ' vinculados'
+                  : 'Seu espaço atual'}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 99,
+                backgroundColor: palette.light,
+              }}
+            >
+              <Icon name="repeat" size={14} color={palette.deep} />
+              <Text style={{ fontFamily: fonts.bodySemi, color: palette.deep }}>Trocar</Text>
+            </View>
+          </Press>
+          <View style={{ height: 1, backgroundColor: colors.line }} />
+          <View style={{ flexDirection: 'row', padding: 10, gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Press
+                onPress={() => {
+                  void Linking.openURL(
+                    (process.env.EXPO_PUBLIC_WEB_URL ?? 'https://luminix.beauty').replace(
+                      /\/$/,
+                      '',
+                    ) +
+                      '/c/' +
+                      encodeURIComponent(space.summary.slug),
+                  ).catch(() => Alert.alert('Não foi possível abrir a página.'))
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                  backgroundColor: palette.light,
+                  borderRadius: 14,
+                  padding: 12,
+                }}
+              >
+                <Icon name="external-link" size={16} color={palette.deep} />
+                <Text style={{ fontFamily: fonts.bodySemi, color: palette.deep }}>Ver página</Text>
+              </Press>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Press
+                onPress={() => {
+                  const query =
+                    space.summary.mapQuery ??
+                    (space.summary.address
+                      ? space.summary.name +
+                        ' ' +
+                        space.summary.address +
+                        ' ' +
+                        (space.summary.city ?? '')
+                      : null)
+                  if (!query)
+                    return Alert.alert(
+                      'Localização indisponível',
+                      'O espaço ainda não publicou o endereço.',
+                    )
+                  void Linking.openURL(
+                    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query),
+                  ).catch(() => Alert.alert('Não foi possível abrir o mapa.'))
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                  backgroundColor: palette.light,
+                  borderRadius: 14,
+                  padding: 12,
+                }}
+              >
+                <Icon name="map-pin" size={16} color={palette.deep} />
+                <Text style={{ fontFamily: fonts.bodySemi, color: palette.deep }}>Ver local</Text>
+              </Press>
+            </View>
           </View>
-        </Press>
+        </View>
       </Enter>
 
       <Enter delay={180}>

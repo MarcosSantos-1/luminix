@@ -17,7 +17,7 @@ export function paletteFor(theme: string | null | undefined): Palette {
 }
 
 export const colors = {
-  bg: '#f3f3f6',
+  bg: '#f7f4f6',
   card: '#ffffff',
   ink: '#17171c',
   line: 'rgba(23,23,28,0.09)',
@@ -38,7 +38,7 @@ export const radius = { card: 26, field: 16, button: 18, pill: 999 }
 
 export const shadow = {
   shadowColor: '#17171c',
-  shadowOpacity: 0.08,
+  shadowOpacity: 0.11,
   shadowRadius: 18,
   shadowOffset: { width: 0, height: 10 },
   elevation: 4,

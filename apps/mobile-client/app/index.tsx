@@ -7,7 +7,7 @@ import { palettes } from '../src/theme'
 
 /** Single place that decides where a person lands, from what the account already has. */
 export default function Gate() {
-  const { ready, account, accountError, retryAccount } = useStore()
+  const { ready, account, accountError, retryAccount, seenIntro } = useStore()
   const leave = useSignOut()
   if (accountError)
     return (
@@ -31,7 +31,7 @@ export default function Gate() {
         <ActivityIndicator color="#ffffff" />
       </View>
     )
-  if (!account) return <Redirect href="/entrar" />
+  if (!account) return <Redirect href={seenIntro ? '/entrar' : '/boas-vindas'} />
   if (!account.anamnesis) return <Redirect href="/anamnese" />
   return <Redirect href="/espacos" />
 }

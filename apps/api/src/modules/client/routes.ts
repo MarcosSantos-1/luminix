@@ -666,7 +666,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   /** Professionals who can do the service for this person, with their photos. */
   async function professionalsFor(connection: SqlConnection, scope: Scope, serviceId: string) {
     const { rows } = await connection.query(
-      `SELECT p.id, p.display_name, p.role_name, p.audience, ps.audience AS link_audience,
+      `SELECT p.id, p.display_name, p.role_name, p.gender, p.audience, ps.audience AS link_audience,
               photo.large_object_key AS photo_key,
               EXISTS (SELECT 1 FROM luminix.professional_services x
                        WHERE x.clinic_id = $1 AND x.service_id = $2) AS service_has_links,
@@ -703,6 +703,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           id: String(row.id),
           name: String(row.display_name),
           role: row.role_name ? String(row.role_name) : null,
+          gender: row.gender === 'male' || row.gender === 'female' ? row.gender : null,
           photoUrl,
         }
       })

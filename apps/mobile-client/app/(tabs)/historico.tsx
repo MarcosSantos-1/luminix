@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { dateLabel } from '../../src/format'
@@ -11,6 +12,7 @@ const methodLabel = { pix: 'Pix pelo app', card: 'Cartão pelo app', local: 'No 
 const paymentLabel = { paid: 'Pago', pending: 'A pagar', refunded: 'Estornado' }
 
 export default function History() {
+  const router = useRouter()
   const palette = usePalette()
   const { appointments, payments, appointmentAction } = useStore()
   const [tab, setTab] = useState<'visits' | 'payments'>('visits')
@@ -110,7 +112,9 @@ export default function History() {
         (visits.length ? (
           visits.map((item, index) => (
             <Enter key={item.id} delay={Math.min(index, 6) * 50}>
-              <View
+              <Press
+                onPress={() => router.push(`/agenda?horario=${encodeURIComponent(item.id)}`)}
+                label={`Ver ${item.serviceName}`}
                 style={[
                   {
                     flexDirection: 'row',
@@ -152,7 +156,7 @@ export default function History() {
                   {item.priceCents > 0 && <Text style={type.strong}>{money(item.priceCents)}</Text>}
                   <StatusBadge appointment={item} />
                 </View>
-              </View>
+              </Press>
             </Enter>
           ))
         ) : (

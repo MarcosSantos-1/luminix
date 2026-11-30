@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Linking, ScrollView, Text, View } from 'react-native'
+import { Animated, Easing, Linking, ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
 import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
@@ -119,6 +119,8 @@ export default function Book() {
   // One window per step: service → professional → day and time → payment → review.
   const [at, setAt] = useState<Stage>('service')
   const [error, setError] = useState('')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('')
   const [done, setDone] = useState<{ title: string; body: string } | null>(null)
 
   const slug = space?.summary.slug
@@ -128,16 +130,34 @@ export default function Book() {
   const pack = packages?.packages.find((item) => item.id === packId)
   const chosen = moving?.serviceId ?? pack?.items[0]?.serviceId ?? serviceId
   const allServices = services ?? []
-  const bookableServices = allServices.filter(
-    (item) => !item.rentalDates || item.rentalDates.some((date) => date >= dayKey(new Date())),
+  const bookableServices = allServices
+  const fold = (value: string) =>
+    value
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase()
+  const filteredServices = bookableServices.filter(
+    (item) =>
+      filter !== '__packages' &&
+      (!filter || (filter === '__promo' ? Boolean(item.promoPercent) : item.category === filter)) &&
+      fold(item.name + ' ' + item.category).includes(fold(query.trim())),
   )
-  const service =
-    (moving ? allServices : bookableServices).find((item) => item.id === chosen) ?? null
+  const filteredPackages = (packages?.packages ?? []).filter(
+    (item) =>
+      (!filter || filter === '__packages') &&
+      fold(item.name + ' ' + item.items.map((part) => part.name).join(' ')).includes(
+        fold(query.trim()),
+      ),
+  )
+  const categories = [...new Set(bookableServices.map((item) => item.category))]
+  const service = allServices.find((item) => item.id === chosen) ?? null
   const [calendar, setCalendar] = useState<{
     slug: string
     serviceId: string
     days: string[]
   } | null>(null)
+  const [calendarError, setCalendarError] = useState<string | null>(null)
+  const [calendarRetry, setCalendarRetry] = useState(0)
   useEffect(() => {
     if (!slug || !chosen) return
     let active = true
@@ -145,11 +165,13 @@ export default function Book() {
       .then((result) => {
         if (active) setCalendar({ slug, serviceId: chosen, days: result.days })
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setCalendarError(`${slug}|${chosen}`)
+      })
     return () => {
       active = false
     }
-  }, [chosen, slug])
+  }, [chosen, slug, calendarRetry])
   const opening =
     calendar && calendar.slug === slug && calendar.serviceId === chosen ? calendar.days : null
   const rental = moving?.rentalDates ?? service?.rentalDates
@@ -245,6 +267,71 @@ export default function Book() {
           : true
   const who = moving?.professionalName ?? team.find((item) => item.id === agenda)?.name ?? null
 
+  const noDates = Boolean(chosen && service && dates && dates.length === 0)
+  const failedDates = Boolean(
+    chosen && calendarError === `${slug}|${chosen}` && !opening && !noDates,
+  )
+  if (noDates || failedDates) {
+    const goBack = () => {
+      if (params.servico || params.pack || moving) {
+        if (router.canGoBack()) router.back()
+        else router.replace('/servicos')
+      } else {
+        setServiceId(null)
+        setPackId(null)
+        setAt('service')
+      }
+    }
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.bg,
+          justifyContent: 'center',
+          padding: 24,
+          gap: 18,
+        }}
+      >
+        <View
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 22,
+            backgroundColor: palette.light,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={noDates ? 'calendar' : 'wifi-off'} size={28} color={palette.deep} />
+        </View>
+        <Text style={type.h1}>
+          {noDates ? 'Ainda não há datas disponíveis' : 'Não foi possível consultar as datas'}
+        </Text>
+        <Text style={type.body}>
+          {noDates
+            ? `${pack?.name ?? service?.name} está sem datas disponíveis para agendamento. Consulte novamente mais tarde ou fale com o espaço.`
+            : 'Confira sua conexão e tente novamente.'}
+        </Text>
+        {failedDates && (
+          <Button
+            label="Tentar novamente"
+            palette={palette}
+            onPress={() => {
+              setCalendarError(null)
+              setCalendarRetry((value) => value + 1)
+            }}
+          />
+        )}
+        <Button
+          label="Voltar"
+          variant={failedDates ? 'ghost' : 'solid'}
+          palette={palette}
+          onPress={goBack}
+        />
+      </View>
+    )
+  }
+
   if (done)
     return (
       <Done
@@ -327,7 +414,7 @@ export default function Book() {
             <Text style={type.h1}>{moving ? 'Remarcar' : 'Agendar'}</Text>
           </View>
           <Press
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
             label="Fechar"
             style={{
               width: 42,
@@ -367,27 +454,83 @@ export default function Book() {
         {view === 'service' && (
           <Enter key="service" style={{ gap: 12 }}>
             <StepTitle index={number('service')}>Serviço</StepTitle>
+            {!moving && !service && (
+              <>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 16,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                  }}
+                >
+                  <Icon name="search" size={18} color={palette.muted} />
+                  <TextInput
+                    accessibilityLabel="Buscar serviço ou pacote"
+                    placeholder="Buscar serviço ou pacote"
+                    value={query}
+                    onChangeText={setQuery}
+                    style={{ flex: 1, minHeight: 50, color: colors.ink, fontFamily: fonts.body }}
+                  />
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {[
+                    ['', 'Todos'],
+                    ...(bookableServices.some((item) => item.promoPercent)
+                      ? [['__promo', 'Promoções']]
+                      : []),
+                    ...(packages?.packages.length ? [['__packages', 'Pacotes']] : []),
+                    ...categories.map((name) => [name, name]),
+                  ].map(([value, label]) => (
+                    <Press
+                      key={value || 'all'}
+                      selected={filter === value}
+                      onPress={() => setFilter(value)}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        borderRadius: radius.pill,
+                        backgroundColor: filter === value ? palette.deep : colors.card,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: fonts.bodySemi,
+                          color: filter === value ? '#fff' : colors.ink,
+                        }}
+                      >
+                        {label}
+                      </Text>
+                    </Press>
+                  ))}
+                </ScrollView>
+              </>
+            )}
             {!moving &&
               !service &&
-              packages?.packages
-                .filter((item) =>
-                  bookableServices.some((service) => service.id === item.items[0]?.serviceId),
-                )
-                .map((item) => (
-                  <PackageCard
-                    key={item.id}
-                    name={item.name}
-                    sessions={item.sessions}
-                    priceCents={item.priceCents}
-                    palette={palette}
-                    onPress={() => {
-                      setPackId(item.id)
-                      setTime(null)
-                      setProfessional(null)
-                      setAt('time')
-                    }}
-                  />
-                ))}
+              filteredPackages.map((item) => (
+                <PackageCard
+                  key={item.id}
+                  name={item.name}
+                  sessions={item.sessions}
+                  priceCents={item.priceCents}
+                  palette={palette}
+                  onPress={() => {
+                    setPackId(item.id)
+                    setTime(null)
+                    setProfessional(null)
+                    setAt('time')
+                  }}
+                />
+              ))}
             {moving || service ? (
               <View
                 style={[
@@ -438,10 +581,12 @@ export default function Book() {
                   opacity: 0.6,
                 }}
               />
-            ) : !bookableServices.length ? (
-              <Text style={type.body}>Nenhum serviço com datas disponíveis para agendar.</Text>
+            ) : !filteredServices.length && !filteredPackages.length ? (
+              <Text style={type.body}>
+                Nenhum serviço encontrado. Tente outra busca ou categoria.
+              </Text>
             ) : (
-              bookableServices.map((item) => (
+              filteredServices.map((item) => (
                 <Press
                   key={item.id}
                   onPress={() => {
@@ -487,7 +632,13 @@ export default function Book() {
               contentContainerStyle={{ paddingHorizontal: 20, gap: 10, paddingVertical: 4 }}
             >
               {[
-                { id: ANY, name: 'Sem preferência', role: 'Primeira livre', photoUrl: null },
+                {
+                  id: ANY,
+                  name: 'Sem preferência',
+                  role: 'Primeira livre',
+                  photoUrl: null,
+                  gender: null,
+                },
                 ...team,
               ].map((item) => {
                 const active = professional === item.id
@@ -530,7 +681,12 @@ export default function Book() {
                         <Icon name="users" size={22} color={palette.deep} />
                       </View>
                     ) : (
-                      <Avatar name={item.name} photo={item.photoUrl} size={58} />
+                      <Avatar
+                        name={item.name}
+                        photo={item.photoUrl}
+                        gender={item.gender}
+                        size={58}
+                      />
                     )}
                     <Text
                       style={[type.strong, { fontSize: 13.5, textAlign: 'center' }]}
@@ -559,9 +715,25 @@ export default function Book() {
         {view === 'time' && chosen && agenda !== null && (
           <Enter key="time" style={{ gap: 12 }}>
             <StepTitle index={number('time')}>Dia e horário</StepTitle>
+            {current?.bookingMode === 'manual_release' && (
+              <Text style={[type.body, { color: '#87570b' }]}>
+                Agenda especial: escolha uma das datas liberadas pelo espaço.
+              </Text>
+            )}
+            {rule && (
+              <Text style={[type.body, { color: palette.deep }]}>
+                Este serviço requer sinal de {money(deposit)} para reservar o horário. O espaço
+                define essa condição para o atendimento.
+              </Text>
+            )}
             {current && !current.choose && team[0] && !moving && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Avatar name={team[0].name} photo={team[0].photoUrl} size={30} />
+                <Avatar
+                  name={team[0].name}
+                  photo={team[0].photoUrl}
+                  gender={team[0].gender}
+                  size={30}
+                />
                 <Text style={[type.body, { color: palette.muted }]}>
                   Com{' '}
                   <Text style={{ fontFamily: fonts.bodyBold, color: colors.ink }}>

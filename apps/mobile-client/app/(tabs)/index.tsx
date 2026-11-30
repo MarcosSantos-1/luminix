@@ -1,7 +1,10 @@
+import { useFocusEffect } from 'expo-router'
 import { useRouter } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Animated,
+  Alert,
+  Linking,
   RefreshControl,
   ScrollView,
   Text,
@@ -10,7 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { durationLabel, priceLabel, type Service } from '../../src/api'
+import { durationLabel, loadSpace, priceLabel, type Service } from '../../src/api'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
@@ -27,7 +30,12 @@ import {
 import { PendingPayment } from '../../src/ui/pending-payment'
 import { Avatar, StatusBadge, money, useServices } from '../../src/ui/space'
 
-type Slide = { key: string; tone: 'deep' | 'accent' | 'light'; node: React.ReactNode }
+type Slide = {
+  key: string
+  tone: 'deep' | 'accent' | 'light'
+  node: React.ReactNode
+  onPress?: () => void
+}
 
 /** Paged highlights with dots that stretch under the finger. */
 function Slider({ slides }: { slides: Slide[] }) {
@@ -52,8 +60,9 @@ function Slider({ slides }: { slides: Slide[] }) {
         scrollEventThrottle={16}
       >
         {slides.map((slide) => (
-          <View
+          <Press
             key={slide.key}
+            onPress={slide.onPress}
             style={{
               width: card,
               minHeight: 176,
@@ -67,7 +76,7 @@ function Slider({ slides }: { slides: Slide[] }) {
           >
             {slide.tone !== 'light' && <Rings />}
             {slide.node}
-          </View>
+          </Press>
         ))}
       </Animated.ScrollView>
       {slides.length > 1 && (
@@ -110,7 +119,31 @@ export default function Home() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const bounce = useTopBounce()
+  const pageScroll = useRef<ScrollView>(null)
+  useFocusEffect(
+    useCallback(() => {
+      pageScroll.current?.scrollTo({ y: 0, animated: false })
+    }, []),
+  )
   const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
+  const [contact, setContact] = useState<{ slug: string; phone: string } | null>(null)
+  useEffect(() => {
+    const slug = space?.summary.slug
+    if (!slug) return
+    let active = true
+    void loadSpace(slug).then((data) => {
+      const phone = data?.clinic.whatsapp?.replace(/\D/g, '') ?? ''
+      if (active)
+        setContact(
+          phone.length >= 10 && phone.length <= 15
+            ? { slug, phone: phone.length <= 11 ? `55${phone}` : phone }
+            : null,
+        )
+    })
+    return () => {
+      active = false
+    }
+  }, [space?.summary.slug])
   const services = useServices()
   if (!account || !space) return null
   const palette = paletteFor(space.summary.theme)
@@ -125,6 +158,9 @@ export default function Home() {
     {
       key: 'next',
       tone: 'deep',
+      onPress: next
+        ? () => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)
+        : undefined,
       node: next ? (
         <>
           <Text style={[type.kicker, { color: light }]}>Seu próximo horário</Text>
@@ -141,7 +177,7 @@ export default function Home() {
           >
             <StatusBadge appointment={next} />
             <Press
-              onPress={() => router.push('/agenda')}
+              onPress={() => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)}
               label="Ver na agenda"
               style={{
                 width: 42,
@@ -268,9 +304,11 @@ export default function Home() {
     { label: 'Meus horários', icon: 'calendar', href: '/agenda' },
     { label: 'Histórico', icon: 'clock', href: '/historico' },
   ]
+  const actionColors = ['#445061', '#7953e8', '#e5910b', '#18a956']
 
   return (
     <ScrollView
+      ref={pageScroll}
       {...bounce}
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ paddingBottom: insets.bottom + 120, gap: 22 }}
@@ -390,7 +428,7 @@ export default function Home() {
       </Enter>
 
       <Enter delay={200} style={{ flexDirection: 'row', paddingHorizontal: 20 }}>
-        {actions.map((action) => (
+        {actions.map((action, index) => (
           <View key={action.label} style={{ flex: 1, alignItems: 'center' }}>
             <Press
               onPress={() => router.push(action.href)}
@@ -403,14 +441,14 @@ export default function Home() {
                     width: 58,
                     height: 58,
                     borderRadius: 22,
-                    backgroundColor: colors.card,
+                    backgroundColor: actionColors[index],
                     alignItems: 'center',
                     justifyContent: 'center',
                   },
                   shadow,
                 ]}
               >
-                <Icon name={action.icon} size={20} color={palette.deep} />
+                <Icon name={action.icon} size={20} color="#fff" />
                 {action.href === '/notificacoes' && unread > 0 && (
                   <View
                     style={{
@@ -431,6 +469,45 @@ export default function Home() {
             </Press>
           </View>
         ))}
+        {contact?.slug === space.summary.slug && (
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Press
+              onPress={() => {
+                void Linking.openURL(`https://wa.me/${contact.phone}`).catch(() =>
+                  Alert.alert('Não foi possível abrir o WhatsApp.'),
+                )
+              }}
+              label="Falar com o espaço"
+              style={{ alignItems: 'center', gap: 8 }}
+            >
+              <View
+                style={[
+                  {
+                    width: 58,
+                    height: 58,
+                    borderRadius: 22,
+                    backgroundColor: actionColors[3],
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  shadow,
+                ]}
+              >
+                <Icon name="message-circle" size={20} color="#fff" />
+              </View>
+              <Text
+                style={{
+                  fontFamily: fonts.bodySemi,
+                  fontSize: 12.5,
+                  color: colors.ink,
+                  textAlign: 'center',
+                }}
+              >
+                Falar com o{'\n'}espaço
+              </Text>
+            </Press>
+          </View>
+        )}
       </Enter>
 
       {upcoming.length > 1 && (
@@ -439,7 +516,7 @@ export default function Home() {
           {upcoming.slice(1, 4).map((item) => (
             <Press
               key={item.id}
-              onPress={() => router.push('/agenda')}
+              onPress={() => router.push(`/agenda?horario=${encodeURIComponent(item.id)}`)}
               style={[
                 {
                   flexDirection: 'row',

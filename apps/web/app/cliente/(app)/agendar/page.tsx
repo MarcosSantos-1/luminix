@@ -3,6 +3,7 @@
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -100,6 +101,7 @@ const stageTitles: Record<Stage, string> = {
 }
 
 export default function BookingPage() {
+  const router = useRouter()
   const { space } = useClient()
   const { clinic, status } = useClinic(space?.summary.slug ?? null)
   const [params, setParams] = useState<{
@@ -167,13 +169,7 @@ export default function BookingPage() {
   const chosenId =
     serviceId ?? moving?.serviceId ?? pack?.items[0]?.serviceId ?? params?.service ?? null
   const allServices = useMemo(() => clinic?.services ?? [], [clinic])
-  const bookableServices = useMemo(
-    () =>
-      allServices.filter(
-        (item) => !item.rentalDates || item.rentalDates.some((date) => date >= dayKey(new Date())),
-      ),
-    [allServices],
-  )
+  const bookableServices = allServices
   const term = fold(query.trim())
   const found = useMemo(
     () =>
@@ -207,8 +203,7 @@ export default function BookingPage() {
     () => [...new Set(bookableServices.map((item) => item.category))],
     [bookableServices],
   )
-  const service =
-    (moving ? allServices : bookableServices).find((item) => item.id === chosenId) ?? null
+  const service = allServices.find((item) => item.id === chosenId) ?? null
   const dates = (moving?.rentalDates ?? service?.rentalDates)?.filter(
     (value) => value >= dayKey(new Date()),
   )
@@ -293,6 +288,41 @@ export default function BookingPage() {
         0,
         7,
       ),
+    )
+
+  const noDates = Boolean(
+    chosenId &&
+    service &&
+    ((dates && dates.length === 0) || (openData && openData.days.length === 0)),
+  )
+  if (noDates)
+    return (
+      <div className="ca-page ca-done">
+        <span className="ca-done-mark">
+          <CalendarClock size={30} aria-hidden />
+        </span>
+        <h1>Ainda não há datas disponíveis</h1>
+        <p className="ca-lead">
+          {pack?.name ?? service?.name} está sem datas disponíveis para agendamento. Consulte
+          novamente mais tarde ou fale com o espaço.
+        </p>
+        <button
+          className="ca-button"
+          type="button"
+          onClick={() => {
+            if (params?.service || params?.pack || moving) {
+              if (window.history.length > 1) window.history.back()
+              else router.replace('/cliente/servicos')
+            } else {
+              setServiceId(null)
+              setPackChoice(null)
+              setAt('service')
+            }
+          }}
+        >
+          Voltar
+        </button>
+      </div>
     )
 
   if (done)

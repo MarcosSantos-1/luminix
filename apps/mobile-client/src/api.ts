@@ -26,6 +26,7 @@ export type Service = {
   priceType: 'fixed' | 'from' | 'quote'
   rentalDates?: string[] | null
   durationMinutes: number
+  bookingMode?: string
   promoPercent?: number | null
   promoPriceCents?: number | null
 }
@@ -48,7 +49,7 @@ export async function searchSpaces(query: string, signal?: AbortSignal) {
 }
 
 export async function loadSpace(slug: string) {
-  return get<{ summary: SpaceSummary; clinic: { services: Service[] } }>(
+  return get<{ summary: SpaceSummary; clinic: { services: Service[]; whatsapp?: string | null } }>(
     `/api/espacos/${encodeURIComponent(slug)}`,
   )
 }

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 import {
   Animated,
@@ -40,6 +40,7 @@ const slides: { icon: IconName; kicker: string; title: string; body: string; ton
 
 export default function Welcome() {
   const router = useRouter()
+  const { debug } = useLocalSearchParams<{ debug?: string }>()
   const { finishIntro } = useStore()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
@@ -49,6 +50,10 @@ export default function Welcome() {
   const last = index === slides.length - 1
 
   function leave(to: '/cadastro' | '/entrar') {
+    if (__DEV__ && debug === '1') {
+      router.back()
+      return
+    }
     finishIntro()
     router.replace(to)
   }
@@ -85,7 +90,7 @@ export default function Welcome() {
               padding: 8,
             }}
           >
-            Pular
+            {__DEV__ && debug === '1' ? 'Fechar' : 'Pular'}
           </Text>
         </Press>
       </View>
@@ -155,7 +160,16 @@ export default function Welcome() {
                   <Icon name={item.icon} size={36} color={item.tone} />
                 </View>
               </Animated.View>
-              <Animated.View style={{ opacity, transform: [{ translateX: textShift }], gap: 12 }}>
+              <Animated.View
+                style={{
+                  opacity,
+                  transform: [{ translateX: textShift }],
+                  gap: 12,
+                  padding: 22,
+                  borderRadius: 28,
+                  backgroundColor: 'rgba(255,255,255,0.13)',
+                }}
+              >
                 <Text style={[type.kicker, { color: 'rgba(255,255,255,0.7)' }]}>{item.kicker}</Text>
                 <Text style={[type.h1, { color: '#fff', fontSize: 34, lineHeight: 38 }]}>
                   {item.title}
@@ -200,7 +214,13 @@ export default function Welcome() {
           })}
         </View>
         <Button
-          label={last ? 'Criar minha conta' : 'Continuar'}
+          label={
+            last
+              ? __DEV__ && debug === '1'
+                ? 'Concluir prévia'
+                : 'Criar minha conta'
+              : 'Continuar'
+          }
           variant="light"
           icon="arrow-right"
           palette={palettes.luminix}
@@ -220,7 +240,7 @@ export default function Welcome() {
               paddingVertical: 4,
             }}
           >
-            Já tenho conta
+            {__DEV__ && debug === '1' ? 'Voltar ao perfil' : 'Já tenho conta'}
           </Text>
         </Press>
       </Enter>

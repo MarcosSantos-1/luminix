@@ -93,7 +93,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
       <View
         style={[
           {
-            width: '92%',
+            width: state.routes[state.index]?.name === 'index' ? '86%' : '92%',
             maxWidth: 420,
             height: 68,
             borderRadius: 26,
@@ -101,9 +101,9 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
-            backgroundColor: 'rgba(255,255,255,0.97)',
+            backgroundColor: 'rgba(255,255,255,0.88)',
             borderWidth: 1,
-            borderColor: colors.line,
+            borderColor: 'rgba(255,255,255,0.9)',
           },
           shadow,
         ]}
@@ -127,9 +127,9 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
                 label="Início"
                 selected={focused}
                 style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 28,
+                  width: focused ? 46 : 52,
+                  height: focused ? 46 : 52,
+                  borderRadius: 26,
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: palette.deep,

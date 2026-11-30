@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native'
+import { Modal, Pressable, Text, View } from 'react-native'
 import { durationLabel } from '../../src/api'
 import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '../../src/format'
 import { displayStatus, useStore, type Appointment } from '../../src/store'
@@ -15,16 +15,23 @@ export default function Agenda() {
   const today = useMemo(() => new Date(), [])
   const [selected, setSelected] = useState(() => dayKey(today))
   const [open, setOpen] = useState<Appointment | null>(null)
+  const [calendarView, setCalendarView] = useState<'week' | 'month'>('week')
+  const [cursor, setCursor] = useState(today)
   const { horario } = useLocalSearchParams<{ horario?: string }>()
   const openedLink = useRef<string | null>(null)
   useEffect(() => {
-    if (!horario || openedLink.current === horario) return
+    if (!horario) {
+      openedLink.current = null
+      return
+    }
+    if (openedLink.current === horario) return
     const item = appointments?.find((row) => row.id === horario)
     if (item) {
       openedLink.current = horario
       setOpen(item)
       setAsking(false)
       setSelected(item.start.slice(0, 10))
+      setCursor(parseDay(item.start.slice(0, 10)))
       setError('')
     }
   }, [horario, appointments])
@@ -45,10 +52,26 @@ export default function Agenda() {
       ),
     [list],
   )
-  const week = useMemo(
-    () => Array.from({ length: 21 }, (_, index) => addDays(today, index - 3)),
-    [today],
-  )
+  const firstOfMonth = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+  const first =
+    calendarView === 'week'
+      ? addDays(cursor, -cursor.getDay())
+      : addDays(firstOfMonth, -firstOfMonth.getDay())
+  const count =
+    calendarView === 'week'
+      ? 7
+      : Math.ceil(
+          (firstOfMonth.getDay() +
+            new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()) /
+            7,
+        ) * 7
+  const days = Array.from({ length: count }, (_, index) => addDays(first, index))
+  const move = (direction: number) =>
+    setCursor(
+      calendarView === 'week'
+        ? addDays(cursor, direction * 7)
+        : new Date(cursor.getFullYear(), cursor.getMonth() + direction, 1),
+    )
   if (!space) return null
 
   const dayItems = list.filter((item) => item.start.startsWith(selected))
@@ -57,6 +80,10 @@ export default function Agenda() {
       ['confirmed', 'requested'].includes(displayStatus(item)) && !item.start.startsWith(selected),
   )
   const canChange = open && ['confirmed', 'requested'].includes(displayStatus(open))
+  const closeOpen = () => {
+    setOpen(null)
+    if (horario) router.setParams({ horario: undefined })
+  }
 
   return (
     <TabPage
@@ -79,64 +106,129 @@ export default function Agenda() {
         </Press>
       }
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 8, paddingVertical: 6 }}
-        contentOffset={{ x: 3 * 60, y: 0 }}
+      <View
+        style={[{ backgroundColor: colors.card, borderRadius: 24, padding: 14, gap: 12 }, shadow]}
       >
-        {week.map((date) => {
-          const key = dayKey(date)
-          const active = key === selected
-          return (
-            <Press
-              key={key}
-              onPress={() => setSelected(key)}
-              selected={active}
-              label={dateLabel(key)}
-              style={[
-                {
-                  width: 52,
-                  paddingVertical: 12,
-                  borderRadius: 26,
-                  alignItems: 'center',
-                  gap: 4,
-                  backgroundColor: active ? palette.deep : colors.card,
-                },
-                active && shadow,
-              ]}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Press
+            onPress={() => move(-1)}
+            label="Anterior"
+            style={{
+              width: 38,
+              height: 38,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 13,
+              backgroundColor: colors.bg,
+            }}
+          >
+            <Icon name="chevron-left" size={19} color={colors.ink} />
+          </Press>
+          <Text
+            style={[type.strong, { flex: 1, textAlign: 'center', textTransform: 'capitalize' }]}
+          >
+            {monthLong(cursor)} {cursor.getFullYear()}
+          </Text>
+          <Press
+            onPress={() => move(1)}
+            label="Próximo"
+            style={{
+              width: 38,
+              height: 38,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 13,
+              backgroundColor: colors.bg,
+            }}
+          >
+            <Icon name="chevron-right" size={19} color={colors.ink} />
+          </Press>
+          <Press
+            onPress={() => setCalendarView(calendarView === 'week' ? 'month' : 'week')}
+            label={calendarView === 'week' ? 'Ver mês inteiro' : 'Ver só a semana'}
+            style={{
+              width: 38,
+              height: 38,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 13,
+              backgroundColor: palette.deep,
+            }}
+          >
+            <Icon name={calendarView === 'week' ? 'calendar' : 'menu'} size={18} color="#fff" />
+          </Press>
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          {['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((label, i) => (
+            <Text
+              key={i}
+              style={[type.small, { width: '14.2857%', textAlign: 'center', color: palette.muted }]}
             >
-              <Text
-                style={[type.small, { color: active ? 'rgba(255,255,255,0.75)' : palette.muted }]}
-              >
-                {weekdayShort(date)}
-              </Text>
-              <Text
+              {label}
+            </Text>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {days.map((date) => {
+            const key = dayKey(date)
+            const active = key === selected
+            const outside = calendarView === 'month' && date.getMonth() !== cursor.getMonth()
+            return (
+              <Press
+                key={key}
+                onPress={() => {
+                  setSelected(key)
+                  if (outside) setCursor(date)
+                }}
+                selected={active}
+                label={dateLabel(key)}
+                outerStyle={{ width: '14.2857%' }}
                 style={{
-                  fontFamily: fonts.display,
-                  fontSize: 18,
-                  color: active ? '#fff' : colors.ink,
+                  height: 45,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
-                {date.getDate()}
-              </Text>
-              <View
-                style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: 3,
-                  backgroundColor: busyDays.has(key)
-                    ? active
-                      ? '#fff'
-                      : palette.accent
-                    : 'transparent',
-                }}
-              />
-            </Press>
-          )
-        })}
-      </ScrollView>
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 13,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: active
+                      ? palette.deep
+                      : key === dayKey(today)
+                        ? palette.light
+                        : 'transparent',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: fonts.bodySemi,
+                      color: active ? '#fff' : outside ? '#b5adb2' : colors.ink,
+                    }}
+                  >
+                    {date.getDate()}
+                  </Text>
+                  {busyDays.has(key) && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        bottom: 4,
+                        width: 4,
+                        height: 4,
+                        borderRadius: 2,
+                        backgroundColor: active ? '#fff' : palette.accent,
+                      }}
+                    />
+                  )}
+                </View>
+              </Press>
+            )
+          })}
+        </View>
+      </View>
 
       {appointments === null ? (
         <View
@@ -167,6 +259,7 @@ export default function Agenda() {
                   )}
                 </View>
                 <Press
+                  outerStyle={{ flex: 1, minWidth: 0 }}
                   onPress={() => {
                     setError('')
                     setOpen(item)
@@ -207,6 +300,11 @@ export default function Agenda() {
                     {durationLabel(item.durationMinutes)}
                     {item.professionalName ? ` · com ${item.professionalName}` : ''}
                   </Text>
+                  {item.priceCents > 0 && (
+                    <Text style={[type.small, { color: dark ? '#fff' : colors.ink }]}>
+                      {money(item.priceCents)}
+                    </Text>
+                  )}
                   <StatusBadge appointment={item} />
                 </Press>
               </Enter>
@@ -274,15 +372,10 @@ export default function Agenda() {
         />
       )}
 
-      <Modal
-        visible={Boolean(open)}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setOpen(null)}
-      >
+      <Modal visible={Boolean(open)} transparent animationType="slide" onRequestClose={closeOpen}>
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(15,15,20,0.5)', justifyContent: 'flex-end' }}
-          onPress={() => setOpen(null)}
+          onPress={closeOpen}
         >
           {open && (
             <Pressable
@@ -350,7 +443,7 @@ export default function Agenda() {
                       const failure = await appointmentAction(open.id, 'deposit-paid')
                       setBusy(false)
                       if (failure) return setError(failure)
-                      setOpen(null)
+                      closeOpen()
                     }}
                   />
                 </View>
@@ -381,7 +474,7 @@ export default function Agenda() {
                           const failure = await confirmPresence(open.id)
                           setBusy(false)
                           if (failure) return setError(failure)
-                          setOpen(null)
+                          closeOpen()
                         }}
                       />
                     )}
@@ -390,7 +483,7 @@ export default function Agenda() {
                     palette={palette}
                     onPress={() => {
                       const id = open.id
-                      setOpen(null)
+                      closeOpen()
                       router.push(`/agendar?remarcar=${id}`)
                     }}
                   />
@@ -438,7 +531,7 @@ export default function Agenda() {
                               setBusy(false)
                               setAsking(false)
                               if (failure) return setError(failure)
-                              setOpen(null)
+                              closeOpen()
                             }}
                             style={{
                               height: 48,
@@ -481,7 +574,7 @@ export default function Agenda() {
                   palette={palette}
                   onPress={() => {
                     const id = open.serviceId
-                    setOpen(null)
+                    closeOpen()
                     router.push(`/agendar?servico=${id}`)
                   }}
                 />

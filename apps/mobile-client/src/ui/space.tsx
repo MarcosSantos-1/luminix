@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Image, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -14,6 +15,8 @@ import {
 import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
 import { PendingPayment } from './pending-payment'
 import { Enter, Icon, Press, type, type IconName, useTopBounce } from './index'
+import avatarFemale from '../../assets/brand/avatar-f.png'
+import avatarMale from '../../assets/brand/avatar-m.png'
 
 /** Services of the active space, from the public projection. `null` while loading. */
 export function useServices() {
@@ -73,9 +76,16 @@ export function TabPage({
   const { space, refresh, refreshing } = useStore()
   const palette = paletteFor(space?.summary.theme)
   const bounce = useTopBounce()
+  const pageScroll = useRef<ScrollView>(null)
+  useFocusEffect(
+    useCallback(() => {
+      pageScroll.current?.scrollTo({ y: 0, animated: false })
+    }, []),
+  )
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
+        ref={pageScroll}
         {...bounce}
         style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={{
@@ -151,13 +161,16 @@ export function EmptyState({ icon, title, body }: { icon: IconName; title: strin
 export function Avatar({
   name,
   photo,
+  gender,
   size = 44,
 }: {
   name: string
   photo?: string | null
+  gender?: 'male' | 'female' | null
   size?: number
 }) {
   const palette = usePalette()
+  const [failedPhoto, setFailedPhoto] = useState(false)
   return (
     <View
       style={{
@@ -170,8 +183,18 @@ export function Avatar({
         justifyContent: 'center',
       }}
     >
-      {photo ? (
-        <Image source={{ uri: photo }} style={{ width: size, height: size }} />
+      {photo && !failedPhoto ? (
+        <Image
+          source={{ uri: photo }}
+          onError={() => setFailedPhoto(true)}
+          style={{ width: size, height: size }}
+        />
+      ) : gender ? (
+        <Image
+          source={gender === 'male' ? avatarMale : avatarFemale}
+          resizeMode="cover"
+          style={{ width: size, height: size }}
+        />
       ) : (
         <Text style={{ fontFamily: fonts.display, fontSize: size * 0.36, color: palette.deep }}>
           {initials(name)}
@@ -239,14 +262,23 @@ export function PackageCard({
     <Press
       label={`Agendar pacote ${name}`}
       onPress={onPress}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14,
-        padding: 16,
-        borderRadius: 20,
-        backgroundColor: palette.deep,
-      }}
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 14,
+          padding: 16,
+          borderRadius: 20,
+          backgroundColor: palette.deep,
+        },
+        {
+          shadowColor: palette.deep,
+          shadowOpacity: 0.2,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 7 },
+          elevation: 4,
+        },
+      ]}
     >
       <View
         style={{
@@ -271,10 +303,7 @@ export function PackageCard({
         >
           PACOTE · {sessions} {sessions === 1 ? 'SESSÃO' : 'SESSÕES'}
         </Text>
-        <Text
-          numberOfLines={2}
-          style={{ fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#fff' }}
-        >
+        <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#fff' }}>
           {name.replace(/\s·\s\d+\s+sess(ões|ão)$/i, '')}
         </Text>
       </View>

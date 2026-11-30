@@ -98,6 +98,7 @@ export function Press({
   disabled,
   label,
   selected,
+  outerStyle,
 }: {
   children: ReactNode
   onPress?: () => void
@@ -105,6 +106,7 @@ export function Press({
   disabled?: boolean
   label?: string
   selected?: boolean
+  outerStyle?: StyleProp<ViewStyle>
 }) {
   const scale = useRef(new Animated.Value(1)).current
   const to = (value: number) =>
@@ -116,6 +118,7 @@ export function Press({
     }).start()
   return (
     <Pressable
+      style={outerStyle}
       onPress={onPress}
       disabled={disabled}
       onPressIn={() => to(0.96)}

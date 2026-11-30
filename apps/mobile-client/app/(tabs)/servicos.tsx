@@ -1,10 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Image, Modal, ScrollView, Text, TextInput, View } from 'react-native'
+import type { Service } from '../../src/api'
+import type { SpacePackage } from '../../src/store'
+import { useStore } from '../../src/store'
 import { durationLabel, priceLabel } from '../../src/api'
+import { serviceArt } from '../../src/service-art'
 import { colors, fonts, radius, shadow } from '../../src/theme'
-import { Enter, Field, Icon, Press, type } from '../../src/ui'
+import { Enter, Icon, Press, type } from '../../src/ui'
 import {
+  money,
   EmptyState,
   PackageCard,
   TabPage,
@@ -23,6 +28,7 @@ export default function Services() {
   const router = useRouter()
   const services = useServices()
   const palette = usePalette()
+  const { policy } = useStore()
   const params = useLocalSearchParams<{ q?: string; promocao?: string }>()
   const [query, setQuery] = useState(params.q ?? '')
   const [onlyPromo, setOnlyPromo] = useState(params.promocao === '1')
@@ -33,106 +39,253 @@ export default function Services() {
     setCategory('')
   }, [params.q, params.promocao])
   const [category, setCategory] = useState('')
+  const [filters, setFilters] = useState(false)
+  const [sort, setSort] = useState<'relevance' | 'price' | 'duration' | 'name'>('relevance')
+  const [onlyPackages, setOnlyPackages] = useState(false)
+  const [detail, setDetail] = useState<{ service?: Service; pack?: SpacePackage } | null>(null)
   const categories = useMemo(
     () => [...new Set((services ?? []).map((item) => item.category))],
     [services],
   )
-  const visible = (services ?? []).filter(
-    (item) =>
-      (!onlyPromo || Boolean(item.promoPercent)) &&
-      (!category || item.category === category) &&
-      fold(`${item.name} ${item.category}`).includes(fold(query.trim())),
-  )
+  const visible = (onlyPackages ? [] : (services ?? []))
+    .filter(
+      (item) =>
+        (!onlyPromo || Boolean(item.promoPercent)) &&
+        (!category || item.category === category) &&
+        fold(`${item.name} ${item.category}`).includes(fold(query.trim())),
+    )
+    .sort((a, b) =>
+      sort === 'name'
+        ? a.name.localeCompare(b.name, 'pt-BR')
+        : sort === 'duration'
+          ? a.durationMinutes - b.durationMinutes
+          : sort === 'price'
+            ? (a.promoPriceCents ?? a.priceCents) - (b.promoPriceCents ?? b.priceCents)
+            : 0,
+    )
+  const shownPackages = !onlyPromo
+    ? (catalog?.packages ?? []).filter(
+        (pack) =>
+          (!category ||
+            pack.items.some((item) =>
+              services?.some(
+                (service) => service.id === item.serviceId && service.category === category,
+              ),
+            )) &&
+          fold(pack.name + ' ' + pack.items.map((item) => item.name).join(' ')).includes(
+            fold(query.trim()),
+          ),
+      )
+    : []
 
   return (
     <TabPage title="Serviços">
-      <Field
-        label="Buscar"
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Nome ou categoria"
-        palette={palette}
-        right={
-          <View style={{ paddingRight: 10 }}>
-            <Icon name="search" size={19} color={palette.muted} />
-          </View>
-        }
-      />
-      {!!services?.some((item) => item.promoPercent) && (
-        <Press
-          selected={onlyPromo}
-          label="Só promoções"
-          onPress={() => setOnlyPromo(!onlyPromo)}
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+        <View
           style={{
-            alignSelf: 'flex-start',
+            flex: 1,
+            height: 52,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 8,
-            paddingHorizontal: 16,
-            paddingVertical: 10,
-            borderRadius: radius.pill,
-            backgroundColor: onlyPromo ? palette.accent : colors.card,
-            borderWidth: onlyPromo ? 0 : 1,
+            gap: 10,
+            paddingHorizontal: 15,
+            borderRadius: 16,
+            backgroundColor: colors.card,
+            borderWidth: 1,
             borderColor: colors.line,
           }}
         >
-          <Icon name="tag" size={15} color={onlyPromo ? '#fff' : palette.accent} />
-          <Text style={[type.strong, { color: onlyPromo ? '#fff' : colors.ink }]}>
-            {onlyPromo ? 'Mostrando promoções' : 'Só promoções'}
-          </Text>
-        </Press>
-      )}
-      {!onlyPromo &&
-        !category &&
-        catalog?.packages
-          .filter((pack) => fold(pack.name).includes(fold(query.trim())))
-          .map((pack) => (
-            <PackageCard
-              key={pack.id}
-              name={pack.name}
-              sessions={pack.sessions}
-              priceCents={pack.priceCents}
-              palette={palette}
-              onPress={() => router.push(`/agendar?pack=${encodeURIComponent(pack.id)}`)}
+          <Icon name="search" size={19} color={palette.muted} />
+          <TextInput
+            accessibilityLabel="Buscar serviço ou pacote"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Buscar serviço ou pacote"
+            placeholderTextColor={palette.muted}
+            style={{ flex: 1, fontFamily: fonts.body, color: colors.ink, fontSize: 15 }}
+          />
+        </View>
+        <Press
+          onPress={() => setFilters(true)}
+          label="Filtros e ordenação"
+          style={{
+            width: 52,
+            height: 52,
+            borderRadius: 16,
+            backgroundColor: palette.deep,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name="sliders" size={19} color="#fff" />
+          {(onlyPromo || onlyPackages || sort !== 'relevance') && (
+            <View
+              style={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                width: 7,
+                height: 7,
+                borderRadius: 4,
+                backgroundColor: '#fff',
+              }}
             />
-          ))}
-      {categories.length > 1 && (
+          )}
+        </Press>
+      </View>
+      {(categories.length > 1 ||
+        !!catalog?.packages.length ||
+        !!services?.some((item) => item.promoPercent)) && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ marginHorizontal: -20 }}
           contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
         >
-          {['', ...categories].map((name) => {
-            const active = category === name
-            return (
-              <Press
-                key={name || 'all'}
-                onPress={() => setCategory(name)}
-                selected={active}
+          {['', ...categories].map((name) => (
+            <Press
+              key={name || 'all'}
+              onPress={() => {
+                setCategory(name)
+                setOnlyPackages(false)
+              }}
+              selected={!onlyPackages && category === name}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: radius.pill,
+                backgroundColor: !onlyPackages && category === name ? palette.deep : colors.card,
+              }}
+            >
+              <Text
                 style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 10,
-                  borderRadius: radius.pill,
-                  backgroundColor: active ? palette.deep : colors.card,
-                  borderWidth: active ? 0 : 1,
-                  borderColor: colors.line,
+                  fontFamily: fonts.bodySemi,
+                  color: !onlyPackages && category === name ? '#fff' : colors.ink,
                 }}
               >
-                <Text
-                  style={{
-                    fontFamily: fonts.bodySemi,
-                    fontSize: 13.5,
-                    color: active ? '#fff' : colors.ink,
-                  }}
-                >
-                  {name || 'Todos'}
-                </Text>
-              </Press>
-            )
-          })}
+                {name || 'Todos'}
+              </Text>
+            </Press>
+          ))}
+          {!!catalog?.packages.length && (
+            <Press
+              onPress={() => {
+                setOnlyPackages(!onlyPackages)
+                setCategory('')
+              }}
+              selected={onlyPackages}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: radius.pill,
+                backgroundColor: onlyPackages ? palette.deep : colors.card,
+              }}
+            >
+              <Text
+                style={{ fontFamily: fonts.bodySemi, color: onlyPackages ? '#fff' : colors.ink }}
+              >
+                Pacotes
+              </Text>
+            </Press>
+          )}
         </ScrollView>
       )}
+      {shownPackages.map((pack) => (
+        <PackageCard
+          key={pack.id}
+          name={pack.name}
+          sessions={pack.sessions}
+          priceCents={pack.priceCents}
+          palette={palette}
+          onPress={() => setDetail({ pack })}
+        />
+      ))}
+      <Modal
+        visible={filters}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilters(false)}
+      >
+        <View
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,12,18,0.5)' }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.bg,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: 22,
+              paddingBottom: 36,
+              gap: 16,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={[type.h2, { flex: 1 }]}>Filtros e ordenação</Text>
+              <Press label="Fechar" onPress={() => setFilters(false)}>
+                <Icon name="x" size={22} color={colors.ink} />
+              </Press>
+            </View>
+            <Text style={type.strong}>Ordenar por</Text>
+            {(
+              [
+                ['relevance', 'Ordem do espaço'],
+                ['price', 'Menor preço'],
+                ['duration', 'Mais rápidos'],
+                ['name', 'A–Z'],
+              ] as const
+            ).map(([value, label]) => (
+              <Press
+                key={value}
+                onPress={() => setSort(value)}
+                selected={sort === value}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 5 }}
+              >
+                <Icon
+                  name={sort === value ? 'check-circle' : 'circle'}
+                  size={20}
+                  color={sort === value ? palette.deep : palette.muted}
+                />
+                <Text style={type.body}>{label}</Text>
+              </Press>
+            ))}
+            <Press
+              onPress={() => setOnlyPromo(!onlyPromo)}
+              selected={onlyPromo}
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 5 }}
+            >
+              <Icon name={onlyPromo ? 'check-square' : 'square'} size={20} color={palette.deep} />
+              <Text style={type.body}>Somente com promoção</Text>
+            </Press>
+            {!!catalog?.packages.length && (
+              <Press
+                onPress={() => setOnlyPackages(!onlyPackages)}
+                selected={onlyPackages}
+                style={{ flexDirection: 'row', gap: 12, alignItems: 'center', paddingVertical: 5 }}
+              >
+                <Icon
+                  name={onlyPackages ? 'check-square' : 'square'}
+                  size={20}
+                  color={palette.deep}
+                />
+                <Text style={type.body}>Somente pacotes</Text>
+              </Press>
+            )}
+            <Press
+              onPress={() => setFilters(false)}
+              style={{
+                backgroundColor: palette.deep,
+                borderRadius: 16,
+                padding: 16,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#fff', fontFamily: fonts.bodyBold }}>
+                Ver {visible.length + shownPackages.length} resultados
+              </Text>
+            </Press>
+          </View>
+        </View>
+      </Modal>
       {services === null &&
         [0, 1, 2].map((index) => (
           <View
@@ -140,7 +293,7 @@ export default function Services() {
             style={{ height: 90, borderRadius: 24, backgroundColor: palette.light, opacity: 0.6 }}
           />
         ))}
-      {services !== null && visible.length === 0 && (
+      {services !== null && visible.length === 0 && shownPackages.length === 0 && (
         <EmptyState
           icon="search"
           title="Nenhum serviço encontrado"
@@ -150,7 +303,7 @@ export default function Services() {
       {visible.map((service, index) => (
         <Enter key={service.id} delay={Math.min(index, 6) * 60}>
           <Press
-            onPress={() => router.push(`/agendar?servico=${service.id}`)}
+            onPress={() => setDetail({ service })}
             label={`Agendar ${service.name}`}
             style={[
               {
@@ -174,9 +327,15 @@ export default function Services() {
                 justifyContent: 'center',
               }}
             >
-              <Text style={{ fontFamily: fonts.display, fontSize: 26, color: palette.accent }}>
-                {service.name.slice(0, 1)}
-              </Text>
+              {serviceArt(service) ? (
+                <Image
+                  source={serviceArt(service)!}
+                  resizeMode="contain"
+                  style={{ width: 58, height: 58 }}
+                />
+              ) : (
+                <Icon name="star" size={24} color={palette.accent} />
+              )}
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[type.small, { color: palette.muted }]}>{service.category}</Text>
@@ -194,6 +353,16 @@ export default function Services() {
                 {durationLabel(service.durationMinutes)}
                 {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
               </Text>
+              {service.bookingMode === 'manual_release' && (
+                <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
+                  Agenda especial
+                </Text>
+              )}
+              {policy?.deposit?.serviceIds.includes(service.id) && (
+                <Text style={[type.small, { color: palette.accent, fontFamily: fonts.bodyBold }]}>
+                  Requer sinal
+                </Text>
+              )}
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>
               <Text
@@ -223,6 +392,132 @@ export default function Services() {
           </Press>
         </Enter>
       ))}
+      <Modal
+        visible={!!detail}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDetail(null)}
+      >
+        <View
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,12,18,0.5)' }}
+        >
+          <View
+            style={{
+              maxHeight: '90%',
+              backgroundColor: colors.bg,
+              borderTopLeftRadius: 30,
+              borderTopRightRadius: 30,
+              padding: 20,
+            }}
+          >
+            <ScrollView contentContainerStyle={{ gap: 14, paddingBottom: 30 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                <Text style={[type.h2, { flex: 1 }]}>
+                  {detail?.pack?.name ?? detail?.service?.name}
+                </Text>
+                <Press onPress={() => setDetail(null)} label="Fechar">
+                  <Icon name="x" size={24} color={colors.ink} />
+                </Press>
+              </View>
+              <View
+                style={{ padding: 20, borderRadius: 22, backgroundColor: palette.deep, gap: 5 }}
+              >
+                <Text style={{ color: '#fff', fontFamily: fonts.bodySemi }}>
+                  {detail?.pack ? 'Pacote de serviços' : detail?.service?.category}
+                </Text>
+                <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 26 }}>
+                  {detail?.pack
+                    ? money(detail.pack.priceCents)
+                    : detail?.service
+                      ? priceLabel(detail.service)
+                      : ''}
+                </Text>
+                {detail?.pack?.singleCents != null &&
+                  detail.pack.singleCents > detail.pack.priceCents && (
+                    <Text style={{ color: '#b9f5d0', fontFamily: fonts.bodyBold }}>
+                      Economia de {money(detail.pack.singleCents - detail.pack.priceCents)} (
+                      {Math.round((1 - detail.pack.priceCents / detail.pack.singleCents) * 100)}%)
+                    </Text>
+                  )}
+                {!!detail?.service?.promoPercent && (
+                  <Text style={{ color: '#b9f5d0', fontFamily: fonts.bodyBold }}>
+                    {detail.service.promoPercent}% de desconto
+                  </Text>
+                )}
+              </View>
+              {detail?.service?.description ? (
+                <Text style={type.body}>{detail.service.description}</Text>
+              ) : null}
+              {detail?.service && (
+                <Text style={type.body}>
+                  Duração: {durationLabel(detail.service.durationMinutes)}
+                </Text>
+              )}
+              {detail?.service?.bookingMode === 'manual_release' && (
+                <Text style={[type.body, { color: '#87570b' }]}>
+                  Agenda especial: disponível somente nas datas liberadas pelo espaço.
+                </Text>
+              )}
+              {detail?.service && policy?.deposit?.serviceIds.includes(detail.service.id) && (
+                <Text style={[type.body, { color: palette.deep }]}>
+                  Este serviço requer sinal para reservar o horário. O valor e a forma de pagamento
+                  serão informados durante o agendamento, conforme as regras do espaço.
+                </Text>
+              )}
+              {detail?.pack?.items.map((item) => (
+                <View
+                  key={item.serviceId}
+                  style={{ padding: 14, borderRadius: 16, backgroundColor: colors.card }}
+                >
+                  <Text style={type.body}>
+                    {item.sessions}× {item.name}
+                  </Text>
+                </View>
+              ))}
+              {detail?.pack && (
+                <View
+                  style={{ padding: 16, borderRadius: 18, backgroundColor: colors.card, gap: 12 }}
+                >
+                  <Text style={type.body}>Sessões: {detail.pack.sessions}</Text>
+                  <Text style={type.body}>
+                    Por sessão: {money(Math.round(detail.pack.priceCents / detail.pack.sessions))}
+                  </Text>
+                  {detail.pack.validityDays != null && (
+                    <Text style={type.body}>
+                      Validade: {detail.pack.validityDays} dias após a compra
+                    </Text>
+                  )}
+                </View>
+              )}
+              {detail?.pack && (
+                <Text style={type.small}>
+                  Agende a primeira sessão. As condições de pagamento serão apresentadas no
+                  agendamento.
+                </Text>
+              )}
+              <Press
+                onPress={() => {
+                  const target = detail?.pack
+                    ? `/agendar?pack=${encodeURIComponent(detail.pack.id)}`
+                    : `/agendar?servico=${encodeURIComponent(detail!.service!.id)}`
+                  setDetail(null)
+                  router.push(target)
+                }}
+                style={{
+                  padding: 17,
+                  borderRadius: 18,
+                  backgroundColor: palette.deep,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ color: '#fff', fontFamily: fonts.bodyBold }}>
+                  Continuar para agendamento →
+                </Text>
+              </Press>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </TabPage>
   )
 }
