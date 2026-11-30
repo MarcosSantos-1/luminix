@@ -14,8 +14,6 @@
 credentials.json
 service-account*.json
 *firebase-adminsdk*.json
-google-services.json
-GoogleService-Info.plist
 
 # Dependências e caches de gerenciadores
 node_modules/
