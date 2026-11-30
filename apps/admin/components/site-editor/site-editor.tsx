@@ -73,7 +73,7 @@ const heroImages: Record<HeroKey, string> = {
 }
 
 type Hidden = 'hours' | 'foundedYear' | 'app' | 'socials'
-type Showcase = {
+export type Showcase = {
   style: 'classic' | 'hair-salon' | 'standard'
   heroCategory: HeroKey | ''
   theme: string
@@ -85,7 +85,7 @@ type Showcase = {
   hidden: Hidden[]
 }
 type Publication = { enabled: boolean; address: boolean; contacts: boolean }
-type ShowcaseResponse = {
+export type ShowcaseResponse = {
   showcase: Partial<Showcase> & { featured?: { serviceId: string; assetId?: string }[] }
   initialHero: HeroKey | null
   services: { id: string; name: string; category: string | null }[]
@@ -120,7 +120,7 @@ const tabSection: Record<Tab, string> = {
   galeria: 'gallery',
 }
 
-function normalize(data: ShowcaseResponse): Showcase {
+export function normalize(data: ShowcaseResponse): Showcase {
   const active = new Set(data.services.map(({ id }) => id))
   const photos = new Map<string, string>()
   for (const { serviceId, assetId } of [

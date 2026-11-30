@@ -10,8 +10,15 @@ export const metadata: Metadata = {
   description: 'Configure sua clínica e simplifique sua rotina com o Luminix.',
   generator: 'v0.app',
   icons: {
-    icon: [{ url: '/brand/logo.png', type: 'image/png', sizes: '1254x1254' }],
-    apple: [{ url: '/brand/logo.png', type: 'image/png', sizes: '1254x1254' }],
+    // Browser tab: rounded and zoomed on the letter (appLogo.png). Phones get the full square art.
+    icon: [
+      { url: '/brand/favicon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/brand/favicon-48.png', type: 'image/png', sizes: '48x48' },
+      { url: '/brand/favicon-64.png', type: 'image/png', sizes: '64x64' },
+      { url: '/brand/favicon-96.png', type: 'image/png', sizes: '96x96' },
+      { url: '/brand/app-icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: [{ url: '/brand/apple-touch-icon.png', type: 'image/png', sizes: '180x180' }],
   },
 }
 

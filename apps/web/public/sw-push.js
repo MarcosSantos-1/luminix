@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Luminix', {
       body: data.body || '',
-      icon: '/brand/logo.png',
+      icon: '/brand/app-icon-192.png',
       badge: '/brand/logo.png',
       tag: data.tag,
       data: { url: data.url || '/' },

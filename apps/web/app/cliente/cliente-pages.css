@@ -2034,7 +2034,65 @@
   opacity: 0.6;
 }
 
-/* Editor preview (/cliente/previa): no side menu, so the page never splits into columns. */
-.ca-app.ca-preview {
-  display: block;
+/* Editor preview (/cliente/previa): inside the phone mockup the page scrolls without a bar. */
+@media (max-width: 959px) {
+  html:has(.ca-preview) {
+    scrollbar-width: none;
+  }
+  html:has(.ca-preview)::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Serviços: one block per category, the title followed by a line in the space's color. */
+.ca-category {
+  display: grid;
+  gap: 12px;
+}
+.ca-category + .ca-category {
+  margin-top: 14px;
+}
+.ca-category-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--deep);
+  font-size: 17px;
+}
+.ca-category-head::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), var(--deep));
+}
+.ca-category-head span {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ca-category-head small {
+  order: 3;
+  flex: none;
+  color: var(--muted);
+  font-family: var(--font-body), sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ca-category-head::after {
+  content: '';
+  order: 2;
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    transparent
+  );
 }

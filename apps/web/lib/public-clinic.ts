@@ -114,6 +114,26 @@ export function groupServices(services: PublicService[]) {
   }))
 }
 
+/**
+ * Services a client can pick now (client area: home, Serviços and Agendar). Paused services never
+ * reach the public projection; a special-agenda service (manual release) only shows while it has
+ * an open date from today on.
+ */
+export function bookableServices(services: PublicService[], today = localToday()) {
+  return services.filter(
+    (service) =>
+      (service as { status?: string }).status !== 'archived' &&
+      (service.bookingMode !== 'manual_release' ||
+        (service.rentalDates ?? []).some((date) => date >= today)),
+  )
+}
+
+function localToday() {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 /** Color of the client area: its own choice when set, else the site theme. */
 export function clientAreaTheme(clinic: Pick<PublicClinic, 'theme' | 'clientApp'>) {
   const own = clinic.clientApp?.theme

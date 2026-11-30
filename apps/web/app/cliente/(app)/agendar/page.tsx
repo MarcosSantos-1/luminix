@@ -64,6 +64,7 @@ import {
   depositRefundNote,
 } from '../../../../components/client-app/ui'
 import { toast } from '../../../../components/client-app/toast'
+import { bookableServices as listBookable } from '../../../../lib/public-clinic'
 
 const methods = [
   { value: 'local', label: 'Pagar no espaço', hint: 'No dia do atendimento', icon: Store },
@@ -169,7 +170,9 @@ export default function BookingPage() {
   const chosenId =
     serviceId ?? moving?.serviceId ?? pack?.items[0]?.serviceId ?? params?.service ?? null
   const allServices = useMemo(() => clinic?.services ?? [], [clinic])
-  const bookableServices = allServices
+  // Paused and special-agenda services without an open date do not show (a visit being moved
+  // keeps its own service: it is looked up in allServices below).
+  const bookableServices = useMemo(() => listBookable(allServices), [allServices])
   const term = fold(query.trim())
   const found = useMemo(
     () =>

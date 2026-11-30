@@ -6,13 +6,19 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  Image as ImageIcon,
+  ImagePlus,
+  Monitor,
   Palette,
   RotateCcw,
   Save,
   Shuffle,
+  Smartphone,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clientHomeServicesMax, clientThemes } from '@luminix/contracts/client-theme'
@@ -20,9 +26,12 @@ import { useClinicApi } from '@/components/manager/settings/clinic-api'
 import { HelpTip, Hint } from '@/components/manager/settings/settings-kit'
 import { SelectField } from '@/components/ui/fields'
 import { publicSiteOrigin } from '@/lib/public-site'
+import { normalize, type ShowcaseResponse } from './site-editor'
 import './site-editor.css'
 
 type ClientApp = { theme: string; services: string[] }
+/** Service photos are the site's (showcase.servicePhotos): one photo per service everywhere. */
+type ServicePhoto = { serviceId: string; assetId: string }
 type Data = {
   clientApp: ClientApp
   siteTheme: string
@@ -43,22 +52,33 @@ export function ClientAreaEditor({
 }) {
   const api = useClinicApi(clinic.id)
   const frame = useRef<HTMLIFrameElement>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const photoTarget = useRef<string | null>(null)
   const [data, setData] = useState<Data | null>(null)
   const [projection, setProjection] = useState<Projection | null>(null)
+  const [showcase, setShowcase] = useState<ShowcaseResponse | null>(null)
   const [value, setValue] = useState<ClientApp | null>(null)
   const [saved, setSaved] = useState<ClientApp | null>(null)
+  const [servicePhotos, setServicePhotos] = useState<ServicePhoto[]>([])
+  const [savedPhotos, setSavedPhotos] = useState<ServicePhoto[]>([])
+  const [photos, setPhotos] = useState<Map<string, string>>(new Map())
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
   const [frameReady, setFrameReady] = useState(false)
+  const [device, setDevice] = useState<'desktop' | 'mobile'>('mobile')
   const [seed, setSeed] = useState(1)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'saving' | 'uploading'>('')
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
     if (!api.ready) return
     let active = true
-    void Promise.all([api.get<Data>('client-app'), api.get<Projection>('showcase/preview')])
-      .then(([body, preview]) => {
+    void Promise.all([
+      api.get<Data>('client-app'),
+      api.get<Projection>('showcase/preview'),
+      api.get<ShowcaseResponse>('showcase'),
+    ])
+      .then(([body, preview, site]) => {
         if (!active) return
         const ids = new Set(body.services.map((service) => service.id))
         // Services archived since they were pinned are dropped.
@@ -66,10 +86,15 @@ export function ClientAreaEditor({
           theme: body.clientApp.theme,
           services: body.clientApp.services.filter((id) => ids.has(id)),
         }
+        const currentPhotos = normalize(site).servicePhotos
         setData(body)
         setProjection(preview)
+        setShowcase(site)
         setValue(current)
         setSaved(current)
+        setServicePhotos(currentPhotos)
+        setSavedPhotos(currentPhotos)
+        setPhotos(new Map(site.photos.map(({ id, url }) => [id, url])))
         setLoadError('')
       })
       .catch(() => active && setLoadError('Não conseguimos abrir o editor agora.'))
@@ -78,7 +103,9 @@ export function ClientAreaEditor({
     }
   }, [api, retry])
 
-  const dirty = JSON.stringify(value) !== JSON.stringify(saved)
+  const lookDirty = JSON.stringify(value) !== JSON.stringify(saved)
+  const photosDirty = JSON.stringify(servicePhotos) !== JSON.stringify(savedPhotos)
+  const dirty = lookDirty || photosDirty
   useEffect(() => {
     if (!dirty) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -86,10 +113,25 @@ export function ClientAreaEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  const previewClinic = useMemo(
-    () => (projection && value ? { ...projection.clinic, clientApp: value } : null),
-    [projection, value],
-  )
+  // Unsaved photos show in the preview right away.
+  const previewClinic = useMemo(() => {
+    if (!projection || !value) return null
+    const shown = servicePhotos.flatMap(({ serviceId, assetId }) => {
+      const photoUrl = photos.get(assetId)
+      return photoUrl ? [{ serviceId, photoUrl }] : []
+    })
+    const photoFor = new Map(shown.map((item) => [item.serviceId, item.photoUrl]))
+    const featured = (projection.clinic.featured ?? []) as { serviceId: string }[]
+    return {
+      ...projection.clinic,
+      clientApp: value,
+      servicePhotos: shown,
+      featured: featured.map(({ serviceId }) => ({
+        serviceId,
+        photoUrl: photoFor.get(serviceId) ?? null,
+      })),
+    }
+  }, [projection, value, servicePhotos, photos])
   const origin = publicSiteOrigin()
   const send = useCallback(
     (message: unknown) => frame.current?.contentWindow?.postMessage(message, origin),
@@ -133,13 +175,46 @@ export function ClientAreaEditor({
     patch({ services: list })
   }
 
-  async function save() {
-    if (!value) return
-    setBusy(true)
+  async function uploadPhoto(file: File, serviceId: string) {
+    setBusy('uploading')
     setNotice(null)
     try {
-      await api.put('client-app', value)
+      const asset = await api.upload('public_photo', file)
+      setPhotos((current) => new Map(current).set(asset.id, asset.url))
+      setServicePhotos((current) => [
+        ...current.filter((item) => item.serviceId !== serviceId),
+        { serviceId, assetId: asset.id },
+      ])
+      setNotice({ kind: 'ok', text: 'Foto enviada! Clique em Salvar para publicar.' })
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Não foi possível enviar a foto.',
+      })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function save() {
+    if (!value || !showcase) return
+    setBusy('saving')
+    setNotice(null)
+    try {
+      if (lookDirty) await api.put('client-app', value)
+      if (photosDirty) {
+        // Photos live in the site showcase: send it as saved, with only the photos changed.
+        const site = normalize(showcase)
+        await api.put('showcase', {
+          ...site,
+          title: site.title.trim(),
+          subtitle: site.subtitle.trim(),
+          servicePhotos,
+        })
+        setShowcase({ ...showcase, showcase: { ...showcase.showcase, servicePhotos } })
+      }
       setSaved(value)
+      setSavedPhotos(servicePhotos)
       setNotice({ kind: 'ok', text: 'Pronto! A área do cliente foi atualizada.' })
     } catch {
       setNotice({
@@ -147,14 +222,14 @@ export function ClientAreaEditor({
         text: 'Não foi possível salvar. Confira a internet e tente de novo.',
       })
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
 
   const siteTheme = clientThemes.find((theme) => theme.id === data?.siteTheme)
 
   return (
-    <div className="se-shell" data-device="mobile" data-panel="open">
+    <div className="se-shell" data-device={device} data-panel="open">
       <header className="se-topbar">
         <Link className="se-back" href={backHref}>
           <ArrowLeft size={18} aria-hidden /> <span>Voltar ao painel</span>
@@ -163,14 +238,42 @@ export function ClientAreaEditor({
           <strong>Editar área do cliente</strong>
         </div>
         <div className="se-actions">
+          <div className="se-device" role="group" aria-label="Ver como">
+            <Hint label="Ver como no computador">
+              <Button
+                isIconOnly
+                variant={device === 'desktop' ? 'secondary' : 'ghost'}
+                aria-pressed={device === 'desktop'}
+                aria-label="Ver como no computador"
+                onPress={() => setDevice('desktop')}
+              >
+                <Monitor size={17} />
+              </Button>
+            </Hint>
+            <Hint label="Ver como no celular">
+              <Button
+                isIconOnly
+                variant={device === 'mobile' ? 'secondary' : 'ghost'}
+                aria-pressed={device === 'mobile'}
+                aria-label="Ver como no celular"
+                onPress={() => setDevice('mobile')}
+              >
+                <Smartphone size={17} />
+              </Button>
+            </Hint>
+          </div>
           <Hint label="Mostra outro sorteio dos serviços que não estão em destaque">
             <Button variant="ghost" onPress={() => setSeed((current) => current + 1)}>
               <Shuffle size={16} aria-hidden /> <span>Sortear de novo</span>
             </Button>
           </Hint>
-          <Button className="se-save" onPress={() => void save()} isDisabled={!dirty || busy}>
-            {busy ? <Spinner size="sm" aria-hidden /> : <Save size={16} aria-hidden />}
-            {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
+          <Button
+            className="se-save"
+            onPress={() => void save()}
+            isDisabled={!dirty || busy !== ''}
+          >
+            {busy === 'saving' ? <Spinner size="sm" aria-hidden /> : <Save size={16} aria-hidden />}
+            {busy === 'saving' ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo'}
           </Button>
         </div>
       </header>
@@ -189,7 +292,8 @@ export function ClientAreaEditor({
             </div>
           ) : null}
           <p className="se-frame-hint">
-            <Sparkles size={14} aria-hidden /> Tela inicial como suas clientes veem no celular
+            <Sparkles size={14} aria-hidden /> Tela inicial como suas clientes veem{' '}
+            {device === 'mobile' ? 'no celular' : 'no computador'}
           </p>
         </div>
 
@@ -329,6 +433,68 @@ export function ClientAreaEditor({
                     />
                   ) : null}
                 </section>
+
+                <section className="se-section" aria-labelledby="ca-photos">
+                  <h2 id="ca-photos">
+                    Fotos dos serviços
+                    <HelpTip title="A foto muda no site também?">
+                      Sim. Cada serviço tem uma foto só, usada no site e na área do cliente. Sem
+                      foto, aparece a ilustração da categoria.
+                    </HelpTip>
+                  </h2>
+                  <ul className="se-service-photos">
+                    {data.services.map((service) => {
+                      const assetId = servicePhotos.find(
+                        (item) => item.serviceId === service.id,
+                      )?.assetId
+                      const url = assetId ? photos.get(assetId) : undefined
+                      return (
+                        <li key={service.id}>
+                          <span className="se-thumb">
+                            {url ? (
+                              <Image src={url} alt="" width={52} height={52} unoptimized />
+                            ) : (
+                              <ImageIcon size={18} aria-hidden />
+                            )}
+                          </span>
+                          <span className="se-service-name">
+                            {service.name}
+                            <small>{service.category}</small>
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            isDisabled={busy !== ''}
+                            onPress={() => {
+                              photoTarget.current = service.id
+                              photoInput.current?.click()
+                            }}
+                          >
+                            <ImagePlus size={14} aria-hidden /> {url ? 'Trocar' : 'Foto'}
+                          </Button>
+                          {url ? (
+                            <Hint label="Tirar a foto (volta a ilustração)">
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`Tirar foto de ${service.name}`}
+                                onPress={() => {
+                                  setServicePhotos((current) =>
+                                    current.filter((item) => item.serviceId !== service.id),
+                                  )
+                                  setNotice(null)
+                                }}
+                              >
+                                <Trash2 size={14} />
+                              </Button>
+                            </Hint>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
               </>
             )}
           </div>
@@ -341,20 +507,32 @@ export function ClientAreaEditor({
           <footer className="se-panel-foot">
             <Button
               variant="ghost"
-              isDisabled={!dirty || busy}
+              isDisabled={!dirty || busy !== ''}
               onPress={() => {
                 setValue(saved)
+                setServicePhotos(savedPhotos)
                 setNotice(null)
               }}
             >
               <RotateCcw size={15} aria-hidden /> Desfazer
             </Button>
-            <Button onPress={() => void save()} isDisabled={!dirty || busy}>
-              <Save size={15} aria-hidden /> {busy ? 'Salvando…' : 'Salvar'}
+            <Button onPress={() => void save()} isDisabled={!dirty || busy !== ''}>
+              <Save size={15} aria-hidden /> {busy === 'saving' ? 'Salvando…' : 'Salvar'}
             </Button>
           </footer>
         </aside>
       </div>
+      <input
+        ref={photoInput}
+        hidden
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file && photoTarget.current) void uploadPhoto(file, photoTarget.current)
+        }}
+      />
     </div>
   )
 }

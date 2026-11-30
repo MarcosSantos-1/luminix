@@ -25,6 +25,7 @@ import {
 } from '../../../../lib/client-app/format'
 import type { PackagePayment, SpacePackage } from '../../../../lib/client-app/types'
 import {
+  bookableServices,
   clinicServicePhotos,
   whatsappLink,
   type PublicService,
@@ -143,7 +144,8 @@ export default function ServicesPage() {
     }
   }, [slug])
 
-  const services = useMemo(() => clinic?.services ?? [], [clinic])
+  // Paused and special-agenda services without an open date do not show here (same as Agendar).
+  const services = useMemo(() => bookableServices(clinic?.services ?? []), [clinic])
   const allPackages = useMemo(
     () => (packages && packages.slug === slug ? packages.list : []),
     [packages, slug],
@@ -177,6 +179,10 @@ export default function ServicesPage() {
         ? []
         : allPackages.filter(
             (item) =>
+              // Every service of the package must still be bookable.
+              item.items.every((part) =>
+                services.some((service) => service.id === part.serviceId),
+              ) &&
               (!category ||
                 category === PACKAGES ||
                 item.items.some(
@@ -191,6 +197,14 @@ export default function ServicesPage() {
           ),
     [allPackages, category, term, onlyPromo, services],
   )
+
+  // One block per category, in the space's order; the chosen sort applies inside each block.
+  const groups = useMemo(() => {
+    const byCategory = new Map<string, PublicService[]>()
+    for (const item of visible)
+      byCategory.set(item.category, [...(byCategory.get(item.category) ?? []), item])
+    return [...byCategory].map(([name, items]) => ({ name, items }))
+  }, [visible])
 
   const activeFilters = Number(sort !== 'relevance') + Number(onlyPromo)
   const art = (service: PublicService) => photos.get(service.id) ?? serviceCategoryArt(service)
@@ -315,41 +329,57 @@ export default function ServicesPage() {
           <p className="ca-count">
             {visible.length} {visible.length === 1 ? 'serviço' : 'serviços'}
           </p>
-          <ul className="ca-service-grid">
-            {visible.map((service, index) => {
-              const image = art(service)
-              return (
-                <li key={service.id} style={{ '--i': index } as React.CSSProperties}>
-                  <button type="button" className="ca-service" onClick={() => setDetail(service)}>
-                    <span className="ca-service-art">
-                      {image ? (
-                        <Image src={image} alt="" width={96} height={96} unoptimized />
-                      ) : (
-                        <span aria-hidden>{service.name.slice(0, 1)}</span>
-                      )}
-                    </span>
-                    <span className="ca-service-body">
-                      <small>{service.category}</small>
-                      <strong>{service.name}</strong>
-                      <span className="ca-service-meta">
-                        <Clock size={13} aria-hidden /> {durationLabel(service.durationMinutes)}
-                        {service.promoPercent ? (
-                          <em>
-                            <Tag size={12} aria-hidden /> -{service.promoPercent}%
-                          </em>
-                        ) : null}
-                      </span>
-                      <ServiceFlags service={service} policy={space?.policy ?? null} />
-                      <b>{priceLabel(service)}</b>
-                    </span>
-                    <span className="ca-service-go" aria-hidden>
-                      <ArrowRight size={16} />
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+          {groups.map((group, groupIndex) => (
+            <div key={group.name} className="ca-category">
+              <h3 className="ca-category-head">
+                <span>{group.name}</span>
+                <small>
+                  {group.items.length} {group.items.length === 1 ? 'serviço' : 'serviços'}
+                </small>
+              </h3>
+              <ul className="ca-service-grid">
+                {group.items.map((service, index) => {
+                  const image = art(service)
+                  return (
+                    <li
+                      key={service.id}
+                      style={{ '--i': groupIndex * 2 + index } as React.CSSProperties}
+                    >
+                      <button
+                        type="button"
+                        className="ca-service"
+                        onClick={() => setDetail(service)}
+                      >
+                        <span className="ca-service-art">
+                          {image ? (
+                            <Image src={image} alt="" width={96} height={96} unoptimized />
+                          ) : (
+                            <span aria-hidden>{service.name.slice(0, 1)}</span>
+                          )}
+                        </span>
+                        <span className="ca-service-body">
+                          <strong>{service.name}</strong>
+                          <span className="ca-service-meta">
+                            <Clock size={13} aria-hidden /> {durationLabel(service.durationMinutes)}
+                            {service.promoPercent ? (
+                              <em>
+                                <Tag size={12} aria-hidden /> -{service.promoPercent}%
+                              </em>
+                            ) : null}
+                          </span>
+                          <ServiceFlags service={service} policy={space?.policy ?? null} />
+                          <b>{priceLabel(service)}</b>
+                        </span>
+                        <span className="ca-service-go" aria-hidden>
+                          <ArrowRight size={16} />
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
         </section>
       )}
 

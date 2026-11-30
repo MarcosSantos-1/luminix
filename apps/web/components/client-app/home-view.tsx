@@ -24,7 +24,12 @@ import {
   relativeDay,
   timeLabel,
 } from '../../lib/client-app/format'
-import { clinicServicePhotos, homeServices, whatsappLink } from '../../lib/public-clinic'
+import {
+  bookableServices,
+  clinicServicePhotos,
+  homeServices,
+  whatsappLink,
+} from '../../lib/public-clinic'
 import { serviceCategoryArt } from '../../lib/clinic-categories'
 import Image from 'next/image'
 import type { PublicClinic } from '../../lib/public-clinic'
@@ -143,7 +148,7 @@ export function HomeView({
     .filter((item) => ['confirmed', 'requested'].includes(displayStatus(item)))
     .sort((a, b) => a.start.localeCompare(b.start))
   const next = upcoming[0]
-  const services = clinic?.services ?? []
+  const services = bookableServices(clinic?.services ?? [])
   const promos = services.filter((service) => service.promoPercent)
   const contact = whatsappLink(clinic?.whatsapp ?? null)
   const photos = clinic ? clinicServicePhotos(clinic) : new Map<string, string>()
@@ -331,34 +336,36 @@ export function HomeView({
           </Link>
         </header>
         <div className="ca-rail">
-          {(clinic ? homeServices(clinic, 6, seed) : []).map((service, position) => {
-            const image = photos.get(service.id) ?? serviceCategoryArt(service)
-            return (
-              <Link
-                key={service.id}
-                href={`/cliente/agendar?servico=${service.id}`}
-                className="ca-rail-card"
-                data-tone={position === 0 ? 'dark' : 'light'}
-              >
-                <span className="ca-rail-art" aria-hidden>
-                  {image ? (
-                    <Image src={image} alt="" width={160} height={110} unoptimized />
-                  ) : (
-                    <b>{service.name.slice(0, 1)}</b>
-                  )}
-                  {service.promoPercent ? <em>-{service.promoPercent}%</em> : null}
-                </span>
-                <small>{service.category}</small>
-                <strong>{service.name}</strong>
-                <span>
-                  {priceLabel(service)} · {durationLabel(service.durationMinutes)}
-                </span>
-                <i aria-hidden>
-                  <ArrowRight size={17} />
-                </i>
-              </Link>
-            )
-          })}
+          {(clinic ? homeServices({ ...clinic, services }, 6, seed) : []).map(
+            (service, position) => {
+              const image = photos.get(service.id) ?? serviceCategoryArt(service)
+              return (
+                <Link
+                  key={service.id}
+                  href={`/cliente/agendar?servico=${service.id}`}
+                  className="ca-rail-card"
+                  data-tone={position === 0 ? 'dark' : 'light'}
+                >
+                  <span className="ca-rail-art" aria-hidden>
+                    {image ? (
+                      <Image src={image} alt="" width={160} height={110} unoptimized />
+                    ) : (
+                      <b>{service.name.slice(0, 1)}</b>
+                    )}
+                    {service.promoPercent ? <em>-{service.promoPercent}%</em> : null}
+                  </span>
+                  <small>{service.category}</small>
+                  <strong>{service.name}</strong>
+                  <span>
+                    {priceLabel(service)} · {durationLabel(service.durationMinutes)}
+                  </span>
+                  <i aria-hidden>
+                    <ArrowRight size={17} />
+                  </i>
+                </Link>
+              )
+            },
+          )}
           {!clinic && <span className="ca-rail-card ca-skeleton" aria-hidden />}
         </div>
       </section>

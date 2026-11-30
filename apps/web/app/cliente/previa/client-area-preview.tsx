@@ -1,15 +1,33 @@
 'use client'
 
-import { CalendarDays, House, LayoutGrid, Plus, UserRound } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  Bell,
+  CalendarDays,
+  History,
+  House,
+  LayoutGrid,
+  Plus,
+  UserRound,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { isClientTheme } from '@luminix/contracts/client-theme'
 import { sanitize } from '../../c/previa/editor-preview'
 import { HomeView } from '../../../components/client-app/home-view'
+import { Avatar, SpaceLogo } from '../../../components/client-app/ui'
 import { summarizeSpace } from '../../../lib/client-app/summary'
 import type { Appointment } from '../../../lib/client-app/types'
 import { editorOrigins } from '../../../lib/editor-origins'
 import type { PublicClinic } from '../../../lib/public-clinic'
 
+const sideLinks = [
+  { label: 'Início', icon: House, current: true },
+  { label: 'Serviços', icon: LayoutGrid },
+  { label: 'Agenda', icon: CalendarDays },
+  { label: 'Histórico', icon: History },
+  { label: 'Notificações', icon: Bell },
+  { label: 'Perfil', icon: UserRound },
+]
 const tabs = [
   { label: 'Início', icon: House, current: true },
   { label: 'Serviços', icon: LayoutGrid },
@@ -126,6 +144,34 @@ export function ClientAreaPreview() {
   const summary = summarizeSpace(clinic)
   return (
     <div className="ca ca-app ca-preview" data-theme={summary.theme}>
+      {/* Desktop (960px+): the same side menu as the signed-in area. */}
+      <aside className="ca-side">
+        <a className="ca-side-space" href="#">
+          <SpaceLogo space={summary} size={42} />
+          <span>
+            <strong>{summary.name}</strong>
+            <small>Trocar de espaço</small>
+          </span>
+          <ArrowLeftRight size={16} aria-hidden />
+        </a>
+        <nav aria-label="Navegação principal">
+          <a href="#" className="ca-side-primary">
+            <Plus size={19} aria-hidden /> Agendar
+          </a>
+          {sideLinks.map(({ label, icon: Icon, current }) => (
+            <a key={label} href="#" aria-current={current ? 'page' : undefined}>
+              <Icon size={19} aria-hidden /> {label}
+            </a>
+          ))}
+        </nav>
+        <a className="ca-side-user" href="#">
+          <Avatar name="Ana Souza" size={38} />
+          <span>
+            <strong>Ana Souza</strong>
+            <small>ana@exemplo.com</small>
+          </span>
+        </a>
+      </aside>
       <main className="ca-main">
         <HomeView
           name="Ana Souza"
