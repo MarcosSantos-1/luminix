@@ -33,6 +33,9 @@
         "EXPO_PUBLIC_WEB_URL": "https://luminix.beauty",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "159866669976-jbb2e9iolki4s53cjmtj2uc7vhlqjrt8.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com"
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "production": {
@@ -48,10 +51,20 @@
         "EXPO_PUBLIC_WEB_URL": "https://luminix.beauty",
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "159866669976-jbb2e9iolki4s53cjmtj2uc7vhlqjrt8.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "159866669976-luqk0a3mll5o8f1j8ic1pg07udg6qej5.apps.googleusercontent.com"
+      },
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "android": {
+        "buildType": "app-bundle"
       }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleTeamId": "9HR5B4F69K"
+      }
+    }
   }
 }
