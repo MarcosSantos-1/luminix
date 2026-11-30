@@ -13,6 +13,7 @@ import { timeAgo } from '../../../../lib/client-app/format'
 import type { Notice, NoticeKind } from '../../../../lib/client-app/types'
 import { Empty, PageHeader } from '../../../../components/client-app/ui'
 import { toast } from '../../../../components/client-app/toast'
+import { PushCard } from '../../../../components/client-app/push-card'
 
 const icons = { booking: CalendarDays, promo: Tag, space: Store, app: Smartphone }
 
@@ -87,6 +88,8 @@ export default function NoticesPage() {
         title="Notificações"
         kicker={unread ? `${unread} não ${unread === 1 ? 'lida' : 'lidas'}` : 'Tudo em dia'}
       />
+
+      <PushCard />
 
       <div className="ca-notice-bar">
         <div className="ca-chips" role="group" aria-label="Filtrar notificações">

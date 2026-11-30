@@ -13,6 +13,7 @@ const reads = [
   /^marketing\/posts$/,
   new RegExp(`^finance/team/${id}/appointments$`, 'i'),
   /^settings\/anamnesis$/,
+  /^push\/config$/,
 ]
 // Closed list of nested write paths (after /clinics/:clinicId/). Anything else is 404.
 const writes: Record<'PUT' | 'POST', RegExp[]> = {
@@ -32,8 +33,10 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
     new RegExp(`^marketing/posts/${id}$`, 'i'),
     new RegExp(`^finance/team/${id}/settings$`, 'i'),
     /^settings\/anamnesis$/,
+    /^push\/subscription$/,
   ],
   POST: [
+    /^push\/unsubscribe$/,
     new RegExp(`^catalog/services/${id}/status$`, 'i'),
     /^finance\/(entries|team-payments)$/,
     /^activity\/state$/,

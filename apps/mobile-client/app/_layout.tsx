@@ -3,12 +3,15 @@ import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router/stack'
 import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
 import { View } from 'react-native'
+import { listenToPushTaps } from '../src/push'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { StoreProvider } from '../src/store'
 import { colors, palettes } from '../src/theme'
 
 export default function RootLayout() {
+  useEffect(() => listenToPushTaps(), [])
   const [loaded] = useFonts({
     Outfit_600SemiBold,
     Outfit_700Bold,

@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { useStore } from '../src/store'
+import { registerPushDevice, useStore } from '../src/store'
 import { colors, fonts, palettes, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, type, type IconName } from '../src/ui'
 
@@ -24,7 +24,11 @@ const items: {
     icon: 'bell',
     title: 'Notificações',
     body: 'Confirmações, lembretes do dia e avisos do seu espaço.',
-    ask: () => Notifications.requestPermissionsAsync(),
+    ask: async () => {
+      const granted = (await Notifications.requestPermissionsAsync()).granted
+      if (granted) void registerPushDevice(true)
+      return { granted }
+    },
   },
   {
     key: 'location',

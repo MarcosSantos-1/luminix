@@ -913,6 +913,37 @@ describe('ficha de anamnese do espaço', () => {
   })
 })
 
+describe('notificações push', () => {
+  it('guarda o aparelho da equipe e entrega só eventos da agenda da própria clínica', async () => {
+    const clinic = c('b')
+    const root = '/clinics/' + clinic.id + '/push/subscription'
+    const device = {
+      kind: 'web',
+      endpoint: 'https://push.example.test/abc123',
+      keys: { p256dh: 'BPublicKeyExample', auth: 'authSecret' },
+      muted: ['presence'],
+    }
+    expect((await call('owner-a', 'PUT', root, device)).statusCode).toBe(403)
+    expect((await call('owner-b', 'PUT', root, device)).statusCode).toBe(200)
+    await db.exec('RESET ROLE')
+    await connection.query(
+      "INSERT INTO luminix.appointments (clinic_id, clinic_client_id, service_id, starts_at, ends_at, status, booking_source) VALUES ($1,$2,$3,now() + interval '3 days',now() + interval '3 days' + interval '1 hour','confirmed','client')",
+      [clinic.id, clinic.client, clinic.service],
+    )
+    await db.exec('SET ROLE luminix_api')
+    const batch = (await connection.query('SELECT * FROM luminix.claim_push_batch(50)')).rows
+    expect(batch).toContainEqual(
+      expect.objectContaining({
+        title: 'Novo agendamento',
+        endpoint: device.endpoint,
+        kind: 'web',
+      }),
+    )
+    expect((await connection.query('SELECT * FROM luminix.claim_push_batch(50)')).rows).toEqual([])
+    await expect(connection.query('SELECT * FROM luminix.push_subscriptions')).rejects.toThrow()
+  })
+})
+
 describe('atendimento pendente no início', () => {
   it('encontra atendimento de uma data anterior e mantém o check-in e a conclusão idempotentes', async () => {
     const clinic = c('b')

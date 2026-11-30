@@ -1983,3 +1983,53 @@
 .ca-match.is-right {
   color: #1a8f5c;
 }
+
+/* Avisos no navegador (Notificações) */
+.ca-push-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 14px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, #fff), #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ca-push-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--deep);
+  color: #fff;
+}
+.ca-push-card div {
+  flex: 1;
+  min-width: 0;
+}
+.ca-push-card strong {
+  display: block;
+  font-size: 15px;
+}
+.ca-push-card p {
+  margin: 2px 0 0;
+  color: var(--muted, #6d6d78);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ca-push-card button {
+  flex: none;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--deep);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ca-push-card button:disabled {
+  opacity: 0.6;
+}

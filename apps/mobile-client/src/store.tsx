@@ -1,3 +1,4 @@
+import { devicePushToken } from './push'
 import { AppState, Linking } from 'react-native'
 // Client state backed by Firebase Authentication and the Luminix API (`/client/*`, ADR-029).
 // Same account as the site: whatever is saved on one appears on the other. The phone keeps only
@@ -254,6 +255,31 @@ export function fetchOpenDays(slug: string, serviceId: string) {
 export function fetchSpaceAnamnesis(slug: string) {
   return api<{ level: number; extra: ExtraQuestion[] }>(
     `/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`,
+  )
+}
+
+let pushToken: string | null = null
+/** Sends this phone's Expo token to the API (ADR-041). `ask` shows the system prompt. */
+export async function registerPushDevice(ask: boolean) {
+  try {
+    const token = await devicePushToken(ask)
+    if (!token) return false
+    await api('/client/push/subscription', {
+      method: 'PUT',
+      body: { kind: 'expo', endpoint: token },
+    })
+    pushToken = token
+    return true
+  } catch {
+    return false
+  }
+}
+async function forgetPushDevice() {
+  if (!pushToken) return
+  const token = pushToken
+  pushToken = null
+  await api('/client/push/unsubscribe', { method: 'POST', body: { endpoint: token } }).catch(
+    () => undefined,
   )
 }
 
@@ -656,7 +682,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           } catch (error) {
             if (clientAuth().currentUser?.uid === current.uid) setAccountError(friendly(error))
           }
-          if (clientAuth().currentUser?.uid === current.uid) setAuthReady(true)
+          if (clientAuth().currentUser?.uid === current.uid) {
+            setAuthReady(true)
+            void registerPushDevice(false)
+          }
         })()
       }),
     [loadMe, attempt],
@@ -854,7 +883,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       signOut: () => {
         patchLocal({ activeSlug: null, read: [], hidden: [], notify: undefined })
-        void firebaseSignOut(clientAuth())
+        void forgetPushDevice().finally(() => firebaseSignOut(clientAuth()))
       },
       async saveProfile({ name, phone }) {
         const digits = phone.replace(/\D/g, '')

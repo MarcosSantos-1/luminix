@@ -1,5 +1,6 @@
 'use client'
 
+import { PushSettings } from './push-settings'
 import { Button, Popover } from '@heroui/react'
 import {
   Bell,
@@ -128,8 +129,13 @@ export function WorkspaceSignals({
         .get<{ items: ActivityItem[]; unread: number }>('activity')
         .then((data) => {
           if (!active) return
-          setUnread(data.unread)
-          setRecent(data.items.filter((item) => item.state === 'unread').slice(0, 6))
+          // The bell only counts what needs a person (agenda, clients, packages). Stock, finance,
+          // catalog and settings changes stay in "Ver todas as atividades".
+          const relevant = data.items.filter(
+            (item) => item.state === 'unread' && bellEntities.has(item.entity),
+          )
+          setUnread(relevant.length)
+          setRecent(relevant.slice(0, 6))
         })
         .catch(() => undefined)
     return () => {
@@ -195,6 +201,14 @@ export function useWorkspaceSignals() {
 const toneIcon = { info: Info, warning: CircleAlert, success: PartyPopper }
 
 /** Header bell: notices + unread activity, with access to the activity center. */
+const bellEntities = new Set([
+  'appointments',
+  'clinic_clients',
+  'client_packages',
+  'client_package_payments',
+  'appointment_links',
+])
+
 export function NotificationBell({ api, go }: { api: ClinicApi; go: (target: GoTarget) => void }) {
   const signals = useWorkspaceSignals()
   const [open, setOpen] = useState(false)
@@ -297,6 +311,7 @@ export function NotificationBell({ api, go }: { api: ClinicApi; go: (target: GoT
               </section>
             ) : null}
           </div>
+          <PushSettings api={api} />
           {signals.canAudit ? (
             <div className="ws-pop-foot">
               <Button

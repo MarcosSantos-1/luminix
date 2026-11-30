@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 
 import { buildApp } from './app.js'
+import { startPushWorker } from './modules/push/worker.js'
 import { readConfig } from './shared/config/env.js'
 import { createLoggerOptions } from './shared/config/logger.js'
 import { createDatabasePool } from './shared/database/pool.js'
@@ -38,7 +39,11 @@ const app = await buildApp(
     adminOrigin: process.env.ADMIN_APP_ORIGIN,
   },
 )
-app.addHook('onClose', async () => database.end())
+const stopPush = startPushWorker(database, app.log)
+app.addHook('onClose', async () => {
+  stopPush()
+  await database.end()
+})
 
 try {
   await app.listen({ host: config.host, port: config.port })

@@ -1035,3 +1035,18 @@ export function peekPendingSpace() {
     return null
   }
 }
+
+/** Browser push for the client account (ADR-041). */
+export async function pushPublicKey() {
+  return (await api<{ publicKey: string | null }>('/client/push/config')).publicKey
+}
+export async function savePushSubscription(subscription: {
+  kind: 'web'
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+}) {
+  await api('/client/push/subscription', { method: 'PUT', body: subscription })
+}
+export async function removePushSubscription(endpoint: string) {
+  await api('/client/push/unsubscribe', { method: 'POST', body: { endpoint } })
+}

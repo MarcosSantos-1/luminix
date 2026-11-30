@@ -1,3 +1,4 @@
+import { pushRoutes } from '../push/routes.js'
 import type { FastifyInstance } from 'fastify'
 import { createStaffAuthenticator, type AuthDependencies } from '../../shared/auth/staff-session.js'
 import { clinicRoutes } from '../clinics/routes.js'
@@ -68,6 +69,7 @@ export async function authRoutes(app: FastifyInstance, dependencies: AuthDepende
   await insightsRoutes(app, authenticate, dependencies.tenantPool)
   await marketingRoutes(app, authenticate, dependencies.tenantPool)
   await workspaceRoutes(app, authenticate, dependencies.tenantPool)
+  await pushRoutes(app, authenticate, dependencies.tenantPool)
   await billingRoutes(app, authenticate, dependencies)
   app.get<{ Querystring: { after?: string } }>(
     '/auth/clinics',
