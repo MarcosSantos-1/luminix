@@ -234,7 +234,10 @@ export function SiteSettings({
         </div>
       </SettingsCard>
 
-      <ClientAppSettings clinicId={clinicId} />
+      <ClientAppSettings
+        clinicId={clinicId}
+        editorHref={editorHref.replace(/\/vitrine$/, '/area-cliente')}
+      />
 
       <SettingsCard
         icon={<Eye size={20} />}

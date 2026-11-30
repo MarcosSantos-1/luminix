@@ -574,7 +574,12 @@ export function ManagerHome({
                       <span>Meu plano</span>
                     </Dropdown.Item>
                   ) : null}
-                  <Dropdown.Item id="design" textValue="Ajustar design">
+                  {/* Desktop has its own design button in the header; phones only here. */}
+                  <Dropdown.Item
+                    id="design"
+                    textValue="Ajustar design"
+                    className="manager-menu-mobile-only"
+                  >
                     <SlidersHorizontal size={18} />
                     <span>Ajustar design</span>
                   </Dropdown.Item>

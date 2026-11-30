@@ -516,14 +516,64 @@
   list-style: none;
   font-size: 13px;
 }
+.ws-push-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.ws-push-gear[aria-expanded='true'] {
+  background: #ffffff1f;
+}
+.ws-push-off {
+  gap: 6px;
+  border: 1px solid #ff8a8a59;
+  border-radius: 999px;
+  color: #ffc4c4;
+  background: #ff5d5d14;
+}
+.ws-push-off:hover {
+  background: #ff5d5d29;
+}
+.ws-push-list {
+  padding-top: 8px !important;
+  border-top: 1px solid #ffffff14;
+}
 .ws-push-list label {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
   cursor: pointer;
 }
+.ws-push-list label:hover {
+  background: #ffffff0d;
+}
+/* Native checkbox stays for keyboard and screen readers; the visible box is drawn. */
 .ws-push-list input {
-  accent-color: var(--space-highlight, #ff4f93);
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ws-push-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #ffffff59;
+  border-radius: 6px;
+  color: #fff;
+}
+.ws-push-list label.is-on .ws-push-check {
+  border-color: transparent;
+  background: var(--space-accent, #ec287a);
+}
+.ws-push-list input:focus-visible + .ws-push-check {
+  outline: 2px solid var(--space-highlight, #ffb5d3);
+  outline-offset: 2px;
 }
 .ws-push-msg {
   margin: 0;

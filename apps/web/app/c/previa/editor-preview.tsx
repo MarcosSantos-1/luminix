@@ -22,7 +22,7 @@ function safeImage(value: unknown): string | null {
 }
 
 /** Accepts only the public projection shape; anything unexpected is dropped, not rendered. */
-function sanitize(value: unknown): PublicClinic | null {
+export function sanitize(value: unknown): PublicClinic | null {
   if (!value || typeof value !== 'object') return null
   const clinic = value as PublicClinic
   if (

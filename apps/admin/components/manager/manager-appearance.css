@@ -69,6 +69,11 @@
     display: none;
   }
 }
+@media (min-width: 901px) {
+  .manager-menu-mobile-only {
+    display: none !important;
+  }
+}
 @media (min-width: 901px) and (max-width: 1120px) {
   .manager-header .manager-greeting {
     min-width: 0;

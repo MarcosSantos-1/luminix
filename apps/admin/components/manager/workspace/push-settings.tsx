@@ -1,9 +1,10 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { BellRing } from 'lucide-react'
+import { BellOff, BellRing, Check, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { pushState, subscribePush, unsubscribePush, type PushState } from '@/lib/web-push'
+import { QuickModal } from '../quick-modal'
 import type { ClinicApi } from '../settings/clinic-api'
 
 const categories = [
@@ -24,6 +25,8 @@ export function PushSettings({ api }: { api: ClinicApi }) {
   const [state, setState] = useState<PushState | 'loading'>('loading')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [showTypes, setShowTypes] = useState(false)
+  const [confirmOff, setConfirmOff] = useState(false)
   const [muted, setMuted] = useState<Category[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(mutedKey) ?? '[]') as Category[]
@@ -50,6 +53,9 @@ export function PushSettings({ api }: { api: ClinicApi }) {
         const endpoint = await unsubscribePush()
         if (endpoint) await api.post('push/unsubscribe', { endpoint })
         setState('off')
+        setShowTypes(false)
+        setConfirmOff(false)
+        setMessage('Desligado. Você pode ativar de novo quando quiser.')
       } else {
         await register(muted)
         setState('on')
@@ -93,34 +99,75 @@ export function PushSettings({ api }: { api: ClinicApi }) {
                 : 'Receba os eventos da agenda como notificação'}
           </small>
         </div>
-        {state !== 'denied' ? (
-          <Button
-            size="sm"
-            variant={state === 'on' ? 'ghost' : 'primary'}
-            isDisabled={busy}
-            onPress={() => void toggle()}
-          >
-            {busy ? '…' : state === 'on' ? 'Desligar' : 'Ativar'}
+        {state === 'on' ? (
+          <div className="ws-push-actions">
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              className="ws-push-gear"
+              aria-label="Escolher quais avisos receber"
+              aria-expanded={showTypes}
+              aria-controls="ws-push-types"
+              onPress={() => setShowTypes((open) => !open)}
+            >
+              <Settings size={16} />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ws-push-off"
+              isDisabled={busy}
+              onPress={() => setConfirmOff(true)}
+            >
+              <BellOff size={14} aria-hidden /> Desligar
+            </Button>
+          </div>
+        ) : state !== 'denied' ? (
+          <Button size="sm" isDisabled={busy} onPress={() => void toggle()}>
+            <BellRing size={14} aria-hidden /> {busy ? 'Ativando…' : 'Ativar'}
           </Button>
         ) : null}
       </div>
-      {state === 'on' ? (
-        <ul className="ws-push-list">
-          {categories.map((item) => (
-            <li key={item.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!muted.includes(item.id)}
-                  onChange={() => void flip(item.id)}
-                />
-                {item.label}
-              </label>
-            </li>
-          ))}
+      {state === 'on' && showTypes ? (
+        <ul className="ws-push-list" id="ws-push-types">
+          {categories.map((item) => {
+            const on = !muted.includes(item.id)
+            return (
+              <li key={item.id}>
+                <label className={on ? 'is-on' : undefined}>
+                  <input type="checkbox" checked={on} onChange={() => void flip(item.id)} />
+                  <span className="ws-push-check" aria-hidden>
+                    {on ? <Check size={12} /> : null}
+                  </span>
+                  {item.label}
+                </label>
+              </li>
+            )
+          })}
           <li className="ws-push-note">Estoque, financeiro e ajustes nunca viram notificação.</li>
         </ul>
       ) : null}
+      <QuickModal
+        isOpen={confirmOff}
+        onOpenChange={(open) => !open && !busy && setConfirmOff(false)}
+        title="Desligar avisos neste navegador?"
+        subtitle="Novos agendamentos, cancelamentos e confirmações deixam de chegar como notificação aqui. Eles continuam no sino do Luminix."
+        footer={
+          <>
+            <Button variant="ghost" isDisabled={busy} onPress={() => setConfirmOff(false)}>
+              Continuar recebendo
+            </Button>
+            <Button variant="danger" isDisabled={busy} onPress={() => void toggle()}>
+              <BellOff size={15} aria-hidden /> {busy ? 'Desligando…' : 'Desligar avisos'}
+            </Button>
+          </>
+        }
+      >
+        <p className="settings-muted">
+          Vale só para este navegador. Outros aparelhos com os avisos ligados continuam recebendo.
+        </p>
+      </QuickModal>
       {message ? <p className="ws-push-msg">{message}</p> : null}
     </section>
   )

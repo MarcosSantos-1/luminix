@@ -2033,3 +2033,8 @@
 .ca-push-card button:disabled {
   opacity: 0.6;
 }
+
+/* Editor preview (/cliente/previa): no side menu, so the page never splits into columns. */
+.ca-app.ca-preview {
+  display: block;
+}

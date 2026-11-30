@@ -25,17 +25,16 @@ const nextConfig = {
     ]
   },
   async headers() {
-    return [
+    const framedByAdmin = [
       {
-        // The editor preview may only be framed by the admin.
-        source: '/c/previa',
-        headers: [
-          {
-            key: 'Content-Security-Policy',
-            value: `frame-ancestors 'self' ${[...new Set(adminOrigins)].join(' ')}`,
-          },
-        ],
+        key: 'Content-Security-Policy',
+        value: `frame-ancestors 'self' ${[...new Set(adminOrigins)].join(' ')}`,
       },
+    ]
+    // The site and client area editor previews may only be framed by the admin.
+    return [
+      { source: '/c/previa', headers: framedByAdmin },
+      { source: '/cliente/previa', headers: framedByAdmin },
     ]
   },
 }
