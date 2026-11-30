@@ -339,4 +339,63 @@ describe('showcase preview and visibility', () => {
     })
     expect(bad.statusCode).toBe(400)
   })
+
+  it('saves the client area look apart from the site and only with own services', async () => {
+    const own = clinics.get('a')!.service
+    const initial = await app.inject({
+      method: 'GET',
+      url: `/clinics/${id('a')}/client-app`,
+      headers: as('a'),
+    })
+    expect(initial.statusCode).toBe(200)
+    expect(initial.json().clientApp).toEqual({ theme: '', services: [] })
+    expect(initial.json().services.map((item: { id: string }) => item.id)).toContain(own)
+
+    const save = await app.inject({
+      method: 'PUT',
+      url: `/clinics/${id('a')}/client-app`,
+      headers: as('a'),
+      payload: { theme: 'salmao', services: [own] },
+    })
+    expect(save.statusCode).toBe(200)
+    // The site editor saves its own keys and must not drop the client area look.
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/clinics/${id('a')}/showcase`,
+          headers: as('a'),
+          payload: { style: 'classic', subtitle: '', featured: [], gallery: [] },
+        })
+      ).statusCode,
+    ).toBe(200)
+    const page = (
+      await app.inject({ method: 'GET', url: '/public/clinics/lumiere-campinas' })
+    ).json()
+    expect(page.clinic.clientApp).toEqual({ theme: 'salmao', services: [own] })
+
+    for (const payload of [
+      { theme: 'salmao', services: [clinics.get('b')!.service] },
+      { theme: 'neon', services: [] },
+    ]) {
+      const rejected = await app.inject({
+        method: 'PUT',
+        url: `/clinics/${id('a')}/client-app`,
+        headers: as('a'),
+        payload,
+      })
+      expect(rejected.statusCode).toBeGreaterThanOrEqual(400)
+      expect(rejected.statusCode).toBeLessThan(500)
+    }
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/clinics/${id('a')}/client-app`,
+          headers: as('b'),
+          payload: { theme: 'rosa', services: [] },
+        })
+      ).statusCode,
+    ).toBe(403)
+  })
 })

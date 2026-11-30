@@ -10,7 +10,8 @@ function publicClinicSummary(projection: Record<string, unknown>) {
     slug: clinic.slug,
     code: clinic.code ?? null,
     name: clinic.name,
-    theme: clinic.theme,
+    // The picker is the client area: its own color (0082) wins over the site theme.
+    theme: (clinic.clientApp as { theme?: unknown } | undefined)?.theme || clinic.theme,
     logoUrl: clinic.logoUrl,
     city: location.city ?? null,
     state: location.state ?? null,

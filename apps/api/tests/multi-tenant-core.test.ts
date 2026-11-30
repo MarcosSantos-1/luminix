@@ -190,6 +190,8 @@ describe('versioned core migration', () => {
       { name: '0078_unified_team.sql' },
       { name: '0079_team_pay_and_anamnesis_settings.sql' },
       { name: '0080_push_notifications.sql' },
+      { name: '0081_team_produced_package_sessions.sql' },
+      { name: '0082_client_app_appearance.sql' },
     ])
   })
 

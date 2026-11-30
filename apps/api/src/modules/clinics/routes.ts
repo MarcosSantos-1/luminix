@@ -24,6 +24,27 @@ import {
   type MediaVariant,
 } from './media-storage.js'
 
+// Client area palettes (packages/contracts client-theme.ts; '' = same color as the site).
+const clientAppThemes = [
+  '',
+  'rosa',
+  'grafite',
+  'violeta',
+  'dourado',
+  'esmeralda',
+  'azul',
+  'salmao',
+  'coral',
+  'blush',
+  'pink',
+  'lilas',
+  'nude',
+  'terracota',
+  'vinho',
+  'turquesa',
+  'oliva',
+]
+
 const onboardingSteps = [
   'contact',
   'clinic',
@@ -548,6 +569,76 @@ export async function clinicRoutes(
             tenant.clinicId,
             JSON.stringify(request.body),
           ])
+          return { saved: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+  // Client area (portal /cliente) look: its own color and the services shown first (0082).
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/client-app',
+    { schema: { params } },
+    async (request, reply) =>
+      authorized(request, reply, 'settings:manage', async (connection, tenant) => {
+        const [profile, services] = await Promise.all([
+          connection.query(
+            `SELECT p.public_showcase->'clientApp' AS "clientApp",
+                    coalesce(nullif(p.public_showcase->>'theme', ''), s.theme) AS "siteTheme"
+               FROM luminix.clinic_profiles p
+               JOIN luminix.clinic_settings s ON s.clinic_id = p.clinic_id
+              WHERE p.clinic_id = $1`,
+            [tenant.clinicId],
+          ),
+          connection.query(
+            "SELECT id, name, coalesce(category, 'Cuidados') AS category FROM luminix.services WHERE clinic_id = $1 AND status = 'active' ORDER BY category, name, id",
+            [tenant.clinicId],
+          ),
+        ])
+        const saved = (profile.rows[0]?.clientApp ?? {}) as { theme?: unknown; services?: unknown }
+        return {
+          clientApp: {
+            theme: typeof saved.theme === 'string' ? saved.theme : '',
+            services: Array.isArray(saved.services)
+              ? saved.services.filter((id): id is string => typeof id === 'string')
+              : [],
+          },
+          siteTheme: String(profile.rows[0]?.siteTheme ?? 'rosa'),
+          services: services.rows,
+        }
+      }),
+  )
+  app.put<{ Params: { clinicId: string }; Body: { theme: string; services: string[] } }>(
+    '/clinics/:clinicId/client-app',
+    {
+      schema: {
+        params,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['theme', 'services'],
+          properties: {
+            theme: { type: 'string', enum: clientAppThemes },
+            services: {
+              type: 'array',
+              maxItems: 6,
+              uniqueItems: true,
+              items: { type: 'string', format: 'uuid' },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'settings:manage',
+        async (connection, tenant) => {
+          await connection.query(
+            'SELECT luminix.set_client_app_appearance($1::uuid, $2::text, $3::jsonb)',
+            [tenant.clinicId, request.body.theme, JSON.stringify(request.body.services)],
+          )
           return { saved: true }
         },
         undefined,

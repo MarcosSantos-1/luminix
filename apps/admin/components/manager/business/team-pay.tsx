@@ -268,54 +268,65 @@ function TeamCard({
         </button>
       </div>
 
-      {away ? (
-        <span className="tp-away">
-          <Palmtree size={13} aria-hidden />
-          {awayLabels[away.kind] ?? 'Ausência'}
-          {away.now ? ' agora' : ''} · {away.days} {away.days === 1 ? 'dia' : 'dias'} em {monthName}
-        </span>
-      ) : null}
-
+      {/* Same four facts on every card ("—" when unused), so all cards line up. */}
       <dl className="tp-facts">
-        {commissioned ? (
-          <div>
-            <dt>Comissão {percent(person.commissionBps)}%</dt>
-            <dd>{money(pay.commission)}</dd>
-          </div>
-        ) : null}
-        {person.settings?.salaryCents != null ? (
-          <div>
-            <dt>Salário</dt>
-            <dd>{money(person.settings.salaryCents)}</dd>
-          </div>
-        ) : null}
-        {person.settings?.benefitsCents ? (
-          <div>
-            <dt>Benefícios</dt>
-            <dd>{money(person.settings.benefitsCents)}</dd>
-          </div>
+        <div>
+          <dt>{commissioned ? `Comissão ${percent(person.commissionBps)}%` : 'Comissão'}</dt>
+          <dd>{commissioned ? money(pay.commission) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Salário</dt>
+          <dd>{person.settings?.salaryCents != null ? money(person.settings.salaryCents) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Benefícios</dt>
+          <dd>{person.settings?.benefitsCents ? money(person.settings.benefitsCents) : '—'}</dd>
+        </div>
+        <div>
+          <dt>Movimentou</dt>
+          <dd>{person.attends || stats?.done ? money(stats?.producedCents ?? 0) : '—'}</dd>
+        </div>
+      </dl>
+      <span
+        className="tp-meta tp-line"
+        title={
+          person.attends || stats?.done
+            ? `${stats?.done ?? 0} concluídos${stats?.upcoming ? ` · ${stats.upcoming} agendados` : ''}${stats?.missed ? ` · ${stats.missed} faltas/cancel.` : ''}`
+            : undefined
+        }
+      >
+        {away ? (
+          <span
+            className="tp-away"
+            title={`${away.days} ${away.days === 1 ? 'dia' : 'dias'} de ausência em ${monthName}`}
+          >
+            <Palmtree size={12} aria-hidden />
+            {awayLabels[away.kind] ?? 'Ausência'}
+            {away.now ? ' agora' : ''} · {away.days}d
+          </span>
         ) : null}
         {person.attends || stats?.done ? (
-          <div>
-            <dt>Movimentou</dt>
-            <dd>{money(stats?.producedCents ?? 0)}</dd>
-          </div>
+          <>
+            <CalendarCheck size={13} aria-hidden /> {stats?.done ?? 0} concluídos
+            {stats?.upcoming ? ` · ${stats.upcoming} agend.` : ''}
+            {stats?.missed ? ` · ${stats.missed} faltas` : ''}
+          </>
+        ) : away ? null : (
+          'Não atende clientes'
+        )}
+      </span>
+      <span className="tp-line">
+        {!commissioned && person.settings?.salaryCents == null && !person.paid ? (
+          <button type="button" className="tp-setup" onClick={onEdit}>
+            <Sparkles size={13} aria-hidden /> Definir{' '}
+            {person.attends ? 'comissão ou salário' : 'salário'}
+          </button>
+        ) : person.settings?.payDay && !person.paid ? (
+          <small className="tp-meta">Paga todo dia {person.settings.payDay}</small>
+        ) : commissioned ? (
+          <small className="tp-meta">Base da comissão {money(person.baseCents)}</small>
         ) : null}
-      </dl>
-      {person.attends || stats?.done ? (
-        <span className="tp-meta">
-          <CalendarCheck size={13} aria-hidden /> {stats?.done ?? 0} concluídos
-          {stats?.upcoming ? ` · ${stats.upcoming} agendados` : ''}
-          {stats?.missed ? ` · ${stats.missed} faltas/cancel.` : ''}
-          {commissioned ? ` · base ${money(person.baseCents)}` : ''}
-        </span>
-      ) : null}
-      {!commissioned && person.settings?.salaryCents == null && !person.paid ? (
-        <button type="button" className="tp-setup" onClick={onEdit}>
-          <Sparkles size={13} aria-hidden /> Definir{' '}
-          {person.attends ? 'comissão ou salário' : 'salário'}
-        </button>
-      ) : null}
+      </span>
 
       <div className="tp-actions">
         {person.paid ? (
@@ -341,9 +352,6 @@ function TeamCard({
           </Button>
         ) : null}
       </div>
-      {person.settings?.payDay && !person.paid ? (
-        <small className="tp-meta">Paga todo dia {person.settings.payDay}</small>
-      ) : null}
     </li>
   )
 }
@@ -489,6 +497,7 @@ type HistoryItem = {
   status: string
   priceCents: number
   paidCents: number
+  fromPackage?: boolean
   client: string
   service: string
 }
@@ -571,7 +580,9 @@ function HistoryDialog({
               <div className="biz-row-main">
                 <strong>{item.client}</strong>
                 <span className="biz-row-meta">
-                  {item.service} · {shortDateBr(item.startsAt)} às {timeBr(item.startsAt)}
+                  {item.service}
+                  {item.fromPackage ? ' (pacote)' : ''} · {shortDateBr(item.startsAt)} às{' '}
+                  {timeBr(item.startsAt)}
                 </span>
               </div>
               <div className="tp-history-end">

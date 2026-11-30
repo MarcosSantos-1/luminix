@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./anamnesis": "./src/anamnesis.ts"
+    "./anamnesis": "./src/anamnesis.ts",
+    "./client-theme": "./src/client-theme.ts"
   }
 }

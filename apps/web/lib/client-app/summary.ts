@@ -1,5 +1,5 @@
 import { clinicCategories, dominantClinicCategory } from '../clinic-categories.ts'
-import { clinicTheme, type PublicClinic } from '../public-clinic.ts'
+import { clientAreaTheme, type PublicClinic } from '../public-clinic.ts'
 import { demoOptions, getPreviewClinic } from '../preview-clinic.ts'
 import { levelFromServices } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from './types.ts'
@@ -22,7 +22,7 @@ export function summarizeSpace(clinic: PublicClinic): SpaceSummary {
       : (clinic.code ??
         (/^[a-z]{2}-[0-9]{4}$/.test(clinic.slug) ? clinic.slug.toUpperCase() : null)),
     name: clinic.name,
-    theme: clinicTheme(clinic.theme),
+    theme: clientAreaTheme(clinic),
     logoUrl: clinic.logoUrl,
     city: city || (demo ? 'São Paulo · SP' : null),
     address: [street, location?.district].filter(Boolean).join(' · ') || null,
@@ -75,7 +75,8 @@ export function summarizeSearchResult(item: unknown): SpaceSummary | null {
     slug,
     code: text('code'),
     name,
-    theme: clinicTheme(text('theme') ?? ''),
+    // The API search already sends the client area color when the space chose one.
+    theme: clientAreaTheme({ theme: '', clientApp: { theme: text('theme') ?? '' } }),
     logoUrl: text('logoUrl'),
     city: [city, state].filter(Boolean).join(' · ') || null,
     address: [street, district].filter(Boolean).join(' · ') || null,

@@ -71,6 +71,78 @@ html:has(body .ca) body {
   --muted: #596e85;
 }
 
+/* Client-area-only palettes (packages/contracts client-theme.ts). */
+.ca[data-theme='salmao'],
+.ca [data-theme='salmao'] {
+  --deep: #6b2a1c;
+  --accent: #c4553f;
+  --light: #fdece6;
+  --muted: #7a625b;
+}
+.ca[data-theme='coral'],
+.ca [data-theme='coral'] {
+  --deep: #6e1f22;
+  --accent: #d2484f;
+  --light: #fde9ea;
+  --muted: #7b5f60;
+}
+.ca[data-theme='blush'],
+.ca [data-theme='blush'] {
+  --deep: #6d2944;
+  --accent: #c25a83;
+  --light: #fdf0f5;
+  --muted: #7c6670;
+}
+.ca[data-theme='pink'],
+.ca [data-theme='pink'] {
+  --deep: #6a0b3f;
+  --accent: #d6247f;
+  --light: #fde7f2;
+  --muted: #7a5a6b;
+}
+.ca[data-theme='lilas'],
+.ca [data-theme='lilas'] {
+  --deep: #3b2056;
+  --accent: #9161b8;
+  --light: #f5eefb;
+  --muted: #72667e;
+}
+.ca[data-theme='nude'],
+.ca [data-theme='nude'] {
+  --deep: #4a3127;
+  --accent: #9a6b55;
+  --light: #f8efe9;
+  --muted: #7a6c64;
+}
+.ca[data-theme='terracota'],
+.ca [data-theme='terracota'] {
+  --deep: #4f1f0f;
+  --accent: #a9502c;
+  --light: #f9ebe3;
+  --muted: #7a655b;
+}
+.ca[data-theme='vinho'],
+.ca [data-theme='vinho'] {
+  --deep: #3d0716;
+  --accent: #8c1d3a;
+  --light: #f8e8ec;
+  --muted: #735b62;
+}
+.ca[data-theme='turquesa'],
+.ca [data-theme='turquesa'] {
+  --deep: #06363a;
+  --accent: #1c8189;
+  --light: #e4f4f4;
+  --muted: #56706f;
+}
+.ca[data-theme='oliva'],
+.ca [data-theme='oliva'] {
+  --deep: #2b3014;
+  --accent: #6a7535;
+  --light: #f1f3e3;
+  --muted: #686c58;
+}
+
 :where(.ca) h1,
 :where(.ca) h2,
 :where(.ca) h3 {

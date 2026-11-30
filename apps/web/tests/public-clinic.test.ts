@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   categoryIntroduction,
+  clientAreaTheme,
   groupServices,
+  homeServices,
   publicLink,
   showcaseServices,
   whatsappLink,
@@ -48,4 +50,40 @@ test('showcase keeps the selected order and fills up to four with other categori
     4,
   )
   assert.deepEqual(showcaseServices({ ...clinic, services: [] }), [])
+})
+
+test('client area home mixes categories and keeps pinned services first', () => {
+  const service = (id: string, category: string) => ({
+    id,
+    name: id,
+    category,
+    description: null,
+    priceCents: 1000,
+    priceType: 'fixed' as const,
+    durationMinutes: 30,
+    bookingMode: 'instant',
+  })
+  const services = [
+    ...Array.from({ length: 8 }, (_, index) => service(`dep-${index}`, 'Depilação')),
+    service('facial-1', 'Facial'),
+    service('corpo-1', 'Corporal'),
+    service('unha-1', 'Unhas'),
+  ]
+  for (const seed of [1, 7, 42, 999]) {
+    const picked = homeServices({ services }, 6, seed)
+    assert.equal(picked.length, 6)
+    assert.equal(new Set(picked.map((item) => item.id)).size, 6)
+    // All four categories show before a second depilação.
+    assert.equal(new Set(picked.slice(0, 4).map((item) => item.category)).size, 4)
+  }
+  assert.deepEqual(
+    homeServices({ services }, 6, 3).map((item) => item.id),
+    homeServices({ services }, 6, 3).map((item) => item.id),
+  )
+  const pinned = homeServices({ services, clientApp: { services: ['unha-1', 'missing'] } }, 6, 5)
+  assert.equal(pinned[0]!.id, 'unha-1')
+  assert.equal(pinned.filter((item) => item.id === 'unha-1').length, 1)
+  assert.equal(clientAreaTheme({ theme: 'azul', clientApp: { theme: 'salmao' } }), 'salmao')
+  assert.equal(clientAreaTheme({ theme: 'azul', clientApp: { theme: '' } }), 'azul')
+  assert.equal(clientAreaTheme({ theme: 'azul', clientApp: { theme: 'x' } }), 'azul')
 })

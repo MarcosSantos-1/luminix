@@ -21,6 +21,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { TextInputField } from '@/components/ui/fields'
 import { publicSiteUrl } from '@/lib/public-site'
+import { ClientAppSettings } from './client-app-settings'
 import { useClinicApi, useClinicResource, ClinicApiError } from './clinic-api'
 import {
   HelpTip,
@@ -128,6 +129,44 @@ export function SiteSettings({
       </SettingsCard>
     )
 
+  const preview = (
+    <>
+      {thumb && saved.enabled ? (
+        <iframe src={url} title="" tabIndex={-1} loading="lazy" aria-hidden />
+      ) : (
+        <div className="site-thumb-placeholder" aria-hidden>
+          <span>{clinicName.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}</span>
+          <strong>{clinicName}</strong>
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
+      <span className="site-thumb-label" aria-hidden>
+        <Flower2 size={13} /> Prévia do seu site
+      </span>
+    </>
+  )
+  // Published: the whole preview opens the site; hover blurs it and says so.
+  const sitePreview = saved.enabled ? (
+    <a
+      className="site-thumb is-link"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Ver página do site em outra aba"
+    >
+      {preview}
+      <span className="site-thumb-hover" aria-hidden>
+        <ExternalLink size={16} /> Ver página
+      </span>
+    </a>
+  ) : (
+    <div className="site-thumb" aria-hidden>
+      {preview}
+    </div>
+  )
+
   return (
     <div className="settings-stack">
       <SettingsCard
@@ -162,9 +201,15 @@ export function SiteSettings({
               {copied ? 'Copiado!' : 'Copiar link'}
             </Button>
           </Hint>
+          {/* Phones only: on desktop the preview beside "Editar site público" opens the site. */}
           {saved.enabled ? (
             <Hint label="Abre o site em outra aba, do jeito que as clientes veem">
-              <a className="site-open" href={url} target="_blank" rel="noopener noreferrer">
+              <a
+                className="site-open is-mobile-only"
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <ExternalLink size={15} aria-hidden /> Ver como cliente
               </a>
             </Hint>
@@ -185,24 +230,11 @@ export function SiteSettings({
               <small>Troque cores, capa, fotos e veja o resultado na hora</small>
             </span>
           </Link>
-          <div className="site-thumb" aria-hidden>
-            {thumb && saved.enabled ? (
-              <iframe src={url} title="" tabIndex={-1} loading="lazy" />
-            ) : (
-              <div className="site-thumb-placeholder">
-                <span>{clinicName.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}</span>
-                <strong>{clinicName}</strong>
-                <i />
-                <i />
-                <i />
-              </div>
-            )}
-            <span className="site-thumb-label">
-              <Flower2 size={13} /> Prévia do seu site
-            </span>
-          </div>
+          {sitePreview}
         </div>
       </SettingsCard>
+
+      <ClientAppSettings clinicId={clinicId} />
 
       <SettingsCard
         icon={<Eye size={20} />}

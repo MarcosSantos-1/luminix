@@ -29,6 +29,7 @@ const readable = [
   'closures',
   'access-levels',
   'billing',
+  'client-app',
 ] as const
 const writable = [
   'onboarding',
@@ -41,6 +42,7 @@ const writable = [
   'slug',
   'account',
   'access-levels',
+  'client-app',
 ] as const
 
 export async function GET(

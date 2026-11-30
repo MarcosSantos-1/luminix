@@ -25,7 +25,7 @@ import {
   relativeDay,
   timeLabel,
 } from '../../../lib/client-app/format'
-import { clinicServicePhotos, whatsappLink } from '../../../lib/public-clinic'
+import { clinicServicePhotos, homeServices, whatsappLink } from '../../../lib/public-clinic'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
 import Image from 'next/image'
 import { useClinic } from '../../../components/client-app/use-clinic'
@@ -120,6 +120,9 @@ function Slider({ slides }: { slides: Slide[] }) {
 export default function HomePage() {
   const { account, space, anamnesis } = useClient()
   const { clinic } = useClinic(space?.summary.slug ?? null)
+  // New mix of services on every visit. The server renders nothing here (no account yet), so a
+  // random seed cannot cause a hydration mismatch.
+  const [seed] = useState(() => 1 + Math.floor(Math.random() * 1_000_000))
   if (!account || !space) return null
 
   const upcoming = space.appointments
@@ -315,7 +318,7 @@ export default function HomePage() {
           </Link>
         </header>
         <div className="ca-rail">
-          {services.slice(0, 6).map((service, position) => {
+          {(clinic ? homeServices(clinic, 6, seed) : []).map((service, position) => {
             const image = photos.get(service.id) ?? serviceCategoryArt(service)
             return (
               <Link

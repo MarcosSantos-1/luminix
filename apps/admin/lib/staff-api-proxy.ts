@@ -4,6 +4,7 @@ export async function staffApiGet(
   path:
     | `/clinics/${string}/publication`
     | `/clinics/${string}/showcase`
+    | `/clinics/${string}/client-app`
     | `/clinics/${string}/showcase/preview`
     | `/clinics/${string}/profile`
     | `/clinics/${string}/booking-rules`
@@ -144,6 +145,7 @@ export async function staffApiWrite(
   path:
     | `/clinics/${string}/publication`
     | `/clinics/${string}/showcase`
+    | `/clinics/${string}/client-app`
     | `/clinics/${string}/onboarding`
     | `/clinics/${string}/payments/connect/session`
     | `/clinics/${string}/payments/in-app`

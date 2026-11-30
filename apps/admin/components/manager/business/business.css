@@ -4979,7 +4979,7 @@
   gap: 14px;
 }
 .tp-layout.has-managers {
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .tp-group h4 {
   margin: 0 0 8px;
@@ -4993,21 +4993,24 @@
   padding-right: 14px;
   border-right: 1px solid #ffffff14;
 }
+/* Fixed-size cards: every person gets the same box, whatever is configured. */
 .tp-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, 260px);
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .tp-group.is-managers .tp-cards {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 260px;
 }
 .tp-card {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  width: 260px;
+  height: 252px;
   min-width: 0;
   padding: 12px;
   border: 1px solid #ffffff1f;
@@ -5062,15 +5065,30 @@
   align-items: center;
   gap: 5px;
 }
+.tp-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 20px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tp-line svg {
+  flex: none;
+}
 .tp-away {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   justify-self: start;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #8ab8ff26;
-  font-size: 12px;
+  color: var(--manager-text);
+  font-size: 11.5px;
 }
 .tp-facts {
   display: grid;
@@ -5086,6 +5104,12 @@
 .tp-facts dt {
   color: var(--manager-muted);
   font-size: 11.5px;
+}
+.tp-facts dt,
+.tp-facts dd {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .tp-facts dd {
   margin: 0;
@@ -5105,6 +5129,7 @@
   cursor: pointer;
 }
 .tp-actions {
+  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5125,6 +5150,15 @@
     border-bottom: 1px solid #ffffff14;
   }
   .tp-group.is-managers .tp-cards {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, 260px);
+  }
+}
+@media (max-width: 600px) {
+  .tp-cards,
+  .tp-group.is-managers .tp-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-card {
+    width: 100%;
   }
 }

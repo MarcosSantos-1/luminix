@@ -499,11 +499,21 @@ export async function financeRoutes(
         )!
         const month = request.query.month ?? today.slice(0, 7)
         const { rows } = await connection.query(
-          `SELECT a.id, a.starts_at, a.status, a.price_cents, c.display_name AS client,
-                  s.name AS service, luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents
+          // A package session has price 0 on the agenda (the money came with the sale): it is
+          // worth its share of the package, the same rule as finance_team_details (0081).
+          `SELECT a.id, a.starts_at, a.status, c.display_name AS client, s.name AS service,
+                  CASE WHEN a.client_package_id IS NOT NULL
+                    THEN round(cp.price_cents::numeric / greatest(cp.sessions_total, 1))
+                    ELSE coalesce(a.price_cents, 0) END AS price_cents,
+                  a.client_package_id IS NOT NULL AS from_package,
+                  CASE WHEN a.client_package_id IS NOT NULL
+                    THEN round(cp.price_cents::numeric / greatest(cp.sessions_total, 1))
+                    ELSE luminix.appointment_paid_cents(a.clinic_id, a.id) END AS paid_cents
              FROM luminix.appointments a
              JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
              JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             LEFT JOIN luminix.client_packages cp
+               ON cp.clinic_id = a.clinic_id AND cp.id = a.client_package_id
             WHERE a.clinic_id = $1 AND a.professional_id = $2
               AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date >= $3::date
               AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date
@@ -519,6 +529,7 @@ export async function financeRoutes(
             status: String(row.status),
             priceCents: toNumber(row.price_cents),
             paidCents: toNumber(row.paid_cents),
+            fromPackage: row.from_package === true,
             client: String(row.client),
             service: String(row.service),
           })),
