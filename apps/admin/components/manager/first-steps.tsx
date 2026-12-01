@@ -257,7 +257,7 @@ export function FirstSteps({
         push === 'on'
           ? 'Ligados neste aparelho'
           : pushBlocked
-            ? 'Bloqueados pelo navegador: libere no cadeado ao lado do endereço'
+            ? 'Bloqueados: cadeado ao lado do endereço → Notificações → Permitir'
             : pushUnsupported
               ? 'Neste navegador, os avisos chegam com o Luminix na tela inicial'
               : 'Saiba na hora de cada agendamento e cancelamento',

@@ -103,6 +103,14 @@ export function TourFinishModal({
                   <Smartphone size={15} aria-hidden /> Ver como colocar
                 </Button>
               </div>
+            ) : push === 'denied' ? (
+              <div className="tf-inline">
+                <p>
+                  Este navegador está bloqueando os avisos. Para liberar: toque no cadeado (ou nos
+                  ajustes) ao lado do endereço → Notificações → Permitir. Depois recarregue a página
+                  e ative em Configurações → Personalização.
+                </p>
+              </div>
             ) : push === 'on' || push === 'loading' ? null : api ? (
               <PushSettings api={api} className="tf-push-card" />
             ) : (
