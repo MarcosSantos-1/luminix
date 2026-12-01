@@ -77,7 +77,7 @@ export default async function AdLandingPage({ params }: { params: Params }) {
           <div className="lp-hero-visual">
             <span className="lp-dots lp-hero-dots" aria-hidden />
             <span className="lp-hero-block" aria-hidden />
-            <div className="lp-hero-photo">
+            <div className={`lp-hero-photo${page.hero.pop ? ' lp-hero-photo-pop' : ''}`}>
               <Image
                 src={page.hero.src}
                 alt={page.hero.alt}

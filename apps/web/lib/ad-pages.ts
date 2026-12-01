@@ -3,7 +3,15 @@
  * Cada item vira uma rota em /para/<slug>. Para criar uma nova, adicione um item aqui.
  */
 
-type AdImage = { src: string; alt: string; width: number; height: number; position?: string }
+type AdImage = {
+  src: string
+  alt: string
+  width: number
+  height: number
+  position?: string
+  /** Recorte "saindo do cartão": a cabeça passa por cima da borda, sem moldura cortando. */
+  pop?: boolean
+}
 
 export type AdPage = {
   slug: string
@@ -103,10 +111,11 @@ export const adPages: AdPage[] = [
     titleMark: 'A gestão com a gente.',
     lead: 'Agenda por artista, portfólio, estoque e financeiro do studio em um sistema só.',
     hero: {
-      src: '/landing/studio.webp',
+      src: '/landing/studio-pop.webp',
       alt: 'Tatuador de braços cruzados em seu estúdio',
-      ...portrait,
-      position: '50% 0',
+      width: 900,
+      height: 839,
+      pop: true,
     },
     chips: [
       { label: 'Sábado', text: 'Sessão de 5h · fechamento' },
@@ -167,10 +176,11 @@ export const adPages: AdPage[] = [
     titleMark: 'O Luminix cuida da clínica.',
     lead: 'Fichas, salas, pacotes de sessões e financeiro em um sistema feito para quem atende.',
     hero: {
-      src: '/landing/clinica.webp',
+      src: '/landing/clinica-pop.webp',
       alt: 'Esteticista de jaleco branco em uma clínica',
-      ...portrait,
-      position: '50% 0',
+      width: 900,
+      height: 820,
+      pop: true,
     },
     chips: [
       { label: 'Pacote', text: 'Sessão 4 de 10 · drenagem' },
@@ -232,10 +242,11 @@ export const adPages: AdPage[] = [
     titleMark: 'cabeça leve.',
     lead: 'Agenda da equipe, comissões, estoque e financeiro do salão em um sistema só.',
     hero: {
-      src: '/landing/salao.webp',
+      src: '/landing/salao-pop.webp',
       alt: 'Cabeleireira sorrindo em um salão com espelhos iluminados',
-      ...portrait,
-      position: '50% 0',
+      width: 900,
+      height: 844,
+      pop: true,
     },
     chips: [
       { label: '14:00', text: 'Mechas + corte · 3h' },
@@ -295,10 +306,11 @@ export const adPages: AdPage[] = [
     titleMark: 'O Luminix organiza.',
     lead: 'Horários, clientes, dinheiro e divulgação resolvidos enquanto você atende.',
     hero: {
-      src: '/landing/manicure.webp',
+      src: '/landing/manicure-pop.webp',
       alt: 'Manicure sorrindo em seu espaço de atendimento',
-      ...portrait,
-      position: '50% 0',
+      width: 900,
+      height: 841,
+      pop: true,
     },
     chips: [
       { label: 'Manutenção', text: '5 clientes na hora de voltar' },

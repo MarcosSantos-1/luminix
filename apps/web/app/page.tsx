@@ -31,7 +31,8 @@ const audiences = [
     id: 'studios',
     name: 'Studios',
     href: '/para/tatuagem',
-    image: '/landing/studio.webp',
+    image: '/landing/studio-pop.webp',
+    size: [900, 839],
     alt: 'Tatuador de braços cruzados em seu estúdio',
     line: 'Sessões longas, sinal e portfólio.',
     tags: ['Tatuagem', 'Piercing', 'Sobrancelhas', 'Cílios'],
@@ -40,7 +41,8 @@ const audiences = [
     id: 'saloes',
     name: 'Salões',
     href: '/para/cabeleireiras',
-    image: '/landing/salao.webp',
+    image: '/landing/salao-pop.webp',
+    size: [900, 844],
     alt: 'Cabeleireira sorrindo em um salão com espelhos iluminados',
     line: 'Várias cadeiras, comissões e estoque.',
     tags: ['Cabelo', 'Unhas', 'Barbearia'],
@@ -49,7 +51,8 @@ const audiences = [
     id: 'espacos',
     name: 'Espaços',
     href: '/para/estetica',
-    image: '/landing/espaco.webp',
+    image: '/landing/espaco-pop.webp',
+    size: [900, 838],
     alt: 'Terapeuta em uma sala de massagem aconchegante',
     line: 'Salas, pacotes e clientes que voltam.',
     tags: ['Massoterapia', 'Quiropraxia', 'Spa'],
@@ -58,7 +61,8 @@ const audiences = [
     id: 'clinicas',
     name: 'Clínicas',
     href: '/para/estetica',
-    image: '/landing/clinica.webp',
+    image: '/landing/clinica-pop.webp',
+    size: [900, 820],
     alt: 'Esteticista de jaleco branco em uma clínica',
     line: 'Fichas, fotos de evolução e financeiro.',
     tags: ['Facial', 'Corporal', 'Depilação', 'Avançada'],
@@ -237,8 +241,8 @@ export default function HomePage() {
                   <Image
                     src={audience.image}
                     alt={audience.alt}
-                    width={928}
-                    height={878}
+                    width={audience.size[0]}
+                    height={audience.size[1]}
                     sizes="(min-width: 960px) 24vw, 80vw"
                   />
                   <h3 className="lp-who-tag">{audience.name}</h3>
@@ -348,21 +352,14 @@ export default function HomePage() {
           <div className="lp-start-top">
             <div className="lp-start-visual">
               <span className="lp-dots" aria-hidden />
-              <div className="lp-arch">
-                <Image
-                  src="/landing/laptop.webp"
-                  alt="Esteticista sorrindo, pronta para começar"
-                  width={514}
-                  height={1003}
-                  sizes="(min-width: 960px) 26vw, 60vw"
-                />
-              </div>
-              <div className="lp-chip lp-chip-check lp-chip-check-1" aria-hidden>
-                <Check size={14} /> Serviços cadastrados
-              </div>
-              <div className="lp-chip lp-chip-check lp-chip-check-2" aria-hidden>
-                <Check size={14} /> Horários definidos
-              </div>
+              <Image
+                className="lp-start-art"
+                src="/landing/checklist.webp"
+                alt="Esteticista com o notebook na mão e a lista de tarefas toda marcada"
+                width={900}
+                height={900}
+                sizes="(min-width: 960px) 40vw, 92vw"
+              />
             </div>
             <div className="lp-start-copy">
               <p className="lp-kicker">Para começar</p>
