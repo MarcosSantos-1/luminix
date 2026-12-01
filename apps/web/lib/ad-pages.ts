@@ -146,7 +146,7 @@ export const adPages: AdPage[] = [
       src: '/landing/studio-pop.webp',
       alt: 'Tatuador de braços cruzados em seu estúdio',
       width: 900,
-      height: 839,
+      height: 849,
       pop: true,
     },
     chips: [

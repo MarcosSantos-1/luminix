@@ -102,7 +102,16 @@ const audiences = [
     image: '/landing/foto-salao.webp',
     alt: 'Cabeleireira atendendo uma cliente sorridente no salão',
     line: 'Várias cadeiras, comissões e estoque.',
-    tags: ['Cabelo', 'Unhas', 'Barbearia'],
+    tags: ['Cabelo', 'Coloração', 'Barbearia'],
+  },
+  {
+    id: 'unhas',
+    name: 'Unhas',
+    href: '/para/manicures',
+    image: '/landing/foto-manicure.webp',
+    alt: 'Manicure fazendo o acabamento das unhas de uma cliente',
+    line: 'Manutenção em dia e agenda pelo link.',
+    tags: ['Manicure', 'Nail designer', 'Alongamento'],
   },
   {
     id: 'espacos',
@@ -521,7 +530,7 @@ export default function HomePage() {
                   alt={audience.alt}
                   width={1000}
                   height={1000}
-                  sizes="(min-width: 960px) 25vw, 78vw"
+                  sizes="(min-width: 960px) 20vw, 78vw"
                 />
                 <span className="hm-who-info">
                   <b>

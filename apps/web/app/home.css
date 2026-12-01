@@ -613,7 +613,7 @@
 .hm-who-card::after {
   content: '';
   position: absolute;
-  inset: 40% 0 0;
+  inset: 35% 0 0;
   background: linear-gradient(to top, rgba(120, 8, 60, 0.92), rgba(120, 8, 60, 0));
 }
 
@@ -741,12 +741,44 @@
     align-items: end;
   }
 
+  /* Tablet e notebook pequeno: carrossel com 2,5 cards à vista. */
+  .hm-who-grid {
+    grid-auto-columns: minmax(260px, 38%);
+  }
+}
+
+/* Telas largas: os 5 públicos lado a lado, em cards altos para o texto não cobrir o rosto. */
+@media (min-width: 1200px) {
   .hm-who-grid {
     grid-auto-flow: row;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     margin-inline: 0;
     padding: 6px 0 10px;
     overflow: visible;
+  }
+
+  .hm-who-card {
+    aspect-ratio: 3 / 4.6;
+    border-radius: 24px;
+  }
+
+  .hm-who-info {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .hm-who-info b {
+    font-size: 1.3rem;
+  }
+
+  .hm-who-info small {
+    font-size: 0.82rem;
+  }
+
+  .hm-who-tags i {
+    padding: 3px 8px;
+    font-size: 0.66rem;
   }
 }
 
