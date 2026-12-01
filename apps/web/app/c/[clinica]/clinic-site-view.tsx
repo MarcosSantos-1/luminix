@@ -19,6 +19,7 @@ import {
 import { demoOptions } from '../../../lib/preview-clinic'
 import { ClinicBookingButton } from './clinic-booking'
 import { ClinicDemoDebugger } from './clinic-demo-debugger'
+import { ClinicLinksView } from './clinic-links-view'
 import { ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
 import { ClinicServiceCard } from './clinic-service-card'
@@ -61,11 +62,12 @@ export function ClinicSiteView({
       : clinic.heroCategory
   // Chosen artwork (Vitrine e site) wins; without a choice, the category portrait as before.
   const custom = heroFiles(clinic.hero)
-  const hero =
-    custom.art ??
-    (category && Object.hasOwn(clinicCategories, category)
-      ? clinicCategories[category as ClinicCategory].hero
-      : null)
+  const hero = custom.solo
+    ? null
+    : (custom.art ??
+      (category && Object.hasOwn(clinicCategories, category)
+        ? clinicCategories[category as ClinicCategory].hero
+        : null))
   const style =
     clinic.style === 'standard'
       ? 'standard'
@@ -119,6 +121,8 @@ export function ClinicSiteView({
     'Sexta-feira',
     'Sábado',
   ]
+  if (clinic.style === 'links')
+    return <ClinicLinksView clinic={clinic} theme={theme} demo={demo} editing={editing} />
   return (
     <div
       className="clinic-site"
@@ -155,26 +159,28 @@ export function ClinicSiteView({
             </nav>
           </header>
           <div className="clinic-hero">
-            <div className="clinic-hero-art" aria-hidden="true">
-              {hero ? (
-                <Image
-                  className="clinic-portrait"
-                  src={hero}
-                  alt=""
-                  fill
-                  sizes="(max-width: 700px) 66vw, 600px"
-                  preload
-                  unoptimized
-                />
-              ) : (
-                <div className="clinic-seal">
-                  <span className="clinic-monogram">
-                    {clinic.name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}
-                  </span>
-                  <Flower2 size={22} />
-                </div>
-              )}
-            </div>
+            {!custom.solo && (
+              <div className="clinic-hero-art" aria-hidden="true">
+                {hero ? (
+                  <Image
+                    className="clinic-portrait"
+                    src={hero}
+                    alt=""
+                    fill
+                    sizes="(max-width: 700px) 66vw, 600px"
+                    preload
+                    unoptimized
+                  />
+                ) : (
+                  <div className="clinic-seal">
+                    <span className="clinic-monogram">
+                      {clinic.name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}
+                    </span>
+                    <Flower2 size={22} />
+                  </div>
+                )}
+              </div>
+            )}
             <div className="clinic-hero-copy">
               <div className="clinic-hero-identity" aria-hidden="true">
                 {clinic.logoUrl ? (
@@ -213,6 +219,7 @@ export function ClinicSiteView({
                     name={clinic.name}
                     services={clinic.services}
                     fallbackUrl={evaluationUrl}
+                    logoUrl={clinic.logoUrl}
                   />
                 )}
                 <Link

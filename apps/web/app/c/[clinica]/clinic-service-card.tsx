@@ -22,7 +22,7 @@ export function ClinicServiceCard({
         aria-hidden="true"
       >
         {art ? (
-          <Image src={art} alt="" width={112} height={112} unoptimized />
+          <Image src={art} alt="" width={320} height={320} unoptimized />
         ) : (
           <Flower2 size={26} strokeWidth={1.35} />
         )}

@@ -470,7 +470,8 @@ export async function clinicRoutes(
             `SELECT m.id, m.large_object_key AS key
             FROM luminix.media_assets m JOIN luminix.clinic_profiles p ON p.clinic_id = m.clinic_id
             WHERE m.clinic_id = $1 AND m.kind = 'public_photo' AND m.status = 'ready'
-              AND (p.public_showcase->'gallery' ? m.id::text OR EXISTS (
+              AND (p.public_showcase->'gallery' ? m.id::text
+                OR p.public_showcase->>'linksBg' = m.id::text OR EXISTS (
                 SELECT 1 FROM jsonb_array_elements(
                   coalesce(p.public_showcase->'featured', '[]'::jsonb)
                   || coalesce(p.public_showcase->'servicePhotos', '[]'::jsonb)) f
@@ -496,7 +497,7 @@ export async function clinicRoutes(
           additionalProperties: false,
           required: ['style', 'subtitle', 'featured', 'gallery'],
           properties: {
-            style: { type: 'string', enum: ['classic', 'hair-salon', 'standard'] },
+            style: { type: 'string', enum: ['classic', 'hair-salon', 'standard', 'links'] },
             title: { type: 'string', maxLength: 100 },
             theme: {
               type: 'string',
@@ -521,6 +522,36 @@ export async function clinicRoutes(
                 'piercing',
               ],
             },
+            // "links" page (0084): buttons in the visitor's order; urls only for custom links.
+            links: {
+              type: 'array',
+              maxItems: 12,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['kind', 'label'],
+                properties: {
+                  kind: {
+                    type: 'string',
+                    enum: [
+                      'booking',
+                      'services',
+                      'gallery',
+                      'whatsapp',
+                      'instagram',
+                      'facebook',
+                      'website',
+                      'location',
+                      'client',
+                      'custom',
+                    ],
+                  },
+                  label: { type: 'string', minLength: 1, maxLength: 60 },
+                  url: { type: 'string', maxLength: 300, pattern: '^https?://[^\\s]+$' },
+                },
+              },
+            },
+            linksBg: { type: 'string', pattern: '^$|^[0-9a-fA-F-]{36}$' },
             // Fixed site artwork (packages/contracts hero-art, 0083); '' = automatic by category.
             hero: {
               type: 'object',

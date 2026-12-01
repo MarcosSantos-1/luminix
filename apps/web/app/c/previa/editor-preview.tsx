@@ -35,6 +35,21 @@ export function sanitize(value: unknown): PublicClinic | null {
   return {
     ...clinic,
     logoUrl: safeImage(clinic.logoUrl),
+    linksBgUrl: safeImage(clinic.linksBgUrl),
+    links: (Array.isArray(clinic.links) ? clinic.links : []).flatMap((item) =>
+      item && typeof item.kind === 'string' && typeof item.label === 'string'
+        ? [
+            {
+              kind: item.kind,
+              label: item.label.slice(0, 60),
+              url:
+                typeof item.url === 'string' && /^https?:\/\//.test(item.url)
+                  ? item.url
+                  : undefined,
+            },
+          ]
+        : [],
+    ),
     gallery: (clinic.gallery ?? []).map(safeImage).filter((url): url is string => Boolean(url)),
     featured: (clinic.featured ?? []).map((item) => ({
       ...item,

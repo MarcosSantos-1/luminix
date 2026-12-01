@@ -1,15 +1,24 @@
 'use client'
 
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import './clinic-booking.css'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import {
   ArrowLeft,
+  BadgeCheck,
   CalendarCheck,
   CalendarDays,
   Check,
   Clock3,
-  Sparkles,
+  Lock,
+  Mail,
+  Moon,
+  Phone,
+  Sun,
+  Sunrise,
   UserRound,
+  Users,
   X,
 } from 'lucide-react'
 import {
@@ -25,26 +34,27 @@ import {
 } from '../../../lib/client-app/store'
 import type { Availability } from '../../../lib/client-app/types'
 import { fetchSpace } from '../../../components/client-app/use-clinic'
+import { serviceCategoryArt } from '../../../lib/clinic-categories'
 import type { PublicService } from '../../../lib/public-clinic'
 
 type Step = 'service' | 'day' | 'professional' | 'time' | 'confirm' | 'done'
 const ANY = '*'
+const stepLabels: Record<Exclude<Step, 'done'>, string> = {
+  service: 'Serviço',
+  day: 'Dia',
+  professional: 'Profissional',
+  time: 'Horário',
+  confirm: 'Confirmar',
+}
 
-const weekday = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'short', timeZone: 'UTC' })
-const dayLabel = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: 'short',
-    timeZone: 'UTC',
-  })
-const fullDay = (day: string) =>
-  new Date(`${day}T12:00:00Z`).toLocaleDateString('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  })
+const utc = (day: string) => new Date(`${day}T12:00:00Z`)
+const format = (day: string, options: Intl.DateTimeFormatOptions) =>
+  utc(day)
+    .toLocaleDateString('pt-BR', { ...options, timeZone: 'UTC' })
+    .replace('.', '')
+const fullDay = (day: string) => format(day, { weekday: 'long', day: 'numeric', month: 'long' })
+const isEvaluation = (service: PublicService) =>
+  Boolean(service.isEvaluation) || /avalia|consulta/i.test(service.name)
 
 /** "Agendar avaliação" on the clinic site: service → day → professional → time → confirm. */
 export function ClinicBookingButton({
@@ -52,34 +62,47 @@ export function ClinicBookingButton({
   name,
   services,
   fallbackUrl,
+  logoUrl = null,
+  className = 'clinic-button',
+  label = 'Agendar avaliação',
 }: {
   slug: string
   name: string
   services: PublicService[]
   /** WhatsApp link used when the space has nothing bookable online. */
   fallbackUrl: string | null
+  logoUrl?: string | null
+  className?: string
+  label?: string
 }) {
   const bookable = services.filter((service) => service.bookingMode !== 'manual_release')
   const [open, setOpen] = useState(false)
   if (!bookable.length)
     return (
       <a
-        className="clinic-button"
+        className={className}
         href={fallbackUrl ?? '#visita'}
         target={fallbackUrl ? '_blank' : undefined}
         rel={fallbackUrl ? 'noopener noreferrer' : undefined}
       >
         <CalendarDays size={17} aria-hidden />
-        {fallbackUrl ? 'Agendar avaliação' : 'Consultar atendimento'}
+        <span>{fallbackUrl ? label : 'Consultar atendimento'}</span>
       </a>
     )
   return (
     <>
-      <button className="clinic-button" type="button" onClick={() => setOpen(true)}>
-        <CalendarDays size={17} aria-hidden /> Agendar avaliação
+      <button className={className} type="button" onClick={() => setOpen(true)}>
+        <CalendarDays size={17} aria-hidden />
+        <span>{label}</span>
       </button>
       {open && (
-        <BookingDialog slug={slug} name={name} services={bookable} onClose={() => setOpen(false)} />
+        <BookingDialog
+          slug={slug}
+          name={name}
+          logoUrl={logoUrl}
+          services={bookable}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   )
@@ -88,23 +111,24 @@ export function ClinicBookingButton({
 function BookingDialog({
   slug,
   name,
+  logoUrl,
   services,
   onClose,
 }: {
   slug: string
   name: string
+  logoUrl: string | null
   services: PublicService[]
   onClose: () => void
 }) {
   const { ready, account } = useClient()
-  // An "avaliação" service, when the space has one, is the natural first pick.
+  // Evaluations first: they are the door for someone who does not know the space yet.
+  const evaluations = services.filter(isEvaluation)
+  const others = services.filter((service) => !isEvaluation(service))
   const preset =
-    services.length === 1
-      ? services[0]
-      : (services.find((service) => /avalia/i.test(service.name)) ?? null)
+    services.length === 1 ? services[0] : evaluations.length === 1 ? evaluations[0] : null
   const [service, setService] = useState<PublicService | null>(preset)
   const [rawStep, setStep] = useState<Step>(preset ? 'day' : 'service')
-  // Loaded results are keyed by what they answer, so a new pick simply shows "loading".
   const [loadedDays, setDays] = useState<{ key: string; days: string[] } | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const [loadedSlots, setSlots] = useState<{ key: string; slots: Availability | null } | null>(null)
@@ -113,6 +137,7 @@ function BookingDialog({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<'confirmed' | 'scheduled' | null>(null)
+  const [showOthers, setShowOthers] = useState(evaluations.length === 0)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
@@ -168,24 +193,36 @@ function BookingDialog({
   const step: Step =
     rawStep === 'time' && picker && professional === null ? 'professional' : rawStep
   const who =
-    professional && professional !== ANY
-      ? team.find((item) => item.id === professional)?.name
-      : null
+    professional && professional !== ANY ? team.find((item) => item.id === professional) : null
 
-  const flow: Step[] = [
+  const flow: Exclude<Step, 'done'>[] = [
     ...(services.length > 1 ? (['service'] as const) : []),
     'day',
     ...(picker ? (['professional'] as const) : []),
     'time',
     'confirm',
   ]
-  const position = flow.indexOf(step)
+  const position = step === 'done' ? flow.length : flow.indexOf(step)
+  const months = useMemo(() => {
+    const groups = new Map<string, string[]>()
+    for (const item of (days ?? []).slice(0, 35)) {
+      const key = format(item, { month: 'long', year: 'numeric' })
+      groups.set(key, [...(groups.get(key) ?? []), item])
+    }
+    return [...groups]
+  }, [days])
 
   function back() {
     setError('')
     if (position > 0) setStep(flow[position - 1])
   }
-
+  function pickService(item: PublicService) {
+    setService(item)
+    setDay(null)
+    setTime(null)
+    setProfessional(null)
+    setStep('day')
+  }
   function pickDay(value: string) {
     setDay(value)
     setTime(null)
@@ -207,11 +244,7 @@ function BookingDialog({
     }
     const booked = await book(
       slug,
-      {
-        serviceId: service.id,
-        professionalId: professional && professional !== ANY ? professional : null,
-        start: `${day}T${time}`,
-      },
+      { serviceId: service.id, professionalId: who ? who.id : null, start: `${day}T${time}` },
       'local',
     )
     setBusy(false)
@@ -221,122 +254,167 @@ function BookingDialog({
   }
 
   const needsRecord = /ficha/i.test(error)
+  const periods = [
+    { label: 'Manhã', icon: Sunrise, items: times.filter((item) => item < '12:00') },
+    {
+      label: 'Tarde',
+      icon: Sun,
+      items: times.filter((item) => item >= '12:00' && item < '18:00'),
+    },
+    { label: 'Noite', icon: Moon, items: times.filter((item) => item >= '18:00') },
+  ].filter((period) => period.items.length)
 
   return (
-    <div className="clinic-booking-backdrop" onClick={onClose}>
+    <div className="cb-backdrop" onClick={onClose}>
       <div
-        className="clinic-booking"
+        className="cb"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="clinic-booking-title"
+        aria-labelledby="cb-title"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="clinic-booking-head">
-          {position > 0 && step !== 'done' ? (
-            <button type="button" onClick={back} aria-label="Voltar">
-              <ArrowLeft size={18} aria-hidden />
+        <header className="cb-head">
+          <div className="cb-head-bar">
+            {position > 0 && step !== 'done' ? (
+              <button type="button" className="cb-round" onClick={back} aria-label="Voltar">
+                <ArrowLeft size={18} aria-hidden />
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" className="cb-round" onClick={onClose} aria-label="Fechar">
+              <X size={18} aria-hidden />
             </button>
-          ) : (
-            <span />
-          )}
-          <div>
-            <small>{name}</small>
-            <h2 id="clinic-booking-title">
-              {step === 'done' ? 'Tudo certo!' : 'Agendar avaliação'}
-            </h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar">
-            <X size={18} aria-hidden />
-          </button>
+          <div className="cb-brand">
+            <span className="cb-logo">
+              {logoUrl ? (
+                <Image src={logoUrl} alt="" width={52} height={52} unoptimized />
+              ) : (
+                name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')
+              )}
+            </span>
+            <div>
+              <small>{name}</small>
+              <h2 id="cb-title">{step === 'done' ? 'Tudo certo!' : 'Agendar avaliação'}</h2>
+            </div>
+          </div>
+          {step !== 'done' && (
+            <ol className="cb-steps" aria-label="Etapas">
+              {flow.map((item, index) => (
+                <li
+                  key={item}
+                  data-state={index < position ? 'done' : index === position ? 'now' : ''}
+                >
+                  <span>{index < position ? <Check size={11} strokeWidth={3} /> : index + 1}</span>
+                  <small>{stepLabels[item]}</small>
+                </li>
+              ))}
+            </ol>
+          )}
         </header>
-        {step !== 'done' && (
-          <ol className="clinic-booking-progress" aria-label="Etapas">
-            {flow.map((item, index) => (
-              <li
-                key={item}
-                data-state={index < position ? 'done' : index === position ? 'now' : ''}
-              />
-            ))}
-          </ol>
-        )}
 
-        <div className="clinic-booking-body" key={step}>
+        <div className="cb-body" key={step}>
           {step === 'service' && (
             <>
-              <p className="clinic-booking-lead">Qual atendimento você quer agendar?</p>
-              <div className="clinic-booking-list">
-                {services.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={service?.id === item.id}
-                    onClick={() => {
-                      setService(item)
-                      setDay(null)
-                      setStep('day')
-                    }}
-                  >
-                    <Sparkles size={16} aria-hidden />
-                    <span>
-                      <strong>{item.name}</strong>
-                      <small>
-                        {item.category} · {item.durationMinutes} min
-                      </small>
-                    </span>
+              {evaluations.length > 0 && (
+                <>
+                  <p className="cb-lead">
+                    <BadgeCheck size={17} aria-hidden /> Recomendado para a primeira visita
+                  </p>
+                  <div className="cb-list">
+                    {evaluations.map((item) => (
+                      <ServiceOption
+                        key={item.id}
+                        service={item}
+                        featured
+                        selected={service?.id === item.id}
+                        onPick={() => pickService(item)}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+              {others.length > 0 &&
+                (showOthers ? (
+                  <>
+                    <p className="cb-lead cb-lead-soft">
+                      {evaluations.length ? 'Outros serviços' : 'Qual atendimento você quer?'}
+                    </p>
+                    <div className="cb-list">
+                      {others.map((item) => (
+                        <ServiceOption
+                          key={item.id}
+                          service={item}
+                          selected={service?.id === item.id}
+                          onPick={() => pickService(item)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <button type="button" className="cb-more" onClick={() => setShowOthers(true)}>
+                    Ver outros {others.length} serviços
                   </button>
                 ))}
-              </div>
             </>
           )}
 
           {step === 'day' && (
             <>
-              <p className="clinic-booking-lead">
-                Escolha o dia{service ? ` para ${service.name}` : ''}
+              <p className="cb-lead">
+                <CalendarDays size={17} aria-hidden /> Escolha o dia
+                {service && <span className="cb-chip">{service.name}</span>}
               </p>
               {days === null ? (
-                <Loading text="Buscando dias livres…" />
+                <Skeleton count={8} kind="day" />
               ) : days.length ? (
-                <div className="clinic-booking-days">
-                  {days.slice(0, 28).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      aria-pressed={day === item}
-                      onClick={() => pickDay(item)}
-                    >
-                      <small>{weekday(item).replace('.', '')}</small>
-                      <strong>{dayLabel(item).replace('.', '')}</strong>
-                    </button>
-                  ))}
-                </div>
+                months.map(([month, list]) => (
+                  <section key={month} className="cb-month">
+                    <h3>{month}</h3>
+                    <div className="cb-days">
+                      {list.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-pressed={day === item}
+                          onClick={() => pickDay(item)}
+                        >
+                          <small>{format(item, { weekday: 'short' })}</small>
+                          <strong>{format(item, { day: '2-digit' })}</strong>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))
               ) : (
-                <p className="clinic-booking-empty">
+                <Empty>
                   Sem dias livres nas próximas semanas. Fale com o espaço pelas informações da
                   página.
-                </p>
+                </Empty>
               )}
             </>
           )}
 
           {step === 'professional' && (
             <>
-              <p className="clinic-booking-lead">Com quem você prefere?</p>
-              <div className="clinic-booking-list">
+              <p className="cb-lead">
+                <Users size={17} aria-hidden /> Com quem você prefere?
+              </p>
+              <div className="cb-team">
                 <button
                   type="button"
+                  aria-pressed={professional === ANY}
                   onClick={() => {
                     setProfessional(ANY)
                     setStep('time')
                   }}
                 >
-                  <span className="clinic-booking-avatar">
-                    <UserRound size={18} aria-hidden />
+                  <span className="cb-avatar is-any">
+                    <Users size={22} aria-hidden />
                   </span>
-                  <span>
-                    <strong>Sem preferência</strong>
-                    <small>Mais horários disponíveis</small>
-                  </span>
+                  <strong>Sem preferência</strong>
+                  <small>Mais horários</small>
                 </button>
                 {team.map((item) => (
                   <button
@@ -349,7 +427,7 @@ function BookingDialog({
                       setStep('time')
                     }}
                   >
-                    <span className="clinic-booking-avatar">
+                    <span className="cb-avatar">
                       {item.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={item.photoUrl} alt="" />
@@ -357,10 +435,8 @@ function BookingDialog({
                         item.name.slice(0, 1)
                       )}
                     </span>
-                    <span>
-                      <strong>{item.name}</strong>
-                      {item.role && <small>{item.role}</small>}
-                    </span>
+                    <strong>{item.name}</strong>
+                    <small>{item.role ?? 'Profissional'}</small>
                   </button>
                 ))}
               </div>
@@ -369,72 +445,67 @@ function BookingDialog({
 
           {step === 'time' && day && (
             <>
-              <p className="clinic-booking-lead">
-                Horários em <b>{fullDay(day)}</b>
-                {who ? ` com ${who}` : ''}
+              <p className="cb-lead">
+                <Clock3 size={17} aria-hidden /> {fullDay(day)}
+                {who && <span className="cb-chip">com {who.name}</span>}
               </p>
               {!slotsReady ? (
-                <Loading text="Buscando horários…" />
-              ) : times.length ? (
-                <div className="clinic-booking-times">
-                  {times.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      aria-pressed={time === item}
-                      onClick={() => {
-                        setTime(item)
-                        setStep('confirm')
-                      }}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
+                <Skeleton count={8} kind="time" />
+              ) : periods.length ? (
+                periods.map(({ label, icon: Icon, items }) => (
+                  <section key={label} className="cb-month">
+                    <h3>
+                      <Icon size={14} aria-hidden /> {label}
+                    </h3>
+                    <div className="cb-times">
+                      {items.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-pressed={time === item}
+                          onClick={() => {
+                            setTime(item)
+                            setStep('confirm')
+                          }}
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))
               ) : (
-                <p className="clinic-booking-empty">Esse dia lotou. Volte e escolha outro.</p>
+                <Empty>Esse dia lotou. Volte e escolha outro.</Empty>
               )}
             </>
           )}
 
           {step === 'confirm' && service && day && time && (
             <>
-              <dl className="clinic-booking-summary">
+              <div className="cb-ticket">
+                <ServiceArt service={service} />
                 <div>
-                  <dt>
-                    <Sparkles size={15} aria-hidden /> Atendimento
-                  </dt>
-                  <dd>{service.name}</dd>
+                  <strong>{service.name}</strong>
+                  <span>
+                    <CalendarDays size={14} aria-hidden /> {fullDay(day)}
+                  </span>
+                  <span>
+                    <Clock3 size={14} aria-hidden /> {time} ·{' '}
+                    {slots?.durationMinutes ?? service.durationMinutes} min
+                  </span>
+                  {who && (
+                    <span>
+                      <UserRound size={14} aria-hidden /> {who.name}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <dt>
-                    <CalendarDays size={15} aria-hidden /> Dia
-                  </dt>
-                  <dd>{fullDay(day)}</dd>
-                </div>
-                <div>
-                  <dt>
-                    <Clock3 size={15} aria-hidden /> Horário
-                  </dt>
-                  <dd>
-                    {time} · {slots?.durationMinutes ?? service.durationMinutes} min
-                  </dd>
-                </div>
-                {who && (
-                  <div>
-                    <dt>
-                      <UserRound size={15} aria-hidden /> Profissional
-                    </dt>
-                    <dd>{who}</dd>
-                  </div>
-                )}
-              </dl>
+              </div>
               {!ready ? (
-                <Loading text="Verificando sua conta…" />
+                <Skeleton count={1} kind="row" />
               ) : account ? (
                 <>
-                  <div className="clinic-booking-me">
-                    <span className="clinic-booking-avatar">
+                  <div className="cb-me">
+                    <span className="cb-avatar">
                       {(account.name || account.email).slice(0, 1).toUpperCase()}
                     </span>
                     <span>
@@ -442,13 +513,14 @@ function BookingDialog({
                       <strong>{account.name || account.email}</strong>
                       <small>{account.email}</small>
                     </span>
+                    <Check size={18} className="cb-me-check" aria-hidden />
                   </div>
-                  <p className="clinic-booking-note">
+                  <p className="cb-note">
                     Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
                     estiver instalado).
                   </p>
                   {error && (
-                    <p className="clinic-booking-error" role="alert">
+                    <p className="cb-error" role="alert">
                       {error}
                       {needsRecord && (
                         <Link
@@ -462,11 +534,15 @@ function BookingDialog({
                   )}
                   <button
                     type="button"
-                    className="clinic-booking-primary"
+                    className="cb-primary"
                     disabled={busy}
                     onClick={() => void confirm()}
                   >
-                    <CalendarCheck size={17} aria-hidden />
+                    {busy ? (
+                      <span className="cb-spinner" aria-hidden />
+                    ) : (
+                      <CalendarCheck size={18} aria-hidden />
+                    )}
                     {busy ? 'Agendando…' : 'Confirmar agendamento'}
                   </button>
                 </>
@@ -477,22 +553,28 @@ function BookingDialog({
           )}
 
           {step === 'done' && service && day && time && (
-            <div className="clinic-booking-done">
-              <span className="clinic-booking-check">
-                <Check size={30} aria-hidden />
+            <div className="cb-done">
+              <span className="cb-burst" aria-hidden>
+                <span className="cb-check">
+                  <Check size={34} strokeWidth={3} />
+                </span>
               </span>
               <h3>{result === 'confirmed' ? 'Agendamento confirmado' : 'Pedido enviado'}</h3>
               <p>
-                {service.name} em {fullDay(day)}, às {time}
-                {who ? `, com ${who}` : ''}.
-                {result === 'confirmed'
-                  ? ' Te esperamos!'
-                  : ' O espaço vai confirmar e você recebe o aviso na sua conta.'}
+                <strong>{service.name}</strong>
+                <br />
+                {fullDay(day)}, às {time}
+                {who ? `, com ${who.name}` : ''}
               </p>
-              <Link className="clinic-booking-primary" href="/cliente/agenda">
-                Ver minha agenda
+              <p className="cb-note">
+                {result === 'confirmed'
+                  ? 'Te esperamos! Você recebe um lembrete antes do horário.'
+                  : 'O espaço vai confirmar e você recebe o aviso na sua conta.'}
+              </p>
+              <Link className="cb-primary" href="/cliente/agenda">
+                <CalendarCheck size={18} aria-hidden /> Ver minha agenda
               </Link>
-              <button type="button" className="clinic-booking-link" onClick={onClose}>
+              <button type="button" className="cb-link" onClick={onClose}>
                 Voltar ao site
               </button>
             </div>
@@ -503,23 +585,113 @@ function BookingDialog({
   )
 }
 
-function Loading({ text }: { text: string }) {
+function ServiceArt({ service }: { service: PublicService }) {
+  const art = serviceCategoryArt(service)
   return (
-    <p className="clinic-booking-loading" role="status">
-      <span aria-hidden /> {text}
-    </p>
+    <span className="cb-art" aria-hidden>
+      {art ? (
+        <Image src={art} alt="" width={56} height={56} unoptimized />
+      ) : (
+        <CalendarDays size={22} />
+      )}
+    </span>
+  )
+}
+
+function ServiceOption({
+  service,
+  featured = false,
+  selected,
+  onPick,
+}: {
+  service: PublicService
+  featured?: boolean
+  selected: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`cb-service${featured ? ' is-featured' : ''}`}
+      aria-pressed={selected}
+      onClick={onPick}
+    >
+      <ServiceArt service={service} />
+      <span className="cb-service-copy">
+        {featured && <em>Recomendado</em>}
+        <strong>{service.name}</strong>
+        <small>
+          <Clock3 size={12} aria-hidden /> {service.durationMinutes} min · {service.category}
+        </small>
+      </span>
+      <span className="cb-radio" aria-hidden>
+        <Check size={13} strokeWidth={3} />
+      </span>
+    </button>
+  )
+}
+
+function Skeleton({ count, kind }: { count: number; kind: 'day' | 'time' | 'row' }) {
+  return (
+    <div className={`cb-skeleton is-${kind}`} role="status" aria-label="Carregando">
+      {Array.from({ length: count }, (_, index) => (
+        <span key={index} style={{ animationDelay: `${index * 60}ms` }} />
+      ))}
+    </div>
+  )
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="cb-empty">
+      <CalendarDays size={28} aria-hidden />
+      <p>{children}</p>
+    </div>
+  )
+}
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+      <path
+        fill="#FFC107"
+        d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+      />
+      <path
+        fill="#FF3D00"
+        d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+      />
+      <path
+        fill="#4CAF50"
+        d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"
+      />
+      <path
+        fill="#1976D2"
+        d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+      />
+    </svg>
+  )
+}
+
+function AppleLogo() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 384 512" aria-hidden fill="currentColor">
+      <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
+    </svg>
   )
 }
 
 /** Sign in or create the account without leaving the site; the choice stays on screen. */
 function GuestAuth() {
   const [mode, setMode] = useState<'cadastro' | 'entrar'>('cadastro')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'form' | 'google' | 'apple'>('')
   const [error, setError] = useState('')
 
   async function social(kind: 'google' | 'apple') {
     setError('')
+    setBusy(kind)
     const problem = await signInWith(kind)
+    setBusy('')
     if (problem) setError(problem)
   }
 
@@ -527,7 +699,7 @@ function GuestAuth() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const value = (key: string) => String(data.get(key) ?? '')
-    setBusy(true)
+    setBusy('form')
     setError('')
     const problem =
       mode === 'cadastro'
@@ -540,74 +712,122 @@ function GuestAuth() {
               password: value('password'),
             })
         : await signIn(value('email'), value('password'))
-    setBusy(false)
+    setBusy('')
     if (problem) setError(problem)
   }
 
   return (
-    <div className="clinic-booking-auth">
-      <p className="clinic-booking-note">
+    <div className="cb-auth">
+      <p className="cb-note">
         Para confirmar, use sua conta Luminix. É rápido, vale para todos os espaços e você recebe
         lembretes do horário.
       </p>
-      <div className="clinic-booking-social">
-        <button type="button" onClick={() => void social('google')}>
+      <div className="cb-social">
+        <button
+          type="button"
+          className="cb-google"
+          disabled={busy !== ''}
+          onClick={() => void social('google')}
+        >
+          {busy === 'google' ? <span className="cb-spinner" aria-hidden /> : <GoogleLogo />}
           Continuar com Google
         </button>
-        <button type="button" onClick={() => void social('apple')}>
+        <button
+          type="button"
+          className="cb-apple"
+          disabled={busy !== ''}
+          onClick={() => void social('apple')}
+        >
+          {busy === 'apple' ? <span className="cb-spinner" aria-hidden /> : <AppleLogo />}
           Continuar com Apple
         </button>
       </div>
-      <form onSubmit={(event) => void submit(event)}>
+      <div className="cb-divider">
+        <span>ou com e-mail</span>
+      </div>
+      <div className="cb-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'cadastro'}
+          onClick={() => setMode('cadastro')}
+        >
+          Criar conta
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'entrar'}
+          onClick={() => setMode('entrar')}
+        >
+          Já tenho conta
+        </button>
+      </div>
+      <form onSubmit={(event) => void submit(event)} key={mode}>
         {mode === 'cadastro' && (
           <>
-            <input name="name" placeholder="Seu nome" autoComplete="name" required />
-            <input
-              name="phone"
-              type="tel"
-              placeholder="Celular com DDD"
-              autoComplete="tel"
-              inputMode="tel"
-            />
+            <Field icon={<UserRound size={16} />}>
+              <input name="name" placeholder="Seu nome" autoComplete="name" required />
+            </Field>
+            <Field icon={<Phone size={16} />}>
+              <input
+                name="phone"
+                type="tel"
+                placeholder="Celular com DDD"
+                autoComplete="tel"
+                inputMode="tel"
+              />
+            </Field>
           </>
         )}
-        <input name="email" type="email" placeholder="E-mail" autoComplete="email" required />
-        <input
-          name="password"
-          type="password"
-          placeholder={mode === 'cadastro' ? 'Crie uma senha (8+ letras)' : 'Senha'}
-          autoComplete={mode === 'cadastro' ? 'new-password' : 'current-password'}
-          required
-        />
+        <Field icon={<Mail size={16} />}>
+          <input name="email" type="email" placeholder="E-mail" autoComplete="email" required />
+        </Field>
+        <Field icon={<Lock size={16} />}>
+          <input
+            name="password"
+            type="password"
+            placeholder={mode === 'cadastro' ? 'Crie uma senha (8+ caracteres)' : 'Senha'}
+            autoComplete={mode === 'cadastro' ? 'new-password' : 'current-password'}
+            required
+            minLength={mode === 'cadastro' ? 8 : undefined}
+          />
+        </Field>
         {mode === 'cadastro' && (
-          <label className="clinic-booking-terms">
+          <label className="cb-terms">
             <input type="checkbox" name="terms" />
+            <span className="cb-box" aria-hidden>
+              <Check size={12} strokeWidth={3} />
+            </span>
             <span>
               Aceito os <Link href="/termos">termos</Link> e a{' '}
-              <Link href="/privacidade">privacidade</Link>
+              <Link href="/privacidade">política de privacidade</Link>
             </span>
           </label>
         )}
         {error && (
-          <p className="clinic-booking-error" role="alert">
+          <p className="cb-error" role="alert">
             {error}
           </p>
         )}
-        <button type="submit" className="clinic-booking-primary" disabled={busy}>
-          {busy
+        <button type="submit" className="cb-primary" disabled={busy !== ''}>
+          {busy === 'form' && <span className="cb-spinner" aria-hidden />}
+          {busy === 'form'
             ? 'Aguarde…'
             : mode === 'cadastro'
               ? 'Criar conta e continuar'
               : 'Entrar e continuar'}
         </button>
       </form>
-      <button
-        type="button"
-        className="clinic-booking-link"
-        onClick={() => setMode(mode === 'cadastro' ? 'entrar' : 'cadastro')}
-      >
-        {mode === 'cadastro' ? 'Já tenho conta: entrar' : 'Não tenho conta: criar agora'}
-      </button>
     </div>
+  )
+}
+
+function Field({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <label className="cb-field">
+      <span aria-hidden>{icon}</span>
+      {children}
+    </label>
   )
 }

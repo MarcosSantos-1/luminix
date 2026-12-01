@@ -9,6 +9,8 @@ export type PublicService = {
   rentalDates?: string[] | null
   durationMinutes: number
   bookingMode: string
+  /** First-visit evaluation/consultation (0062): offered first when booking from the site. */
+  isEvaluation?: boolean
   /** Active promotion shown on the site (percent off), when any. */
   promoPercent?: number | null
   promoPriceCents?: number | null
@@ -23,6 +25,9 @@ export type PublicClinic = {
   heroCategory?: string | null
   /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
   hero?: { bg?: string; art?: string } | null
+  /** "links" page style (0084): buttons in order and the space's own background photo. */
+  links?: { kind: string; label: string; url?: string }[]
+  linksBgUrl?: string | null
   style?: string | null
   subtitle?: string | null
   featured?: { serviceId: string; photoUrl: string | null }[]

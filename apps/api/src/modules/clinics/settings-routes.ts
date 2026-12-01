@@ -498,9 +498,10 @@ export function clinicSettingsRoutes(
 
 /** Converts storage keys from the SQL projection into public media URLs. */
 export function publicClinicResponse(clinic: Record<string, unknown>) {
-  const { logoKey, galleryKeys, featured, servicePhotos, ...publicFields } = clinic
+  const { logoKey, galleryKeys, featured, servicePhotos, linksBgKey, ...publicFields } = clinic
   return {
     ...publicFields,
+    linksBgUrl: typeof linksBgKey === 'string' ? publicMediaUrl(linksBgKey) : null,
     logoUrl: typeof logoKey === 'string' ? publicMediaUrl(logoKey) : null,
     gallery: (galleryKeys as string[] | undefined)?.map(publicMediaUrl) ?? [],
     servicePhotos:

@@ -6,6 +6,7 @@
   "exports": {
     "./anamnesis": "./src/anamnesis.ts",
     "./client-theme": "./src/client-theme.ts",
-    "./hero-art": "./src/hero-art.ts"
+    "./hero-art": "./src/hero-art.ts",
+    "./site-links": "./src/site-links.ts"
   }
 }

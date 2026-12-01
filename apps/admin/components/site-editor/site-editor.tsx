@@ -2,10 +2,16 @@
 
 import { Button, Chip, Spinner } from '@heroui/react'
 import { heroArts, heroBackgrounds, heroPairs, type HeroChoice } from '@luminix/contracts/hero-art'
+import { defaultSiteLinks, siteLinkKinds, type SiteLink } from '@luminix/contracts/site-links'
+import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  AtSign,
+  Globe,
+  Link2,
+  Plus,
   CalendarHeart,
   Check,
   Clock3,
@@ -75,7 +81,10 @@ const heroImages: Record<HeroKey, string> = {
 
 type Hidden = 'hours' | 'foundedYear' | 'app' | 'socials'
 export type Showcase = {
-  style: 'classic' | 'hair-salon' | 'standard'
+  style: 'classic' | 'hair-salon' | 'standard' | 'links'
+  /** "links" style: buttons in order, and the space's own background photo id ('' = none). */
+  links: SiteLink[]
+  linksBg: string
   heroCategory: HeroKey | ''
   /** Chosen hero background and illustration ids ('' = automatic). */
   hero: { bg: string; art: string }
@@ -88,8 +97,33 @@ export type Showcase = {
   hidden: Hidden[]
 }
 type Publication = { enabled: boolean; address: boolean; contacts: boolean }
+/** Fields of PUT /profile (the same data as Configurações → Dados do espaço). */
+const profileKeys = [
+  'name',
+  'ownerName',
+  'email',
+  'phone',
+  'whatsapp',
+  'foundedYear',
+  'instagram',
+  'facebook',
+  'website',
+  'logoAssetId',
+  'addressLine',
+  'addressNumber',
+  'addressDistrict',
+  'addressNote',
+  'city',
+  'state',
+  'postalCode',
+] as const
+type Profile = Record<(typeof profileKeys)[number], string>
+const pickProfile = (raw: Record<string, unknown>): Profile =>
+  Object.fromEntries(profileKeys.map((key) => [key, String(raw[key] ?? '')])) as Profile
 export type ShowcaseResponse = {
-  showcase: Partial<Omit<Showcase, 'hero'>> & {
+  showcase: Partial<Omit<Showcase, 'hero' | 'links'>> & {
+    links?: SiteLink[]
+
     hero?: HeroChoice
     featured?: { serviceId: string; assetId?: string }[]
   }
@@ -105,7 +139,7 @@ type PreviewClinic = Record<string, unknown> & {
 type PreviewResponse = { clinic: PreviewClinic; publication: Publication }
 
 const tabs = [
-  { id: 'cores', label: 'Cores', icon: Palette },
+  { id: 'cores', label: 'Estilo', icon: Palette },
   { id: 'capa', label: 'Capa', icon: LayoutTemplate },
   { id: 'info', label: 'Informações', icon: MapPin },
   { id: 'servicos', label: 'Serviços', icon: Scissors },
@@ -126,6 +160,14 @@ const tabSection: Record<Tab, string> = {
   galeria: 'gallery',
 }
 
+const pageStyles = [
+  { id: 'classic', label: 'Automático', description: 'Escolhido pela capa' },
+  { id: 'standard', label: 'Clássico', description: 'Simples e direto' },
+  { id: 'hair-salon', label: 'Editorial', description: 'Letras grandes' },
+  { id: 'links', label: 'Links', description: 'Estilo link na bio' },
+] as const
+const emojis = ['💖', '🌸', '💅', '💇‍♀️', '💆‍♀️', '🌿', '⭐', '🔥', '🪷', '🖤']
+
 export function normalize(data: ShowcaseResponse): Showcase {
   const active = new Set(data.services.map(({ id }) => id))
   const photos = new Map<string, string>()
@@ -139,6 +181,8 @@ export function normalize(data: ShowcaseResponse): Showcase {
     heroCategory:
       data.showcase.heroCategory ?? (data.showcase.style === 'hair-salon' ? 'cabelo' : ''),
     hero: { bg: data.showcase.hero?.bg ?? '', art: data.showcase.hero?.art ?? '' },
+    links: data.showcase.links ?? [],
+    linksBg: data.showcase.linksBg ?? '',
     theme: data.showcase.theme ?? '',
     title: data.showcase.title ?? '',
     subtitle: data.showcase.subtitle ?? '',
@@ -171,6 +215,10 @@ export function SiteEditor({
   const [publication, setPublication] = useState<Publication | null>(null)
   const [savedPublication, setSavedPublication] = useState<Publication | null>(null)
   const [photos, setPhotos] = useState<Map<string, string>>(new Map())
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [savedProfile, setSavedProfile] = useState<Profile | null>(null)
+  const [whatsappText, setWhatsappText] = useState('')
+  const linksBgInput = useRef<HTMLInputElement>(null)
   const [tab, setTab] = useState<Tab>('cores')
   const [open, setOpen] = useState(true)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
@@ -185,8 +233,11 @@ export function SiteEditor({
     void Promise.all([
       api.get<ShowcaseResponse>('showcase'),
       api.get<PreviewResponse>('showcase/preview'),
+      api
+        .get<{ profile: Record<string, unknown> | null }>('profile')
+        .catch(() => ({ profile: null })),
     ])
-      .then(([showcase, projection]) => {
+      .then(([showcase, projection, account]) => {
         if (!active) return
         const normalized = normalize(showcase)
         setData(showcase)
@@ -196,6 +247,10 @@ export function SiteEditor({
         setPublication(projection.publication)
         setSavedPublication(projection.publication)
         setPhotos(new Map(showcase.photos.map(({ id, url }) => [id, url])))
+        const loaded = account.profile ? pickProfile(account.profile) : null
+        setProfile(loaded)
+        setSavedProfile(loaded)
+        setWhatsappText(loaded ? formatBrPhone(loaded.whatsapp) : '')
         setLoadError('')
       })
       .catch(() => active && setLoadError('Não conseguimos abrir o editor agora.'))
@@ -204,9 +259,12 @@ export function SiteEditor({
     }
   }, [api, retry])
 
+  const profileDirty = JSON.stringify(profile) !== JSON.stringify(savedProfile)
   const dirty =
     JSON.stringify(value) !== JSON.stringify(saved) ||
-    JSON.stringify(publication) !== JSON.stringify(savedPublication)
+    JSON.stringify(publication) !== JSON.stringify(savedPublication) ||
+    profileDirty
+  const whatsappInvalid = whatsappText.trim() !== '' && !toE164Phone(whatsappText)
 
   useEffect(() => {
     if (!dirty) return
@@ -239,13 +297,33 @@ export function SiteEditor({
       })),
       servicePhotos,
       gallery: value.gallery.flatMap((id) => photos.get(id) ?? []),
-      location: publication.address ? base.location : null,
-      whatsapp: publication.contacts ? base.whatsapp : null,
-      instagram: publication.contacts ? base.instagram : null,
-      facebook: publication.contacts ? base.facebook : null,
-      website: publication.contacts ? base.website : null,
+      links: value.links,
+      linksBgUrl: value.linksBg ? (photos.get(value.linksBg) ?? null) : null,
+      foundedYear: profile ? Number(profile.foundedYear) || null : base.foundedYear,
+      location: !publication.address
+        ? null
+        : profile
+          ? profile.addressLine || profile.city
+            ? {
+                line: profile.addressLine || null,
+                number: profile.addressNumber || null,
+                district: profile.addressDistrict || null,
+                city: profile.city || null,
+                state: profile.state || null,
+                postalCode: profile.postalCode || null,
+              }
+            : null
+          : base.location,
+      whatsapp: publication.contacts ? (profile ? profile.whatsapp || null : base.whatsapp) : null,
+      instagram: publication.contacts
+        ? profile
+          ? profile.instagram || null
+          : base.instagram
+        : null,
+      facebook: publication.contacts ? (profile ? profile.facebook || null : base.facebook) : null,
+      website: publication.contacts ? (profile ? profile.website || null : base.website) : null,
     }
-  }, [preview, value, publication, data, photos, clinic.name, clinic.theme])
+  }, [preview, value, publication, data, photos, profile, clinic.name, clinic.theme])
 
   const origin = publicSiteOrigin()
   const send = useCallback(
@@ -329,6 +407,21 @@ export function SiteEditor({
 
   async function save() {
     if (!value || !publication) return
+    if (
+      value.links.some((item) => item.kind === 'custom' && !/^https?:\/\/\S+$/.test(item.url ?? ''))
+    ) {
+      setTab('capa')
+      setNotice({
+        kind: 'error',
+        text: 'Complete o endereço (https://…) dos links personalizados.',
+      })
+      return
+    }
+    if (whatsappInvalid) {
+      setTab('info')
+      setNotice({ kind: 'error', text: 'Confira o WhatsApp: use DDD + número.' })
+      return
+    }
     setBusy('saving')
     setNotice(null)
     try {
@@ -336,9 +429,18 @@ export function SiteEditor({
         ...value,
         title: value.title.trim(),
         subtitle: value.subtitle.trim(),
+        links: value.links.map(({ kind, label, url }) => ({
+          kind,
+          label: label.trim() || siteLinkKinds.find((item) => item.kind === kind)?.label || 'Link',
+          ...(kind === 'custom' ? { url } : {}),
+        })),
       })
       if (JSON.stringify(publication) !== JSON.stringify(savedPublication))
         await api.put('publication', publication)
+      if (profile && profileDirty) {
+        await api.put('profile', { ...profile, state: profile.state.toUpperCase() })
+        setSavedProfile(profile)
+      }
       setSaved(value)
       setSavedPublication(publication)
       setNotice({
@@ -358,6 +460,29 @@ export function SiteEditor({
   }
 
   const loading = !value || !data || !publication
+  const suggestedPair =
+    value && data ? heroPairs[value.heroCategory || data.initialHero || ''] : null
+  const soloBackground = Boolean(
+    value && heroBackgrounds.find((item) => item.id === value.hero.bg)?.solo,
+  )
+
+  async function uploadLinksBg(file: File) {
+    setBusy('uploading')
+    setNotice(null)
+    try {
+      const asset = await api.upload('public_photo', file)
+      setPhotos((current) => new Map(current).set(asset.id, asset.url))
+      patch({ linksBg: asset.id })
+      setNotice({ kind: 'ok', text: 'Foto enviada! Clique em Salvar para colocar no site.' })
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Não foi possível enviar a foto.',
+      })
+    } finally {
+      setBusy('')
+    }
+  }
   const serviceName = (id: string) => data?.services.find((service) => service.id === id)?.name
   const toggleHidden = (key: Hidden, visible: boolean) =>
     value &&
@@ -485,6 +610,43 @@ export function SiteEditor({
             ) : tab === 'cores' ? (
               <section className="se-section" aria-labelledby="se-colors">
                 <h2 id="se-colors">
+                  Formato da página
+                  <HelpTip title="Qual formato escolher?">
+                    Os formatos completos mostram capa, serviços, informações e galeria. “Links” é
+                    uma página curta, estilo link na bio, com botões para o que importa.
+                  </HelpTip>
+                </h2>
+                <div className="se-styles" role="radiogroup" aria-label="Formato da página">
+                  {pageStyles.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={value.style === item.id}
+                      className="se-style"
+                      onClick={() =>
+                        patch(
+                          item.id === 'links' && value.links.length === 0
+                            ? { style: item.id, links: defaultSiteLinks }
+                            : { style: item.id },
+                        )
+                      }
+                    >
+                      <span className={`se-style-art is-${item.id}`} aria-hidden>
+                        <i />
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      <strong>{item.label}</strong>
+                      <small>{item.description}</small>
+                      <span className="se-check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <h2>
                   Cores do site
                   <HelpTip title="As cores mudam o painel também?">
                     Não. Estas cores valem só para o site público. “Mesmas do painel” acompanha o
@@ -499,7 +661,10 @@ export function SiteEditor({
                     onClick={() => patch({ theme: '' })}
                   >
                     <span className="se-swatch is-auto" aria-hidden />
-                    Mesmas do painel
+                    <span>Mesmas do painel</span>
+                    <span className="se-check" aria-hidden>
+                      <Check size={12} strokeWidth={3} />
+                    </span>
                   </button>
                   {spaceThemes.map((theme) => (
                     <button
@@ -516,34 +681,10 @@ export function SiteEditor({
                         }}
                         aria-hidden
                       />
-                      {theme.label}
-                      {value.theme === theme.id ? <Check size={15} aria-hidden /> : null}
-                    </button>
-                  ))}
-                </div>
-                <h2>
-                  Estilo da página
-                  <HelpTip title="Qual estilo escolher?">
-                    “Automático” escolhe o estilo pela ilustração da capa. “Editorial” usa letras
-                    maiores, como revista. “Clássico” é mais simples e direto.
-                  </HelpTip>
-                </h2>
-                <div className="se-segment" role="radiogroup" aria-label="Estilo da página">
-                  {(
-                    [
-                      ['classic', 'Automático'],
-                      ['standard', 'Clássico'],
-                      ['hair-salon', 'Editorial'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      role="radio"
-                      aria-checked={value.style === id}
-                      onClick={() => patch({ style: id })}
-                    >
-                      {label}
+                      <span>{theme.label}</span>
+                      <span className="se-check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -558,146 +699,217 @@ export function SiteEditor({
                   value={value.title}
                   maxLength={100}
                   placeholder={clinic.name}
-                  description="Deixe vazio para usar o nome do espaço."
+                  description="Deixe vazio para usar o nome do espaço. Emojis são bem-vindos."
                   onChange={(title) => patch({ title })}
                 />
                 <TextInputField
-                  label="Frase de apresentação (subtítulo)"
+                  label="Frase de apresentação"
                   value={value.subtitle}
                   maxLength={120}
-                  placeholder="Ex.: Cuidado e beleza feitos para você"
-                  description={`${value.subtitle.length}/120 letras`}
+                  placeholder="Ex.: Cuidado e beleza feitos para você 💖"
+                  description={`${value.subtitle.length}/120 caracteres`}
                   onChange={(subtitle) => patch({ subtitle })}
                 />
-                <h2>
-                  <ImageIcon size={17} aria-hidden /> Categoria da capa
-                  <HelpTip title="O que é a categoria?">
-                    Define o estilo da capa e a ilustração padrão. A “Sugestão” foi escolhida pelos
-                    serviços que você cadastrou. Abaixo você pode trocar o fundo e a ilustração
-                    principal.
-                  </HelpTip>
-                </h2>
-                <div className="se-heroes">
-                  <button
-                    type="button"
-                    className="se-hero"
-                    aria-pressed={value.heroCategory === ''}
-                    onClick={() => patch({ heroCategory: '' })}
-                  >
-                    {data.initialHero ? (
-                      <Image
-                        src={`${origin}${heroImages[data.initialHero]}`}
-                        alt=""
-                        width={96}
-                        height={96}
-                        unoptimized
-                      />
-                    ) : (
-                      <span className="se-hero-letter">{clinic.name.slice(0, 1)}</span>
-                    )}
-                    <span>
-                      <Star size={12} aria-hidden /> Sugestão
-                    </span>
-                  </button>
-                  {(Object.keys(heroOptions) as HeroKey[]).map((key) => (
+                <div className="se-emojis" aria-label="Adicionar emoji à frase">
+                  {emojis.map((emoji) => (
                     <button
-                      key={key}
+                      key={emoji}
                       type="button"
-                      className="se-hero"
-                      aria-pressed={value.heroCategory === key}
-                      onClick={() => patch({ heroCategory: key })}
+                      disabled={value.subtitle.length > 116}
+                      onClick={() => patch({ subtitle: `${value.subtitle}${emoji}` })}
                     >
-                      <Image
-                        src={`${origin}${heroImages[key]}`}
-                        alt=""
-                        width={96}
-                        height={96}
-                        unoptimized
-                      />
-                      <span>{heroOptions[key]}</span>
+                      {emoji}
                     </button>
                   ))}
                 </div>
+
                 <h2>
-                  <Images size={17} aria-hidden /> Fundo e ilustração principal
-                  <HelpTip title="Como funciona?">
-                    O fundo cobre toda a largura da capa e a ilustração fica à direita, apoiada nas
-                    ondas. “Automático” mantém a capa da categoria.
+                  <Images size={17} aria-hidden /> Fundo
+                  <HelpTip title="Como funciona o fundo?">
+                    O fundo cobre toda a largura da capa. Alguns fundos já têm uma pessoa na foto;
+                    com eles, a capa fica sem ilustração.
                   </HelpTip>
                 </h2>
-                {heroPairs[value.heroCategory || data.initialHero || ''] ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="se-hero-pair"
-                    onPress={() =>
-                      patch({
-                        hero: { ...heroPairs[value.heroCategory || data.initialHero || '']! },
-                      })
-                    }
+                {suggestedPair && value.style !== 'links' ? (
+                  <button
+                    type="button"
+                    className="se-pair"
+                    onClick={() => patch({ hero: { ...suggestedPair } })}
                   >
-                    <Star size={14} aria-hidden /> Usar a dupla sugerida da categoria
-                  </Button>
+                    <Star size={15} aria-hidden />
+                    <span>
+                      <strong>Usar a combinação sugerida</strong>
+                      <small>Fundo e ilustração escolhidos para o seu tipo de espaço</small>
+                    </span>
+                  </button>
                 ) : null}
-                <p className="se-hero-label">Fundo</p>
                 <div className="se-hero-bgs">
                   <button
                     type="button"
-                    className="se-hero-bg is-auto"
-                    aria-pressed={value.hero.bg === ''}
-                    onClick={() => patch({ hero: { ...value.hero, bg: '' } })}
+                    className="se-hero-bg is-none"
+                    aria-pressed={value.hero.bg === '' && !value.linksBg}
+                    onClick={() => patch({ hero: { ...value.hero, bg: '' }, linksBg: '' })}
                   >
-                    <span>Automático</span>
+                    <span>Sem fundo</span>
+                    <span className="se-check" aria-hidden>
+                      <Check size={12} strokeWidth={3} />
+                    </span>
                   </button>
+                  {value.style === 'links' ? (
+                    <button
+                      type="button"
+                      className="se-hero-bg is-upload"
+                      aria-pressed={Boolean(value.linksBg)}
+                      disabled={busy !== ''}
+                      onClick={() => linksBgInput.current?.click()}
+                    >
+                      {value.linksBg && photos.get(value.linksBg) ? (
+                        <Image
+                          src={photos.get(value.linksBg)!}
+                          alt="Sua foto de fundo"
+                          width={200}
+                          height={80}
+                          unoptimized
+                        />
+                      ) : null}
+                      <span>
+                        {busy === 'uploading' ? <Spinner size="sm" /> : <ImagePlus size={16} />}
+                        {value.linksBg ? 'Trocar sua foto' : 'Enviar sua foto'}
+                      </span>
+                      <span className="se-check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    </button>
+                  ) : null}
                   {heroBackgrounds.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       className="se-hero-bg"
-                      aria-pressed={value.hero.bg === item.id}
+                      aria-pressed={!value.linksBg && value.hero.bg === item.id}
                       title={item.label}
-                      onClick={() => patch({ hero: { ...value.hero, bg: item.id } })}
+                      onClick={() =>
+                        patch({
+                          hero: { bg: item.id, art: item.solo ? '' : value.hero.art },
+                          linksBg: '',
+                        })
+                      }
                     >
                       <Image
                         src={`${origin}/clinic/hero-bg/${item.id}.webp`}
                         alt={item.label}
-                        width={160}
-                        height={64}
+                        width={200}
+                        height={80}
                         unoptimized
                       />
+                      {item.solo ? <em>Sem ilustração</em> : null}
+                      <span className="se-check" aria-hidden>
+                        <Check size={12} strokeWidth={3} />
+                      </span>
                     </button>
                   ))}
                 </div>
-                <p className="se-hero-label">Ilustração principal</p>
-                <div className="se-heroes">
-                  <button
-                    type="button"
-                    className="se-hero"
-                    aria-pressed={value.hero.art === ''}
-                    onClick={() => patch({ hero: { ...value.hero, art: '' } })}
-                  >
-                    <span className="se-hero-letter">A</span>
-                    <span>Da categoria</span>
-                  </button>
-                  {heroArts.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="se-hero"
-                      aria-pressed={value.hero.art === item.id}
-                      onClick={() => patch({ hero: { ...value.hero, art: item.id } })}
-                    >
-                      <Image
-                        src={`${origin}/clinic/hero-art/${item.id}.webp`}
-                        alt=""
-                        width={96}
-                        height={96}
-                        unoptimized
-                      />
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
+
+                {value.style === 'links' ? (
+                  <LinksEditor links={value.links} onChange={(links) => patch({ links })} />
+                ) : (
+                  <>
+                    <h2>
+                      <ImageIcon size={17} aria-hidden /> Ilustração principal
+                      <HelpTip title="O que é a ilustração?">
+                        É a imagem grande ao lado do nome, apoiada nas ondas da capa. “Automática”
+                        usa a sugestão pelos serviços que você cadastrou.
+                      </HelpTip>
+                    </h2>
+                    {soloBackground ? (
+                      <p className="se-callout">
+                        O fundo escolhido já tem uma pessoa na foto, então a capa fica sem
+                        ilustração. Escolha outro fundo para voltar a usar uma.
+                      </p>
+                    ) : null}
+                    <div className={`se-heroes${soloBackground ? ' is-disabled' : ''}`}>
+                      <button
+                        type="button"
+                        className="se-hero"
+                        disabled={soloBackground}
+                        aria-pressed={!value.hero.art && value.heroCategory === ''}
+                        onClick={() =>
+                          patch({ heroCategory: '', hero: { ...value.hero, art: '' } })
+                        }
+                      >
+                        <span className="se-hero-thumb">
+                          {data.initialHero ? (
+                            <Image
+                              src={`${origin}${heroImages[data.initialHero]}`}
+                              alt=""
+                              width={120}
+                              height={120}
+                              unoptimized
+                            />
+                          ) : (
+                            <span className="se-hero-letter">{clinic.name.slice(0, 1)}</span>
+                          )}
+                        </span>
+                        <span>
+                          <Star size={12} aria-hidden /> Automática
+                        </span>
+                        <span className="se-check" aria-hidden>
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                      </button>
+                      {heroArts.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          className="se-hero is-cutout"
+                          disabled={soloBackground}
+                          aria-pressed={value.hero.art === item.id}
+                          onClick={() => patch({ hero: { ...value.hero, art: item.id } })}
+                        >
+                          <span className="se-hero-thumb">
+                            <Image
+                              src={`${origin}/clinic/hero-art/${item.id}.webp`}
+                              alt=""
+                              width={120}
+                              height={120}
+                              unoptimized
+                            />
+                          </span>
+                          <span>{item.label}</span>
+                          <span className="se-check" aria-hidden>
+                            <Check size={12} strokeWidth={3} />
+                          </span>
+                        </button>
+                      ))}
+                      {(Object.keys(heroOptions) as HeroKey[]).map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className="se-hero"
+                          disabled={soloBackground}
+                          aria-pressed={!value.hero.art && value.heroCategory === key}
+                          onClick={() =>
+                            patch({ heroCategory: key, hero: { ...value.hero, art: '' } })
+                          }
+                        >
+                          <span className="se-hero-thumb">
+                            <Image
+                              src={`${origin}${heroImages[key]}`}
+                              alt=""
+                              width={120}
+                              height={120}
+                              unoptimized
+                            />
+                          </span>
+                          <span>{heroOptions[key]}</span>
+                          <span className="se-check" aria-hidden>
+                            <Check size={12} strokeWidth={3} />
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </section>
             ) : tab === 'info' ? (
               <section className="se-section" aria-labelledby="se-info">
@@ -725,7 +937,7 @@ export function SiteEditor({
                   <ToggleRow
                     icon={<MessageCircle size={17} />}
                     title="WhatsApp e redes sociais"
-                    description="Inclui o botão “Agendar avaliação”."
+                    description="Sem eles, o agendamento usa só a agenda online."
                     isSelected={publication.contacts}
                     onChange={(contacts) => setPublication({ ...publication, contacts })}
                   />
@@ -756,10 +968,137 @@ export function SiteEditor({
                     onChange={(visible) => toggleHidden('app', visible)}
                   />
                 </div>
-                <p className="se-note">
-                  Para mudar o endereço, telefone ou redes, vá em Configurações → Dados do espaço ou
-                  Contato.
-                </p>
+                {profile ? (
+                  <>
+                    <h2>
+                      <MessageCircle size={17} aria-hidden /> Contato e redes
+                      <HelpTip title="Onde mais isso muda?">
+                        São os mesmos dados de Configurações → Dados do espaço. Mudou aqui, muda lá
+                        também.
+                      </HelpTip>
+                    </h2>
+                    <div className="se-fields">
+                      <TextInputField
+                        label="WhatsApp"
+                        type="tel"
+                        inputMode="tel"
+                        value={whatsappText}
+                        placeholder="(11) 99999-9999"
+                        error={whatsappInvalid ? 'Use DDD + número.' : undefined}
+                        prefix={<MessageCircle size={15} aria-hidden />}
+                        onChange={(text) => {
+                          const formatted = formatBrPhone(text)
+                          setWhatsappText(formatted)
+                          setProfile({ ...profile, whatsapp: toE164Phone(formatted) })
+                          setNotice(null)
+                        }}
+                      />
+                      <TextInputField
+                        label="Instagram"
+                        value={profile.instagram}
+                        maxLength={120}
+                        placeholder="@seuespaco"
+                        prefix={<AtSign size={15} aria-hidden />}
+                        onChange={(instagram) => setProfile({ ...profile, instagram })}
+                      />
+                      <TextInputField
+                        label="Facebook"
+                        value={profile.facebook}
+                        maxLength={300}
+                        placeholder="facebook.com/seuespaco"
+                        prefix={<Globe size={15} aria-hidden />}
+                        onChange={(facebook) => setProfile({ ...profile, facebook })}
+                      />
+                      <TextInputField
+                        label="Site"
+                        type="url"
+                        value={profile.website}
+                        maxLength={300}
+                        placeholder="seuespaco.com.br"
+                        prefix={<Globe size={15} aria-hidden />}
+                        onChange={(website) => setProfile({ ...profile, website })}
+                      />
+                      <TextInputField
+                        label="Ano de fundação"
+                        inputMode="numeric"
+                        value={profile.foundedYear}
+                        maxLength={4}
+                        placeholder="2020"
+                        prefix={<CalendarHeart size={15} aria-hidden />}
+                        onChange={(year) =>
+                          setProfile({ ...profile, foundedYear: year.replace(/\D/g, '') })
+                        }
+                      />
+                    </div>
+                    <h2>
+                      <MapPin size={17} aria-hidden /> Endereço
+                    </h2>
+                    <div className="se-fields is-address">
+                      <TextInputField
+                        label="CEP"
+                        inputMode="numeric"
+                        value={profile.postalCode}
+                        maxLength={9}
+                        placeholder="00000-000"
+                        className="is-third"
+                        onChange={(postalCode) =>
+                          setProfile({
+                            ...profile,
+                            postalCode: postalCode
+                              .replace(/\D/g, '')
+                              .slice(0, 8)
+                              .replace(/^(\d{5})(\d)/, '$1-$2'),
+                          })
+                        }
+                      />
+                      <TextInputField
+                        label="Rua"
+                        value={profile.addressLine}
+                        maxLength={240}
+                        className="is-wide"
+                        onChange={(addressLine) => setProfile({ ...profile, addressLine })}
+                      />
+                      <TextInputField
+                        label="Número"
+                        value={profile.addressNumber}
+                        maxLength={20}
+                        className="is-third"
+                        onChange={(addressNumber) => setProfile({ ...profile, addressNumber })}
+                      />
+                      <TextInputField
+                        label="Bairro"
+                        value={profile.addressDistrict}
+                        maxLength={120}
+                        className="is-wide"
+                        onChange={(addressDistrict) => setProfile({ ...profile, addressDistrict })}
+                      />
+                      <TextInputField
+                        label="Cidade"
+                        value={profile.city}
+                        maxLength={120}
+                        className="is-wide"
+                        onChange={(city) => setProfile({ ...profile, city })}
+                      />
+                      <TextInputField
+                        label="UF"
+                        value={profile.state}
+                        maxLength={2}
+                        placeholder="SP"
+                        className="is-third"
+                        onChange={(state) =>
+                          setProfile({
+                            ...profile,
+                            state: state.replace(/[^a-zA-Z]/g, '').toUpperCase(),
+                          })
+                        }
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="se-note">
+                    Para mudar o endereço, telefone ou redes, vá em Configurações → Dados do espaço.
+                  </p>
+                )}
               </section>
             ) : tab === 'servicos' ? (
               <section className="se-section" aria-labelledby="se-services">
@@ -969,6 +1308,8 @@ export function SiteEditor({
               onPress={() => {
                 setValue(saved)
                 setPublication(savedPublication)
+                setProfile(savedProfile)
+                setWhatsappText(savedProfile ? formatBrPhone(savedProfile.whatsapp) : '')
                 setNotice(null)
               }}
             >
@@ -985,6 +1326,17 @@ export function SiteEditor({
           </Button>
         ) : null}
       </div>
+      <input
+        ref={linksBgInput}
+        hidden
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void uploadLinksBg(file)
+        }}
+      />
       <input
         ref={galleryInput}
         hidden
@@ -1009,5 +1361,116 @@ export function SiteEditor({
         }}
       />
     </div>
+  )
+}
+
+/** Buttons of the "links" page: rename, reorder, remove and add (custom ones take a url). */
+function LinksEditor({
+  links,
+  onChange,
+}: {
+  links: SiteLink[]
+  onChange: (links: SiteLink[]) => void
+}) {
+  const move = (from: number, to: number) => {
+    const next = [...links]
+    ;[next[from], next[to]] = [next[to], next[from]]
+    onChange(next)
+  }
+  const update = (index: number, item: Partial<SiteLink>) =>
+    onChange(links.map((entry, position) => (position === index ? { ...entry, ...item } : entry)))
+  const kindLabel = (kind: string) =>
+    siteLinkKinds.find((item) => item.kind === kind)?.label ?? kind
+  return (
+    <>
+      <h2>
+        <Link2 size={17} aria-hidden /> Botões da página ({links.length}/12)
+        <HelpTip title="Como funcionam os botões?">
+          Cada botão leva a uma parte do seu espaço: agendamento, serviços, galeria, WhatsApp, redes
+          ou um link seu. Os que dependem de dados (WhatsApp, Instagram, endereço) usam o que está
+          em Informações.
+        </HelpTip>
+      </h2>
+      <ol className="se-links">
+        {links.map((item, index) => (
+          <li key={`${item.kind}-${index}`}>
+            <div className="se-link-row">
+              <span className="se-rank">{index + 1}</span>
+              <div className="se-link-fields">
+                <small>{kindLabel(item.kind)}</small>
+                <input
+                  className="se-input"
+                  value={item.label}
+                  maxLength={60}
+                  aria-label={`Texto do botão ${index + 1}`}
+                  onChange={(event) => update(index, { label: event.target.value })}
+                />
+                {item.kind === 'custom' ? (
+                  <input
+                    className={`se-input${item.url && !/^https?:\/\/\S+$/.test(item.url) ? ' is-invalid' : ''}`}
+                    value={item.url ?? ''}
+                    maxLength={300}
+                    placeholder="https://"
+                    aria-label={`Link do botão ${index + 1}`}
+                    onChange={(event) => update(index, { url: event.target.value.trim() })}
+                  />
+                ) : null}
+              </div>
+              <div className="se-link-actions">
+                <button
+                  type="button"
+                  aria-label="Subir"
+                  disabled={index === 0}
+                  onClick={() => move(index, index - 1)}
+                >
+                  <ArrowUp size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Descer"
+                  disabled={index === links.length - 1}
+                  onClick={() => move(index, index + 1)}
+                >
+                  <ArrowDown size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remover botão"
+                  className="is-danger"
+                  onClick={() => onChange(links.filter((_, position) => position !== index))}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {links.length < 12 ? (
+        <div className="se-link-add">
+          <span>
+            <Plus size={15} aria-hidden /> Adicionar botão
+          </span>
+          <div>
+            {siteLinkKinds.map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                onClick={() =>
+                  onChange([
+                    ...links,
+                    item.kind === 'custom'
+                      ? { kind: item.kind, label: 'Meu link', url: '' }
+                      : { kind: item.kind, label: item.label },
+                  ])
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
   )
 }
