@@ -216,7 +216,8 @@
 .clinic-social-links img {
   object-fit: contain;
 }
-.clinic-actions a {
+.clinic-actions a,
+.clinic-actions button {
   padding: 11px 16px;
   display: inline-flex;
   align-items: center;
@@ -1431,6 +1432,9 @@ button.clinic-button {
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+}
+.clinic-site a.clinic-booking-primary {
+  color: white;
 }
 .clinic-booking-primary:disabled {
   opacity: 0.6;
