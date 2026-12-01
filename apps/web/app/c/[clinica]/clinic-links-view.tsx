@@ -13,8 +13,16 @@ import {
 } from 'lucide-react'
 import { defaultSiteLinks } from '@luminix/contracts/site-links'
 import { heroFiles } from '@luminix/contracts/hero-art'
+import { siteLayout } from '@luminix/contracts/site-layout'
+import { serviceCategoryArt } from '../../../lib/clinic-categories'
 import { Brand } from '../../../components/brand'
-import { publicLink, whatsappLink, type PublicClinic } from '../../../lib/public-clinic'
+import {
+  clinicServicePhotos,
+  publicLink,
+  showcaseServices,
+  whatsappLink,
+  type PublicClinic,
+} from '../../../lib/public-clinic'
 import { ClinicBookingButton } from './clinic-booking'
 
 const icons: Record<string, LucideIcon> = {
@@ -64,6 +72,12 @@ export function ClinicLinksView({
         .join(', ')
     : ''
   const background = clinic.linksBgUrl ?? heroFiles(clinic.hero).bg
+  const layout = siteLayout(clinic.layout)
+  const fit = background ? layout.bgFit : 'cover'
+  const focus = { top: 'center top', center: 'center', bottom: 'center bottom' }[layout.bgFocus]
+  const featured = layout.linksFeatured ? showcaseServices(clinic).slice(0, 6) : []
+  const photos = clinicServicePhotos(clinic)
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
   const links = clinic.links?.length ? clinic.links : defaultSiteLinks
   const evaluationUrl = contact
     ? `${contact}?text=${encodeURIComponent('Olá! Gostaria de agendar uma avaliação.')}`
@@ -95,12 +109,41 @@ export function ClinicLinksView({
   }
 
   return (
-    <div className="clinic-site clinic-links" data-theme={theme} data-style="links" id="topo">
+    <div
+      className="clinic-site clinic-links"
+      data-theme={theme}
+      data-style="links"
+      data-font={layout.font}
+      data-radius={layout.radius}
+      data-buttons={layout.buttons}
+      data-fit={fit}
+      id="topo"
+    >
       <div className="clinic-links-bg" aria-hidden="true">
         {background ? (
-          <Image src={background} alt="" fill sizes="100vw" preload unoptimized />
+          <Image
+            src={background}
+            alt=""
+            fill
+            sizes="100vw"
+            preload
+            unoptimized
+            style={{ objectPosition: focus }}
+          />
         ) : null}
       </div>
+      {background && fit === 'split' ? (
+        <div className="clinic-links-photo" aria-hidden="true">
+          <Image
+            src={background}
+            alt=""
+            fill
+            sizes="(max-width: 860px) 100vw, 46vw"
+            unoptimized
+            style={{ objectPosition: focus }}
+          />
+        </div>
+      ) : null}
       {demo && (
         <div className="clinic-demo">
           Página demonstrativa · Nenhum agendamento é realizado aqui.
@@ -194,6 +237,42 @@ export function ClinicLinksView({
             )
           })}
         </ul>
+        {featured.length > 0 && (
+          <section className="clinic-links-featured" aria-label="Serviços em destaque">
+            <div className="clinic-links-featured-head">
+              <strong>Destaques</strong>
+              <a href={`/c/${slug}/servicos`}>
+                Ver todos <ArrowUpRight size={14} aria-hidden />
+              </a>
+            </div>
+            <div className="clinic-links-featured-row">
+              {featured.map((service) => {
+                const photo = photos.get(service.id) || serviceCategoryArt(service)
+                return (
+                  <a
+                    key={service.id}
+                    href={`/c/${slug}/servicos`}
+                    className={`clinic-links-service${photos.get(service.id) ? '' : ' is-art'}`}
+                  >
+                    <span className="clinic-links-service-photo">
+                      {photo ? (
+                        <Image src={photo} alt="" width={220} height={220} unoptimized />
+                      ) : null}
+                    </span>
+                    <strong>{service.name}</strong>
+                    <small>
+                      {service.priceType === 'quote'
+                        ? 'Sob consulta'
+                        : `${service.priceType === 'from' ? 'A partir de ' : ''}${money.format(
+                            (service.promoPriceCents ?? service.priceCents) / 100,
+                          )}`}
+                    </small>
+                  </a>
+                )
+              })}
+            </div>
+          </section>
+        )}
         {address && (
           <p className="clinic-links-address">
             <MapPin size={14} aria-hidden /> {address}

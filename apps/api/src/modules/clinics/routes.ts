@@ -589,9 +589,26 @@ export async function clinicRoutes(
             subtitle: { type: 'string', maxLength: 120 },
             hidden: {
               type: 'array',
-              maxItems: 4,
+              maxItems: 8,
               uniqueItems: true,
-              items: { type: 'string', enum: ['hours', 'foundedYear', 'app', 'socials'] },
+              items: {
+                type: 'string',
+                enum: ['hours', 'foundedYear', 'app', 'socials', 'map', 'code'],
+              },
+            },
+            // Look of the page (0085): closed values, unknown ones are ignored by the site.
+            layout: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                services: { type: 'string', enum: ['list', 'grid', 'bento', 'carousel'] },
+                font: { type: 'string', enum: ['modern', 'elegant', 'bold'] },
+                radius: { type: 'string', enum: ['soft', 'round', 'square'] },
+                buttons: { type: 'string', enum: ['glass', 'solid', 'outline'] },
+                bgFit: { type: 'string', enum: ['cover', 'split', 'blur'] },
+                bgFocus: { type: 'string', enum: ['top', 'center', 'bottom'] },
+                linksFeatured: { type: 'boolean' },
+              },
             },
             gallery: { type: 'array', maxItems: 24, items: { type: 'string', format: 'uuid' } },
             servicePhotos: {

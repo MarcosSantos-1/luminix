@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-clinic'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
-import { clinicTheme } from '../../../../lib/public-clinic'
+import { allGalleryPhotos, clinicTheme } from '../../../../lib/public-clinic'
 import { ClinicGalleryGrid } from '../clinic-gallery-grid'
 
 export const metadata: Metadata = { title: 'Galeria', robots: { index: false, follow: false } }
@@ -20,7 +20,7 @@ export default async function ClinicGalleryPage({
   const clinic = await loadPublicClinic(clinica)
   const theme = previewThemeOverride(clinica, (await searchParams).tema)
   const themeQuery = theme ? `?tema=${theme}` : ''
-  if (!clinic?.gallery?.length) notFound()
+  if (!clinic || !allGalleryPhotos(clinic).length) notFound()
 
   return (
     <main className="clinic-site clinic-catalog" data-theme={theme ?? clinicTheme(clinic.theme)}>
@@ -33,7 +33,7 @@ export default async function ClinicGalleryPage({
       </header>
       <section className="clinic-gallery clinic-gallery-full" aria-label="Todas as fotos">
         {getPreviewClinic(clinica) && <p>Imagens ilustrativas da demonstração.</p>}
-        <ClinicGalleryGrid photos={clinic.gallery} name={clinic.name} />
+        <ClinicGalleryGrid photos={allGalleryPhotos(clinic)} name={clinic.name} />
       </section>
     </main>
   )

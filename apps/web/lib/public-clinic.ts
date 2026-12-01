@@ -28,6 +28,8 @@ export type PublicClinic = {
   /** "links" page style (0084): buttons in order and the space's own background photo. */
   links?: { kind: string; label: string; url?: string }[]
   linksBgUrl?: string | null
+  /** Page look (0085), resolved with siteLayout() from @luminix/contracts/site-layout. */
+  layout?: Record<string, unknown> | null
   style?: string | null
   subtitle?: string | null
   featured?: { serviceId: string; photoUrl: string | null }[]
@@ -242,4 +244,17 @@ export function clinicServicePhotos(clinic: PublicClinic) {
       photoUrl,
     ]),
   )
+}
+
+/**
+ * Every photo the space published: the gallery first, then the service photos (also edited in
+ * the client area editor), without repeats.
+ */
+export function allGalleryPhotos(clinic: PublicClinic) {
+  return [
+    ...new Set([
+      ...(clinic.gallery ?? []),
+      ...[...clinicServicePhotos(clinic).values()].filter((url): url is string => Boolean(url)),
+    ]),
+  ]
 }

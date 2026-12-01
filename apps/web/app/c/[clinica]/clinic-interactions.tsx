@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Copy, MapPin } from 'lucide-react'
+import { Check, Copy, MapPin } from 'lucide-react'
 
 export function ClinicMiniMap({ address, autoLoad }: { address: string; autoLoad: boolean }) {
   const [loaded, setLoaded] = useState(false)
@@ -23,25 +23,30 @@ export function ClinicMiniMap({ address, autoLoad }: { address: string; autoLoad
 }
 
 export function ClinicSpaceCode({ code }: { code: string }) {
-  const [message, setMessage] = useState('')
+  const [state, setState] = useState<'' | 'copied' | 'manual'>('')
   async function copyCode() {
     try {
       await navigator.clipboard.writeText(code)
-      setMessage('Código copiado.')
+      setState('copied')
+      window.setTimeout(() => setState(''), 2200)
     } catch {
-      setMessage('Selecione e copie o código acima.')
+      setState('manual')
     }
   }
   return (
-    <div className="clinic-app-code">
+    <div className="clinic-app-code" data-state={state || undefined}>
       <span>Código do espaço</span>
-      <div>
+      <button type="button" onClick={() => void copyCode()} aria-label="Copiar código do espaço">
         <code>{code}</code>
-        <button type="button" aria-label="Copiar código do espaço" onClick={() => void copyCode()}>
-          <Copy size={16} aria-hidden />
-        </button>
-      </div>
-      <small role="status">{message}</small>
+        {state === 'copied' ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+      </button>
+      <small role="status">
+        {state === 'copied'
+          ? 'Copiado! Use no app para achar o espaço.'
+          : state === 'manual'
+            ? 'Selecione e copie o código acima.'
+            : 'Toque para copiar e use no app.'}
+      </small>
     </div>
   )
 }

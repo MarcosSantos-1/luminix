@@ -3,6 +3,9 @@
 import { Button, Chip, Spinner } from '@heroui/react'
 import { heroArts, heroBackgrounds, heroPairs, type HeroChoice } from '@luminix/contracts/hero-art'
 import { defaultSiteLinks, siteLinkKinds, type SiteLink } from '@luminix/contracts/site-links'
+import { siteLayout, siteLayoutOptions, type SiteLayout } from '@luminix/contracts/site-layout'
+import { showToast } from '@/components/ui/toast-notice'
+import { ScheduleModal } from '@/components/manager/appointments/schedule-modal'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import {
   ArrowDown,
@@ -29,22 +32,20 @@ import {
   RotateCcw,
   Save,
   Scissors,
-  Share2,
   Smartphone,
   Flower2,
   Star,
   Trash2,
   Type,
-  X,
 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useClinicApi } from '@/components/manager/settings/clinic-api'
-import { HelpTip, Hint, ToggleRow } from '@/components/manager/settings/settings-kit'
+import { HelpTip, Hint } from '@/components/manager/settings/settings-kit'
 import { publicSiteOrigin, publicSiteUrl } from '@/lib/public-site'
 import { spaceThemes } from '@/lib/space-theme'
-import { SelectField, TextInputField } from '@/components/ui/fields'
+import { TextInputField } from '@/components/ui/fields'
 import './site-editor.css'
 
 export const heroOptions = {
@@ -79,12 +80,14 @@ const heroImages: Record<HeroKey, string> = {
   piercing: '/clinic/heroes/piercing.webp',
 }
 
-type Hidden = 'hours' | 'foundedYear' | 'app' | 'socials'
+type Hidden = 'hours' | 'foundedYear' | 'app' | 'socials' | 'map' | 'code'
 export type Showcase = {
   style: 'classic' | 'hair-salon' | 'standard' | 'links'
   /** "links" style: buttons in order, and the space's own background photo id ('' = none). */
   links: SiteLink[]
   linksBg: string
+  /** Page look (0085). */
+  layout: SiteLayout
   heroCategory: HeroKey | ''
   /** Chosen hero background and illustration ids ('' = automatic). */
   hero: { bg: string; art: string }
@@ -121,7 +124,9 @@ type Profile = Record<(typeof profileKeys)[number], string>
 const pickProfile = (raw: Record<string, unknown>): Profile =>
   Object.fromEntries(profileKeys.map((key) => [key, String(raw[key] ?? '')])) as Profile
 export type ShowcaseResponse = {
-  showcase: Partial<Omit<Showcase, 'hero' | 'links'>> & {
+  showcase: Partial<Omit<Showcase, 'hero' | 'links' | 'layout'>> & {
+    layout?: SiteLayout
+
     links?: SiteLink[]
 
     hero?: HeroChoice
@@ -160,6 +165,8 @@ const tabSection: Record<Tab, string> = {
   galeria: 'gallery',
 }
 
+const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+type HoursRow = { weekday: number; available: boolean; periods: { start: string; end: string }[] }
 const pageStyles = [
   { id: 'classic', label: 'Automático', description: 'Escolhido pela capa' },
   { id: 'standard', label: 'Clássico', description: 'Simples e direto' },
@@ -183,6 +190,7 @@ export function normalize(data: ShowcaseResponse): Showcase {
     hero: { bg: data.showcase.hero?.bg ?? '', art: data.showcase.hero?.art ?? '' },
     links: data.showcase.links ?? [],
     linksBg: data.showcase.linksBg ?? '',
+    layout: data.showcase.layout ?? {},
     theme: data.showcase.theme ?? '',
     title: data.showcase.title ?? '',
     subtitle: data.showcase.subtitle ?? '',
@@ -219,12 +227,33 @@ export function SiteEditor({
   const [savedProfile, setSavedProfile] = useState<Profile | null>(null)
   const [whatsappText, setWhatsappText] = useState('')
   const linksBgInput = useRef<HTMLInputElement>(null)
+  // "Horários de funcionamento": the agenda's own editor, loaded on demand.
+  type ScheduleProps = Parameters<typeof ScheduleModal>[0]
+  const [schedule, setSchedule] = useState<{
+    open: boolean
+    loading: boolean
+    data: {
+      weeklyAvailability: ScheduleProps['weekly']
+      professionals: ScheduleProps['professionals']
+      professionalAvailability?: ScheduleProps['professionalAvailability']
+      canManageHours?: boolean
+      canManageVacations?: boolean
+      canManageTeam?: boolean
+      timezone: string
+      location?: ScheduleProps['location']
+    } | null
+  }>({ open: false, loading: false, data: null })
   const [tab, setTab] = useState<Tab>('cores')
   const [open, setOpen] = useState(true)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop')
   const [frameReady, setFrameReady] = useState(false)
   const [busy, setBusy] = useState<'' | 'saving' | 'uploading'>('')
-  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  // Feedback is a toast now (top of the screen), not a ribbon inside the panel.
+  const setNotice = (notice: { kind: 'ok' | 'error'; text: string } | null) => {
+    if (notice) showToast(notice.text, notice.kind === 'ok' ? 'success' : 'error')
+  }
+  /** What is being uploaded right now, to show a spinner exactly where the photo goes. */
+  const [uploading, setUploading] = useState<{ target: string; count: number } | null>(null)
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
@@ -299,6 +328,7 @@ export function SiteEditor({
       gallery: value.gallery.flatMap((id) => photos.get(id) ?? []),
       links: value.links,
       linksBgUrl: value.linksBg ? (photos.get(value.linksBg) ?? null) : null,
+      layout: value.layout,
       foundedYear: profile ? Number(profile.foundedYear) || null : base.foundedYear,
       location: !publication.address
         ? null
@@ -375,9 +405,9 @@ export function SiteEditor({
       return
     }
     setBusy('uploading')
-    setNotice(null)
+    setUploading({ target: serviceId ?? 'gallery', count: files.length })
     try {
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
         const asset = await api.upload('public_photo', file)
         setPhotos((current) => new Map(current).set(asset.id, asset.url))
         setValue(
@@ -393,8 +423,15 @@ export function SiteEditor({
                 }
               : { ...current, gallery: [...current.gallery, asset.id] }),
         )
+        setUploading({ target: serviceId ?? 'gallery', count: files.length - index - 1 })
       }
-      setNotice({ kind: 'ok', text: 'Foto enviada! Clique em Salvar para colocar no site.' })
+      setNotice({
+        kind: 'ok',
+        text:
+          files.length > 1
+            ? `${files.length} fotos enviadas! Clique em Salvar para publicar.`
+            : 'Foto enviada! Clique em Salvar para publicar.',
+      })
     } catch (cause) {
       setNotice({
         kind: 'error',
@@ -402,6 +439,7 @@ export function SiteEditor({
       })
     } finally {
       setBusy('')
+      setUploading(null)
     }
   }
 
@@ -468,12 +506,26 @@ export function SiteEditor({
 
   async function uploadLinksBg(file: File) {
     setBusy('uploading')
-    setNotice(null)
+    setUploading({ target: 'linksBg', count: 1 })
     try {
+      const portrait = await isPortrait(file)
       const asset = await api.upload('public_photo', file)
       setPhotos((current) => new Map(current).set(asset.id, asset.url))
-      patch({ linksBg: asset.id })
-      setNotice({ kind: 'ok', text: 'Foto enviada! Clique em Salvar para colocar no site.' })
+      // A standing (portrait) photo looks best beside the buttons on a computer.
+      setValue(
+        (current) =>
+          current && {
+            ...current,
+            linksBg: asset.id,
+            layout: { ...current.layout, bgFit: portrait ? 'split' : 'cover' },
+          },
+      )
+      setNotice({
+        kind: 'ok',
+        text: portrait
+          ? 'Foto em pé enviada! Ajustamos para “Ao lado”. Clique em Salvar para publicar.'
+          : 'Foto enviada! Clique em Salvar para publicar.',
+      })
     } catch (cause) {
       setNotice({
         kind: 'error',
@@ -481,8 +533,37 @@ export function SiteEditor({
       })
     } finally {
       setBusy('')
+      setUploading(null)
     }
   }
+  async function openHours() {
+    if (schedule.data) return setSchedule({ ...schedule, open: true })
+    setSchedule({ ...schedule, loading: true })
+    try {
+      const today = new Date()
+      const data = await api.get<NonNullable<typeof schedule.data>>('agenda', {
+        from: new Date(today.getTime() - 86_400_000).toISOString(),
+        to: new Date(today.getTime() + 8 * 86_400_000).toISOString(),
+      })
+      setSchedule({ open: true, loading: false, data })
+    } catch {
+      setSchedule({ open: false, loading: false, data: null })
+      setNotice({ kind: 'error', text: 'Não foi possível abrir os horários agora.' })
+    }
+  }
+  async function hoursSaved(message: string) {
+    setNotice({ kind: 'ok', text: message || 'Horários salvos!' })
+    setSchedule((current) => ({ ...current, data: null }))
+    try {
+      const projection = await api.get<PreviewResponse>('showcase/preview')
+      setPreview(projection)
+    } catch {
+      // The preview keeps the old hours until the next visit.
+    }
+  }
+  const setLayout = (next: Partial<SiteLayout>) =>
+    value && patch({ layout: { ...value.layout, ...next } })
+  const look = siteLayout(value?.layout)
   const serviceName = (id: string) => data?.services.find((service) => service.id === id)?.name
   const toggleHidden = (key: Hidden, visible: boolean) =>
     value &&
@@ -688,6 +769,40 @@ export function SiteEditor({
                     </button>
                   ))}
                 </div>
+                <h2>
+                  Fonte dos títulos
+                  <HelpTip title="Muda o texto todo?">
+                    Muda os títulos (nome do espaço e das seções). O texto corrido continua igual,
+                    para ficar fácil de ler.
+                  </HelpTip>
+                </h2>
+                <OptionCards
+                  label="Fonte dos títulos"
+                  options={siteLayoutOptions.font}
+                  value={look.font}
+                  onChange={(font) => setLayout({ font })}
+                  art={(id) => <span className={`se-font is-${id}`}>Aa</span>}
+                />
+                <h2>Cantos</h2>
+                <OptionCards
+                  label="Cantos"
+                  options={siteLayoutOptions.radius}
+                  value={look.radius}
+                  onChange={(radius) => setLayout({ radius })}
+                  art={(id) => <span className={`se-corner is-${id}`} />}
+                />
+                {value.style === 'links' ? (
+                  <>
+                    <h2>Estilo dos botões</h2>
+                    <OptionCards
+                      label="Estilo dos botões"
+                      options={siteLayoutOptions.buttons}
+                      value={look.buttons}
+                      onChange={(buttons) => setLayout({ buttons })}
+                      art={(id) => <span className={`se-btn is-${id}`} />}
+                    />
+                  </>
+                ) : null}
               </section>
             ) : tab === 'capa' ? (
               <section className="se-section" aria-labelledby="se-cover">
@@ -773,7 +888,11 @@ export function SiteEditor({
                         />
                       ) : null}
                       <span>
-                        {busy === 'uploading' ? <Spinner size="sm" /> : <ImagePlus size={16} />}
+                        {uploading?.target === 'linksBg' ? (
+                          <Spinner size="sm" />
+                        ) : (
+                          <ImagePlus size={16} />
+                        )}
                         {value.linksBg ? 'Trocar sua foto' : 'Enviar sua foto'}
                       </span>
                       <span className="se-check" aria-hidden>
@@ -810,6 +929,39 @@ export function SiteEditor({
                   ))}
                 </div>
 
+                {value.style === 'links' && (value.linksBg || value.hero.bg) ? (
+                  <>
+                    <h2>
+                      Ajuste da foto
+                      <HelpTip title="Qual ajuste usar?">
+                        “Preencher” cobre a tela toda. “Ao lado” é ideal para foto em pé: no
+                        computador ela fica ao lado dos botões e, no celular, no topo. “Desfocada”
+                        deixa o fundo suave, sem disputar com os botões.
+                      </HelpTip>
+                    </h2>
+                    <OptionCards
+                      label="Ajuste da foto"
+                      options={siteLayoutOptions.bgFit}
+                      value={look.bgFit}
+                      onChange={(bgFit) => setLayout({ bgFit })}
+                      art={(id) => <span className={`se-fit is-${id}`} />}
+                    />
+                    <div className="se-focus" role="radiogroup" aria-label="Parte da foto em foco">
+                      <span>Mostrar</span>
+                      {siteLayoutOptions.bgFocus.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={look.bgFocus === item.id}
+                          onClick={() => setLayout({ bgFocus: item.id })}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
                 {value.style === 'links' ? (
                   <LinksEditor links={value.links} onChange={(links) => patch({ links })} />
                 ) : (
@@ -914,69 +1066,32 @@ export function SiteEditor({
             ) : tab === 'info' ? (
               <section className="se-section" aria-labelledby="se-info">
                 <h2 id="se-info">
-                  O que mostrar no site
+                  Tudo o que aparece no site
                   <HelpTip title="Posso esconder e mostrar depois?">
                     Pode, quantas vezes quiser. Desligar só tira a informação do site; nada é
-                    apagado do seu cadastro.
+                    apagado do seu cadastro. Os dados são os mesmos de Configurações → Dados do
+                    espaço.
                   </HelpTip>
                 </h2>
-                <div className="se-toggles">
-                  <ToggleRow
-                    icon={<Flower2 size={17} />}
-                    title="Site no ar"
-                    description="Desligado, ninguém consegue abrir o seu site."
-                    isSelected={publication.enabled}
-                    onChange={(enabled) => setPublication({ ...publication, enabled })}
-                  />
-                  <ToggleRow
-                    icon={<MapPin size={17} />}
-                    title="Endereço e mapa"
-                    isSelected={publication.address}
-                    onChange={(address) => setPublication({ ...publication, address })}
-                  />
-                  <ToggleRow
-                    icon={<MessageCircle size={17} />}
-                    title="WhatsApp e redes sociais"
-                    description="Sem eles, o agendamento usa só a agenda online."
-                    isSelected={publication.contacts}
-                    onChange={(contacts) => setPublication({ ...publication, contacts })}
-                  />
-                  <ToggleRow
-                    icon={<Share2 size={17} />}
-                    title="Ícones das redes na capa"
-                    isSelected={!value.hidden.includes('socials')}
-                    disabled={!publication.contacts}
-                    onChange={(visible) => toggleHidden('socials', visible)}
-                  />
-                  <ToggleRow
-                    icon={<Clock3 size={17} />}
-                    title="Horários de funcionamento"
-                    isSelected={!value.hidden.includes('hours')}
-                    onChange={(visible) => toggleHidden('hours', visible)}
-                  />
-                  <ToggleRow
-                    icon={<CalendarHeart size={17} />}
-                    title="Ano de fundação (“Desde…”)"
-                    isSelected={!value.hidden.includes('foundedYear')}
-                    onChange={(visible) => toggleHidden('foundedYear', visible)}
-                  />
-                  <ToggleRow
-                    icon={<Smartphone size={17} />}
-                    title="Convite para baixar o app"
-                    description="Mostra o código do espaço para as clientes."
-                    isSelected={!value.hidden.includes('app')}
-                    onChange={(visible) => toggleHidden('app', visible)}
-                  />
-                </div>
-                {profile ? (
-                  <>
-                    <h2>
-                      <MessageCircle size={17} aria-hidden /> Contato e redes
-                      <HelpTip title="Onde mais isso muda?">
-                        São os mesmos dados de Configurações → Dados do espaço. Mudou aqui, muda lá
-                        também.
-                      </HelpTip>
-                    </h2>
+                <InfoCard
+                  icon={<Flower2 size={18} />}
+                  title="Site no ar"
+                  description={
+                    publication.enabled
+                      ? 'Qualquer pessoa com o link pode abrir.'
+                      : 'Desligado, ninguém consegue abrir o seu site.'
+                  }
+                  checked={publication.enabled}
+                  onToggle={(enabled) => setPublication({ ...publication, enabled })}
+                />
+                <InfoCard
+                  icon={<MessageCircle size={18} />}
+                  title="WhatsApp e redes sociais"
+                  description="Botões de contato, ícones e links da página."
+                  checked={publication.contacts}
+                  onToggle={(contacts) => setPublication({ ...publication, contacts })}
+                >
+                  {profile ? (
                     <div className="se-fields">
                       <TextInputField
                         label="WhatsApp"
@@ -990,7 +1105,6 @@ export function SiteEditor({
                           const formatted = formatBrPhone(text)
                           setWhatsappText(formatted)
                           setProfile({ ...profile, whatsapp: toE164Phone(formatted) })
-                          setNotice(null)
                         }}
                       />
                       <TextInputField
@@ -1018,21 +1132,22 @@ export function SiteEditor({
                         prefix={<Globe size={15} aria-hidden />}
                         onChange={(website) => setProfile({ ...profile, website })}
                       />
-                      <TextInputField
-                        label="Ano de fundação"
-                        inputMode="numeric"
-                        value={profile.foundedYear}
-                        maxLength={4}
-                        placeholder="2020"
-                        prefix={<CalendarHeart size={15} aria-hidden />}
-                        onChange={(year) =>
-                          setProfile({ ...profile, foundedYear: year.replace(/\D/g, '') })
-                        }
-                      />
                     </div>
-                    <h2>
-                      <MapPin size={17} aria-hidden /> Endereço
-                    </h2>
+                  ) : null}
+                  <SubToggle
+                    label="Ícones das redes na capa"
+                    checked={!value.hidden.includes('socials')}
+                    onChange={(visible) => toggleHidden('socials', visible)}
+                  />
+                </InfoCard>
+                <InfoCard
+                  icon={<MapPin size={18} />}
+                  title="Endereço e mapa"
+                  description="Onde fica o espaço, com o botão do Google Maps."
+                  checked={publication.address}
+                  onToggle={(address) => setPublication({ ...publication, address })}
+                >
+                  {profile ? (
                     <div className="se-fields is-address">
                       <TextInputField
                         label="CEP"
@@ -1040,7 +1155,6 @@ export function SiteEditor({
                         value={profile.postalCode}
                         maxLength={9}
                         placeholder="00000-000"
-                        className="is-third"
                         onChange={(postalCode) =>
                           setProfile({
                             ...profile,
@@ -1062,7 +1176,6 @@ export function SiteEditor({
                         label="Número"
                         value={profile.addressNumber}
                         maxLength={20}
-                        className="is-third"
                         onChange={(addressNumber) => setProfile({ ...profile, addressNumber })}
                       />
                       <TextInputField
@@ -1084,7 +1197,6 @@ export function SiteEditor({
                         value={profile.state}
                         maxLength={2}
                         placeholder="SP"
-                        className="is-third"
                         onChange={(state) =>
                           setProfile({
                             ...profile,
@@ -1092,98 +1204,216 @@ export function SiteEditor({
                           })
                         }
                       />
+                      <TextInputField
+                        label="Complemento ou referência"
+                        value={profile.addressNote}
+                        maxLength={240}
+                        className="is-full"
+                        placeholder="Ex.: sala 12, ao lado da farmácia"
+                        onChange={(addressNote) => setProfile({ ...profile, addressNote })}
+                      />
                     </div>
-                  </>
-                ) : (
-                  <p className="se-note">
-                    Para mudar o endereço, telefone ou redes, vá em Configurações → Dados do espaço.
-                  </p>
-                )}
+                  ) : null}
+                  <SubToggle
+                    label="Minimapa na página"
+                    checked={!value.hidden.includes('map')}
+                    onChange={(visible) => toggleHidden('map', visible)}
+                  />
+                </InfoCard>
+                <InfoCard
+                  icon={<Clock3 size={18} />}
+                  title="Horários de funcionamento"
+                  description="Os mesmos horários da agenda online."
+                  checked={!value.hidden.includes('hours')}
+                  onToggle={(visible) => toggleHidden('hours', visible)}
+                >
+                  <dl className="se-hours">
+                    {weekdays.map((name, weekday) => {
+                      const day = (preview?.clinic.hours as HoursRow[] | undefined)?.find(
+                        (item) => item.weekday === weekday,
+                      )
+                      return (
+                        <div key={name} className={day?.available ? '' : 'is-closed'}>
+                          <dt>{name}</dt>
+                          <dd>
+                            {day?.available && day.periods.length
+                              ? day.periods
+                                  .map((period) => `${period.start}–${period.end}`)
+                                  .join(' · ')
+                              : 'Fechado'}
+                          </dd>
+                        </div>
+                      )
+                    })}
+                  </dl>
+                  <Button
+                    variant="secondary"
+                    className="se-card-action"
+                    isDisabled={schedule.loading}
+                    onPress={() => void openHours()}
+                  >
+                    {schedule.loading ? <Spinner size="sm" /> : <Clock3 size={15} aria-hidden />}
+                    {schedule.loading ? 'Abrindo…' : 'Editar horários'}
+                  </Button>
+                </InfoCard>
+                <InfoCard
+                  icon={<CalendarHeart size={18} />}
+                  title="Ano de fundação"
+                  description="Aparece como “Desde …” na capa."
+                  checked={!value.hidden.includes('foundedYear')}
+                  onToggle={(visible) => toggleHidden('foundedYear', visible)}
+                >
+                  {profile ? (
+                    <TextInputField
+                      label="Ano"
+                      inputMode="numeric"
+                      value={profile.foundedYear}
+                      maxLength={4}
+                      placeholder="2020"
+                      onChange={(year) =>
+                        setProfile({ ...profile, foundedYear: year.replace(/\D/g, '') })
+                      }
+                    />
+                  ) : null}
+                </InfoCard>
+                <InfoCard
+                  icon={<Smartphone size={18} />}
+                  title="Convite para o app Luminix"
+                  description="Card com as lojas e o acesso pelo navegador."
+                  checked={!value.hidden.includes('app')}
+                  onToggle={(visible) => toggleHidden('app', visible)}
+                >
+                  <SubToggle
+                    label="Mostrar o código do espaço"
+                    checked={!value.hidden.includes('code')}
+                    onChange={(visible) => toggleHidden('code', visible)}
+                  />
+                </InfoCard>
               </section>
             ) : tab === 'servicos' ? (
               <section className="se-section" aria-labelledby="se-services">
-                <h2 id="se-services">
-                  Destaques da página ({value.featured.length}/4)
+                {value.style === 'links' ? (
+                  <InfoCard
+                    icon={<Star size={18} />}
+                    title="Destaques na página de links"
+                    description="Carrossel de serviços abaixo dos botões."
+                    checked={look.linksFeatured}
+                    onToggle={(linksFeatured) => setLayout({ linksFeatured })}
+                  />
+                ) : (
+                  <>
+                    <h2 id="se-services">
+                      Formato da seção
+                      <HelpTip title="Qual formato escolher?">
+                        “Lista” mostra a foto ao lado do texto. “Grade” coloca a foto em cima.
+                        “Bento” dá destaque grande ao primeiro serviço. “Carrossel” arrasta para o
+                        lado.
+                      </HelpTip>
+                    </h2>
+                    <OptionCards
+                      label="Formato da seção de serviços"
+                      options={siteLayoutOptions.services}
+                      value={look.services}
+                      onChange={(services) => setLayout({ services })}
+                      art={(id) => <ServicesArt id={id} />}
+                      columns={2}
+                    />
+                  </>
+                )}
+                <h2>
+                  Serviços em destaque ({value.featured.length}/4)
                   <HelpTip title="O que são os destaques?">
-                    São os serviços que aparecem primeiro, logo abaixo da capa. Você escolhe até 4 e
-                    a ordem. Se escolher menos, completamos com outros do catálogo.
+                    São os serviços que aparecem primeiro. Toque para escolher até 4; a ordem é a
+                    dos números. Se escolher menos, completamos com outros do catálogo.
                   </HelpTip>
                 </h2>
-                <ol className="se-featured">
-                  {value.featured.map((item, index) => (
-                    <li key={item.serviceId}>
-                      <span className="se-rank">{index + 1}</span>
-                      <span className="se-featured-name">{serviceName(item.serviceId)}</span>
-                      <Hint label="Subir">
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label="Subir"
-                          isDisabled={index === 0}
-                          onPress={() => {
-                            const next = [...value.featured]
-                            ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
-                            patch({ featured: next })
-                          }}
-                        >
-                          <ArrowUp size={15} />
-                        </Button>
-                      </Hint>
-                      <Hint label="Descer">
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label="Descer"
-                          isDisabled={index === value.featured.length - 1}
-                          onPress={() => {
-                            const next = [...value.featured]
-                            ;[next[index + 1], next[index]] = [next[index], next[index + 1]]
-                            patch({ featured: next })
-                          }}
-                        >
-                          <ArrowDown size={15} />
-                        </Button>
-                      </Hint>
-                      <Hint label="Tirar dos destaques">
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="ghost"
-                          aria-label="Tirar dos destaques"
-                          onPress={() =>
-                            patch({
-                              featured: value.featured.filter(
-                                (entry) => entry.serviceId !== item.serviceId,
-                              ),
-                            })
-                          }
-                        >
-                          <X size={15} />
-                        </Button>
-                      </Hint>
-                    </li>
-                  ))}
-                </ol>
-                {value.featured.length < 4 ? (
-                  <SelectField
-                    label="Adicionar destaque"
-                    value=""
-                    placeholder="Escolha um serviço"
-                    options={data.services
-                      .filter(({ id }) => !value.featured.some((item) => item.serviceId === id))
-                      .map((service) => ({ id: service.id, label: service.name }))}
-                    onChange={(serviceId) =>
-                      patch({ featured: [...value.featured, { serviceId }] })
-                    }
-                  />
+                <div className="se-pick">
+                  {data.services.map((service) => {
+                    const rank = value.featured.findIndex((item) => item.serviceId === service.id)
+                    const assetId = value.servicePhotos.find(
+                      (item) => item.serviceId === service.id,
+                    )?.assetId
+                    const url = assetId ? photos.get(assetId) : undefined
+                    const full = rank < 0 && value.featured.length >= 4
+                    return (
+                      <button
+                        key={service.id}
+                        type="button"
+                        className="se-pick-item"
+                        aria-pressed={rank >= 0}
+                        disabled={full}
+                        title={full ? 'Tire um destaque para escolher outro' : undefined}
+                        onClick={() =>
+                          patch({
+                            featured:
+                              rank >= 0
+                                ? value.featured.filter((item) => item.serviceId !== service.id)
+                                : [...value.featured, { serviceId: service.id }],
+                          })
+                        }
+                      >
+                        <span className="se-pick-thumb">
+                          {url ? (
+                            <Image src={url} alt="" width={64} height={64} unoptimized />
+                          ) : (
+                            service.name.slice(0, 1)
+                          )}
+                        </span>
+                        <span className="se-pick-name">
+                          {service.name}
+                          {service.category ? <small>{service.category}</small> : null}
+                        </span>
+                        <span className="se-pick-rank" aria-hidden>
+                          {rank >= 0 ? rank + 1 : <Plus size={14} />}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {value.featured.length > 1 ? (
+                  <>
+                    <p className="se-hero-label">Ordem dos destaques</p>
+                    <ol className="se-featured">
+                      {value.featured.map((item, index) => (
+                        <li key={item.serviceId}>
+                          <span className="se-rank">{index + 1}</span>
+                          <span className="se-featured-name">{serviceName(item.serviceId)}</span>
+                          <div className="se-link-actions is-row">
+                            <button
+                              type="button"
+                              aria-label="Subir"
+                              disabled={index === 0}
+                              onClick={() => {
+                                const next = [...value.featured]
+                                ;[next[index - 1], next[index]] = [next[index], next[index - 1]]
+                                patch({ featured: next })
+                              }}
+                            >
+                              <ArrowUp size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Descer"
+                              disabled={index === value.featured.length - 1}
+                              onClick={() => {
+                                const next = [...value.featured]
+                                ;[next[index + 1], next[index]] = [next[index], next[index + 1]]
+                                patch({ featured: next })
+                              }}
+                            >
+                              <ArrowDown size={14} />
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </>
                 ) : null}
                 <h2>
                   Fotos dos serviços
                   <HelpTip title="Preciso colocar foto em todos?">
-                    Não. Sem foto, o serviço usa uma ilustração bonita da categoria. Use fotos do
-                    seu trabalho, com autorização das clientes que aparecem.
+                    Não. Sem foto, o serviço usa uma ilustração da categoria. As fotos também
+                    aparecem na galeria e na área do cliente.
                   </HelpTip>
                 </h2>
                 <ul className="se-service-photos">
@@ -1192,10 +1422,13 @@ export function SiteEditor({
                       (item) => item.serviceId === service.id,
                     )?.assetId
                     const url = assetId ? photos.get(assetId) : undefined
+                    const sending = uploading?.target === service.id
                     return (
-                      <li key={service.id}>
+                      <li key={service.id} className={sending ? 'is-sending' : undefined}>
                         <span className="se-thumb">
-                          {url ? (
+                          {sending ? (
+                            <Spinner size="sm" />
+                          ) : url ? (
                             <Image src={url} alt="" width={52} height={52} unoptimized />
                           ) : (
                             <ImageIcon size={18} aria-hidden />
@@ -1203,7 +1436,13 @@ export function SiteEditor({
                         </span>
                         <span className="se-service-name">
                           {service.name}
-                          {service.category ? <small>{service.category}</small> : null}
+                          <small>
+                            {sending
+                              ? 'Enviando foto…'
+                              : url
+                                ? 'Com foto'
+                                : 'Sem foto (ilustração)'}
+                          </small>
                         </span>
                         <Button
                           size="sm"
@@ -1276,6 +1515,14 @@ export function SiteEditor({
                       </Hint>
                     </figure>
                   ))}
+                  {uploading?.target === 'gallery'
+                    ? Array.from({ length: uploading.count }, (_, index) => (
+                        <figure key={`sending-${index}`} className="se-gallery-sending">
+                          <Spinner size="sm" />
+                          <small>Enviando…</small>
+                        </figure>
+                      ))
+                    : null}
                   {value.gallery.length < 24 ? (
                     <button
                       type="button"
@@ -1288,6 +1535,30 @@ export function SiteEditor({
                     </button>
                   ) : null}
                 </div>
+                {value.servicePhotos.some(({ assetId }) => photos.has(assetId)) ? (
+                  <>
+                    <h2>
+                      Também aparecem na galeria
+                      <HelpTip title="De onde vêm essas fotos?">
+                        São as fotos dos serviços (aba Serviços e editor da área do cliente). Para
+                        tirar daqui, tire a foto do serviço.
+                      </HelpTip>
+                    </h2>
+                    <div className="se-gallery is-linked">
+                      {value.servicePhotos.flatMap(({ serviceId, assetId }) => {
+                        const url = photos.get(assetId)
+                        return url
+                          ? [
+                              <figure key={serviceId}>
+                                <Image src={url} alt="" width={120} height={120} unoptimized />
+                                <figcaption>{serviceName(serviceId)}</figcaption>
+                              </figure>,
+                            ]
+                          : []
+                      })}
+                    </div>
+                  </>
+                ) : null}
                 <p className="se-note">
                   Tirar uma foto da galeria remove do site; quem já salvou o link da imagem ainda
                   pode vê-la.
@@ -1295,12 +1566,6 @@ export function SiteEditor({
               </section>
             )}
           </div>
-          {notice ? (
-            <p className={`se-notice is-${notice.kind}`} role="status">
-              {notice.kind === 'ok' ? <Check size={16} aria-hidden /> : <X size={16} aria-hidden />}
-              {notice.text}
-            </p>
-          ) : null}
           <footer className="se-panel-foot">
             <Button
               variant="ghost"
@@ -1360,6 +1625,23 @@ export function SiteEditor({
           if (file && photoTarget.current) void uploadFiles([file], photoTarget.current)
         }}
       />
+      {schedule.data ? (
+        <ScheduleModal
+          api={api}
+          isOpen={schedule.open}
+          onOpenChange={(open) => setSchedule((current) => ({ ...current, open }))}
+          weekly={schedule.data.weeklyAvailability}
+          professionals={schedule.data.professionals}
+          professionalAvailability={schedule.data.professionalAvailability ?? []}
+          canManageHours={schedule.data.canManageHours !== false}
+          canManageVacations={schedule.data.canManageVacations === true}
+          canManageTeam={schedule.data.canManageTeam !== false}
+          initialTab="week"
+          timezone={schedule.data.timezone}
+          location={schedule.data.location}
+          onSaved={(message) => void hoursSaved(message)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -1472,5 +1754,156 @@ function LinksEditor({
         </div>
       ) : null}
     </>
+  )
+}
+
+/** Reads the image size locally (before upload) to tell a standing photo from a lying one. */
+function isPortrait(file: File) {
+  return new Promise<boolean>((resolve) => {
+    const url = URL.createObjectURL(file)
+    const image = new window.Image()
+    image.onload = () => {
+      resolve(image.naturalHeight > image.naturalWidth * 1.05)
+      URL.revokeObjectURL(url)
+    }
+    image.onerror = () => {
+      resolve(false)
+      URL.revokeObjectURL(url)
+    }
+    image.src = url
+  })
+}
+
+/** A row of choice cards (radio group) with an optional tiny drawing per option. */
+function OptionCards<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  art,
+  columns = 3,
+}: {
+  label: string
+  options: readonly { id: T; label: string; description?: string }[]
+  value: T
+  onChange: (value: T) => void
+  art?: (id: T) => ReactNode
+  columns?: 2 | 3 | 4
+}) {
+  return (
+    <div className={`se-options is-${columns}`} role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          role="radio"
+          aria-checked={value === option.id}
+          className="se-option"
+          onClick={() => onChange(option.id)}
+        >
+          {art ? <span className="se-option-art">{art(option.id)}</span> : null}
+          <strong>{option.label}</strong>
+          {option.description ? <small>{option.description}</small> : null}
+          <span className="se-check" aria-hidden>
+            <Check size={12} strokeWidth={3} />
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Accessible on/off switch used by the information cards. */
+function Switch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className="se-switch"
+      onClick={() => onChange(!checked)}
+    >
+      <span />
+    </button>
+  )
+}
+
+/** One block of the Informações tab: title, on/off switch and its fields when on. */
+function InfoCard({
+  icon,
+  title,
+  description,
+  checked,
+  onToggle,
+  children,
+}: {
+  icon: ReactNode
+  title: string
+  description?: string
+  checked?: boolean
+  onToggle?: (checked: boolean) => void
+  children?: ReactNode
+}) {
+  const open = checked !== false
+  return (
+    <section className={`se-card${open ? '' : ' is-off'}`}>
+      <header>
+        <span className="se-card-icon" aria-hidden>
+          {icon}
+        </span>
+        <span className="se-card-title">
+          <strong>{title}</strong>
+          {description ? <small>{description}</small> : null}
+        </span>
+        {onToggle ? (
+          <Switch checked={open} onChange={onToggle} label={`${title}: mostrar no site`} />
+        ) : null}
+      </header>
+      {open && children ? <div className="se-card-body">{children}</div> : null}
+    </section>
+  )
+}
+
+/** Small row with a switch inside a card ("Mostrar minimapa"). */
+function SubToggle({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="se-subtoggle">
+      <span>{label}</span>
+      <Switch checked={checked} onChange={onChange} label={label} disabled={disabled} />
+    </div>
+  )
+}
+
+/** Wireframe of a services layout, drawn with spans (CSS in site-editor.css). */
+function ServicesArt({ id }: { id: string }) {
+  return (
+    <span className={`se-wire is-${id}`} aria-hidden>
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
   )
 }

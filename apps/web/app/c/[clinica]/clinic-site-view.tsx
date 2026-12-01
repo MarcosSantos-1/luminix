@@ -2,7 +2,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import {
   ArrowUpRight,
+  BellRing,
   CalendarDays,
+  CalendarCheck,
+  Wallet,
   Clock3,
   MapPin,
   Map as MapIcon,
@@ -10,6 +13,7 @@ import {
   Flower2,
 } from 'lucide-react'
 import { heroFiles } from '@luminix/contracts/hero-art'
+import { siteLayout } from '@luminix/contracts/site-layout'
 import { Brand } from '../../../components/brand'
 import {
   clinicCategories,
@@ -24,6 +28,7 @@ import { ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
 import { ClinicServiceCard } from './clinic-service-card'
 import {
+  allGalleryPhotos,
   clinicServicePhotos,
   clinicTheme,
   publicLink,
@@ -74,7 +79,8 @@ export function ClinicSiteView({
       : clinic.style === 'hair-salon' || category === 'cabelo'
         ? 'hair-salon'
         : 'classic'
-  const gallery = clinic.gallery ?? []
+  const gallery = allGalleryPhotos(clinic)
+  const layout = siteLayout(clinic.layout)
   const featured = showcaseServices(clinic)
   const servicePhotos = clinicServicePhotos(clinic)
   const contact = whatsappLink(clinic.whatsapp)
@@ -129,6 +135,8 @@ export function ClinicSiteView({
       data-theme={theme}
       data-style={style}
       data-category={category ?? undefined}
+      data-font={layout.font}
+      data-radius={layout.radius}
       id="topo"
     >
       {demo && (
@@ -284,7 +292,7 @@ export function ClinicSiteView({
             )}
           </div>
           {featured.length ? (
-            <div className="clinic-service-grid">
+            <div className="clinic-service-grid" data-layout={layout.services}>
               {featured.map((service) => (
                 <ClinicServiceCard
                   key={service.id}
@@ -305,7 +313,9 @@ export function ClinicSiteView({
           {...edit('info')}
         >
           <div className="clinic-location">
-            {mapAddress && <ClinicMiniMap address={mapAddress} autoLoad={!demo} />}
+            {mapAddress && !hidden.has('map') && (
+              <ClinicMiniMap address={mapAddress} autoLoad={!demo} />
+            )}
             <div className="clinic-location-details">
               <h2 id="visit-title">
                 <MapPin size={21} aria-hidden /> Localização
@@ -380,36 +390,59 @@ export function ClinicSiteView({
         )}
         {!hidden.has('app') && (
           <aside className="clinic-app-card" aria-labelledby="clinic-app-title" {...edit('info')}>
-            <div className="clinic-app-phone" aria-hidden="true">
-              <Image src="/brand/logo-letter.png" alt="" width={72} height={24} />
+            <div className="clinic-app-visual" aria-hidden="true">
+              <div className="clinic-app-device">
+                <span className="clinic-app-notch" />
+                <Image src="/brand/logo-letter.png" alt="" width={84} height={28} />
+                <span className="clinic-app-line" />
+                <span className="clinic-app-line is-short" />
+                <span className="clinic-app-slot" />
+                <span className="clinic-app-slot" />
+              </div>
+              <span className="clinic-app-bubble">
+                <BellRing size={14} /> Lembrete: amanhã, 14h
+              </span>
             </div>
             <div className="clinic-app-copy">
-              <h2 id="clinic-app-title">Baixe o app Luminix</h2>
-              <p>
-                Agende horários, acompanhe seus atendimentos, receba lembretes e gerencie seus
-                pagamentos. Tudo no mesmo app.
-              </p>
+              <span className="clinic-kicker">APP LUMINIX</span>
+              <h2 id="clinic-app-title">Seus horários na palma da mão</h2>
+              <ul className="clinic-app-perks">
+                <li>
+                  <CalendarCheck size={16} aria-hidden /> Agende e remarque
+                </li>
+                <li>
+                  <BellRing size={16} aria-hidden /> Receba lembretes
+                </li>
+                <li>
+                  <Wallet size={16} aria-hidden /> Pague pelo app
+                </li>
+              </ul>
               <div className="clinic-app-stores" aria-label="Lojas de aplicativos">
                 <button className="clinic-app-store" type="button" disabled>
-                  <Image src="/clinic/google-play.webp" alt="" width={26} height={26} unoptimized />
+                  <Image src="/clinic/google-play.webp" alt="" width={24} height={24} unoptimized />
                   <span>
                     <small>Em breve no</small>
                     <strong>Google Play</strong>
                   </span>
                 </button>
                 <button className="clinic-app-store" type="button" disabled>
-                  <Image src="/clinic/app-store.webp" alt="" width={26} height={26} unoptimized />
+                  <Image src="/clinic/app-store.webp" alt="" width={24} height={24} unoptimized />
                   <span>
                     <small>Em breve na</small>
                     <strong>App Store</strong>
                   </span>
                 </button>
               </div>
-              <a href="https://luminix-client.vercel.app" target="_blank" rel="noopener noreferrer">
-                Abrir prévia web <ArrowUpRight size={15} aria-hidden />
+              <a
+                className="clinic-app-web"
+                href="https://luminix-client.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Usar no navegador <ArrowUpRight size={15} aria-hidden />
               </a>
             </div>
-            {spaceCode && <ClinicSpaceCode code={spaceCode} />}
+            {spaceCode && !hidden.has('code') && <ClinicSpaceCode code={spaceCode} />}
           </aside>
         )}
         {editing && gallery.length === 0 && (

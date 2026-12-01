@@ -1,0 +1,67 @@
+/**
+ * Look of the public site (public_showcase.layout, 0085). The API accepts only these values;
+ * missing keys use the first option of each list.
+ */
+export const siteLayoutOptions = {
+  services: [
+    { id: 'list', label: 'Lista', description: 'Foto ao lado do texto' },
+    { id: 'grid', label: 'Grade', description: 'Foto em cima, 4 por linha' },
+    { id: 'bento', label: 'Bento', description: 'Um destaque grande' },
+    { id: 'carousel', label: 'Carrossel', description: 'Arrastar para o lado' },
+  ],
+  font: [
+    { id: 'modern', label: 'Moderna', description: 'Limpa e atual' },
+    { id: 'elegant', label: 'Elegante', description: 'Com serifa, sofisticada' },
+    { id: 'bold', label: 'Marcante', description: 'Títulos fortes' },
+  ],
+  radius: [
+    { id: 'soft', label: 'Suaves', description: 'Cantos médios' },
+    { id: 'round', label: 'Redondos', description: 'Bem arredondados' },
+    { id: 'square', label: 'Retos', description: 'Cantos discretos' },
+  ],
+  buttons: [
+    { id: 'glass', label: 'Vidro', description: 'Translúcidos' },
+    { id: 'solid', label: 'Sólidos', description: 'Brancos' },
+    { id: 'outline', label: 'Contorno', description: 'Só a borda' },
+  ],
+  bgFit: [
+    { id: 'cover', label: 'Preencher', description: 'A foto cobre a tela' },
+    { id: 'split', label: 'Ao lado', description: 'Ideal para foto em pé' },
+    { id: 'blur', label: 'Desfocada', description: 'Fundo suave' },
+  ],
+  bgFocus: [
+    { id: 'top', label: 'Topo' },
+    { id: 'center', label: 'Centro' },
+    { id: 'bottom', label: 'Base' },
+  ],
+} as const
+
+type Ids<K extends keyof typeof siteLayoutOptions> = (typeof siteLayoutOptions)[K][number]['id']
+export type SiteLayout = {
+  services?: Ids<'services'>
+  font?: Ids<'font'>
+  radius?: Ids<'radius'>
+  buttons?: Ids<'buttons'>
+  bgFit?: Ids<'bgFit'>
+  bgFocus?: Ids<'bgFocus'>
+  /** "links" page: show the featured services under the buttons (default on). */
+  linksFeatured?: boolean
+}
+
+/** Resolves a saved layout; unknown values fall back to the default of each option. */
+export function siteLayout(value: unknown): Required<SiteLayout> {
+  const raw = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+  const pick = <K extends keyof typeof siteLayoutOptions>(key: K): Ids<K> => {
+    const options = siteLayoutOptions[key] as readonly { id: string }[]
+    return (options.find((item) => item.id === raw[key])?.id ?? options[0].id) as Ids<K>
+  }
+  return {
+    services: pick('services'),
+    font: pick('font'),
+    radius: pick('radius'),
+    buttons: pick('buttons'),
+    bgFit: pick('bgFit'),
+    bgFocus: pick('bgFocus'),
+    linksFeatured: raw.linksFeatured !== false,
+  }
+}
