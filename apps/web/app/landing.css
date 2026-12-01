@@ -485,7 +485,8 @@
   position: relative;
   aspect-ratio: 1 / 1.02;
   overflow: hidden;
-  border-radius: var(--r-xl) var(--r-l) var(--r-l) var(--r-l);
+  /* curva grande embaixo: no topo ficam as cabeças e o recorte cortaria o rosto */
+  border-radius: var(--r-l) var(--r-l) var(--r-l) var(--r-xl);
   background: var(--blush);
 }
 
@@ -493,7 +494,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 42% 30%;
+  object-position: 42% 0;
 }
 
 /* bloco vinho que "sai" por trás da foto */
@@ -773,9 +774,13 @@
   position: relative;
   display: block;
   text-decoration: none;
-  aspect-ratio: 4 / 4.7;
+  /* mesma proporção das fotos (928×878), cortando só a base para esconder a moldura embutida */
+  aspect-ratio: 928 / 846;
   overflow: hidden;
   background: var(--blush);
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 0.35s;
 }
 
 .lp-who-photo img {
@@ -783,28 +788,26 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 0;
-  /* leve zoom: esconde a moldura que veio embutida nas ilustrações originais */
-  transform: scale(1.05);
-  transform-origin: 50% 20%;
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.lp-who-card:hover .lp-who-photo img {
-  transform: scale(1.1);
+/* sem zoom na foto (cortaria o rosto): o cartão inteiro sobe um pouco */
+.lp-who-card:hover .lp-who-photo {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px -18px rgba(59, 10, 34, 0.45);
 }
 
 /* cada tipo de negócio tem um recorte próprio */
 .lp-who-studios .lp-who-photo {
-  border-radius: var(--r-xl) var(--r-m) var(--r-m) 0;
+  border-radius: var(--r-m) var(--r-m) var(--r-xl) 0;
 }
 .lp-who-saloes .lp-who-photo {
-  border-radius: var(--r-m) var(--r-xl) var(--r-m) 0;
+  border-radius: var(--r-m) var(--r-l) var(--r-m) 0;
 }
 .lp-who-espacos .lp-who-photo {
-  border-radius: 999px 999px var(--r-m) 0;
+  border-radius: var(--r-l) var(--r-m) var(--r-xl) 0;
 }
 .lp-who-clinicas .lp-who-photo {
-  border-radius: var(--r-m) var(--r-m) var(--r-xl) 0;
+  border-radius: var(--r-m) var(--r-m) var(--r-l) 0;
 }
 
 /* etiqueta encaixada no canto da foto (cantos côncavos) */
@@ -1044,7 +1047,8 @@
   position: relative;
   aspect-ratio: 3 / 4.3;
   overflow: hidden;
-  border-radius: 999px 999px var(--r-m) var(--r-m);
+  /* a foto já encosta a cabeça no topo; arco ali cortaria o rosto */
+  border-radius: var(--r-l) var(--r-l) var(--r-m) 999px;
   background: var(--cream);
 }
 
@@ -1052,7 +1056,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 12%;
+  object-position: 50% 0;
 }
 
 .lp-chip-check {
@@ -1884,7 +1888,7 @@
 
   .lp-hero-photo {
     aspect-ratio: 1 / 1.08;
-    border-radius: 180px var(--r-l) var(--r-l) var(--r-l);
+    border-radius: var(--r-l) var(--r-l) var(--r-l) 180px;
   }
 
   .lp-hero-block {

@@ -1,17 +1,17 @@
 'use client'
 
-export default function ClinicError({ reset }: { reset: () => void }) {
+import { StatusPage } from '../../../components/status/status-page'
+
+export default function ClinicError({ retry }: { retry: () => void }) {
   return (
-    <main className="portal-main">
-      <section className="panel">
-        <h1>Não foi possível carregar o espaço.</h1>
-        <p className="lead">
-          Tente novamente em instantes para conhecer os serviços e as informações deste espaço.
-        </p>
-        <button className="button" onClick={reset}>
-          Tentar novamente
-        </button>
-      </section>
-    </main>
+    <StatusPage
+      kind="error"
+      title="Não conseguimos abrir este espaço agora."
+      text="Pode ser uma instabilidade rápida. Tente de novo em instantes para ver os serviços e horários."
+      actions={[
+        { label: 'Tentar de novo', onClick: retry },
+        { label: 'Orientações para clientes', href: '/acesso' },
+      ]}
+    />
   )
 }

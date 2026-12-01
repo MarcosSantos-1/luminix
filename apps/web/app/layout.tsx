@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { Figtree, Outfit } from 'next/font/google'
 
+import { ConnectionWatcher } from '../components/status/connection-watcher'
 import './globals.css'
 
 const display = Outfit({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
@@ -27,7 +28,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ConnectionWatcher />
+      </body>
     </html>
   )
 }

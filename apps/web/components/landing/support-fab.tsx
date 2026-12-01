@@ -4,13 +4,20 @@ import { useEffect, useState } from 'react'
 import { MessageCircle, X } from 'lucide-react'
 import { SUPPORT_WHATSAPP_URL } from '../../lib/site'
 
+/** Blocos que já têm os próprios botões: o atendimento some para não cobrir nada. */
+const HIDE_OVER = '.lp-final, .ad-final, .lp-footer, .ad-foot'
+/** Depois de um tempo aberto, o cartão vira só o ícone e para de ocupar espaço na leitura. */
+const AUTO_COLLAPSE_MS = 9000
+
 /**
  * Atendimento flutuante. Com `afterId`, só aparece quando esse elemento (o hero) sai da
- * tela. No celular é um ícone; no desktop, um cartão que pode ser recolhido.
+ * tela. No celular é um ícone; no desktop, um cartão que se recolhe sozinho em alguns segundos.
  */
 export function SupportFab({ afterId }: { afterId?: string }) {
-  const [visible, setVisible] = useState(!afterId)
+  const [pastHero, setPastHero] = useState(!afterId)
+  const [covering, setCovering] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const visible = pastHero && !covering
 
   useEffect(() => {
     if (!afterId) return
@@ -18,11 +25,35 @@ export function SupportFab({ afterId }: { afterId?: string }) {
     if (!sentinel) return
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry) return
-      setVisible(!entry.isIntersecting)
+      setPastHero(!entry.isIntersecting)
     })
     observer.observe(sentinel)
     return () => observer.disconnect()
   }, [afterId])
+
+  useEffect(() => {
+    const blocks = document.querySelectorAll(HIDE_OVER)
+    if (!blocks.length) return
+    const showing = new Set<Element>()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) showing.add(entry.target)
+          else showing.delete(entry.target)
+        }
+        setCovering(showing.size > 0)
+      },
+      { rootMargin: '0px 0px -40px 0px' },
+    )
+    blocks.forEach((block) => observer.observe(block))
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!visible || collapsed) return
+    const timer = window.setTimeout(() => setCollapsed(true), AUTO_COLLAPSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [visible, collapsed])
 
   return (
     <aside

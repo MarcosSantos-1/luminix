@@ -166,12 +166,29 @@ A edição do cadastro de equipe e catálogo segue em preparação.
 
 Depois de concluir o onboarding, a gestora com acesso à Home entra no painel com as boas-vindas
 abertas. Os atalhos de abrir e copiar a vitrine aparecem quando a leitura autenticada confirma
-que ela está publicada. Ao iniciar o tour, o modal dá lugar a um cartão recolhível no canto do
-painel, com navegação entre Início, Agenda, Clientes, Serviços, Estoque, Marketing e, conforme
-a permissão, Vitrine e Configurações. Cada etapa realça um controle ou o título da área e
-desabilita temporariamente o restante do painel. Recolher ou fechar o cartão libera a navegação.
-O destaque usa a chave `data-manager-spotlight` no controle e pode ser reutilizado para
-apresentar novidades. O sino abre **Novidades e avisos**.
+que ela está publicada. Ao iniciar o tour, o modal dá lugar a um balão que aponta para cada
+controle (`apps/admin/components/manager/manager-tour.tsx`). Cada etapa (Início, Serviços,
+Agenda, Vitrine, Clientes, extras do menu e fim) tem vários pontos; o painel escurece em volta do
+ponto atual, mas **nada é bloqueado**: a pessoa pode tocar e usar a tela. Pontos com "Faça agora"
+esperam um toque real no controle realçado (ex.: Novo serviço, Horários, Adicionar cliente) e
+podem ser pulados. Com um modal do painel aberto, o tour entra em pausa e volta quando ele fecha;
+o balão também pode ser minimizado. O alvo é achado por `data-manager-spotlight`, seletor CSS ou
+rótulo do botão, com o título da seção como reserva. No celular o balão vira uma folha acima da
+barra de navegação. O sino abre **Novidades e avisos**.
+
+**Primeiros passos** (`first-steps.tsx`) é um balão flutuante em todas as seções, com anel de
+progresso e o próximo passo, até a lista estar completa ou ser ocultada. Um toque abre a lista.
+
+**Telas de estado** (404, sem acesso, entrar, erro, sem conexão) usam `StatusPage` e
+`StatusArt` (ilustrações em SVG próprio) em `apps/web/components/status` e
+`apps/admin/components/status` (cópias mantidas em sincronia). `AppStatus` com `alert` usa a
+mesma tela. Queda de internet mostra um aviso flutuante (`ConnectionWatcher`) e o service worker
+serve `/offline.html` quando uma navegação falha sem conexão.
+
+**Modo leve** (`apps/admin/lib/performance.ts` e `app/perf-lite.css`): em aparelhos com
+`deviceMemory <= 4` ou que não sustentam ~40 fps, `<html data-perf="lite">` desliga o desfoque
+ao vivo (backdrop-filter), brilhos com blur animados e entradas em cascata dos modais. Pode ser
+forçado em **Ajustar design → Modo leve**.
 
 O rodapé do Início oferece **Debug → Simular boas-vindas** para reabrir esse mesmo modal e testar
 as entradas do tour e da vitrine. **Debug → Voltar ao onboarding** exige `onboarding:manage` e

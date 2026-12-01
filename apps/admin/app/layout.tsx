@@ -1,9 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import './perf-lite.css'
 import { AppToastProvider } from '@/components/app-toast-provider'
 import { StaffProvider } from '@/components/staff-provider'
+import { ConnectionWatcher } from '@/components/status/connection-watcher'
 import { spaceThemeBootScript } from '@/lib/space-theme'
+import { perfBootScript } from '@/lib/performance'
 
 export const metadata: Metadata = {
   title: 'Luminix — Sua clínica, mais simples',
@@ -34,12 +37,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-BR" className="bg-background" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: spaceThemeBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: perfBootScript }} />
       </head>
       <body className="antialiased">
         <StaffProvider>
           {children}
           <AppToastProvider />
         </StaffProvider>
+        <ConnectionWatcher />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

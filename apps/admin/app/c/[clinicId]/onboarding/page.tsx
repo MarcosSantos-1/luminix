@@ -765,7 +765,7 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
   }
 
   if (!permissions.includes('onboarding:manage'))
-    return <AppStatus alert>Você não tem acesso ao onboarding.</AppStatus>
+    return <AppStatus alert kind="forbidden">Você não tem acesso ao onboarding.</AppStatus>
   if (completed && canOpenDashboard) return <AppStatus />
   if (completed || (!preview && clinic.status === 'active')) {
     return (

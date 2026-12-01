@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   useMemo,
+  useState,
   useEffect,
   useSyncExternalStore,
   type ComponentPropsWithRef,
@@ -20,6 +21,7 @@ import {
   type Ref,
 } from 'react'
 import { ThemePicker } from '@/components/space-theme'
+import { isPerfLite, setPerfMode } from '@/lib/performance'
 import { spaceThemes, type SpaceTheme } from '@/lib/space-theme'
 import './manager-appearance.css'
 
@@ -164,6 +166,13 @@ export function ManagerAppearanceShell({
     }
   }, [theme])
 
+  /** Lite mode (lib/performance.ts): known only in the browser, read once on mount. */
+  const [lite, setLite] = useState(false)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the mode lives on <html>
+    setLite(isPerfLite())
+  }, [])
+
   function change(glass: Glass) {
     save({ ...appearance, glass })
   }
@@ -256,6 +265,20 @@ export function ManagerAppearanceShell({
             type="color"
             value={value.tint}
             onChange={(event) => change({ ...value, tint: event.target.value })}
+          />
+        </label>
+        <label className="manager-glass-color manager-perf-toggle">
+          <span>
+            Modo leve
+            <small>Menos efeitos, mais rapidez em celulares simples</small>
+          </span>
+          <input
+            type="checkbox"
+            checked={lite}
+            onChange={(event) => {
+              setPerfMode(event.target.checked ? 'lite' : 'full')
+              setLite(event.target.checked)
+            }}
           />
         </label>
         <button

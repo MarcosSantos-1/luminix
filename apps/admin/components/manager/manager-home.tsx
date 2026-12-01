@@ -310,8 +310,8 @@ export function ManagerHome({
     showTourStep(firstManagerTourStep)
   }
 
+  /** The tour only opens the section; it never locks the panel (the person can tap around). */
   function showTourStep(step: ManagerTourStep | null) {
-    setSpotlight(step?.target)
     if (!step) return
     if (step.settings) setSettingsTab(step.settings)
     select(step.section, 'replace')
@@ -677,7 +677,7 @@ export function ManagerHome({
           />
         ) : null}
         {workspace && isHome ? <NoticeCarousel go={go} /> : null}
-        {isHome && canManageSettings && (workspace || !realClinic) ? (
+        {canManageSettings && (workspace || !realClinic) ? (
           <FirstSteps
             api={workspace?.api}
             scope={firstStepsScope}

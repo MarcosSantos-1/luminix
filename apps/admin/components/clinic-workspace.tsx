@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { signOut } from 'firebase/auth'
 import { AppStatus } from '@/components/app-status'
+import { StatusPage } from '@/components/status/status-page'
 import { useStaff } from '@/components/staff-provider'
 import { SpaceThemeProvider } from '@/components/space-theme'
 import { isSpaceKind, SpaceCopyEffect, SpaceKindProvider } from '@/lib/space-kind'
@@ -161,15 +162,32 @@ export function ClinicWorkspace({ children }: { children: ReactNode }) {
   if (!visible) {
     if (staff.error)
       return (
-        <AppStatus alert action={<button onClick={staff.refresh}>Tentar novamente</button>}>
-          {staff.error}
-        </AppStatus>
+        <StatusPage
+          kind={typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error'}
+          text={staff.error}
+          actions={[{ label: 'Tentar de novo', onClick: staff.refresh }]}
+        />
       )
     if (staff.loading || state?.key !== key) return <AppStatus scene={scene} />
-    return (
-      <AppStatus alert action={<button onClick={staff.refresh}>Tentar novamente</button>}>
-        {state?.denied ? 'Não foi possível abrir esta clínica. Tente novamente.' : state?.error}
-      </AppStatus>
+    return state?.denied ? (
+      <StatusPage
+        kind="forbidden"
+        title="Este espaço não está liberado para você."
+        text="O link pode ser de outro espaço ou o seu acesso a ele mudou. Volte ao painel para ver os espaços em que você trabalha."
+        actions={[
+          { label: 'Voltar ao painel', href: '/' },
+          { label: 'Tentar de novo', onClick: staff.refresh },
+        ]}
+      />
+    ) : (
+      <StatusPage
+        kind="error"
+        text={state?.error}
+        actions={[
+          { label: 'Tentar de novo', onClick: staff.refresh },
+          { label: 'Voltar ao painel', href: '/' },
+        ]}
+      />
     )
   }
   const spaceKind = visible.clinic.space_kind

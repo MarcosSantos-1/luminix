@@ -1,6 +1,7 @@
 'use client'
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { isPerfLite } from '@/lib/performance'
 import {
   CalendarDays,
   House,
@@ -55,7 +56,8 @@ export function ManagerMobileNav({
   onPlan: () => void
 }) {
   const [sheet, setSheet] = useState<Sheet>(null)
-  const reduceMotion = useReducedMotion()
+  // Lite mode (simple phones): the sheets open without springs and staggered items.
+  const reduceMotion = useReducedMotion() || isPerfLite()
   const allowed = new Set(navigation.map((item) => item.id))
   const actions = createActions.filter((action) => allowed.has(action.section))
   const menuItems = navigation.filter((item) => !fixedTabs.has(item.id))

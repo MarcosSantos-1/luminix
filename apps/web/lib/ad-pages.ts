@@ -40,7 +40,7 @@ export const adPages: AdPage[] = [
       alt: 'Profissional de estética sorrindo em sua clínica',
       width: 1392,
       height: 1130,
-      position: '42% 30%',
+      position: '42% 0',
     },
     chips: [
       { label: 'Hoje', text: '8 atendimentos' },

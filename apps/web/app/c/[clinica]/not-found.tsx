@@ -1,15 +1,16 @@
-import Link from 'next/link'
+import { StatusPage } from '../../../components/status/status-page'
+
 export default function ClinicNotFound() {
   return (
-    <main className="portal-main">
-      <section className="panel">
-        <h1>Página não disponível</h1>
-        <p className="lead">
-          Este espaço não foi encontrado ou sua página ainda não está publicada. Confira o link com
-          o estabelecimento.
-        </p>
-        <Link href="/acesso">Orientações para clientes</Link>
-      </section>
-    </main>
+    <StatusPage
+      kind="not-found"
+      code="Espaço não encontrado"
+      title="Não encontramos este espaço."
+      text="O link pode estar incompleto ou a página do espaço ainda não foi publicada. Confira o endereço com o estabelecimento."
+      actions={[
+        { label: 'Buscar meu espaço', href: '/cliente/espacos' },
+        { label: 'Orientações para clientes', href: '/acesso' },
+      ]}
+    />
   )
 }

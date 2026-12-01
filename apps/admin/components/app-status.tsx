@@ -1,6 +1,8 @@
 'use client'
 
 import { useLayoutEffect, type ReactNode } from 'react'
+import { StatusPage } from '@/components/status/status-page'
+import type { StatusKind } from '@/components/status/status-art'
 
 const scenes = {
   workspace: {
@@ -25,12 +27,15 @@ export function AppStatus({
   alert = false,
   compact = false,
   scene = 'workspace',
+  kind,
 }: {
   children?: ReactNode
   action?: ReactNode
   alert?: boolean
   compact?: boolean
   scene?: LoadingScene
+  /** Ilustração da tela de aviso; sem valor, erro (ou sem conexão, se estiver offline). */
+  kind?: StatusKind
 }) {
   const isLoading = !alert && !action
   const copy = scenes[scene]
@@ -44,6 +49,16 @@ export function AppStatus({
       root.style.removeProperty('--loading-bg')
     }
   }, [isLoading])
+
+  // Avisos e erros usam a mesma tela ilustrada do resto do Luminix (compact segue no layout antigo).
+  if (!isLoading && !compact)
+    return (
+      <StatusPage
+        kind={kind ?? (typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error')}
+        text={children}
+        extra={action}
+      />
+    )
 
   return (
     <main

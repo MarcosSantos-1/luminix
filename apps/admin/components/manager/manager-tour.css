@@ -1,163 +1,78 @@
-.manager-shell .manager-tour {
+/*
+ * Tour do painel (manager-tour.tsx). Nada é bloqueado: o painel escurece em volta do
+ * controle destacado, o balão aponta para ele e a pessoa pode tocar e usar à vontade.
+ * Só transform/opacity animam, para rodar liso também em celulares simples.
+ */
+
+/* Recorte: um único elemento com sombra gigante faz o escurecimento e o furo. */
+.mt-hole {
   position: fixed;
-  z-index: 21;
-  inset-inline-end: max(16px, env(safe-area-inset-right));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  width: min(348px, calc(100% - 32px));
-  max-height: min(440px, calc(100dvh - 32px));
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--manager-border);
-  border-radius: 18px;
-  background: var(--space-deep, #56203c);
-  box-shadow: 0 12px 38px #130a1a66;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 2px var(--space-highlight, #ffd4e7),
+    0 0 0 200vmax rgb(12 5 12 / 58%);
+  pointer-events: none;
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-.manager-tour-header,
-.manager-tour-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* "Faça agora": anel pulsando em volta do botão que espera o toque. */
+.mt-hole[data-task]::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--space-highlight, #ffd4e7);
+  animation: mt-pulse 1.6s ease-out infinite;
 }
 
-.manager-tour-header h2 {
-  flex: 1;
-  margin: 0;
-  padding-inline: 4px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.manager-tour-header h2 span {
-  font-weight: 500;
-}
-
-.manager-tour-header .button {
-  min-width: 36px;
-  min-height: 36px;
-}
-
-.manager-tour-content:not([hidden]) {
-  display: grid;
-  gap: 10px;
-  padding: 6px 4px 2px;
-}
-
-.manager-tour-content h3 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.manager-tour-content p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.manager-tour-actions {
-  justify-content: flex-end;
-}
-
-.manager-tour .button--ghost {
-  color: var(--manager-text);
-}
-
-.manager-tour .button--ghost:hover {
-  background: var(--manager-surface);
-}
-
-@media (max-width: 900px) {
-  .manager-shell .manager-tour {
-    bottom: calc(96px + env(safe-area-inset-bottom));
-    max-height: min(360px, calc(100dvh - 112px - env(safe-area-inset-bottom)));
+@keyframes mt-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.18);
   }
 }
 
-.manager-shell [data-spotlight-muted] {
-  opacity: 0.3;
-}
-
-.manager-shell [data-spotlight-current] {
-  position: relative;
-  outline: 2px solid var(--space-highlight, #ffd4e7);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px #100810a0;
-  border-radius: 8px;
-}
-
-.manager-shell [data-spotlight-current]::after {
-  content: '↑' / '';
-  position: absolute;
-  z-index: 1;
-  inset-inline-end: 4px;
-  top: calc(100% + 4px);
+.mt-pop {
+  position: fixed;
+  z-index: 61;
   display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--space-highlight, #ffd4e7);
-  color: var(--space-deep, #56203c);
-  font: bold 16px/1 system-ui;
-  pointer-events: none;
+  gap: 10px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 14px 14px 12px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 35%, transparent);
+  border-radius: 20px;
+  background: var(--space-deep, #56203c);
+  color: var(--manager-text, #fff);
+  box-shadow: 0 18px 44px #0d050d80;
+  animation: mt-in 0.2s ease-out;
 }
 
-.manager-tour-content .manager-tour-target {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  color: var(--space-highlight, #ffd4e7);
+@keyframes mt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
-/* Etapas: each dot jumps to its step, so the tour guides without locking anyone in. */
-.manager-tour-dots {
+.mt-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin: 2px 4px 0;
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  gap: 2px;
 }
 
-.manager-tour-dots button {
-  display: block;
-  width: 24px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.manager-tour-dots button::before {
-  content: '';
-  display: block;
-  height: 6px;
-  border-radius: 999px;
-  background: #ffffff47;
-}
-
-.manager-tour-dots button[data-kind='depois'] {
-  width: 16px;
-}
-
-.manager-tour-dots button[data-done]::before {
-  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 60%, transparent);
-}
-
-.manager-tour-dots button[aria-current='step']::before {
-  background: var(--space-highlight, #ffd4e7);
-}
-
-.manager-tour-dots button:focus-visible {
-  outline: 2px solid var(--space-highlight, #ffd4e7);
-  outline-offset: 2px;
-}
-
-.manager-tour-content .manager-tour-kind {
-  margin: 0 0 4px;
+.mt-kind {
+  flex: 1;
+  margin: 0;
   color: var(--space-highlight, #ffd4e7);
   font-size: 11px;
   font-weight: 700;
@@ -165,13 +80,221 @@
   text-transform: uppercase;
 }
 
-.manager-tour-content .manager-tour-kind[data-kind='depois'] {
+.mt-kind[data-kind='depois'] {
   color: var(--manager-muted, #ffffffb3);
 }
 
-.manager-tour-content .manager-tour-tip {
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: #ffffff12;
+.mt-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mt-icon:hover,
+.mt-icon:focus-visible {
+  background: #ffffff17;
+}
+
+.mt-pop h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  outline: none;
+}
+
+.mt-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--manager-text, #fff) 88%, transparent);
+}
+
+.mt-task {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 16%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mt-task svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--space-highlight, #ffd4e7);
+}
+
+.mt-task strong {
+  display: block;
+  color: var(--space-highlight, #ffd4e7);
+}
+
+.mt-task[data-done] {
+  background: #5ee6a026;
+}
+
+.mt-task[data-done] svg,
+.mt-task[data-done] strong {
+  color: #5ee6a0;
+}
+
+/* Progresso: um traço por etapa; a etapa atual mostra os pontos dela. */
+.mt-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.mt-progress button {
+  display: flex;
+  gap: 3px;
+  min-width: 16px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  align-items: center;
+}
+
+.mt-progress button::before {
+  content: '';
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffffff38;
+}
+
+.mt-progress button[data-done]::before {
+  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 65%, transparent);
+}
+
+.mt-progress button[aria-current='step']::before {
+  display: none;
+}
+
+.mt-progress button[aria-current='step'] i {
+  width: 14px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffffff38;
+}
+
+.mt-progress button[aria-current='step'] i[data-on] {
+  background: var(--space-highlight, #ffd4e7);
+}
+
+.mt-progress button:focus-visible {
+  outline: 2px solid var(--space-highlight, #ffd4e7);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mt-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mt-count {
+  flex: 1;
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mt-pop .button--ghost {
+  color: var(--manager-text, #fff);
+}
+
+.mt-pop .button--ghost:hover {
+  background: #ffffff17;
+}
+
+/* Tour minimizado ou em pausa (com uma janela do painel aberta). */
+.mt-pill {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  animation: mt-in 0.2s ease-out;
+}
+
+.mt-pill > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 40%, transparent);
+  border-radius: 999px;
+  background: var(--space-deep, #56203c);
+  color: var(--manager-text, #fff);
+  box-shadow: 0 12px 30px #0d050d66;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mt-pill button {
+  cursor: pointer;
+}
+
+.mt-pill[data-paused] {
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+@media (max-width: 900px) {
+  .mt-pill {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Celular: o balão vira uma folha fixa embaixo, acima da barra de navegação. */
+@media (max-width: 699px) {
+  .mt-pop {
+    top: auto !important;
+    left: 12px !important;
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 46dvh;
+    overflow: auto;
+  }
+
+  .mt-pill {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .mt-pop[data-dock='top'] {
+    top: max(12px, env(safe-area-inset-top)) !important;
+    bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mt-hole,
+  .mt-pop,
+  .mt-pill {
+    transition: none;
+    animation: none;
+  }
+
+  .mt-hole[data-task]::after {
+    animation: none;
+  }
 }

@@ -1,18 +1,16 @@
-import Link from 'next/link'
+import type { Metadata } from 'next'
+import { StatusPage } from '../components/status/status-page'
 
-import { PortalShell } from '../components/portal-shell'
+export const metadata: Metadata = { title: 'Página não encontrada' }
 
 export default function NotFoundPage() {
   return (
-    <PortalShell>
-      <section className="panel">
-        <p className="eyebrow">Página não encontrada</p>
-        <h1>Este endereço não está disponível.</h1>
-        <p className="lead">A clínica pode não existir ou ainda não ter uma página publicada.</p>
-        <Link className="button" href="/">
-          Voltar ao Luminix
-        </Link>
-      </section>
-    </PortalShell>
+    <StatusPage
+      kind="not-found"
+      actions={[
+        { label: 'Ir para o início', href: '/' },
+        { label: 'Sou cliente de um espaço', href: '/acesso' },
+      ]}
+    />
   )
 }

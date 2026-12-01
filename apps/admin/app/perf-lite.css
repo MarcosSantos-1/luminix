@@ -1,0 +1,86 @@
+/*
+ * Modo leve (lib/performance.ts): aparelhos simples, como Android de entrada.
+ * Mesmo visual, sem o que mais pesa na GPU: desfoque ao vivo (backdrop-filter), brilhos com
+ * blur animados e entradas longas em cascata. Animações ficam curtas e só com
+ * opacity/transform, que o navegador faz sem repintar a tela.
+ */
+
+/* 1. Vidro sem desfoque ao vivo: a cor de fundo do vidro fica um pouco mais sólida. */
+html[data-perf='lite'] *,
+html[data-perf='lite'] *::before,
+html[data-perf='lite'] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-perf='lite'] .manager-panel.card,
+html[data-perf='lite'] .manager-sidebar {
+  background-color: color-mix(in srgb, var(--space-deep, #662640) 78%, transparent);
+}
+
+/* 2. Modais: fundo escuro liso, janela sólida e entrada curta (era ~0,45 s com blur animado). */
+html[data-perf='lite'] .qm-back.qm-back-glow {
+  background: color-mix(in srgb, var(--space-deep, #1a0610) 82%, transparent);
+}
+
+html[data-perf='lite'] .manager-dialog.qm-glow {
+  background:
+    radial-gradient(
+      90% 60% at 100% 0%,
+      color-mix(in srgb, var(--qm-accent, #ec247b) 30%, transparent),
+      transparent 62%
+    ),
+    var(--space-deep, #2a0716);
+  box-shadow:
+    inset 0 1px #ffffff1f,
+    0 18px 40px #00000080;
+  animation: perf-lite-in 0.16s ease-out;
+}
+
+html[data-perf='lite'] .qm-glow .qm-body > * {
+  animation: none;
+}
+
+/* A trava de toque continua (evita toque fantasma), mas acompanha a entrada mais curta. */
+html[data-perf='lite'] .qm .qm-main,
+html[data-perf='lite'] .qm .qm-hero {
+  animation-duration: 0.18s;
+}
+
+/* Brilhos decorativos parados e sem blur. */
+html[data-perf='lite'] .qm-hero::before,
+html[data-perf='lite'] .qm-hero::after {
+  animation: none;
+  filter: none;
+  opacity: 0.6;
+}
+
+html[data-perf='lite'] .qm-hero-art img {
+  animation: none;
+  filter: drop-shadow(0 10px 14px #00000066);
+}
+
+/* 3. Painel: hover e trocas mais curtos; nada de laços infinitos decorativos. */
+html[data-perf='lite'] .manager-shell .button,
+html[data-perf='lite'] .manager-shell .card,
+html[data-perf='lite'] .manager-dialog .button {
+  transition-duration: 0.12s !important;
+}
+
+html[data-perf='lite'] .manager-wave,
+html[data-perf='lite'] .mt-hole[data-task]::after,
+html[data-perf='lite'] .fs-fab::after {
+  animation: none !important;
+}
+
+/* O recorte do tour pula direto para o próximo ponto. */
+html[data-perf='lite'] .mt-hole {
+  transition: none;
+}
+
+@keyframes perf-lite-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

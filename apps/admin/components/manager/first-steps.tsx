@@ -6,14 +6,13 @@ import {
   CalendarClock,
   CalendarPlus,
   Check,
-  ChevronDown,
-  ChevronUp,
   Globe,
   Map as MapIcon,
   Scissors,
   Send,
   Smartphone,
   UserPlus,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -51,8 +50,9 @@ type Item = {
 }
 
 /**
- * "Primeiros passos": a short list on Início that ticks itself from what the space really did.
- * It can be hidden; once everything is done it says so and steps aside.
+ * "Primeiros passos": a floating balloon on every section with the progress and the next step.
+ * A tap opens the list, which ticks itself from what the space really did. It can be hidden;
+ * once everything is done it says so and steps aside.
  */
 export function FirstSteps({
   api,
@@ -75,7 +75,8 @@ export function FirstSteps({
   const [data, setData] = useState<FirstStepsData | null>(api ? null : demoData)
   const [push, setPush] = useState<PushState | 'loading'>('loading')
   const [local, setLocal] = useState({ link: false, installed: false, hidden: true })
-  const [open, setOpen] = useState(true)
+  /** The floating balloon starts closed; it opens the list on a tap. */
+  const [open, setOpen] = useState(false)
   const [pushOpen, setPushOpen] = useState(false)
   const [shared, setShared] = useState('')
   /** Shown to copy by hand when the browser refuses the clipboard. */
@@ -110,12 +111,6 @@ export function FirstSteps({
         .catch(() => undefined)
   }, [api, scope])
 
-  // A phone starts with the short version (progress and the next step); a computer opens it.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the screen is known only here
-    if (window.matchMedia('(max-width: 560px)').matches) setOpen(false)
-  }, [])
-
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads storage and the API once
     refresh()
@@ -128,6 +123,13 @@ export function FirstSteps({
       document.removeEventListener('visibilitychange', visible)
     }
   }, [refresh])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
 
   if (!data || local.hidden) return null
 
@@ -279,54 +281,52 @@ export function FirstSteps({
   const complete = done === items.length
   const next = items.find((item) => !item.done)
 
+  const percent = Math.round((done / items.length) * 100)
+  const close = () => setOpen(false)
+  const runAndClose = (run: () => void) => () => {
+    run()
+    // Copying the link keeps the list open: the message about the copy appears inside it.
+    if (window.matchMedia('(max-width: 699px)').matches) close()
+  }
+
   return (
     <section
       className="fs"
-      data-manager-spotlight="first-steps"
       aria-labelledby="fs-title"
+      data-open={open ? '' : undefined}
       data-complete={complete ? '' : undefined}
     >
-      <header className="fs-head">
-        <div>
-          <p className="fs-kicker">Primeiros passos</p>
-          <h2 id="fs-title">
-            {complete ? 'Tudo pronto! Seu espaço está no ar.' : `${done} de ${items.length} feitos`}
-          </h2>
-        </div>
-        <Button
-          isIconOnly
-          size="sm"
-          variant="ghost"
-          aria-label={open ? 'Recolher primeiros passos' : 'Mostrar primeiros passos'}
-          aria-expanded={open}
-          aria-controls="fs-list"
-          onPress={() => setOpen(!open)}
-        >
-          {open ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-        </Button>
-      </header>
-      <div
-        className="fs-bar"
-        role="progressbar"
-        aria-label="Primeiros passos feitos"
-        aria-valuemin={0}
-        aria-valuemax={items.length}
-        aria-valuenow={done}
-      >
-        <span style={{ width: `${(done / items.length) * 100}%` }} />
-      </div>
-      {!open && next ? (
-        <div className="fs-next">
-          <p>
-            Próximo: <strong>{next.label}</strong>
-          </p>
-          <Button size="sm" onPress={next.run}>
-            {next.action}
-          </Button>
-        </div>
-      ) : null}
       {open ? (
-        <>
+        <div className="fs-panel" id="fs-panel">
+          <header className="fs-head">
+            <div>
+              <p className="fs-kicker">Primeiros passos</p>
+              <h2 id="fs-title">
+                {complete
+                  ? 'Tudo pronto! Seu espaço está no ar.'
+                  : `${done} de ${items.length} feitos`}
+              </h2>
+            </div>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              aria-label="Fechar primeiros passos"
+              onPress={close}
+            >
+              <X size={17} />
+            </Button>
+          </header>
+          <div
+            className="fs-bar"
+            role="progressbar"
+            aria-label="Primeiros passos feitos"
+            aria-valuemin={0}
+            aria-valuemax={items.length}
+            aria-valuenow={done}
+          >
+            <span style={{ transform: `scaleX(${done / items.length})` }} />
+          </div>
           <ol className="fs-list" id="fs-list">
             {items.map(({ id, icon: Icon, label, detail, done: ok, action, run }) => (
               <li
@@ -344,7 +344,11 @@ export function FirstSteps({
                   </strong>
                   <small>{detail}</small>
                 </span>
-                <Button size="sm" variant={next?.id === id ? 'primary' : 'ghost'} onPress={run}>
+                <Button
+                  size="sm"
+                  variant={next?.id === id ? 'primary' : 'ghost'}
+                  onPress={id === 'link' ? run : runAndClose(run)}
+                >
                   {action}
                 </Button>
               </li>
@@ -381,15 +385,43 @@ export function FirstSteps({
             </div>
           ) : null}
           <footer className="fs-foot">
-            <Button size="sm" variant="ghost" onPress={onTour}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => {
+                close()
+                onTour()
+              }}
+            >
               <MapIcon size={15} aria-hidden /> Refazer o tour
             </Button>
             <Button size="sm" variant="ghost" onPress={() => setFlag(scope, 'hidden')}>
               {complete ? 'Fechar a lista' : 'Ocultar por enquanto'}
             </Button>
           </footer>
-        </>
+        </div>
       ) : null}
+      <button
+        type="button"
+        className="fs-fab"
+        data-manager-spotlight="first-steps"
+        aria-expanded={open}
+        aria-controls="fs-panel"
+        aria-label={
+          complete
+            ? 'Primeiros passos: tudo pronto'
+            : `Primeiros passos: ${done} de ${items.length} feitos${next ? `. Próximo: ${next.label}` : ''}`
+        }
+        onClick={() => setOpen(!open)}
+      >
+        <span className="fs-ring" style={{ ['--fs-progress' as string]: `${percent * 3.6}deg` }}>
+          <span>{complete ? <Check size={16} strokeWidth={3} /> : `${done}/${items.length}`}</span>
+        </span>
+        <span className="fs-fab-copy">
+          <strong>{complete ? 'Tudo pronto!' : 'Primeiros passos'}</strong>
+          {next ? <small>Próximo: {next.label}</small> : <small>Seu espaço está no ar</small>}
+        </span>
+      </button>
       <QuickModal
         isOpen={pushOpen}
         onOpenChange={setPushOpen}

@@ -1,12 +1,133 @@
-/* "Primeiros passos" on Início (first-steps.tsx). */
+/*
+ * "Primeiros passos" (first-steps.tsx): balão flutuante em todas as telas até o espaço ficar
+ * pronto. Fechado, mostra o progresso e o próximo passo; aberto, a lista completa.
+ */
 .fs {
+  position: fixed;
+  z-index: 40;
+  inset-inline-end: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  pointer-events: none;
+}
+.fs > * {
+  pointer-events: auto;
+}
+.fs-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(330px, calc(100vw - 32px));
+  padding: 6px 16px 6px 6px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 35%, transparent);
+  border-radius: 999px;
+  background: var(--space-deep, #56203c);
+  color: var(--manager-text, #fff);
+  box-shadow: 0 14px 34px #0d050d66;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.18s ease;
+}
+.fs-fab:hover {
+  transform: translateY(-2px);
+}
+.fs-fab:active {
+  transform: scale(0.97);
+}
+.fs-fab:focus-visible {
+  outline: 2px solid var(--space-highlight, #ffd4e7);
+  outline-offset: 3px;
+}
+/* Anel de progresso: um conic-gradient, sem SVG nem animação contínua. */
+.fs-ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: conic-gradient(var(--space-highlight, #ffd4e7) var(--fs-progress, 0deg), #ffffff24 0);
+}
+.fs-ring span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--space-deep, #56203c);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.fs-fab-copy {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.fs-fab-copy strong {
+  font-size: 13.5px;
+}
+.fs-fab-copy small {
+  overflow: hidden;
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs[data-complete] .fs-ring {
+  background: #5ee6a0;
+}
+.fs[data-complete] .fs-ring span {
+  color: #5ee6a0;
+}
+/* Um pulso discreto enquanto há passos e a lista está fechada (para chamar sem incomodar). */
+.fs:not([data-open]):not([data-complete]) .fs-fab::after {
+  content: '';
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--space-highlight, #ffd4e7);
+  animation: fs-pulse 2.4s ease-out 3;
+  pointer-events: none;
+}
+.fs-fab {
+  position: relative;
+}
+@keyframes fs-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+.fs-panel {
   display: grid;
   gap: 10px;
-  margin-bottom: 18px;
-  padding: 16px 16px 12px;
+  width: min(400px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - 120px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 14px 10px;
   border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 30%, transparent);
   border-radius: 22px;
-  background: #ffffff0c;
+  background: var(--space-deep, #56203c);
+  color: var(--manager-text, #fff);
+  box-shadow: 0 20px 50px #0d050d80;
+  transform-origin: bottom right;
+  animation: fs-in 0.18s ease-out;
+}
+@keyframes fs-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }
 .fs-head {
   display: flex;
@@ -43,22 +164,8 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--space-accent, #ec287a), var(--space-highlight, #ffd4e7));
-  transition: width 400ms ease;
-}
-.fs-next {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-}
-.fs-next p {
-  margin: 0;
-  color: var(--manager-muted, #ffffffb3);
-  font-size: 13.5px;
-}
-.fs-next strong {
-  color: var(--manager-text, #fff);
+  transform-origin: left;
+  transition: transform 400ms ease;
 }
 .fs-list {
   display: grid;
@@ -132,13 +239,37 @@
   gap: 4px;
   justify-content: space-between;
 }
-.fs[data-complete] {
+.fs[data-complete] .fs-panel {
   border-color: #5ee6a066;
 }
-@media (max-width: 560px) {
+/* Com a barra de navegação de baixo (tablet e celular), o balão sobe para não cobri-la. */
+@media (max-width: 900px) {
   .fs {
+    inset-inline-end: 14px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+}
+/* Celular: o balão fechado vira só o anel e a lista abre como folha. */
+@media (max-width: 699px) {
+  .fs-fab {
+    padding: 5px;
+  }
+  .fs-fab-copy {
+    display: none;
+  }
+  .fs[data-open] .fs-fab {
+    display: none;
+  }
+  .fs-panel {
+    position: fixed;
+    inset-inline: 10px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    width: auto;
+    max-height: calc(100dvh - 140px);
     padding: 14px 12px 10px;
   }
+}
+@media (max-width: 560px) {
   .fs-list li {
     grid-template-columns: auto 1fr;
   }
@@ -151,8 +282,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fs-bar span {
+  .fs-bar span,
+  .fs-fab {
     transition: none;
+  }
+  .fs-panel,
+  .fs-fab::after {
+    animation: none !important;
   }
 }
 .ws-push.fs-push {
