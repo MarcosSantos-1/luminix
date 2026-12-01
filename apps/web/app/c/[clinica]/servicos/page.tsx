@@ -1,12 +1,16 @@
 import { siteLayout } from '@luminix/contracts/site-layout'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
-import { previewThemeOverride } from '../../../../lib/preview-clinic'
+import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-clinic'
+import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
+import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
-import { clinicServicePhotos, clinicTheme, groupServices } from '../../../../lib/public-clinic'
-import { ClinicServiceCard } from '../clinic-service-card'
+import {
+  clinicServicePhotos,
+  clinicTheme,
+  groupServices,
+  whatsappLink,
+} from '../../../../lib/public-clinic'
 
 export const metadata: Metadata = {
   title: 'Catálogo de serviços',
@@ -35,13 +39,13 @@ export default async function ServiceCatalog({
       data-font={siteLayout(clinic.layout).font}
       data-radius={siteLayout(clinic.layout).radius}
     >
-      <header className="clinic-catalog-header">
-        <Link href={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}>
-          <ArrowLeft size={16} aria-hidden /> Voltar à vitrine
-        </Link>
-        <p>{clinic.name}</p>
-        <h1>Catálogo de serviços</h1>
-      </header>
+      <ClinicTopNav clinic={clinic} active="servicos" themeQuery={themeQuery} />
+      <ClinicCatalogHeader
+        clinic={clinic}
+        title="Catálogo de serviços"
+        subtitle="Conheça tudo o que fazemos. Toque em um serviço para ver detalhes e agendar."
+        backHref={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}
+      />
       <div className="clinic-services">
         {groups.length ? (
           <>
@@ -61,15 +65,14 @@ export default async function ServiceCatalog({
                   <h2>{group.name}</h2>
                   <p>{group.introduction}</p>
                 </div>
-                <div className="clinic-service-grid">
-                  {group.items.map((service) => (
-                    <ClinicServiceCard
-                      key={service.id}
-                      service={service}
-                      photoUrl={photos.get(service.id)}
-                    />
-                  ))}
-                </div>
+                <ClinicServices
+                  services={group.items}
+                  photos={Object.fromEntries(photos)}
+                  slug={clinic.slug}
+                  name={clinic.name}
+                  logoUrl={clinic.logoUrl}
+                  whatsapp={whatsappLink(clinic.whatsapp)}
+                />
               </section>
             ))}
           </>
@@ -80,6 +83,9 @@ export default async function ServiceCatalog({
           Confirme valores e disponibilidade com o estabelecimento.
         </p>
       </div>
+      {whatsappLink(clinic.whatsapp) && !getPreviewClinic(clinica) ? (
+        <ClinicWhatsAppButton href={whatsappLink(clinic.whatsapp)!} />
+      ) : null}
     </main>
   )
 }

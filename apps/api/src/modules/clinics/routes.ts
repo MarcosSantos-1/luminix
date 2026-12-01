@@ -602,6 +602,7 @@ export async function clinicRoutes(
               additionalProperties: false,
               properties: {
                 surface: { type: 'string', enum: ['light', 'dark'] },
+                packages: { type: 'string', enum: ['below', 'above', 'hidden'] },
                 services: { type: 'string', enum: ['list', 'grid', 'bento', 'carousel'] },
                 font: { type: 'string', enum: ['modern', 'elegant', 'bold'] },
                 radius: { type: 'string', enum: ['soft', 'round', 'square'] },
@@ -627,7 +628,7 @@ export async function clinicRoutes(
             },
             featured: {
               type: 'array',
-              maxItems: 4,
+              maxItems: 6,
               items: {
                 type: 'object',
                 additionalProperties: false,

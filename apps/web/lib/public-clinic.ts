@@ -16,6 +16,21 @@ export type PublicService = {
   promoPriceCents?: number | null
   promoEndsOn?: string | null
 }
+export type PublicPackage = {
+  id: string
+  name: string
+  kind: 'sessions' | 'combo' | string
+  sessions: number
+  priceCents: number
+  validityDays: number | null
+  items: {
+    serviceId: string
+    name: string
+    sessions: number
+    priceCents: number
+    priceType: string
+  }[]
+}
 export type PublicClinic = {
   slug: string
   /** Space code used by clients in the app (e.g. KW-4374). */
@@ -30,6 +45,8 @@ export type PublicClinic = {
   linksBgUrl?: string | null
   /** Page look (0085), resolved with siteLayout() from @luminix/contracts/site-layout. */
   layout?: Record<string, unknown> | null
+  /** Active packages (0086): sessions of one service or a combo, sold by the space. */
+  packages?: PublicPackage[]
   style?: string | null
   subtitle?: string | null
   featured?: { serviceId: string; photoUrl: string | null }[]
@@ -217,6 +234,8 @@ export function showcaseServices(clinic: PublicClinic) {
   const byId = new Map(clinic.services.map((service) => [service.id, service]))
   const result: PublicService[] = []
   const used = new Set<string>()
+  // Up to 6 when the space chose more than 4; otherwise 4, filled from the catalog.
+  const limit = Math.max(4, Math.min(6, clinic.featured?.length ?? 0))
   const categories = new Set<string>()
   for (const { serviceId } of clinic.featured ?? []) {
     const service = byId.get(serviceId)
@@ -224,7 +243,7 @@ export function showcaseServices(clinic: PublicClinic) {
     result.push(service)
     used.add(serviceId)
     categories.add(service.category)
-    if (result.length === 4) return result
+    if (result.length === limit) return result
   }
   // Prefer one per category, then fill any remaining slots from the full catalog.
   for (const service of clinic.services) {
@@ -232,9 +251,9 @@ export function showcaseServices(clinic: PublicClinic) {
     result.push(service)
     categories.add(service.category)
     used.add(service.id)
-    if (result.length === 4) return result
+    if (result.length === limit) return result
   }
-  return [...result, ...clinic.services.filter(({ id }) => !used.has(id))].slice(0, 4)
+  return [...result, ...clinic.services.filter(({ id }) => !used.has(id))].slice(0, limit)
 }
 
 export function clinicServicePhotos(clinic: PublicClinic) {

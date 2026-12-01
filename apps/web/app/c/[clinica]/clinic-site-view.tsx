@@ -26,7 +26,9 @@ import { ClinicDemoDebugger } from './clinic-demo-debugger'
 import { ClinicLinksView } from './clinic-links-view'
 import { ClinicAppStores, ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
-import { ClinicServiceCard } from './clinic-service-card'
+import { ClinicPackages } from './clinic-packages'
+import { ClinicServices, ClinicWhatsAppButton } from './clinic-services'
+import { ClinicSpaceLink } from './clinic-space-link'
 import {
   allGalleryPhotos,
   clinicServicePhotos,
@@ -127,6 +129,17 @@ export function ClinicSiteView({
     'Sexta-feira',
     'Sábado',
   ]
+  const packagesSection =
+    layout.packages !== 'hidden' && (clinic.packages?.length ?? 0) > 0 ? (
+      <ClinicPackages
+        packages={clinic.packages ?? []}
+        slug={clinic.slug}
+        name={clinic.name}
+        logoUrl={clinic.logoUrl}
+        whatsapp={contact}
+        edit={edit('services')}
+      />
+    ) : null
   if (clinic.style === 'links')
     return <ClinicLinksView clinic={clinic} theme={theme} demo={demo} editing={editing} />
   return (
@@ -162,9 +175,15 @@ export function ClinicSiteView({
               <Brand variant="white" />
             </a>
             <nav aria-label="Navegação do espaço">
-              <a href="#servicos">Serviços</a>
+              <Link href={`/c/${encodeURIComponent(clinic.slug)}/servicos${themeQuery}`}>
+                Serviços
+              </Link>
               <a href="#visita">Informações</a>
-              {gallery.length > 0 && <a href="#galeria">Galeria</a>}
+              {gallery.length > 0 && (
+                <Link href={`/c/${encodeURIComponent(clinic.slug)}/galeria${themeQuery}`}>
+                  Galeria
+                </Link>
+              )}
             </nav>
           </header>
           <div className="clinic-hero">
@@ -231,12 +250,14 @@ export function ClinicSiteView({
                     logoUrl={clinic.logoUrl}
                   />
                 )}
-                <Link
+                <ClinicSpaceLink
                   className="clinic-contact"
                   href={`/cliente?espaco=${encodeURIComponent(clinic.slug)}`}
+                  name={clinic.name}
+                  logoUrl={clinic.logoUrl}
                 >
                   <UserRound size={17} aria-hidden /> Acessar Meu Espaço
-                </Link>
+                </ClinicSpaceLink>
               </div>
               {socials.length > 0 && (
                 <nav className="clinic-social-links" aria-label="Redes sociais e site do espaço">
@@ -272,6 +293,7 @@ export function ClinicSiteView({
             <path d="M0 108C279 136 451 76 714 82C1035 90 1150 135 1440 49V120H0Z" />
           </svg>
         </section>
+        {layout.packages === 'above' ? packagesSection : null}
         <section
           className="clinic-services"
           id="servicos"
@@ -293,20 +315,21 @@ export function ClinicSiteView({
             )}
           </div>
           {featured.length ? (
-            <div className="clinic-service-grid" data-layout={layout.services}>
-              {featured.map((service) => (
-                <ClinicServiceCard
-                  key={service.id}
-                  service={service}
-                  photoUrl={servicePhotos.get(service.id)}
-                  showCategory
-                />
-              ))}
-            </div>
+            <ClinicServices
+              services={featured}
+              photos={Object.fromEntries(servicePhotos)}
+              slug={clinic.slug}
+              name={clinic.name}
+              logoUrl={clinic.logoUrl}
+              whatsapp={contact}
+              layout={layout.services}
+              showCategory
+            />
           ) : (
             <p className="clinic-empty">O catálogo está sendo preparado.</p>
           )}
         </section>
+        {layout.packages !== 'above' ? packagesSection : null}
         <section
           className="clinic-visit"
           id="visita"
@@ -437,6 +460,7 @@ export function ClinicSiteView({
           </button>
         )}
       </main>
+      {contact && !demo && !editing ? <ClinicWhatsAppButton href={contact} /> : null}
       {demo && <ClinicDemoDebugger slug={clinic.slug} theme={theme} options={demoOptions} />}
       <footer className="clinic-footer">
         <span>{clinic.name}</span>

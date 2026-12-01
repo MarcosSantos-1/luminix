@@ -1340,9 +1340,9 @@ export function SiteEditor({
                   </>
                 )}
                 <h2>
-                  Serviços em destaque ({value.featured.length}/4)
+                  Serviços em destaque ({value.featured.length}/6)
                   <HelpTip title="O que são os destaques?">
-                    São os serviços que aparecem primeiro. Toque para escolher até 4; a ordem é a
+                    São os serviços que aparecem primeiro. Toque para escolher até 6; a ordem é a
                     dos números. Se escolher menos, completamos com outros do catálogo.
                   </HelpTip>
                 </h2>
@@ -1353,7 +1353,7 @@ export function SiteEditor({
                       (item) => item.serviceId === service.id,
                     )?.assetId
                     const url = assetId ? photos.get(assetId) : undefined
-                    const full = rank < 0 && value.featured.length >= 4
+                    const full = rank < 0 && value.featured.length >= 6
                     return (
                       <button
                         key={service.id}
@@ -1426,6 +1426,23 @@ export function SiteEditor({
                         </li>
                       ))}
                     </ol>
+                  </>
+                ) : null}
+                {value.style !== 'links' ? (
+                  <>
+                    <h2>
+                      Seção de pacotes
+                      <HelpTip title="De onde vêm os pacotes?">
+                        São os pacotes e combos ativos que você cadastrou em Serviços → Pacotes.
+                        Aqui você escolhe onde a seção aparece no site.
+                      </HelpTip>
+                    </h2>
+                    <OptionCards
+                      label="Seção de pacotes"
+                      options={siteLayoutOptions.packages}
+                      value={look.packages}
+                      onChange={(packages) => setLayout({ packages })}
+                    />
                   </>
                 ) : null}
                 <h2>

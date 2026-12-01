@@ -195,6 +195,7 @@ describe('versioned core migration', () => {
       { name: '0083_hero_art_and_public_booking.sql' },
       { name: '0084_links_page_style.sql' },
       { name: '0085_site_layout_options.sql' },
+      { name: '0086_public_packages_and_six_featured.sql' },
     ])
   })
 

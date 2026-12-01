@@ -311,7 +311,7 @@ export function NotificationBell({ api, go }: { api: ClinicApi; go: (target: GoT
               </section>
             ) : null}
           </div>
-          <PushSettings api={api} />
+          <PushSettings api={api} hideWhenOn />
           {signals.canAudit ? (
             <div className="ws-pop-foot">
               <Button

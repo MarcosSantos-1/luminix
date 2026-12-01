@@ -14,7 +14,6 @@ import {
   Paintbrush,
   Flower2,
   Sparkles,
-  TriangleAlert,
   X,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -24,7 +23,6 @@ import { publicSiteUrl } from '@/lib/public-site'
 import { ClientAppSettings } from './client-app-settings'
 import { useClinicApi, useClinicResource, ClinicApiError } from './clinic-api'
 import {
-  HelpTip,
   Hint,
   LoadError,
   SaveBar,
@@ -433,16 +431,6 @@ function SlugEditor({
           <Sparkles size={16} aria-hidden /> Sugerir pelo nome do espaço
           <span className="slug-suggest-preview">{toSlug(clinicName)}</span>
         </Button>
-      ) : null}
-      {resource.data.previous.length > 0 ? (
-        <p className="settings-footnote">
-          <TriangleAlert size={14} aria-hidden /> Endereços antigos que continuam funcionando:{' '}
-          {resource.data.previous.slice(0, 3).join(', ')}
-          <HelpTip title="Endereços antigos">
-            Eles redirecionam para o endereço atual enquanto o site estiver no ar. Nenhum outro
-            espaço pode usá-los.
-          </HelpTip>
-        </p>
       ) : null}
       <SaveBar
         dirty={dirty && Boolean(result?.available)}

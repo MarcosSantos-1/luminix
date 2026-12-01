@@ -5,6 +5,7 @@ import { BellOff, BellRing, Check, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { pushState, subscribePush, unsubscribePush, type PushState } from '@/lib/web-push'
 import { QuickModal } from '../quick-modal'
+import { showToast } from '@/components/ui/toast-notice'
 import type { ClinicApi } from '../settings/clinic-api'
 
 const categories = [
@@ -21,7 +22,16 @@ const mutedKey = 'luminix:push-muted'
  * "Avisos neste navegador" inside the bell. Only agenda events become a push: stock, finance and
  * settings never do (they stay in the activity center).
  */
-export function PushSettings({ api }: { api: ClinicApi }) {
+export function PushSettings({
+  api,
+  hideWhenOn = false,
+  className,
+}: {
+  api: ClinicApi
+  /** In the bell: once on, the card leaves (it lives in Configurações → Personalização). */
+  hideWhenOn?: boolean
+  className?: string
+}) {
   const [state, setState] = useState<PushState | 'loading'>('loading')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -38,6 +48,7 @@ export function PushSettings({ api }: { api: ClinicApi }) {
     void pushState().then(setState)
   }, [])
   if (state === 'loading' || state === 'unsupported') return null
+  if (hideWhenOn && state === 'on' && !busy) return null
 
   async function register(next: Category[]) {
     const { publicKey } = await api.get<{ publicKey: string | null }>('push/config')
@@ -60,6 +71,8 @@ export function PushSettings({ api }: { api: ClinicApi }) {
         await register(muted)
         setState('on')
         setMessage('Ligado. Os avisos chegam mesmo com o Luminix fechado.')
+        if (hideWhenOn)
+          showToast('Avisos ligados! Para mudar depois, vá em Configurações → Personalização.')
       }
     } catch (error) {
       const denied = (error as Error).message === 'denied'
@@ -86,7 +99,10 @@ export function PushSettings({ api }: { api: ClinicApi }) {
   }
 
   return (
-    <section className="ws-push" aria-label="Avisos neste navegador">
+    <section
+      className={`ws-push${className ? ` ${className}` : ''}`}
+      aria-label="Avisos neste navegador"
+    >
       <div className="ws-push-head">
         <BellRing size={16} aria-hidden />
         <div>

@@ -7,6 +7,11 @@ export const siteLayoutOptions = {
     { id: 'light', label: 'Clara', description: 'Fundo claro nas cores do tema' },
     { id: 'dark', label: 'Todo preto', description: 'Fundo preto, visual noturno' },
   ],
+  packages: [
+    { id: 'below', label: 'Abaixo dos destaques', description: 'Depois dos serviços' },
+    { id: 'above', label: 'Acima dos destaques', description: 'Antes dos serviços' },
+    { id: 'hidden', label: 'Não mostrar', description: 'Sem seção de pacotes' },
+  ],
   services: [
     { id: 'list', label: 'Lista', description: 'Foto ao lado do texto' },
     { id: 'grid', label: 'Grade', description: 'Foto em cima, 4 por linha' },
@@ -43,6 +48,7 @@ export const siteLayoutOptions = {
 type Ids<K extends keyof typeof siteLayoutOptions> = (typeof siteLayoutOptions)[K][number]['id']
 export type SiteLayout = {
   surface?: Ids<'surface'>
+  packages?: Ids<'packages'>
   services?: Ids<'services'>
   font?: Ids<'font'>
   radius?: Ids<'radius'>
@@ -62,6 +68,7 @@ export function siteLayout(value: unknown): Required<SiteLayout> {
   }
   return {
     surface: pick('surface'),
+    packages: pick('packages'),
     services: pick('services'),
     font: pick('font'),
     radius: pick('radius'),

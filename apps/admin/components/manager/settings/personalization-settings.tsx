@@ -1,12 +1,13 @@
 'use client'
 
 import { Chip } from '@heroui/react'
-import { Check, Clock3, Coins, Languages, Palette } from 'lucide-react'
+import { BellRing, Check, Clock3, Coins, Languages, Palette } from 'lucide-react'
 import { useState } from 'react'
 import { ThemePicker, useSpaceTheme } from '@/components/space-theme'
 import { useStaff } from '@/components/staff-provider'
 import type { SpaceTheme } from '@/lib/space-theme'
 import { useClinicApi } from './clinic-api'
+import { PushSettings } from '../workspace/push-settings'
 import { SettingsCard } from './settings-kit'
 import { ManagerDesignButton } from '../manager-appearance'
 
@@ -89,6 +90,14 @@ export function PersonalizationSettings({ clinicId }: { clinicId: string }) {
         <p className="settings-muted" role="status">
           {saving ? 'Salvando tema…' : message}
         </p>
+      </SettingsCard>
+
+      <SettingsCard
+        icon={<BellRing size={20} />}
+        title="Avisos neste navegador"
+        description="Notificações de agendamentos, cancelamentos e presença, mesmo com o Luminix fechado."
+      >
+        <PushSettings api={api} className="is-settings" />
       </SettingsCard>
 
       <SettingsCard

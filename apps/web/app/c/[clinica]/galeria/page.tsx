@@ -1,11 +1,11 @@
 import { siteLayout } from '@luminix/contracts/site-layout'
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
 import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-clinic'
+import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
+import { ClinicWhatsAppButton } from '../clinic-services'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
-import { allGalleryPhotos, clinicTheme } from '../../../../lib/public-clinic'
+import { allGalleryPhotos, clinicTheme, whatsappLink } from '../../../../lib/public-clinic'
 import { ClinicGalleryGrid } from '../clinic-gallery-grid'
 
 export const metadata: Metadata = { title: 'Galeria', robots: { index: false, follow: false } }
@@ -31,17 +31,20 @@ export default async function ClinicGalleryPage({
       data-font={siteLayout(clinic.layout).font}
       data-radius={siteLayout(clinic.layout).radius}
     >
-      <header className="clinic-catalog-header">
-        <Link href={`/c/${encodeURIComponent(clinic.slug)}${themeQuery}#galeria`}>
-          <ArrowLeft size={16} aria-hidden /> Voltar à vitrine
-        </Link>
-        <p>{clinic.name}</p>
-        <h1>Galeria</h1>
-      </header>
+      <ClinicTopNav clinic={clinic} active="galeria" themeQuery={themeQuery} />
+      <ClinicCatalogHeader
+        clinic={clinic}
+        title="Galeria"
+        subtitle="Nosso espaço e trabalhos reais. Toque em uma foto para ampliar."
+        backHref={`/c/${encodeURIComponent(clinic.slug)}${themeQuery}#galeria`}
+      />
       <section className="clinic-gallery clinic-gallery-full" aria-label="Todas as fotos">
         {getPreviewClinic(clinica) && <p>Imagens ilustrativas da demonstração.</p>}
-        <ClinicGalleryGrid photos={allGalleryPhotos(clinic)} name={clinic.name} />
+        <ClinicGalleryGrid photos={allGalleryPhotos(clinic)} name={clinic.name} masonry />
       </section>
+      {whatsappLink(clinic.whatsapp) && !getPreviewClinic(clinica) ? (
+        <ClinicWhatsAppButton href={whatsappLink(clinic.whatsapp)!} />
+      ) : null}
     </main>
   )
 }

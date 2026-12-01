@@ -21,8 +21,9 @@ import {
   useClient,
 } from '../../lib/client-app/store'
 import { recordState } from '@luminix/contracts/anamnesis'
+import type { SpaceSummary } from '../../lib/client-app/types'
 import { Avatar, Preparing, SpaceLogo } from './ui'
-import { useClinic } from './use-clinic'
+import { fetchSpace, useClinic } from './use-clinic'
 import { loadPackages } from '../../lib/client-app/store'
 import { Toaster } from './toast'
 import { PendingPayment } from './pending-payment'
@@ -32,11 +33,51 @@ import { PendingPayment } from './pending-payment'
  * picker opens that space for confirmation once the visitor has a session and a record.
  */
 export function ClientRoot({ children }: { children: ReactNode }) {
+  const pathname = usePathname()
+  // Arriving from the site's "Acessar Meu Espaço": the space's loading screen covers the
+  // redirects (session check, space list, record) until a screen the person must see is up.
+  const [arriving, setArriving] = useState<{
+    slug: string
+    space: SpaceSummary | null
+    loaded: boolean
+  } | null>(null)
   useEffect(() => {
     const slug = new URLSearchParams(window.location.search).get('espaco')
-    if (slug) rememberPendingSpace(slug)
+    if (!slug) return
+    rememberPendingSpace(slug)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the URL
+    setArriving({ slug, space: null, loaded: false })
+    void fetchSpace(slug).then((found) =>
+      setArriving(
+        (current) => current && { ...current, space: found?.summary ?? null, loaded: true },
+      ),
+    )
+    // A slow network still lets the person in.
+    const timer = window.setTimeout(() => setArriving(null), 9000)
+    return () => window.clearTimeout(timer)
   }, [])
-  return children
+  // Screens that need the person (sign in, record) or the space's own entry animation end it.
+  // The sign-in screen takes the space's colors: it shows once they are known.
+  const settled =
+    (/^\/cliente\/(entrar|cadastro|anamnese|nova-senha)/.test(pathname) &&
+      arriving?.loaded !== false) ||
+    (pathname === '/cliente' && arriving !== null && !peekPendingSpace())
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ends the cover once settled
+    if (settled && arriving) setArriving(null)
+  }, [settled, arriving])
+  return (
+    <>
+      {children}
+      {arriving && !settled ? (
+        arriving.space ? (
+          <Preparing space={arriving.space} />
+        ) : (
+          <Splash />
+        )
+      ) : null}
+    </>
+  )
 }
 
 export function Splash() {
