@@ -372,12 +372,16 @@ function HolidayCard({
           {open
             ? `${locked ? 'A clínica abre' : forPerson ? 'Trabalha' : 'Aberto'} das ${holiday.start} às ${holiday.end}.${
                 pause ? ` Intervalo das ${pause.start} às ${pause.end}.` : ''
+              }${
+                forPerson || locked
+                  ? ''
+                  : ' Todo feriado já fica aberto nesse horário na agenda; você só confirma.'
               }`
             : locked
               ? 'A clínica não abre em feriados.'
               : forPerson
                 ? 'Não trabalha em feriados. Ligue o botão se atende nesses dias.'
-                : 'Fechado. Ligue o botão se a clínica abre em feriados.'}
+                : 'Fechado: todo feriado já fica fechado na agenda e você só confirma. Ligue o botão se a clínica abre em feriados.'}
         </p>
       </div>
       <div className="ob2-hours-toggles">

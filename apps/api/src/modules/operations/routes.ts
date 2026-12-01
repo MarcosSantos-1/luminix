@@ -1224,7 +1224,7 @@ export async function operationRoutes(
             [tenant.clinicId],
           ),
           connection.query(
-            `SELECT local_date, is_available, periods, reason FROM luminix.schedule_overrides
+            `SELECT local_date, is_available, periods, reason, holiday_default FROM luminix.schedule_overrides
                 WHERE clinic_id = $1 AND local_date BETWEEN $2::date AND $3::date ORDER BY local_date`,
             [tenant.clinicId, request.query.from.slice(0, 10), request.query.to.slice(0, 10)],
           ),
@@ -2149,6 +2149,50 @@ export async function operationRoutes(
           }
         }),
       ),
+  )
+
+  // Feriados com resposta padrão (migration 0087): the admin sends the holiday dates of the
+  // clinic's city/state; the onboarding answer (abre / não abre em feriados) becomes an
+  // unconfirmed special date on each. Idempotent; days with bookings are left as questions.
+  app.put<{
+    Params: { clinicId: string }
+    Body: { holidays: { date: string; name: string }[] }
+  }>(
+    '/clinics/:clinicId/holiday-defaults',
+    {
+      bodyLimit: 16384,
+      schema: {
+        params: clinicParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['holidays'],
+          properties: {
+            holidays: {
+              type: 'array',
+              maxItems: 60,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['date', 'name'],
+                properties: {
+                  date: { type: 'string', pattern: ymd },
+                  name: { type: 'string', minLength: 1, maxLength: 120 },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'schedule:manage', async (connection, tenant) => {
+        const { rows } = await connection.query(
+          'SELECT luminix.apply_holiday_defaults($1, $2::jsonb) AS changed',
+          [tenant.clinicId, JSON.stringify(request.body.holidays)],
+        )
+        return { changed: Number(rows[0]?.changed ?? 0) }
+      }),
   )
 
   // "Planejar semanas": several days at once (the space and/or professionals), in one

@@ -10,6 +10,7 @@ import {
   ChevronUp,
   CreditCard,
   Crown,
+  Download,
   SlidersHorizontal,
   LogOut,
   Plus,
@@ -37,7 +38,9 @@ import { ManagerMessageModal } from './manager-message-modal'
 import { createActions } from './create-actions'
 import { ManagerAppearanceShell, ManagerDesignButton } from './manager-appearance'
 import { ManagerMobileNav } from './manager-mobile-nav'
+import { InstallAppModal } from './install-app-modal'
 import { QuickModal } from './quick-modal'
+import { detectDevice, listenForInstallPrompt, shouldOfferInstall } from '@/lib/install-app'
 import {
   PlanBanner,
   PlanModal,
@@ -235,6 +238,10 @@ export function ManagerHome({
   const [planOpen, setPlanOpen] = useState(false)
   const [planNow, setPlanNow] = useState(() => Date.now())
   const [debugPlanOpen, setDebugPlanOpen] = useState(false)
+  /** "Tenha o Luminix na tela inicial": offered on phones after the tour, or on its own. */
+  const [installApp, setInstallApp] = useState<'auto' | 'debug' | null>(null)
+  const installOffered = useRef(false)
+  useEffect(() => listenForInstallPrompt(), [])
   const [trialDays, setTrialDays] = useState(12)
   useEffect(() => {
     const update = () => setPlanNow(Date.now())
@@ -278,6 +285,17 @@ export function ManagerHome({
   const [incomingMedia, setIncomingMedia] = useState<MediaIncoming | null>(null)
   const realClinic = shareCode !== undefined
   const isHome = section.id === 'inicio'
+  const messageOpen = Boolean(message.view)
+  // On a phone, a few seconds after the home settles (no welcome, no tour on screen).
+  useEffect(() => {
+    if (!isHome || messageOpen || tourOpen || installOffered.current) return
+    const timer = window.setTimeout(() => {
+      if (installOffered.current || !shouldOfferInstall(detectDevice())) return
+      installOffered.current = true
+      setInstallApp('auto')
+    }, 6000)
+    return () => window.clearTimeout(timer)
+  }, [isHome, messageOpen, tourOpen])
 
   function startTour() {
     setTourOpen(true)
@@ -291,9 +309,16 @@ export function ManagerHome({
     select(step.section, 'replace')
   }
 
+  function offerInstall() {
+    if (installOffered.current || !shouldOfferInstall(detectDevice())) return
+    installOffered.current = true
+    setInstallApp('auto')
+  }
+
   function closeTour() {
     setSpotlight(undefined)
     setTourOpen(false)
+    offerInstall()
     requestAnimationFrame(() => sectionHeading.current?.focus({ preventScroll: true }))
   }
 
@@ -687,6 +712,7 @@ export function ManagerHome({
                     if (key === 'tour') startTour()
                     if (key === 'plan') setDebugPlanOpen(true)
                     if (key === 'welcome') message.openWelcome()
+                    if (key === 'install') setInstallApp('debug')
                   }}
                 >
                   {onboardingPreviewHref && (
@@ -703,6 +729,9 @@ export function ManagerHome({
                   </Dropdown.Item>
                   <Dropdown.Item id="tour" textValue="Abrir tour">
                     <Bug size={16} aria-hidden /> Abrir tour
+                  </Dropdown.Item>
+                  <Dropdown.Item id="install" textValue="Simular baixar o app">
+                    <Download size={16} aria-hidden /> Simular baixar o app
                   </Dropdown.Item>
                   <Dropdown.Item id="plan" textValue="Simular assinatura">
                     <CreditCard size={16} /> Simular assinatura
@@ -809,6 +838,11 @@ export function ManagerHome({
         access={access}
         api={workspace?.api}
         canPay={canPay}
+      />
+      <InstallAppModal
+        isOpen={installApp !== null}
+        debug={installApp === 'debug'}
+        onClose={() => setInstallApp(null)}
       />
       {tourOpen && (
         <ManagerTour

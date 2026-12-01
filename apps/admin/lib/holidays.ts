@@ -252,3 +252,18 @@ export const holidayScopeLabel: Record<HolidayScope, string> = {
   municipal: 'Feriado municipal',
   optional: 'Ponto facultativo',
 }
+
+/**
+ * Body for PUT holiday-defaults: the holidays of the next ~13 months. The API turns the
+ * onboarding answer ("abre em feriados" or not) into an unconfirmed special date on each.
+ */
+export function holidayDefaultsBody(
+  today: string,
+  place: { state?: string | null; city?: string | null } = {},
+) {
+  return {
+    holidays: holidaysBetween(today, shiftDate(today, 395), place)
+      .slice(0, 60)
+      .map(({ date, name }) => ({ date, name })),
+  }
+}

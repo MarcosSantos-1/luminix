@@ -37,6 +37,8 @@ export type OverrideRow = {
   is_available: boolean
   periods: Period[]
   reason: string | null
+  /** Set by the onboarding holiday answer (migration 0087) until the manager confirms. */
+  holiday_default?: boolean
 }
 export type ProfessionalDayRow = WeeklyRow & { professional_id: string }
 export type ProfessionalOverrideRow = OverrideRow & { professional_id: string }

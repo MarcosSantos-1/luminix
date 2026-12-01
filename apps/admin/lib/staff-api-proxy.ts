@@ -157,6 +157,7 @@ export async function staffApiWrite(
     | `/clinics/${string}/closures`
     | `/clinics/${string}/availability`
     | `/clinics/${string}/schedule-plan`
+    | `/clinics/${string}/holiday-defaults`
     | `/clinics/${string}/theme`
     | `/clinics/${string}/space-kind`
     | `/clinics/${string}/profile`

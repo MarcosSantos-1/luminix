@@ -196,6 +196,7 @@ describe('versioned core migration', () => {
       { name: '0084_links_page_style.sql' },
       { name: '0085_site_layout_options.sql' },
       { name: '0086_public_packages_and_six_featured.sql' },
+      { name: '0087_holiday_defaults.sql' },
     ])
   })
 

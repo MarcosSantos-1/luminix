@@ -35,6 +35,7 @@ const writable = [
   'onboarding',
   'availability',
   'schedule-plan',
+  'holiday-defaults',
   'theme',
   'space-kind',
   'profile',

@@ -322,6 +322,8 @@ export function AgendaPanel({
     setReload((value) => value + 1)
   }, [])
 
+  const synced = useCallback(() => setReload((value) => value + 1), [])
+
   const timezone = data?.timezone ?? 'America/Sao_Paulo'
   const today = localDate(new Date(), timezone)
   const views = useMemo(() => (data?.appointments ?? []).map(toView), [data])
@@ -486,9 +488,8 @@ export function AgendaPanel({
             kind: 'holiday',
             title: rule.holiday.name,
             detail: rule.exception
-              ? told.open
-                ? told.label.replace('Personalizado ', 'Aberto ')
-                : 'Fechado'
+              ? (told.open ? told.label.replace('Personalizado ', 'Aberto ') : 'Fechado') +
+                (rule.exception.holiday_default ? ' · padrão, falta confirmar' : '')
               : weeklyRow?.is_available
                 ? 'Feriado · ainda sem resposta'
                 : 'Feriado · o espaço já não abre neste dia',
@@ -541,6 +542,8 @@ export function AgendaPanel({
           weekly={data.weeklyAvailability}
           onCustom={setDayConfig}
           onSaved={changed}
+          onSynced={synced}
+          canManageHours={canManageHours}
           refresh={reload}
         />
       ) : null}

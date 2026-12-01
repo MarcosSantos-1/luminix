@@ -1,9 +1,15 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarHeart, Clock3, DoorClosed, DoorOpen } from 'lucide-react'
+import { CalendarHeart, Check, Clock3, DoorClosed, DoorOpen } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { holidayScopeLabel, holidaysBetween, shiftDate, type Holiday } from '@/lib/holidays'
+import {
+  holidayDefaultsBody,
+  holidayScopeLabel,
+  holidaysBetween,
+  shiftDate,
+  type Holiday,
+} from '@/lib/holidays'
 import type { ClinicApi } from '../settings/clinic-api'
 import { canceledNote, confirmFlag, useCancellationGuard } from './cancellation-guard'
 import type { OverrideRow, WeeklyRow } from './schedule-modal'
@@ -11,6 +17,12 @@ import type { OverrideRow, WeeklyRow } from './schedule-modal'
 /** How far ahead the agenda asks (December 1st already reaches January 1st). */
 const leadDays = 40
 const snoozeDays = 3
+/** Holiday defaults are synced once per page load and place (the API call is idempotent). */
+const syncedDefaults = new Set<string>()
+
+function periodsLabel(periods: { start: string; end: string }[]) {
+  return periods.map((item) => `${item.start}–${item.end}`).join(' e ')
+}
 
 function snoozeKey(clinicId: string) {
   return `lx-holiday-snooze:${clinicId}`
@@ -31,9 +43,13 @@ function writeSnoozes(clinicId: string, value: Record<string, string>) {
 }
 
 /**
- * "Feriados chegando — vai abrir?": upcoming holidays on days the space normally opens and
- * without an answer yet. Each answer becomes a special date (fechado / aberto no horário de
- * sempre); "Perguntar depois" hides it for a few days on this device.
+ * "Feriados chegando": upcoming holidays on days the space normally opens that still need the
+ * manager. Two kinds:
+ *  - default answer from the onboarding ("abre em feriados" → aberto no horário de feriados;
+ *    "não abre" → fechado), saved as an unconfirmed special date: the card asks to confirm it
+ *    or change it (closing a day with bookings goes through the cancellation dialog);
+ *  - no answer at all (clinics without the onboarding answer): "vai abrir?".
+ * "Perguntar depois" hides it for a few days on this device.
  */
 export function HolidayPrompt({
   api,
@@ -43,6 +59,8 @@ export function HolidayPrompt({
   weekly,
   onCustom,
   onSaved,
+  onSynced,
+  canManageHours = true,
   refresh = 0,
 }: {
   api: ClinicApi
@@ -52,6 +70,10 @@ export function HolidayPrompt({
   weekly: WeeklyRow[]
   onCustom: (date: string) => void
   onSaved: (message: string) => void
+  /** The onboarding holiday answer was just applied to new dates: reload the agenda. */
+  onSynced?: () => void
+  /** Only schedule managers apply the defaults (the API checks it too). */
+  canManageHours?: boolean
   /** Changes when the agenda reloads (an answer may have come from "Horários"). */
   refresh?: number
 }) {
@@ -81,6 +103,25 @@ export function HolidayPrompt({
     setSnoozed(readSnoozes(clinicId))
   }, [clinicId])
 
+  // Rolls the onboarding answer forward (new year, new city) and follows a change of it.
+  useEffect(() => {
+    if (!api.ready || !canManageHours) return
+    const key = `${clinicId}|${today}|${location?.state ?? ''}|${location?.city ?? ''}`
+    if (syncedDefaults.has(key)) return
+    syncedDefaults.add(key)
+    void api
+      .put<{ changed: number }>(
+        'holiday-defaults',
+        holidayDefaultsBody(today, { state: location?.state, city: location?.city }),
+      )
+      .then((body) => {
+        if (!body.changed) return
+        setReload((value) => value + 1)
+        onSynced?.()
+      })
+      .catch(() => syncedDefaults.delete(key))
+  }, [api, canManageHours, clinicId, today, location?.state, location?.city, onSynced])
+
   useEffect(() => {
     if (!api.ready || !candidates.length) return
     let active = true
@@ -98,14 +139,44 @@ export function HolidayPrompt({
     }
   }, [api, candidates, reload, refresh])
 
+  const rowOf = (date: string) => answered?.find((row) => row.local_date.slice(0, 10) === date)
   const pending = answered
-    ? candidates.filter(
-        (item) =>
-          !answered.some((row) => row.local_date.slice(0, 10) === item.date) &&
-          !((snoozed[item.date] ?? '') > today),
-      )
+    ? candidates.filter((item) => {
+        const row = rowOf(item.date)
+        return (!row || row.holiday_default === true) && !((snoozed[item.date] ?? '') > today)
+      })
     : []
   if (!pending.length) return dialog
+  const allDefaults = pending.every((item) => rowOf(item.date)?.holiday_default)
+
+  /** Keeps the default answer as it is; only the "padrão" mark goes away. */
+  async function confirm(item: Holiday, row: OverrideRow) {
+    setBusy(item.date)
+    setError('')
+    try {
+      const saved = await guard((confirmCancel) =>
+        api.put('availability', {
+          mode: 'override',
+          date: item.date,
+          isAvailable: row.is_available,
+          periods: row.is_available ? row.periods : [],
+          reason: row.reason ?? (row.is_available ? `${item.name} (aberto)` : item.name),
+          ...confirmFlag(confirmCancel),
+        }),
+      )
+      if (saved === null) return
+      setReload((value) => value + 1)
+      onSaved(
+        (row.is_available
+          ? `${item.name}: confirmado, aberto das ${periodsLabel(row.periods)}.`
+          : `${item.name}: confirmado, espaço fechado.`) + canceledNote(saved),
+      )
+    } catch {
+      setError('Não foi possível salvar. Tente de novo.')
+    } finally {
+      setBusy('')
+    }
+  }
 
   async function decide(item: Holiday, open: boolean) {
     setBusy(item.date)
@@ -152,17 +223,26 @@ export function HolidayPrompt({
           </span>
           <div>
             <strong>
-              {pending.length === 1 ? 'Feriado chegando' : `${pending.length} feriados chegando`} —
-              vai abrir?
+              {pending.length === 1 ? 'Feriado chegando' : `${pending.length} feriados chegando`} —{' '}
+              {allDefaults ? 'confirme' : 'vai abrir?'}
             </strong>
-            <p>Responda agora para as clientes não agendarem num dia que você vai fechar.</p>
+            <p>
+              {allDefaults
+                ? 'Já deixamos como você respondeu no cadastro. Confirme ou mude cada dia: fechar um dia com clientes marcadas pede confirmação antes de cancelar.'
+                : 'Responda agora para as clientes não agendarem num dia que você vai fechar.'}
+            </p>
           </div>
         </header>
         <ul>
           {pending.map((item) => {
             const value = new Date(`${item.date}T12:00:00`)
+            const row = rowOf(item.date)
+            const preset = row?.holiday_default ? row : null
             return (
-              <li key={item.date}>
+              <li
+                key={item.date}
+                data-default={preset ? (preset.is_available ? 'open' : 'closed') : undefined}
+              >
                 <time dateTime={item.date}>
                   <small>
                     {new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
@@ -179,26 +259,50 @@ export function HolidayPrompt({
                 <div className="hp-name">
                   <strong>{item.name}</strong>
                   <small data-scope={item.scope}>{holidayScopeLabel[item.scope]}</small>
+                  {preset ? (
+                    <span className="hp-default">
+                      {preset.is_available
+                        ? `Aberto das ${periodsLabel(preset.periods)} · padrão`
+                        : 'Fechado · padrão'}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="hp-actions">
-                  <Button
-                    className="hp-close"
-                    size="sm"
-                    variant="secondary"
-                    isDisabled={busy === item.date}
-                    onPress={() => void decide(item, false)}
-                  >
-                    <DoorClosed size={15} aria-hidden /> Fechar
-                  </Button>
-                  <Button
-                    className="hp-open"
-                    size="sm"
-                    variant="secondary"
-                    isDisabled={busy === item.date}
-                    onPress={() => void decide(item, true)}
-                  >
-                    <DoorOpen size={15} aria-hidden /> Abrir normal
-                  </Button>
+                  {preset ? (
+                    <Button
+                      className="hp-confirm"
+                      size="sm"
+                      variant="primary"
+                      isDisabled={busy === item.date}
+                      onPress={() => void confirm(item, preset)}
+                    >
+                      <Check size={15} aria-hidden />{' '}
+                      {preset.is_available ? 'Confirmar aberto' : 'Confirmar fechado'}
+                    </Button>
+                  ) : null}
+                  {preset && !preset.is_available ? null : (
+                    <Button
+                      className="hp-close"
+                      size="sm"
+                      variant="secondary"
+                      isDisabled={busy === item.date}
+                      onPress={() => void decide(item, false)}
+                    >
+                      <DoorClosed size={15} aria-hidden /> {preset ? 'Fechar neste dia' : 'Fechar'}
+                    </Button>
+                  )}
+                  {preset?.is_available ? null : (
+                    <Button
+                      className="hp-open"
+                      size="sm"
+                      variant="secondary"
+                      isDisabled={busy === item.date}
+                      onPress={() => void decide(item, true)}
+                    >
+                      <DoorOpen size={15} aria-hidden />{' '}
+                      {preset ? 'Abrir neste dia' : 'Abrir normal'}
+                    </Button>
+                  )}
                   <Button
                     className="hp-custom"
                     size="sm"

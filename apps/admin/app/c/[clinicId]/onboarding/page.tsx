@@ -32,6 +32,7 @@ import { ShowcaseReady, defaultPublication } from '@/components/onboarding/showc
 import type { FieldErrors } from '@/components/onboarding/ui'
 import { WelcomeStep } from '@/components/onboarding/welcome'
 import { useStaff } from '@/components/staff-provider'
+import { holidayDefaultsBody } from '@/lib/holidays'
 import { isCompletePhone } from '@/lib/phone'
 import { pixKeyProblem } from '@/lib/pix-key'
 import { clearSignupPhone, peekSignupPhone } from '@/lib/signup-phone'
@@ -730,6 +731,24 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         setStepError(message)
         notifyError(message)
         return
+      }
+      // "Abre em feriados" (or not) becomes the default answer of each upcoming holiday in the
+      // agenda; the agenda repeats this sync, so a failure here is not a blocker.
+      if (payload) {
+        const now = new Date()
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        await fetch(`/api/clinics/${clinic.id}/holiday-defaults`, {
+          method: 'PUT',
+          headers: {
+            authorization: `Bearer ${await user.getIdToken()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(
+            holidayDefaultsBody(today, { state: payload.clinic.state, city: payload.clinic.city }),
+          ),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => null)
       }
       setCompleted(true)
       if (canOpenDashboard) router.replace(`${clinicPath}?boas-vindas=1`)

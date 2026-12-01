@@ -1,0 +1,186 @@
+/* "Tenha o Luminix na tela inicial" (install-app-modal.tsx). */
+.ia {
+  display: grid;
+  gap: 14px;
+}
+.ia-alert {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  color: #ffe2a8;
+  background: color-mix(in srgb, #ffb020 18%, transparent);
+  font-size: 13.5px;
+}
+.ia-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ia-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--manager-border, #ffffff26);
+  border-radius: 16px;
+  background: #ffffff08;
+}
+.ia-switch button,
+.ia-chips button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  color: var(--manager-text, #fff);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ia-switch button {
+  min-height: 40px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.ia-switch button[aria-checked='true'] {
+  color: var(--space-deep, #3a0a22);
+  background: var(--space-highlight, #ffb5d3);
+}
+.ia-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ia-chips button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-color: var(--manager-border, #ffffff26);
+  border-radius: 999px;
+  font-size: 13px;
+}
+.ia-chips button[aria-checked='true'] {
+  border-color: var(--space-highlight, #ffb5d3);
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 38%, transparent);
+}
+.ia-chips small {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--space-deep, #3a0a22);
+  background: var(--space-highlight, #ffb5d3);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.ia-direct {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, #39e58c 14%, transparent);
+}
+.ia-direct p,
+.ia-direct small {
+  margin: 0;
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 13.5px;
+}
+.ia-done {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 12px;
+  border-radius: 16px;
+  color: #b9ffd9;
+  background: color-mix(in srgb, #39e58c 18%, transparent);
+  font-weight: 600;
+}
+.ia-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ia-steps li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.ia-steps li span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--space-deep, #3a0a22);
+  background: var(--space-highlight, #ffb5d3);
+  font-size: 13px;
+  font-weight: 800;
+}
+.ia-steps.is-off li span {
+  color: var(--manager-text, #fff);
+  background: #ffffff1f;
+}
+.ia-note {
+  margin: 0;
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 13px;
+}
+.ia-link {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--manager-border, #ffffff33);
+  border-radius: 16px;
+}
+.ia-link p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.ia-link div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.ia-link code {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #ffffff10;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ia-debug {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #00000040;
+  font-size: 12.5px;
+}
+.ia-debug dt {
+  color: var(--manager-muted, #ffffffb3);
+}
+.ia-debug dd {
+  margin: 0;
+  min-width: 0;
+}
+.ia-debug .ia-ua {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+}
