@@ -3090,3 +3090,18 @@ html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--clinic-accent) 22%, #17161a);
   color: color-mix(in srgb, var(--clinic-accent) 45%, white);
 }
+/* Links page footer: only the Luminix wordmark, no pill behind it. */
+.clinic-links-foot .brand {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.clinic-links-foot a {
+  transition: opacity 0.15s;
+}
+.clinic-links-foot a:hover {
+  opacity: 1;
+}
