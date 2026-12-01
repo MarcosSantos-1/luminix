@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { pushState, subscribePush, unsubscribePush, type PushState } from '@/lib/web-push'
 import { QuickModal } from '../quick-modal'
 import { showToast } from '@/components/ui/toast-notice'
+import { notifyFirstSteps } from '@/lib/first-steps'
 import type { ClinicApi } from '../settings/clinic-api'
 
 const categories = [
@@ -84,6 +85,7 @@ export function PushSettings({
       )
     } finally {
       setBusy(false)
+      notifyFirstSteps()
     }
   }
 

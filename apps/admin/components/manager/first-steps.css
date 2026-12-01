@@ -1,0 +1,160 @@
+/* "Primeiros passos" on Início (first-steps.tsx). */
+.fs {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 16px 16px 12px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 30%, transparent);
+  border-radius: 22px;
+  background: #ffffff0c;
+}
+.fs-head {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.fs-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.fs-kicker {
+  margin: 0 0 2px;
+  color: var(--space-highlight, #ffd4e7);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fs-head .button--ghost,
+.fs-foot .button--ghost,
+.fs-list .button--ghost {
+  color: var(--manager-text, #fff);
+}
+.fs-bar {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: #ffffff1f;
+}
+.fs-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--space-accent, #ec287a), var(--space-highlight, #ffd4e7));
+  transition: width 400ms ease;
+}
+.fs-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.fs-next p {
+  margin: 0;
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 13.5px;
+}
+.fs-next strong {
+  color: var(--manager-text, #fff);
+}
+.fs-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fs-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 6px;
+  border-radius: 14px;
+}
+.fs-list li[data-next] {
+  background: #ffffff10;
+}
+.fs-check {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid #ffffff40;
+  border-radius: 50%;
+}
+.fs-list li[data-done] .fs-check {
+  border-color: transparent;
+  color: #0c3b22;
+  background: #5ee6a0;
+}
+.fs-text {
+  display: grid;
+  min-width: 0;
+}
+.fs-text strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.fs-text small {
+  color: var(--manager-muted, #ffffffb3);
+  font-size: 12.5px;
+}
+.fs-list li[data-done] .fs-text strong {
+  color: var(--manager-muted, #ffffffb3);
+  text-decoration: line-through;
+  text-decoration-color: #ffffff55;
+}
+.fs-list li[data-done] .button {
+  opacity: 0.75;
+}
+.fs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fs-msg {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffffff12;
+  font-size: 13px;
+}
+.fs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: space-between;
+}
+.fs[data-complete] {
+  border-color: #5ee6a066;
+}
+@media (max-width: 560px) {
+  .fs {
+    padding: 14px 12px 10px;
+  }
+  .fs-list li {
+    grid-template-columns: auto 1fr;
+  }
+  .fs-list li .button {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .fs-list li[data-done] .button {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-bar span {
+    transition: none;
+  }
+}
+.ws-push.fs-push {
+  margin: 0;
+}

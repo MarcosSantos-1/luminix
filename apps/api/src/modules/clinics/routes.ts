@@ -1669,4 +1669,37 @@ export async function clinicRoutes(
         }
       }),
   )
+  // "Primeiros passos" on Início: what the space has already done, read from the real data so
+  // the checklist never trusts a click alone.
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/first-steps',
+    { schema: { params } },
+    async (request, reply) =>
+      authorized(request, reply, 'settings:manage', async (connection, tenant) => {
+        const row = (
+          await connection.query(
+            `SELECT
+               (SELECT count(*)::int FROM luminix.services
+                 WHERE clinic_id = $1 AND status = 'active') AS services,
+               EXISTS (SELECT 1 FROM luminix.weekly_availability
+                 WHERE clinic_id = $1 AND is_available) AS hours,
+               (SELECT c.status = 'active' AND coalesce(p.public_enabled, false)
+                  FROM luminix.clinics c
+                  LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
+                 WHERE c.id = $1) AS published,
+               (SELECT count(*)::int FROM luminix.clinic_clients WHERE clinic_id = $1) AS clients,
+               (SELECT count(*)::int FROM luminix.appointments
+                 WHERE clinic_id = $1 AND status <> 'canceled') AS appointments`,
+            [tenant.clinicId],
+          )
+        ).rows[0]
+        return {
+          services: Number(row?.services ?? 0),
+          hours: row?.hours === true,
+          published: row?.published === true,
+          clients: Number(row?.clients ?? 0),
+          appointments: Number(row?.appointments ?? 0),
+        }
+      }),
+  )
 }

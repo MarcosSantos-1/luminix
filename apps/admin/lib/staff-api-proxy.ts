@@ -34,6 +34,7 @@ export async function staffApiGet(
     | `/clinics/${string}/context`
     | `/clinics/${string}/settings`
     | `/clinics/${string}/overview`
+    | `/clinics/${string}/first-steps`
     | `/clinics/${string}/onboarding`
     | `/clinics/${string}/clients`
     | `/clinics/${string}/clients/${string}`

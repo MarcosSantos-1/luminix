@@ -96,8 +96,8 @@ export function ManagerMessageModal({
               <>
                 <p>
                   <strong>{clinicName}</strong> já tem um painel para organizar a agenda, os
-                  clientes e a página do espaço. Que tal conhecer o essencial antes do primeiro
-                  atendimento?
+                  clientes e a página do espaço. O tour mostra o essencial em uns 2 minutos, e você
+                  pode sair dele quando quiser.
                 </p>
                 {canManageSettings && (
                   <div className="manager-message-next">

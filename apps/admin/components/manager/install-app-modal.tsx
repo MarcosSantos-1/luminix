@@ -17,6 +17,7 @@ import {
   type InstallDevice,
   type InstallOs,
 } from '@/lib/install-app'
+import { rememberAppInstalled } from '@/lib/first-steps'
 import { QuickModal } from './quick-modal'
 import './install-app.css'
 
@@ -86,7 +87,10 @@ export function InstallAppModal({
 
   async function install() {
     const accepted = await promptInstall()
-    if (accepted) setInstalled(true)
+    if (accepted) {
+      setInstalled(true)
+      if (!debug) rememberAppInstalled()
+    }
   }
 
   async function copy() {
@@ -99,6 +103,7 @@ export function InstallAppModal({
   }
 
   function close(done: boolean) {
+    if (done && !debug) rememberAppInstalled()
     if (!done && !debug) rememberInstallDismissed()
     onClose(done)
   }

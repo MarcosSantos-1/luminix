@@ -30,6 +30,7 @@ const readable = [
   'access-levels',
   'billing',
   'client-app',
+  'first-steps',
 ] as const
 const writable = [
   'onboarding',

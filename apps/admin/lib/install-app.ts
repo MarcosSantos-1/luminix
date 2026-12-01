@@ -5,6 +5,8 @@
  * it directly. iPhone/iPad never do: the user adds it from the Share sheet.
  */
 
+import { rememberAppInstalled } from './first-steps'
+
 export type InstallOs = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'other'
 export type InstallBrowser =
   'safari' | 'chrome' | 'edge' | 'firefox' | 'samsung' | 'opera' | 'other'
@@ -39,6 +41,7 @@ export function listenForInstallPrompt() {
   })
   window.addEventListener('appinstalled', () => {
     deferred = null
+    rememberAppInstalled()
     listeners.forEach((notify) => notify())
   })
   // Chrome on Android installs a real app (WebAPK) only for pages with a service worker; the

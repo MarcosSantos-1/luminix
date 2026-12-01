@@ -11,6 +11,8 @@ import {
   CreditCard,
   Crown,
   Download,
+  ListChecks,
+  PartyPopper,
   SlidersHorizontal,
   LogOut,
   Plus,
@@ -39,6 +41,9 @@ import { createActions } from './create-actions'
 import { ManagerAppearanceShell, ManagerDesignButton } from './manager-appearance'
 import { ManagerMobileNav } from './manager-mobile-nav'
 import { InstallAppModal } from './install-app-modal'
+import { FirstSteps } from './first-steps'
+import { TourFinishModal } from './tour-finish-modal'
+import { setFlag } from '@/lib/first-steps'
 import { QuickModal } from './quick-modal'
 import { detectDevice, listenForInstallPrompt, shouldOfferInstall } from '@/lib/install-app'
 import {
@@ -239,7 +244,9 @@ export function ManagerHome({
   const [planNow, setPlanNow] = useState(() => Date.now())
   const [debugPlanOpen, setDebugPlanOpen] = useState(false)
   /** "Tenha o Luminix na tela inicial": offered on phones after the tour, or on its own. */
-  const [installApp, setInstallApp] = useState<'auto' | 'debug' | null>(null)
+  const [installApp, setInstallApp] = useState<'auto' | 'manual' | 'debug' | null>(null)
+  /** Welcome at the end of the tour: 12 free days, notifications, next steps. */
+  const [finishOpen, setFinishOpen] = useState(false)
   const installOffered = useRef(false)
   useEffect(() => listenForInstallPrompt(), [])
   const [trialDays, setTrialDays] = useState(12)
@@ -258,6 +265,7 @@ export function ManagerHome({
     days?: number
   } | null>(null)
   const planScope = workspace?.clinicId ?? messages?.scope ?? clinicName
+  const firstStepsScope = workspace?.clinicId ?? 'preview'
   const preview = simulation?.scope === planScope ? simulation.plan : undefined
   const previewDays = preview ? simulation?.days : undefined
   const currentPlanStatus =
@@ -288,14 +296,14 @@ export function ManagerHome({
   const messageOpen = Boolean(message.view)
   // On a phone, a few seconds after the home settles (no welcome, no tour on screen).
   useEffect(() => {
-    if (!isHome || messageOpen || tourOpen || installOffered.current) return
+    if (!isHome || messageOpen || tourOpen || finishOpen || installOffered.current) return
     const timer = window.setTimeout(() => {
       if (installOffered.current || !shouldOfferInstall(detectDevice())) return
       installOffered.current = true
       setInstallApp('auto')
     }, 6000)
     return () => window.clearTimeout(timer)
-  }, [isHome, messageOpen, tourOpen])
+  }, [isHome, messageOpen, tourOpen, finishOpen])
 
   function startTour() {
     setTourOpen(true)
@@ -320,6 +328,19 @@ export function ManagerHome({
     setTourOpen(false)
     offerInstall()
     requestAnimationFrame(() => sectionHeading.current?.focus({ preventScroll: true }))
+  }
+
+  /** Last step: back on Início, with the welcome screen; the phone install comes after it. */
+  function finishTour() {
+    setSpotlight(undefined)
+    setTourOpen(false)
+    select('inicio', 'replace')
+    setFinishOpen(true)
+  }
+
+  function closeFinish() {
+    setFinishOpen(false)
+    offerInstall()
   }
 
   function closeNotice() {
@@ -656,6 +677,17 @@ export function ManagerHome({
           />
         ) : null}
         {workspace && isHome ? <NoticeCarousel go={go} /> : null}
+        {isHome && canManageSettings && (workspace || !realClinic) ? (
+          <FirstSteps
+            api={workspace?.api}
+            scope={firstStepsScope}
+            go={go}
+            onNewAppointment={() => navigate('Novo agendamento')}
+            onInstall={() => setInstallApp('manual')}
+            onTour={startTour}
+            getPublicUrl={messages?.getPublicUrl}
+          />
+        ) : null}
         {section.id !== 'configuracoes' && banner}
         {section.id === 'financeiro' && paymentsAction}
         {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go }) : null}
@@ -713,6 +745,8 @@ export function ManagerHome({
                     if (key === 'plan') setDebugPlanOpen(true)
                     if (key === 'welcome') message.openWelcome()
                     if (key === 'install') setInstallApp('debug')
+                    if (key === 'finish') setFinishOpen(true)
+                    if (key === 'steps') setFlag(firstStepsScope, 'hidden', false)
                   }}
                 >
                   {onboardingPreviewHref && (
@@ -729,6 +763,12 @@ export function ManagerHome({
                   </Dropdown.Item>
                   <Dropdown.Item id="tour" textValue="Abrir tour">
                     <Bug size={16} aria-hidden /> Abrir tour
+                  </Dropdown.Item>
+                  <Dropdown.Item id="finish" textValue="Simular fim do tour">
+                    <PartyPopper size={16} aria-hidden /> Simular fim do tour
+                  </Dropdown.Item>
+                  <Dropdown.Item id="steps" textValue="Reabrir primeiros passos">
+                    <ListChecks size={16} aria-hidden /> Reabrir primeiros passos
                   </Dropdown.Item>
                   <Dropdown.Item id="install" textValue="Simular baixar o app">
                     <Download size={16} aria-hidden /> Simular baixar o app
@@ -844,12 +884,25 @@ export function ManagerHome({
         debug={installApp === 'debug'}
         onClose={() => setInstallApp(null)}
       />
+      <TourFinishModal
+        isOpen={finishOpen}
+        firstName={firstName}
+        trialEndsAt={trialEndsAt}
+        access={access}
+        api={workspace?.api}
+        onInstall={() => {
+          setFinishOpen(false)
+          setInstallApp('manual')
+        }}
+        onClose={closeFinish}
+      />
       {tourOpen && (
         <ManagerTour
           canManageSettings={canManageSettings}
           sections={sections}
           onStep={showTourStep}
           onClose={closeTour}
+          onFinish={finishTour}
         />
       )}
       {message.view && (

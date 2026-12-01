@@ -110,3 +110,68 @@
   margin-top: 6px;
   color: var(--space-highlight, #ffd4e7);
 }
+
+/* Etapas: each dot jumps to its step, so the tour guides without locking anyone in. */
+.manager-tour-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 2px 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manager-tour-dots button {
+  display: block;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.manager-tour-dots button::before {
+  content: '';
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: #ffffff47;
+}
+
+.manager-tour-dots button[data-kind='depois'] {
+  width: 16px;
+}
+
+.manager-tour-dots button[data-done]::before {
+  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 60%, transparent);
+}
+
+.manager-tour-dots button[aria-current='step']::before {
+  background: var(--space-highlight, #ffd4e7);
+}
+
+.manager-tour-dots button:focus-visible {
+  outline: 2px solid var(--space-highlight, #ffd4e7);
+  outline-offset: 2px;
+}
+
+.manager-tour-content .manager-tour-kind {
+  margin: 0 0 4px;
+  color: var(--space-highlight, #ffd4e7);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.manager-tour-content .manager-tour-kind[data-kind='depois'] {
+  color: var(--manager-muted, #ffffffb3);
+}
+
+.manager-tour-content .manager-tour-tip {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #ffffff12;
+}

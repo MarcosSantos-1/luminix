@@ -244,3 +244,18 @@ describe('feriados com resposta padrão', () => {
     ).toBe(400)
   })
 })
+
+describe('primeiros passos', () => {
+  it('reads what the space already did', async () => {
+    const steps = await call('holiday-a', 'GET', clinicA, 'first-steps')
+    expect(steps.statusCode).toBe(200)
+    expect(steps.json()).toEqual({
+      services: 1,
+      hours: true,
+      published: false,
+      clients: 1,
+      appointments: 1,
+    })
+    expect((await call('holiday-b', 'GET', clinicA, 'first-steps')).statusCode).toBe(403)
+  })
+})
