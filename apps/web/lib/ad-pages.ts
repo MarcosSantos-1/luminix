@@ -13,6 +13,11 @@ type AdImage = {
   pop?: boolean
 }
 
+/** Ícone de cada dor (o mapa para os ícones fica na página). */
+export type AdPainIcon = 'chat' | 'calendar' | 'money' | 'package' | 'file' | 'stock' | 'phone'
+
+type AdPillar = { title: string; text: string }
+
 export type AdPage = {
   slug: string
   /** 'graphite' deixa a página escura (usada em tatuagem). */
@@ -25,23 +30,36 @@ export type AdPage = {
   lead: string
   hero: AdImage
   chips: { label: string; text: string }[]
-  pains: { title: string; text: string }[]
+  /** A rotina que dói (riscada) e o que muda com o Luminix. */
+  pains: { icon: AdPainIcon; pain: string; fix: string }[]
+  /**
+   * Os 3 pilares, na ordem: agendamento, dinheiro (sinal/lembrete/pacotes) e marketing com IA.
+   * O terceiro ganha a etiqueta "Em breve" enquanto AI_FEATURES_LIVE for false.
+   */
+  pillars: [AdPillar, AdPillar, AdPillar]
   band: { title: string; text: string; points: string[]; image: AdImage }
   faq: { question: string; answer: string }[]
 }
 
 const closeUp = { width: 1000, height: 908 }
+const square = { width: 1000, height: 1000 }
+
+const noCard = {
+  question: 'Preciso de cartão para testar?',
+  answer:
+    'Não. Você usa tudo por 12 dias e, se continuar, paga R$ 99,90 por mês no Pix ou no cartão.',
+}
 
 export const adPages: AdPage[] = [
   {
     slug: 'seu-espaco',
-    metaTitle: 'Gestão completa para o seu espaço',
+    metaTitle: 'Agenda cheia, sem viver no WhatsApp',
     metaDescription:
-      'Agenda, clientes, financeiro, estoque, equipe e marketing em um só sistema. 12 dias grátis, sem cartão.',
+      'Suas clientes agendam e pagam o sinal sozinhas, pelo seu site e pelo WhatsApp. Financeiro, estoque e marketing no mesmo lugar. 12 dias grátis, sem cartão.',
     kicker: 'Para studios, salões, espaços e clínicas',
-    title: 'Seu espaço inteiro',
-    titleMark: 'num só lugar.',
-    lead: 'Agenda, clientes, financeiro, estoque, equipe e marketing em um sistema prático e bonito.',
+    title: 'Agenda cheia,',
+    titleMark: 'sem viver no WhatsApp.',
+    lead: 'Suas clientes agendam e pagam o sinal sozinhas, pelo seu site e pelo WhatsApp. O Luminix confirma, lembra e organiza o caixa enquanto você atende.',
     hero: {
       src: '/landing/hero.webp',
       alt: 'Profissional de estética sorrindo em sua clínica',
@@ -50,37 +68,54 @@ export const adPages: AdPage[] = [
       position: '42% 0',
     },
     chips: [
-      { label: 'Hoje', text: '8 atendimentos' },
-      { label: 'Caixa', text: 'R$ 1.240,00' },
+      { label: 'Novo agendamento', text: 'Pelo site · amanhã, 14h' },
+      { label: 'Sinal recebido', text: 'R$ 40,00 no Pix' },
     ],
     pains: [
       {
-        title: 'Tudo no mesmo lugar',
-        text: 'Chega de caderno, planilha e cinco aplicativos diferentes.',
+        icon: 'chat',
+        pain: 'Respondendo WhatsApp até meia-noite',
+        fix: 'As clientes agendam sozinhas, a qualquer hora.',
       },
       {
-        title: 'Dinheiro sob controle',
-        text: 'Entradas, saídas e comissões fechadas sem dor de cabeça.',
+        icon: 'calendar',
+        pain: 'Cliente que marca e não aparece',
+        fix: 'Sinal no Pix ou no cartão, lembrete e confirmação automáticos.',
       },
       {
-        title: 'Agenda sempre cheia',
-        text: 'Campanhas, dicas de post e lembretes para o cliente voltar.',
+        icon: 'money',
+        pain: 'Fim do mês sem saber quanto sobrou',
+        fix: 'Caixa, comissões e estoque fechando sozinhos.',
+      },
+    ],
+    pillars: [
+      {
+        title: 'Agendamento 24 horas',
+        text: 'Site próprio com serviços, valores e horários livres. A cliente agenda sem esperar você responder.',
+      },
+      {
+        title: 'Horário marcado é horário pago',
+        text: 'Sinal, lembrete e confirmação automáticos. Pacotes e promoções trazem a cliente de volta.',
+      },
+      {
+        title: 'Marketing com IA',
+        text: 'Artes, calendário e legendas com a cara do seu espaço. Você aprova e publica no Instagram.',
       },
     ],
     band: {
       title: 'Mais tempo para atender.',
-      text: 'O Luminix cuida da parte chata para você cuidar de quem está na sua frente.',
+      text: 'O Luminix cuida da parte chata — agenda, cobrança, lembretes e caixa — para você cuidar de quem está na sua frente.',
       points: [
         'Agenda de toda a equipe',
-        'Ficha e histórico de cada cliente',
-        'Estoque e financeiro integrados',
-        'Página própria do seu espaço',
+        'Ficha, anamnese e histórico de cada cliente',
+        'Financeiro, comissões e estoque',
+        'Site próprio com agendamento',
       ],
       image: {
-        src: '/landing/atendimento2.webp',
-        alt: 'Esteticista atendendo uma cliente',
+        src: '/landing/foto-massagem.webp',
+        alt: 'Massoterapeuta sorrindo ao lado da maca',
         width: 1000,
-        height: 1075,
+        height: 667,
       },
     },
     faq: [
@@ -90,13 +125,11 @@ export const adPages: AdPage[] = [
           'Se você atende com hora marcada, serve. Serviços, equipe e horários são configurados do seu jeito.',
       },
       {
-        question: 'Preciso de cartão para testar?',
-        answer: 'Não. Você cria a conta e usa por 12 dias. Depois, paga no Pix ou no cartão.',
+        question: 'As clientes conseguem agendar sem falar comigo?',
+        answer:
+          'Sim. Seu espaço ganha um site com serviços, valores e horários livres. A cliente agenda e, se você quiser, já paga o sinal. Você só recebe o aviso.',
       },
-      {
-        question: 'Preciso instalar alguma coisa?',
-        answer: 'Não. O Luminix abre no navegador do celular e do computador.',
-      },
+      noCard,
     ],
   },
   {
@@ -104,11 +137,11 @@ export const adPages: AdPage[] = [
     theme: 'graphite',
     metaTitle: 'Gestão para studios de tatuagem',
     metaDescription:
-      'Agenda por artista, portfólio, estoque e financeiro do studio em um só sistema. 12 dias grátis, sem cartão.',
+      'Orçamento, agenda por artista e sinal no Pix sem passar o dia no direct. 12 dias grátis, sem cartão.',
     kicker: 'Para studios de tatuagem e piercing',
-    title: 'Sua arte na pele.',
-    titleMark: 'A gestão com a gente.',
-    lead: 'Agenda por artista, portfólio, estoque e financeiro do studio em um sistema só.',
+    title: 'Tatue mais.',
+    titleMark: 'Responda menos.',
+    lead: 'Orçamento, agenda por artista e sinal no Pix sem passar o dia no direct e no WhatsApp. O Luminix organiza o studio enquanto você tatua.',
     hero: {
       src: '/landing/studio-pop.webp',
       alt: 'Tatuador de braços cruzados em seu estúdio',
@@ -117,29 +150,46 @@ export const adPages: AdPage[] = [
       pop: true,
     },
     chips: [
-      { label: 'Sábado', text: 'Sessão de 5h · fechamento' },
+      { label: 'Sinal recebido', text: 'R$ 150,00 · sessão de sábado' },
       { label: 'Agenda', text: '3 artistas · 7 sessões' },
     ],
     pains: [
       {
-        title: 'Sessão longa sem furo',
-        text: 'Agenda por artista, com a duração real de cada trabalho.',
+        icon: 'chat',
+        pain: 'Orçamento perdido no meio do direct',
+        fix: 'Cliente, referência e histórico guardados na mesma ficha.',
       },
       {
-        title: 'Orçamento que não se perde',
-        text: 'Cliente, referência e histórico guardados na mesma ficha.',
+        icon: 'calendar',
+        pain: 'Sessão longa reservada e cliente que some',
+        fix: 'Horário garantido só com o sinal pago no Pix ou no cartão.',
       },
       {
-        title: 'Quanto cada artista rendeu',
-        text: 'Financeiro e comissões fechados sem planilha.',
+        icon: 'money',
+        pain: 'Sem saber quanto cada artista rendeu',
+        fix: 'Comissões e financeiro do studio fechados sem planilha.',
+      },
+    ],
+    pillars: [
+      {
+        title: 'Agenda por artista',
+        text: 'Cada artista com seus horários e a duração real de cada trabalho. O cliente agenda pelo site do studio.',
+      },
+      {
+        title: 'Sinal garantido',
+        text: 'Sessão reservada com sinal pago, lembrete e confirmação automáticos antes do dia.',
+      },
+      {
+        title: 'Flash day com IA',
+        text: 'Artes, calendário de flash days e legendas prontas para o Instagram do studio.',
       },
     ],
     band: {
       title: 'Seu portfólio trabalhando por você.',
-      text: 'Fotos organizadas, página do studio e ideias de post para manter a agenda cheia.',
+      text: 'Seus trabalhos organizados no site do studio, prontos para virar post e trazer o próximo cliente.',
       points: [
-        'Galeria de trabalhos por artista',
-        'Página própria do studio',
+        'Galeria de trabalhos no site do studio',
+        'Fotos de antes e depois organizadas',
         'Calendário de flash days e campanhas',
         'Estoque de tintas e descartáveis',
       ],
@@ -157,23 +207,20 @@ export const adPages: AdPage[] = [
       {
         question: 'Dá para cobrar sinal?',
         answer:
-          'O sinal online está chegando. Hoje você registra o valor recebido no financeiro do studio.',
+          'Sim. O cliente paga o sinal no Pix ou no cartão ao agendar, e o valor aparece no financeiro do studio.',
       },
-      {
-        question: 'Preciso de cartão para testar?',
-        answer: 'Não. Você usa por 12 dias e, se continuar, paga no Pix ou no cartão.',
-      },
+      noCard,
     ],
   },
   {
     slug: 'estetica',
     metaTitle: 'Gestão para clínicas de estética e massoterapia',
     metaDescription:
-      'Fichas, salas, pacotes e financeiro para clínicas de estética, massoterapeutas e quiropraxistas. 12 dias grátis, sem cartão.',
+      'Agendamento pelo site, pacotes de sessões, anamnese e financeiro para estética, massoterapia e quiropraxia. 12 dias grátis, sem cartão.',
     kicker: 'Para estética, massoterapia e quiropraxia',
     title: 'Você cuida das pessoas.',
-    titleMark: 'O Luminix cuida da clínica.',
-    lead: 'Fichas, salas, pacotes de sessões e financeiro em um sistema feito para quem atende.',
+    titleMark: 'O Luminix cuida da agenda.',
+    lead: 'Clientes agendam pelo seu site, pacotes de sessões se controlam sozinhos e as fichas ficam em ordem — sem parar o atendimento para responder mensagem.',
     hero: {
       src: '/landing/clinica-pop.webp',
       alt: 'Esteticista de jaleco branco em uma clínica',
@@ -183,63 +230,77 @@ export const adPages: AdPage[] = [
     },
     chips: [
       { label: 'Pacote', text: 'Sessão 4 de 10 · drenagem' },
-      { label: 'Sala 02', text: 'Livre às 15h' },
+      { label: 'Presença confirmada', text: 'Camila · hoje, 10h30' },
     ],
     pains: [
       {
-        title: 'Ficha completa de cada cliente',
-        text: 'Histórico, observações e fotos de evolução no mesmo lugar.',
+        icon: 'chat',
+        pain: 'Atendimento interrompido para responder mensagem',
+        fix: 'Agendamento pelo seu site e pelo WhatsApp, 24 horas.',
       },
       {
-        title: 'Salas e aparelhos sem conflito',
-        text: 'O sistema não deixa marcar dois atendimentos na mesma maca.',
+        icon: 'package',
+        pain: 'Pacote vendido e sessão esquecida',
+        fix: 'Saiba quantas sessões faltam e quanto já entrou.',
       },
       {
-        title: 'Pacotes sob controle',
-        text: 'Saiba quantas sessões faltam e quanto já entrou.',
+        icon: 'file',
+        pain: 'Ficha no papel, foto no rolo da câmera',
+        fix: 'Anamnese, histórico e antes e depois na mesma ficha.',
+      },
+    ],
+    pillars: [
+      {
+        title: 'Agenda sem conflito',
+        text: 'Salas e aparelhos reservados junto com o horário: nada de duas clientes na mesma maca.',
+      },
+      {
+        title: 'Pacotes e sinal',
+        text: 'Pacotes de sessões, sinal no Pix ou no cartão e lembretes automáticos.',
+      },
+      {
+        title: 'Campanhas com IA',
+        text: 'Artes e legendas dos seus tratamentos prontas para o Instagram da clínica.',
       },
     ],
     band: {
       title: 'Clientes que voltam.',
       text: 'Relacionamento em dia sem você precisar lembrar de tudo.',
       points: [
-        'Mensagem para aniversariantes',
-        'Campanhas para cada época do ano',
+        'Lembrete e confirmação de presença',
+        'Promoções com prazo e pacotes',
+        'Fotos de evolução no site do espaço',
         'Relatório de quem sumiu e quem voltou',
-        'Página própria do seu espaço',
       ],
       image: {
-        src: '/landing/atendimento.webp',
-        alt: 'Esteticista fazendo um tratamento facial',
-        width: 1000,
-        height: 1075,
+        src: '/landing/foto-estetica.webp',
+        alt: 'Esteticista aplicando tratamento facial em uma cliente',
+        ...square,
       },
     },
     faq: [
       {
         question: 'Atendo sozinha. Vale a pena?',
-        answer: 'Vale. O sistema funciona igual para uma profissional ou para uma equipe inteira.',
+        answer:
+          'Vale. Sozinha é quando mais pesa responder mensagem. O sistema funciona igual para uma profissional ou para uma equipe.',
       },
       {
         question: 'Tem ficha de anamnese?',
         answer:
-          'A anamnese digital está chegando. Hoje você já guarda histórico e observações de cada cliente.',
+          'Tem. A anamnese é digital, por níveis, e fica no histórico da cliente junto com as fotos de evolução.',
       },
-      {
-        question: 'Preciso de cartão para testar?',
-        answer: 'Não. Você usa por 12 dias e, se continuar, paga no Pix ou no cartão.',
-      },
+      noCard,
     ],
   },
   {
     slug: 'cabeleireiras',
     metaTitle: 'Gestão para cabeleireiras e salões',
     metaDescription:
-      'Agenda da equipe, comissões, estoque e financeiro do salão em um só sistema. 12 dias grátis, sem cartão.',
+      'Clientes agendando sozinhas com cada profissional, comissão calculada e estoque em dia. 12 dias grátis, sem cartão.',
     kicker: 'Para cabeleireiras e salões',
     title: 'Cadeira cheia,',
     titleMark: 'cabeça leve.',
-    lead: 'Agenda da equipe, comissões, estoque e financeiro do salão em um sistema só.',
+    lead: 'Clientes agendando sozinhas com cada profissional, comissão calculada e estoque avisando antes de faltar — sem planilha e sem mil mensagens.',
     hero: {
       src: '/landing/salao-pop.webp',
       alt: 'Cabeleireira sorrindo em um salão com espelhos iluminados',
@@ -253,31 +314,48 @@ export const adPages: AdPage[] = [
     ],
     pains: [
       {
-        title: 'A agenda de todo mundo',
-        text: 'Cada profissional com seus horários, em uma tela só.',
+        icon: 'chat',
+        pain: 'Recepção virando central de WhatsApp',
+        fix: 'Cada cliente agenda direto com a profissional, pelo site.',
       },
       {
-        title: 'Comissão sem discussão',
-        text: 'O sistema calcula quanto cada uma produziu.',
+        icon: 'money',
+        pain: 'Discussão sobre comissão no fim da semana',
+        fix: 'O sistema calcula quanto cada uma produziu.',
       },
       {
-        title: 'Coloração que não falta',
-        text: 'Estoque avisando antes de o produto acabar.',
+        icon: 'stock',
+        pain: 'Coloração que acaba no meio do dia',
+        fix: 'Estoque avisando antes de o produto acabar.',
+      },
+    ],
+    pillars: [
+      {
+        title: 'Agenda da equipe',
+        text: 'Cada profissional com seus horários, e serviços longos como mechas ocupando o tempo certo.',
+      },
+      {
+        title: 'Sinal e lembrete',
+        text: 'Química e mechas reservadas com sinal no Pix ou no cartão, com lembrete antes do horário.',
+      },
+      {
+        title: 'Posts com IA',
+        text: 'Antes e depois e promoções viram posts prontos para o Instagram do salão.',
       },
     ],
     band: {
       title: 'Seu salão sempre lembrado.',
       text: 'Ferramentas para trazer a cliente de volta antes que a raiz apareça.',
       points: [
-        'Campanhas para datas do ano',
-        'Dicas de postagem prontas',
+        'Promoções e pacotes com prazo',
         'Fotos de antes e depois organizadas',
-        'Página própria do seu salão',
+        'Site do salão com agendamento',
+        'Calendário de campanhas',
       ],
       image: {
-        src: '/landing/lavatorio.webp',
-        alt: 'Cliente relaxando durante a lavagem no salão',
-        ...closeUp,
+        src: '/landing/foto-salao.webp',
+        alt: 'Cabeleireira atendendo uma cliente sorridente no salão',
+        ...square,
       },
     },
     faq: [
@@ -289,21 +367,18 @@ export const adPages: AdPage[] = [
         question: 'Controla serviços longos, como mechas?',
         answer: 'Sim. Cada serviço tem sua duração e ocupa o tempo certo na agenda.',
       },
-      {
-        question: 'Preciso de cartão para testar?',
-        answer: 'Não. Você usa por 12 dias e, se continuar, paga no Pix ou no cartão.',
-      },
+      noCard,
     ],
   },
   {
     slug: 'manicures',
     metaTitle: 'Gestão para manicures e nail designers',
     metaDescription:
-      'Agenda, clientes, financeiro e divulgação para manicures e nail designers. 12 dias grátis, sem cartão.',
+      'Suas clientes marcam pelo seu link e você só confere o aviso. Agenda, financeiro e divulgação no celular. 12 dias grátis, sem cartão.',
     kicker: 'Para manicures e nail designers',
     title: 'Mãos ocupadas?',
-    titleMark: 'O Luminix organiza.',
-    lead: 'Horários, clientes, dinheiro e divulgação resolvidos enquanto você atende.',
+    titleMark: 'A agenda se resolve sozinha.',
+    lead: 'Suas clientes marcam esmaltação, alongamento e manutenção pelo seu link — e você só confere o aviso entre uma cliente e outra.',
     hero: {
       src: '/landing/manicure-pop.webp',
       alt: 'Manicure sorrindo em seu espaço de atendimento',
@@ -313,29 +388,46 @@ export const adPages: AdPage[] = [
     },
     chips: [
       { label: 'Manutenção', text: '5 clientes na hora de voltar' },
-      { label: 'Mês', text: 'R$ 4.380,00' },
+      { label: 'Novo agendamento', text: 'Alongamento · sexta, 9h' },
     ],
     pains: [
       {
-        title: 'Horário certo para cada serviço',
-        text: 'Esmaltação, alongamento e manutenção, cada um com sua duração.',
+        icon: 'phone',
+        pain: 'Celular tocando enquanto você faz a unha',
+        fix: 'Agendamento pelo seu link, a qualquer hora.',
       },
       {
-        title: 'Manutenção que não esquece',
-        text: 'Saiba quem está na hora de voltar.',
+        icon: 'calendar',
+        pain: 'Cliente que some na hora da manutenção',
+        fix: 'Saiba quem está na hora de voltar e mande o lembrete.',
       },
       {
-        title: 'Quanto entrou no mês',
-        text: 'Financeiro simples, sem caderninho.',
+        icon: 'money',
+        pain: 'Caderninho para saber quanto entrou',
+        fix: 'Financeiro simples, direto no celular.',
+      },
+    ],
+    pillars: [
+      {
+        title: 'Seu link de agendamento',
+        text: 'Serviços, valores e horários livres numa página com as fotos do seu trabalho.',
+      },
+      {
+        title: 'Sinal e lembrete',
+        text: 'Alongamento reservado com sinal no Pix ou no cartão, com lembrete antes do horário.',
+      },
+      {
+        title: 'Posts com IA',
+        text: 'Suas melhores unhas viram posts e legendas prontos para publicar.',
       },
     ],
     band: {
       title: 'Seu trabalho merece vitrine.',
       text: 'Suas melhores unhas organizadas e prontas para virar post.',
       points: [
-        'Galeria de fotos do seu trabalho',
-        'Dicas de postagem prontas',
-        'Campanhas para datas do ano',
+        'Galeria de fotos no seu site',
+        'Promoções e pacotes com prazo',
+        'Calendário de campanhas',
         'Página própria com seus serviços',
       ],
       image: {
@@ -351,12 +443,9 @@ export const adPages: AdPage[] = [
       },
       {
         question: 'É difícil de mexer?',
-        answer: 'Não. O cadastro é guiado e você usa pelo celular.',
+        answer: 'Não. O cadastro é guiado e você usa tudo pelo celular.',
       },
-      {
-        question: 'Preciso de cartão para testar?',
-        answer: 'Não. Você usa por 12 dias e, se continuar, paga no Pix ou no cartão.',
-      },
+      noCard,
     ],
   },
 ]

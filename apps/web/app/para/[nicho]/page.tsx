@@ -2,17 +2,45 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowRight, Check } from 'lucide-react'
+import {
+  ArrowRight,
+  Boxes,
+  CalendarCheck,
+  CalendarX2,
+  Check,
+  ClipboardList,
+  MessageCircle,
+  Package,
+  PiggyBank,
+  Smartphone,
+  Sparkles,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { Brand } from '../../../components/brand'
 import { Pricing } from '../../../components/landing/pricing'
 import { SupportFab } from '../../../components/landing/support-fab'
 import { VideoButton } from '../../../components/landing/video-button'
-import { adPages, findAdPage } from '../../../lib/ad-pages'
+import { adPages, findAdPage, type AdPainIcon } from '../../../lib/ad-pages'
 import { adminUrl } from '../../../lib/admin-url'
 import { modules } from '../../../lib/modules'
-import { TRIAL_DAYS } from '../../../lib/site'
+import { AI_FEATURES_LIVE, PLAN_MONTHLY_PRICE, TRIAL_DAYS, formatBRL } from '../../../lib/site'
 import '../../landing.css'
+import '../../home.css'
 import '../ads.css'
+
+const painIcons: Record<AdPainIcon, LucideIcon> = {
+  chat: MessageCircle,
+  calendar: CalendarX2,
+  money: PiggyBank,
+  package: Package,
+  file: ClipboardList,
+  stock: Boxes,
+  phone: Smartphone,
+}
+
+/** Agendamento, dinheiro e marketing com IA — a mesma ordem da home. */
+const pillarIcons: LucideIcon[] = [CalendarCheck, Wallet, Sparkles]
 
 type Params = Promise<{ nicho: string }>
 
@@ -70,7 +98,7 @@ export default async function AdLandingPage({ params }: { params: Params }) {
                 <Check size={15} aria-hidden /> Sem cartão
               </li>
               <li>
-                <Check size={15} aria-hidden /> Pix ou cartão depois
+                <Check size={15} aria-hidden /> {formatBRL(PLAN_MONTHLY_PRICE)}/mês depois
               </li>
             </ul>
           </div>
@@ -108,14 +136,47 @@ export default async function AdLandingPage({ params }: { params: Params }) {
           </div>
         </section>
 
-        <section className="lp-section ad-pains" aria-label="O que o Luminix resolve">
-          {page.pains.map((pain, index) => (
-            <article key={pain.title}>
-              <span aria-hidden>{index + 1}</span>
-              <h2>{pain.title}</h2>
-              <p>{pain.text}</p>
-            </article>
-          ))}
+        <section className="lp-section ad-pains" aria-labelledby="pains-title">
+          <div className="lp-heading hm-center">
+            <p className="lp-kicker">Reconhece o seu dia?</p>
+            <h2 id="pains-title">O que muda com o Luminix.</h2>
+          </div>
+          <ul className="hm-pain-grid">
+            {page.pains.map(({ icon, pain, fix }) => {
+              const Icon = painIcons[icon]
+              return (
+                <li key={pain}>
+                  <span className="hm-icon">
+                    <Icon size={22} aria-hidden />
+                  </span>
+                  <s>{pain}</s>
+                  <p>
+                    <Check size={16} aria-hidden /> {fix}
+                  </p>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+
+        <section className="lp-section ad-pillars" aria-label="Como o Luminix resolve">
+          {page.pillars.map((pillar, index) => {
+            const Icon = pillarIcons[index]
+            return (
+              <article key={pillar.title}>
+                <span className="hm-icon">
+                  <Icon size={22} aria-hidden />
+                </span>
+                <h3>
+                  {pillar.title}
+                  {index === 2 && !AI_FEATURES_LIVE ? (
+                    <span className="hm-soon">Em breve</span>
+                  ) : null}
+                </h3>
+                <p>{pillar.text}</p>
+              </article>
+            )
+          })}
         </section>
 
         <section className="lp-section ad-band" aria-labelledby="band-title">
@@ -144,7 +205,7 @@ export default async function AdLandingPage({ params }: { params: Params }) {
 
         <section className="lp-section ad-modules" aria-labelledby="modules-title">
           <p className="lp-kicker">Tudo em um sistema</p>
-          <h2 id="modules-title">Muito além da agenda.</h2>
+          <h2 id="modules-title">E o dia a dia inteiro, já incluso.</h2>
           <ul className="lp-modules">
             {modules.map((module) => (
               <li key={module.name} data-soon={module.soon || undefined}>
