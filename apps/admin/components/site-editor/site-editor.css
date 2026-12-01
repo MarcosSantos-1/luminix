@@ -1800,3 +1800,41 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.se-surface {
+  position: relative;
+  width: 78%;
+  height: 42px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #0001;
+}
+.se-surface::before,
+.se-surface::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  height: 9px;
+  border-radius: 4px;
+}
+.se-surface::before {
+  top: 9px;
+  width: 50%;
+}
+.se-surface::after {
+  top: 24px;
+  width: 80%;
+}
+.se-surface.is-light {
+  background: #fffafa;
+}
+.se-surface.is-light::before,
+.se-surface.is-light::after {
+  background: color-mix(in srgb, var(--se-accent) 35%, #fff);
+}
+.se-surface.is-dark {
+  background: #0a0a0c;
+}
+.se-surface.is-dark::before,
+.se-surface.is-dark::after {
+  background: #ffffff38;
+}

@@ -1980,3 +1980,178 @@ button.clinic-button {
     min-height: 0;
   }
 }
+
+/* ---------- "Todo preto" page surface (layout.surface = dark) ---------- */
+.clinic-site[data-surface='dark'] {
+  --clinic-paper: #0a0a0c;
+  background: #0a0a0c;
+  color: #f3eef1;
+}
+/* Content areas read light text on black: their tokens flip, the cover keeps the brand. */
+.clinic-site[data-surface='dark'] :is(.clinic-services, .clinic-gallery, .clinic-footer),
+.clinic-site.clinic-catalog[data-surface='dark'] {
+  --clinic-deep: #f5f0f3;
+  --clinic-muted: #b3a8ae;
+  --clinic-light: #1a191d;
+  --clinic-line: #ffffff1c;
+}
+.clinic-site[data-surface='dark'] .clinic-kicker {
+  color: color-mix(in srgb, var(--clinic-accent) 55%, white);
+}
+.clinic-site[data-surface='dark'] .clinic-service {
+  background: linear-gradient(180deg, #17161a, #111013);
+  border-color: #ffffff1a;
+  border-inline-start-color: color-mix(in srgb, var(--clinic-accent) 70%, white);
+  box-shadow: 0 18px 40px #0008;
+}
+.clinic-site[data-surface='dark'] .clinic-service:hover {
+  box-shadow: 0 24px 50px #000a;
+}
+.clinic-site[data-surface='dark'] .clinic-service-meta strong,
+.clinic-site[data-surface='dark'] .clinic-service-category {
+  color: color-mix(in srgb, var(--clinic-accent) 45%, white);
+}
+.clinic-site[data-surface='dark'] .clinic-service-mark {
+  background: radial-gradient(ellipse at bottom right, #ffffff14, transparent 78%), #1c1b20;
+}
+.clinic-site[data-surface='dark'] .clinic-view-all {
+  color: #f5f0f3;
+}
+.clinic-site[data-surface='dark'] .clinic-cover-wave path:first-child {
+  fill: color-mix(in srgb, var(--clinic-accent) 55%, #0a0a0c);
+}
+.clinic-site[data-surface='dark'] .clinic-visit {
+  background: radial-gradient(ellipse at 15% 0%, #ffffff0d, transparent 55%), #111114;
+  border-block: 1px solid #ffffff12;
+}
+.clinic-site[data-surface='dark'] .clinic-footer {
+  color: #cfc6cb;
+}
+.clinic-site[data-surface='dark'] .clinic-gallery-grid img {
+  box-shadow: 0 14px 30px #0009;
+}
+
+/* ---------- Location and opening hours side by side ---------- */
+.clinic-visit:has(.clinic-opening-hours) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+}
+.clinic-visit:has(.clinic-opening-hours) .clinic-location {
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: 22px;
+}
+.clinic-visit:has(.clinic-opening-hours) .clinic-map-frame,
+.clinic-visit:has(.clinic-opening-hours) .clinic-map-preview {
+  height: 132px;
+}
+.clinic-visit:has(.clinic-opening-hours) .clinic-map-link {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: -10px;
+  min-height: 38px;
+  padding: 7px 13px;
+  font-size: 12px;
+}
+.clinic-visit .clinic-opening-hours {
+  max-width: none;
+  margin-top: 0;
+  padding-left: 34px;
+  border-left: 1px solid #ffffff26;
+}
+.clinic-opening-hours h2 {
+  margin-bottom: 10px;
+}
+.clinic-visit .clinic-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+  column-gap: 0;
+  margin: 0;
+}
+.clinic-visit .clinic-hours > div {
+  padding: 5px 22px 5px 0;
+  font-size: 12.5px;
+}
+.clinic-visit .clinic-hours > div:nth-child(n + 5) {
+  padding: 5px 0 5px 22px;
+  border-left: 1px solid #ffffff26;
+}
+.clinic-visit .clinic-hours dt {
+  color: #ffffffd9;
+}
+.clinic-visit .clinic-hours dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .clinic-visit:has(.clinic-opening-hours) {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .clinic-visit .clinic-opening-hours {
+    padding: 22px 0 0;
+    border-left: 0;
+    border-top: 1px solid #ffffff26;
+  }
+}
+@media (max-width: 520px) {
+  .clinic-visit:has(.clinic-opening-hours) .clinic-location {
+    grid-template-columns: 1fr;
+  }
+  .clinic-visit:has(.clinic-opening-hours) .clinic-map-link {
+    grid-column: auto;
+    margin-top: 0;
+  }
+  .clinic-visit .clinic-hours {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+  .clinic-visit .clinic-hours > div,
+  .clinic-visit .clinic-hours > div:nth-child(n + 5) {
+    padding: 6px 0;
+    border-left: 0;
+  }
+}
+
+/* ---------- App card: brighter gradient so it stands apart from the block above ---------- */
+.clinic-app-card {
+  background:
+    radial-gradient(
+      circle at 8% 0%,
+      color-mix(in srgb, var(--clinic-accent) 55%, white) 0%,
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 92% 110%,
+      color-mix(in srgb, var(--clinic-accent) 75%, #ffb3d1) 0%,
+      transparent 45%
+    ),
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--clinic-accent) 92%, white) 0%,
+      var(--clinic-accent) 38%,
+      color-mix(in srgb, var(--clinic-accent) 45%, var(--clinic-deep)) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 #ffffff59,
+    0 0 0 1px color-mix(in srgb, var(--clinic-accent) 60%, white),
+    0 26px 60px color-mix(in srgb, var(--clinic-accent) 35%, transparent);
+}
+.clinic-app-card::after {
+  content: '';
+  position: absolute;
+  inset: -40% -10% auto auto;
+  z-index: -1;
+  width: 55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff33, transparent 65%);
+  pointer-events: none;
+}
+.clinic-app-store {
+  background: #000000cc;
+}

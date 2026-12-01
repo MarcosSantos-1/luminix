@@ -727,6 +727,25 @@ export function SiteEditor({
                     </button>
                   ))}
                 </div>
+                {value.style !== 'links' ? (
+                  <>
+                    <h2>
+                      Fundo da página
+                      <HelpTip title="O que muda no “Todo preto”?">
+                        Serviços, galeria e rodapé ficam sobre fundo preto, com textos claros. A
+                        capa continua com o fundo e as cores que você escolheu.
+                      </HelpTip>
+                    </h2>
+                    <OptionCards
+                      label="Fundo da página"
+                      options={siteLayoutOptions.surface}
+                      value={look.surface}
+                      onChange={(surface) => setLayout({ surface })}
+                      art={(id) => <span className={`se-surface is-${id}`} />}
+                      columns={2}
+                    />
+                  </>
+                ) : null}
                 <h2>
                   Cores do site
                   <HelpTip title="As cores mudam o painel também?">

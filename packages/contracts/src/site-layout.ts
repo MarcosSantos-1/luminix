@@ -3,6 +3,10 @@
  * missing keys use the first option of each list.
  */
 export const siteLayoutOptions = {
+  surface: [
+    { id: 'light', label: 'Clara', description: 'Fundo claro nas cores do tema' },
+    { id: 'dark', label: 'Todo preto', description: 'Fundo preto, visual noturno' },
+  ],
   services: [
     { id: 'list', label: 'Lista', description: 'Foto ao lado do texto' },
     { id: 'grid', label: 'Grade', description: 'Foto em cima, 4 por linha' },
@@ -38,6 +42,7 @@ export const siteLayoutOptions = {
 
 type Ids<K extends keyof typeof siteLayoutOptions> = (typeof siteLayoutOptions)[K][number]['id']
 export type SiteLayout = {
+  surface?: Ids<'surface'>
   services?: Ids<'services'>
   font?: Ids<'font'>
   radius?: Ids<'radius'>
@@ -56,6 +61,7 @@ export function siteLayout(value: unknown): Required<SiteLayout> {
     return (options.find((item) => item.id === raw[key])?.id ?? options[0].id) as Ids<K>
   }
   return {
+    surface: pick('surface'),
     services: pick('services'),
     font: pick('font'),
     radius: pick('radius'),

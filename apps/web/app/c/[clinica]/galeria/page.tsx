@@ -1,3 +1,4 @@
+import { siteLayout } from '@luminix/contracts/site-layout'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -23,7 +24,13 @@ export default async function ClinicGalleryPage({
   if (!clinic || !allGalleryPhotos(clinic).length) notFound()
 
   return (
-    <main className="clinic-site clinic-catalog" data-theme={theme ?? clinicTheme(clinic.theme)}>
+    <main
+      className="clinic-site clinic-catalog"
+      data-theme={theme ?? clinicTheme(clinic.theme)}
+      data-surface={siteLayout(clinic.layout).surface}
+      data-font={siteLayout(clinic.layout).font}
+      data-radius={siteLayout(clinic.layout).radius}
+    >
       <header className="clinic-catalog-header">
         <Link href={`/c/${encodeURIComponent(clinic.slug)}${themeQuery}#galeria`}>
           <ArrowLeft size={16} aria-hidden /> Voltar à vitrine

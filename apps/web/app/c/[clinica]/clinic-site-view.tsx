@@ -135,6 +135,7 @@ export function ClinicSiteView({
       data-theme={theme}
       data-style={style}
       data-category={category ?? undefined}
+      data-surface={layout.surface}
       data-font={layout.font}
       data-radius={layout.radius}
       id="topo"
