@@ -21,6 +21,8 @@ export type PublicClinic = {
   name: string
   theme: string
   heroCategory?: string | null
+  /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
+  hero?: { bg?: string; art?: string } | null
   style?: string | null
   subtitle?: string | null
   featured?: { serviceId: string; photoUrl: string | null }[]

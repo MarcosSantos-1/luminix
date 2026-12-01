@@ -1,6 +1,7 @@
 'use client'
 
 import { Button, Chip, Spinner } from '@heroui/react'
+import { heroArts, heroBackgrounds, heroPairs, type HeroChoice } from '@luminix/contracts/hero-art'
 import {
   ArrowDown,
   ArrowLeft,
@@ -76,6 +77,8 @@ type Hidden = 'hours' | 'foundedYear' | 'app' | 'socials'
 export type Showcase = {
   style: 'classic' | 'hair-salon' | 'standard'
   heroCategory: HeroKey | ''
+  /** Chosen hero background and illustration ids ('' = automatic). */
+  hero: { bg: string; art: string }
   theme: string
   title: string
   subtitle: string
@@ -86,7 +89,10 @@ export type Showcase = {
 }
 type Publication = { enabled: boolean; address: boolean; contacts: boolean }
 export type ShowcaseResponse = {
-  showcase: Partial<Showcase> & { featured?: { serviceId: string; assetId?: string }[] }
+  showcase: Partial<Omit<Showcase, 'hero'>> & {
+    hero?: HeroChoice
+    featured?: { serviceId: string; assetId?: string }[]
+  }
   initialHero: HeroKey | null
   services: { id: string; name: string; category: string | null }[]
   photos: { id: string; url: string }[]
@@ -132,6 +138,7 @@ export function normalize(data: ShowcaseResponse): Showcase {
     style: data.showcase.style ?? 'classic',
     heroCategory:
       data.showcase.heroCategory ?? (data.showcase.style === 'hair-salon' ? 'cabelo' : ''),
+    hero: { bg: data.showcase.hero?.bg ?? '', art: data.showcase.hero?.art ?? '' },
     theme: data.showcase.theme ?? '',
     title: data.showcase.title ?? '',
     subtitle: data.showcase.subtitle ?? '',
@@ -224,6 +231,7 @@ export function SiteEditor({
       style: value.style,
       subtitle: value.subtitle.trim() || null,
       heroCategory: value.heroCategory || data.initialHero || null,
+      hero: value.hero,
       hidden: value.hidden,
       featured: value.featured.map(({ serviceId }) => ({
         serviceId,
@@ -562,10 +570,11 @@ export function SiteEditor({
                   onChange={(subtitle) => patch({ subtitle })}
                 />
                 <h2>
-                  <ImageIcon size={17} aria-hidden /> Ilustração da capa
-                  <HelpTip title="O que é a ilustração?">
-                    É o desenho grande ao lado do nome. Escolha o que mais combina com o seu
-                    trabalho. A “Sugestão” foi escolhida pelos serviços que você cadastrou.
+                  <ImageIcon size={17} aria-hidden /> Categoria da capa
+                  <HelpTip title="O que é a categoria?">
+                    Define o estilo da capa e a ilustração padrão. A “Sugestão” foi escolhida pelos
+                    serviços que você cadastrou. Abaixo você pode trocar o fundo e a ilustração
+                    principal.
                   </HelpTip>
                 </h2>
                 <div className="se-heroes">
@@ -606,6 +615,86 @@ export function SiteEditor({
                         unoptimized
                       />
                       <span>{heroOptions[key]}</span>
+                    </button>
+                  ))}
+                </div>
+                <h2>
+                  <Images size={17} aria-hidden /> Fundo e ilustração principal
+                  <HelpTip title="Como funciona?">
+                    O fundo cobre toda a largura da capa e a ilustração fica à direita, apoiada nas
+                    ondas. “Automático” mantém a capa da categoria.
+                  </HelpTip>
+                </h2>
+                {heroPairs[value.heroCategory || data.initialHero || ''] ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="se-hero-pair"
+                    onPress={() =>
+                      patch({
+                        hero: { ...heroPairs[value.heroCategory || data.initialHero || '']! },
+                      })
+                    }
+                  >
+                    <Star size={14} aria-hidden /> Usar a dupla sugerida da categoria
+                  </Button>
+                ) : null}
+                <p className="se-hero-label">Fundo</p>
+                <div className="se-hero-bgs">
+                  <button
+                    type="button"
+                    className="se-hero-bg is-auto"
+                    aria-pressed={value.hero.bg === ''}
+                    onClick={() => patch({ hero: { ...value.hero, bg: '' } })}
+                  >
+                    <span>Automático</span>
+                  </button>
+                  {heroBackgrounds.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="se-hero-bg"
+                      aria-pressed={value.hero.bg === item.id}
+                      title={item.label}
+                      onClick={() => patch({ hero: { ...value.hero, bg: item.id } })}
+                    >
+                      <Image
+                        src={`${origin}/clinic/hero-bg/${item.id}.webp`}
+                        alt={item.label}
+                        width={160}
+                        height={64}
+                        unoptimized
+                      />
+                    </button>
+                  ))}
+                </div>
+                <p className="se-hero-label">Ilustração principal</p>
+                <div className="se-heroes">
+                  <button
+                    type="button"
+                    className="se-hero"
+                    aria-pressed={value.hero.art === ''}
+                    onClick={() => patch({ hero: { ...value.hero, art: '' } })}
+                  >
+                    <span className="se-hero-letter">A</span>
+                    <span>Da categoria</span>
+                  </button>
+                  {heroArts.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="se-hero"
+                      aria-pressed={value.hero.art === item.id}
+                      onClick={() => patch({ hero: { ...value.hero, art: item.id } })}
+                    >
+                      <Image
+                        src={`${origin}/clinic/hero-art/${item.id}.webp`}
+                        alt=""
+                        width={96}
+                        height={96}
+                        unoptimized
+                      />
+                      <span>{item.label}</span>
                     </button>
                   ))}
                 </div>

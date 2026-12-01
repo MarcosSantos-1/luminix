@@ -9,6 +9,7 @@ import {
   UserRound,
   Flower2,
 } from 'lucide-react'
+import { heroFiles } from '@luminix/contracts/hero-art'
 import { Brand } from '../../../components/brand'
 import {
   clinicCategories,
@@ -16,6 +17,7 @@ import {
   type ClinicCategory,
 } from '../../../lib/clinic-categories'
 import { demoOptions } from '../../../lib/preview-clinic'
+import { ClinicBookingButton } from './clinic-booking'
 import { ClinicDemoDebugger } from './clinic-demo-debugger'
 import { ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
@@ -57,10 +59,13 @@ export function ClinicSiteView({
         ? 'cabelo'
         : dominantClinicCategory(clinic.services)
       : clinic.heroCategory
+  // Chosen artwork (Vitrine e site) wins; without a choice, the category portrait as before.
+  const custom = heroFiles(clinic.hero)
   const hero =
-    category && Object.hasOwn(clinicCategories, category)
+    custom.art ??
+    (category && Object.hasOwn(clinicCategories, category)
       ? clinicCategories[category as ClinicCategory].hero
-      : null
+      : null)
   const style =
     clinic.style === 'standard'
       ? 'standard'
@@ -130,10 +135,15 @@ export function ClinicSiteView({
       )}
       <main>
         <section
-          className={`clinic-cover${hero ? ' clinic-cover-has-portrait' : ''}`}
+          className={`clinic-cover${hero ? ' clinic-cover-has-portrait' : ''}${custom.bg ? ' clinic-cover-has-bg' : ''}${custom.art ? ` clinic-cover-cutout${custom.wide ? ' clinic-cover-cutout-wide' : ''}` : ''}`}
           aria-labelledby="clinic-title"
           {...edit('cover')}
         >
+          {custom.bg && (
+            <div className="clinic-cover-bg" aria-hidden="true">
+              <Image src={custom.bg} alt="" fill sizes="100vw" preload unoptimized />
+            </div>
+          )}
           <header className="clinic-header">
             <a className="clinic-wordmark" href="#topo" aria-label="Voltar ao início">
               <Brand variant="white" />
@@ -187,15 +197,24 @@ export function ClinicSiteView({
                 </div>
               )}
               <div className="clinic-actions">
-                <a
-                  className="clinic-button"
-                  href={evaluationUrl ?? '#visita'}
-                  target={evaluationUrl ? '_blank' : undefined}
-                  rel={evaluationUrl ? 'noopener noreferrer' : undefined}
-                >
-                  <CalendarDays size={17} aria-hidden />
-                  {evaluationUrl ? 'Agendar avaliação' : 'Consultar atendimento'}
-                </a>
+                {editing || demo ? (
+                  <a
+                    className="clinic-button"
+                    href={evaluationUrl ?? '#visita'}
+                    target={evaluationUrl ? '_blank' : undefined}
+                    rel={evaluationUrl ? 'noopener noreferrer' : undefined}
+                  >
+                    <CalendarDays size={17} aria-hidden />
+                    {evaluationUrl ? 'Agendar avaliação' : 'Consultar atendimento'}
+                  </a>
+                ) : (
+                  <ClinicBookingButton
+                    slug={clinic.slug}
+                    name={clinic.name}
+                    services={clinic.services}
+                    fallbackUrl={evaluationUrl}
+                  />
+                )}
                 <Link
                   className="clinic-contact"
                   href={`/cliente?espaco=${encodeURIComponent(clinic.slug)}`}

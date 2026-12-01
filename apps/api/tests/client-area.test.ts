@@ -272,6 +272,33 @@ describe('área do cliente', () => {
     expect(both.slots[bia]).toEqual(['09:00', '09:30', '10:00'])
   })
 
+  it('visitante do site vê dias e horários sem conta, só de espaço publicado', async () => {
+    const date = nextWeekday()
+    const app = await makeApp()
+    try {
+      const days = await app.inject({
+        method: 'GET',
+        url: `/client/public/${slugA}/open-days?serviceId=${solo}`,
+      })
+      expect(days.statusCode).toBe(200)
+      expect((days.json() as { days: string[] }).days.length).toBeGreaterThan(0)
+      const free = await app.inject({
+        method: 'GET',
+        url: `/client/public/${slugA}/availability?serviceId=${solo}&date=${date}`,
+      })
+      expect(free.statusCode).toBe(200)
+      expect(free.json().slots[ana]).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00'])
+      // slugB was unpublished above: invisible to visitors.
+      const hidden = await app.inject({
+        method: 'GET',
+        url: `/client/public/${slugB}/open-days?serviceId=${solo}`,
+      })
+      expect(hidden.statusCode).toBe(404)
+    } finally {
+      await app.close()
+    }
+  })
+
   it('dias abertos: só dias úteis dentro da janela do espaço, e nada de outro espaço', async () => {
     const open = await call(
       'cliente-1',

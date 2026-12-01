@@ -416,6 +416,48 @@
   border-color: var(--se-accent);
   background: color-mix(in srgb, var(--se-accent) 6%, #fff);
 }
+.se-hero-pair {
+  justify-self: start;
+  margin-bottom: 6px;
+}
+.se-hero-label {
+  margin: 10px 0 6px;
+  color: var(--se-muted, #6b6470);
+  font-size: 12px;
+  font-weight: 700;
+}
+.se-hero-bgs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.se-hero-bg {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 2;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--se-line);
+  border-radius: 12px;
+  background: var(--se-soft);
+  color: var(--se-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.se-hero-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.se-hero-bg[aria-pressed='true'] {
+  border-color: var(--se-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--se-accent) 25%, transparent);
+}
+.se-hero img[src*='hero-art'] {
+  object-fit: contain;
+  object-position: bottom;
+}
 
 /* Toggles inside the light panel */
 .se-toggles .settings-toggle {

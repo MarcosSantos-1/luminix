@@ -254,13 +254,48 @@
   object-position: right bottom;
   mask-image: linear-gradient(90deg, transparent, #000 20%);
 }
-.clinic-cover-has-portrait .clinic-hero::after {
+/* Readability shade spans the whole cover (no inner 1200px box edge). */
+.clinic-cover-has-portrait::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, var(--clinic-deep), transparent 70%);
+  background: linear-gradient(90deg, var(--clinic-deep) 0%, transparent 72%);
   opacity: 0.47;
+}
+/* Chosen background: full width, under the shade and the content. */
+.clinic-cover-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.clinic-cover-bg img {
+  object-fit: cover;
+  object-position: center;
+}
+.clinic-cover-has-bg::before {
+  display: none;
+}
+.clinic-cover-has-bg::after {
+  opacity: 0.82;
+  background: linear-gradient(90deg, var(--clinic-deep) 8%, transparent 78%);
+}
+/* Cut-out illustration: sits on the wave, no fade mask, never wider than its column. */
+.clinic-cover-cutout .clinic-hero-art {
+  top: 24px;
+  padding-bottom: 0;
+  background: none;
+}
+.clinic-cover-cutout .clinic-portrait {
+  mask-image: none;
+  object-fit: contain;
+  object-position: right bottom;
+  filter: drop-shadow(0 18px 34px #0006);
+}
+.clinic-cover-cutout-wide .clinic-hero-art {
+  width: 60%;
+  top: 34%;
 }
 .clinic-seal {
   position: relative;
@@ -765,9 +800,23 @@
     top: 8px;
     bottom: 14px;
   }
-  .clinic-cover-has-portrait .clinic-hero::after {
+  .clinic-cover-has-portrait::after {
     opacity: 0.7;
     background: linear-gradient(90deg, var(--clinic-deep) 20%, transparent 95%);
+  }
+  .clinic-cover-cutout .clinic-hero-art {
+    top: auto;
+    height: 82%;
+  }
+  .clinic-cover-cutout-wide .clinic-hero-art {
+    width: 88%;
+    height: 46%;
+    top: auto;
+    opacity: 0.85;
+  }
+  .clinic-site .clinic-cover-cutout .clinic-portrait {
+    object-fit: contain;
+    object-position: right bottom;
   }
   .clinic-portrait {
     object-fit: cover;
@@ -992,9 +1041,6 @@
   }
 }
 
-.clinic-site[data-category='tatuagem'] .clinic-hero-art {
-  background: radial-gradient(ellipse at 68% 45%, #fff3, transparent 66%);
-}
 .clinic-site[data-category='tatuagem'] .clinic-hero h1 {
   font-weight: 750;
   letter-spacing: -0.06em;
@@ -1140,4 +1186,410 @@
 .clinic-service-promo s {
   opacity: 0.6;
   font-size: 0.85em;
+}
+
+/* Site booking dialog */
+button.clinic-button {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.clinic-booking-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--clinic-deep) 55%, #0008);
+  backdrop-filter: blur(6px);
+  animation: clinic-booking-fade 0.2s ease-out;
+}
+.clinic-booking {
+  width: min(480px, 100%);
+  max-height: min(720px, calc(100dvh - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--clinic-deep);
+  background: var(--clinic-paper);
+  border-radius: 24px;
+  box-shadow: 0 30px 80px #0006;
+  animation: clinic-booking-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.clinic-booking-head {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 8px;
+  text-align: center;
+}
+.clinic-booking-head button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: var(--clinic-light);
+  cursor: pointer;
+}
+.clinic-booking-head small {
+  color: var(--clinic-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.clinic-booking-head h2 {
+  margin: 2px 0 0;
+  font-size: 19px;
+}
+.clinic-booking-progress {
+  display: flex;
+  gap: 6px;
+  margin: 4px 24px 0;
+  padding: 0;
+  list-style: none;
+}
+.clinic-booking-progress li {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--clinic-line);
+  transition: background 0.3s;
+}
+.clinic-booking-progress li[data-state='done'],
+.clinic-booking-progress li[data-state='now'] {
+  background: var(--clinic-accent);
+}
+.clinic-booking-body {
+  overflow-y: auto;
+  padding: 18px 24px 24px;
+  animation: clinic-booking-slide 0.25s ease-out;
+}
+.clinic-booking-lead {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.clinic-booking-list {
+  display: grid;
+  gap: 8px;
+}
+.clinic-booking-list button,
+.clinic-booking-me {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--clinic-line);
+  border-radius: 16px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.clinic-booking-list button:hover {
+  border-color: var(--clinic-accent);
+  transform: translateY(-1px);
+}
+.clinic-booking-list svg {
+  flex: none;
+  color: var(--clinic-accent);
+}
+.clinic-booking-list span,
+.clinic-booking-me > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.clinic-booking-list small,
+.clinic-booking-me small {
+  color: color-mix(in srgb, var(--clinic-deep) 60%, white);
+  font-size: 12px;
+}
+.clinic-booking-avatar {
+  flex: none;
+  display: grid !important;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--clinic-accent);
+  background: var(--clinic-light);
+  font-weight: 800;
+}
+.clinic-booking-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.clinic-booking-days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.clinic-booking-days button,
+.clinic-booking-times button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 4px;
+  border: 1.5px solid var(--clinic-line);
+  border-radius: 14px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.clinic-booking-days small {
+  color: var(--clinic-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.clinic-booking-days strong {
+  font-size: 14px;
+}
+.clinic-booking-days button:hover,
+.clinic-booking-times button:hover,
+.clinic-booking-days button[aria-pressed='true'],
+.clinic-booking-times button[aria-pressed='true'] {
+  border-color: var(--clinic-accent);
+  background: var(--clinic-light);
+}
+.clinic-booking-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.clinic-booking-times button {
+  font-weight: 700;
+}
+.clinic-booking-summary {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--clinic-light);
+}
+.clinic-booking-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.clinic-booking-summary dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: color-mix(in srgb, var(--clinic-deep) 65%, white);
+  font-size: 13px;
+}
+.clinic-booking-summary dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  text-transform: capitalize;
+}
+.clinic-booking-me {
+  cursor: default;
+  margin-bottom: 10px;
+}
+.clinic-booking-note {
+  margin: 0 0 14px;
+  color: color-mix(in srgb, var(--clinic-deep) 70%, white);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.clinic-booking-primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  color: white;
+  background: var(--clinic-accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.clinic-booking-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.clinic-booking-link {
+  display: block;
+  margin: 12px auto 0;
+  padding: 6px;
+  border: 0;
+  color: var(--clinic-accent);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.clinic-booking-error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #8a1630;
+  background: #fde8ec;
+  font-size: 13px;
+}
+.clinic-booking-error a {
+  margin-left: 6px;
+  color: inherit;
+  font-weight: 700;
+}
+.clinic-booking-empty,
+.clinic-booking-loading {
+  margin: 8px 0;
+  color: color-mix(in srgb, var(--clinic-deep) 65%, white);
+  font-size: 14px;
+}
+.clinic-booking-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clinic-booking-loading span {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--clinic-line);
+  border-top-color: var(--clinic-accent);
+  border-radius: 50%;
+  animation: clinic-booking-spin 0.8s linear infinite;
+}
+.clinic-booking-social {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.clinic-booking-social button {
+  min-height: 46px;
+  border: 1.5px solid var(--clinic-line);
+  border-radius: 999px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.clinic-booking-auth form {
+  display: grid;
+  gap: 8px;
+}
+.clinic-booking-auth input:not([type='checkbox']) {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px solid var(--clinic-line);
+  border-radius: 12px;
+  color: inherit;
+  background: white;
+  font: inherit;
+  font-size: 16px;
+}
+.clinic-booking-terms {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.clinic-booking-terms a {
+  color: var(--clinic-accent);
+}
+.clinic-booking-done {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.clinic-booking-done h3 {
+  margin: 14px 0 6px;
+  font-size: 20px;
+}
+.clinic-booking-done p {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+.clinic-booking-check {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: white;
+  background: var(--clinic-accent);
+  animation: clinic-booking-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+@keyframes clinic-booking-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes clinic-booking-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+@keyframes clinic-booking-slide {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes clinic-booking-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+@keyframes clinic-booking-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 520px) {
+  .clinic-booking-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .clinic-booking {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 24px 24px 0 0;
+  }
+  .clinic-booking-body {
+    padding-inline: 16px;
+  }
+  .clinic-booking-days,
+  .clinic-booking-times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clinic-booking-backdrop,
+  .clinic-booking,
+  .clinic-booking-body,
+  .clinic-booking-check {
+    animation: none;
+  }
 }

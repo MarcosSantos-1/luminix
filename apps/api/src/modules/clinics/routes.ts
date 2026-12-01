@@ -521,6 +521,40 @@ export async function clinicRoutes(
                 'piercing',
               ],
             },
+            // Fixed site artwork (packages/contracts hero-art, 0083); '' = automatic by category.
+            hero: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                bg: {
+                  type: 'string',
+                  enum: [
+                    '',
+                    'clinica-espelho',
+                    'facial-elegante',
+                    'salao-flores',
+                    'unhas-acolhedor',
+                    'unhas-bancada',
+                    'tatuagem-luz-baixa',
+                    'tatuagem-sofisticado',
+                  ],
+                },
+                art: {
+                  type: 'string',
+                  enum: [
+                    '',
+                    'cabelo-ondulado',
+                    'barba',
+                    'tatuada',
+                    'piercing',
+                    'maca-relax',
+                    'maca-estetica',
+                    'depilacao',
+                    'maos-unhas',
+                  ],
+                },
+              },
+            },
             subtitle: { type: 'string', maxLength: 120 },
             hidden: {
               type: 'array',

@@ -192,6 +192,7 @@ describe('versioned core migration', () => {
       { name: '0080_push_notifications.sql' },
       { name: '0081_team_produced_package_sessions.sql' },
       { name: '0082_client_app_appearance.sql' },
+      { name: '0083_hero_art_and_public_booking.sql' },
     ])
   })
 

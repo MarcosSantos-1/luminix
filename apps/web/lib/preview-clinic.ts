@@ -1,3 +1,4 @@
+import { heroPairs } from '@luminix/contracts/hero-art'
 import { clinicCategories, type ClinicCategory } from './clinic-categories.ts'
 import { clinicTheme, type PublicClinic, type PublicService } from './public-clinic.ts'
 
@@ -7,6 +8,7 @@ const demoClinic: PublicClinic = {
   name: 'Clínica de demonstração',
   theme: 'rosa',
   style: 'hair-salon',
+  hero: heroPairs.cabelo,
   subtitle: 'Cor, corte e cuidado para o seu estilo.',
   gallery: ['/clinic/demo-portrait.webp', '/clinic/demo-studio.webp'],
   featured: [
@@ -277,6 +279,8 @@ const demoVariants = Object.entries(examples).map(([key, entry]): PublicClinic =
   subtitle: entry.subtitle,
   theme: entry.theme,
   style: null,
+  // Demos show the suggested background + illustration pair of their category.
+  hero: heroPairs[key] ?? null,
   gallery: key === 'tatuagem' ? ['/clinic/heroes/tatuagem.webp'] : [],
   featured: [],
   services: (entry.services as DemoService[]).map(

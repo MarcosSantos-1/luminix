@@ -1018,6 +1018,254 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   // Days the agenda opens inside the space's booking window (7 to 365 days ahead), for the
   // client's calendar. Same day rules as `freeSlots`, without the per-slot work: a listed day
   // may still be full; an unlisted one never has a time.
+  async function openDays(
+    connection: SqlConnection,
+    scope: Scope,
+    query: { serviceId: string },
+    reply: FastifyReply,
+  ) {
+    const service = await serviceFor(connection, scope, query.serviceId)
+    if (!service) return reply.code(404).send({ error: 'Service unavailable' })
+    const professionals = (await professionalsFor(connection, scope, String(service.id))).map(
+      (item) => item.id,
+    )
+    const today = localDateTime(new Date(), timezone).date
+    const policy = await connection.query(
+      'SELECT booking_window_days FROM luminix.booking_policies WHERE clinic_id = $1',
+      [scope.clinicId],
+    )
+    const windowDays = Number(policy.rows[0]?.booking_window_days ?? 60)
+    const last = new Date(Date.parse(`${today}T12:00:00Z`) + windowDays * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const [overrides, weekly, professionalWeeks, closures, professionalDates] = await Promise.all([
+      connection.query(
+        `SELECT to_char(local_date, 'YYYY-MM-DD') AS day, is_available, periods
+                 FROM luminix.schedule_overrides
+                WHERE clinic_id = $1 AND local_date BETWEEN $2::date AND $3::date`,
+        [scope.clinicId, today, last],
+      ),
+      connection.query(
+        'SELECT weekday, is_available, periods FROM luminix.weekly_availability WHERE clinic_id = $1',
+        [scope.clinicId],
+      ),
+      connection.query(
+        `SELECT professional_id, weekday, is_available, periods
+                 FROM luminix.professional_weekly_availability WHERE clinic_id = $1`,
+        [scope.clinicId],
+      ),
+      connection.query(
+        `SELECT professional_id, to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
+                      to_char(ends_on, 'YYYY-MM-DD') AS ends_on
+                 FROM luminix.schedule_closures
+                WHERE clinic_id = $1 AND ends_on >= $2::date AND starts_on <= $3::date`,
+        [scope.clinicId, today, last],
+      ),
+      connection.query(
+        `SELECT professional_id, to_char(local_date, 'YYYY-MM-DD') AS day, is_available, periods
+                 FROM luminix.professional_schedule_overrides
+                WHERE clinic_id = $1 AND local_date BETWEEN $2::date AND $3::date`,
+        [scope.clinicId, today, last],
+      ),
+    ])
+    const open = (row: { is_available?: unknown; periods?: unknown } | undefined) =>
+      (row?.is_available ? row.periods : []) as Period[]
+    const days: string[] = []
+    for (let cursor = Date.parse(`${today}T12:00:00Z`); ; cursor += 86_400_000) {
+      const day = new Date(cursor).toISOString().slice(0, 10)
+      if (day > last) break
+      const weekday = new Date(cursor).getUTCDay()
+      const closed = closures.rows.filter(
+        (row) => String(row.starts_on) <= day && String(row.ends_on) >= day,
+      )
+      if (closed.some((row) => row.professional_id == null)) continue
+      const override = overrides.rows.find((row) => row.day === day)
+      const clinicPeriods = open(
+        override ?? weekly.rows.find((row) => Number(row.weekday) === weekday),
+      )
+      const works = (professionalId: string) => {
+        if (closed.some((row) => String(row.professional_id) === professionalId)) return false
+        const ownDate = professionalDates.rows.find(
+          (row) => row.day === day && String(row.professional_id) === professionalId,
+        )
+        const own = professionalWeeks.rows.find(
+          (row) =>
+            Number(row.weekday) === weekday && String(row.professional_id) === professionalId,
+        )
+        const periods = ownDate
+          ? intersect(clinicPeriods, open(ownDate))
+          : override
+            ? own
+              ? intersect(clinicPeriods, open(own))
+              : clinicPeriods
+            : own
+              ? open(own)
+              : clinicPeriods
+        return periods.length > 0
+      }
+      if (professionals.length ? professionals.some(works) : clinicPeriods.length > 0)
+        days.push(day)
+    }
+    return { today, lastDate: last, days }
+  }
+
+  async function availability(
+    connection: SqlConnection,
+    scope: Scope,
+    query: { serviceId: string; date: string; ignore?: string; packageId?: string },
+    reply: FastifyReply,
+  ) {
+    const service = await serviceFor(connection, scope, query.serviceId)
+    if (
+      !service ||
+      (service.booking_mode === 'manual_release' &&
+        !(await hasDevice(connection, scope, String(service.id))))
+    )
+      return reply.code(404).send({ error: 'Service unavailable' })
+    const moving = query.ignore
+      ? (
+          await connection.query(
+            `SELECT extract(epoch FROM (ends_at - starts_at))/60 AS duration FROM luminix.appointments
+            WHERE clinic_id=$1 AND clinic_client_id=$2 AND service_id=$3 AND id=$4`,
+            [scope.clinicId, scope.clientId, service.id, query.ignore],
+          )
+        ).rows[0]
+      : null
+    if (query.ignore && !moving) return reply.code(404).send({ error: 'Appointment not found' })
+    // A combo visit lasts what the package says (all its services in one visit, ADR-044).
+    const comboMinutes = query.ignore
+      ? await appointmentComboMinutes(connection, scope, query.ignore)
+      : query.packageId
+        ? await packageVisitMinutes(connection, scope, query.packageId)
+        : null
+    const durationMinutes = Number(comboMinutes ?? moving?.duration ?? service.duration_minutes)
+    const professionals = await professionalsFor(connection, scope, String(service.id))
+    const { slots, ends, lastDate } = await freeSlots(
+      connection,
+      scope,
+      query.date,
+      durationMinutes,
+      professionals.length ? professionals.map((item) => item.id) : [''],
+      query.ignore ?? null,
+      String(service.id),
+      comboMinutes !== null,
+    )
+    // Pix/card only when the space turned on payments in the app.
+    // Switch on AND account approved (ADR-041), so the client never picks a dead option.
+    const inAppPayments =
+      (await connection.query('SELECT luminix.clinic_online_ready($1) AS ready', [scope.clinicId]))
+        .rows[0]?.ready === true
+    return {
+      date: query.date,
+      lastDate,
+      durationMinutes,
+      bookingMode: service.booking_mode,
+      // 0 or 1 professional: the agenda is chosen for the client, no picker.
+      choose: professionals.length > 1,
+      inAppPayments,
+      // Service with a deposit (ADR-042): paid in the app or by the space's own Pix.
+      deposit: moving ? null : await depositOffer(connection, scope, String(service.id)),
+      professionals,
+      slots,
+      // Combo times that pause over the break: when each one ends.
+      ends,
+    }
+  }
+
+  // Site booking (0083): a visitor browses days and times before signing in. Only published,
+  // active spaces; nothing about any client is read (a nil client id matches no record).
+  const visitorReads = new Map<string, { count: number; until: number }>()
+  async function asVisitor<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    clinicSlug: string,
+    work: (connection: SqlConnection, scope: Scope) => Promise<T>,
+  ) {
+    const now = Date.now()
+    for (const [key, value] of visitorReads) if (value.until <= now) visitorReads.delete(key)
+    const current = visitorReads.get(request.ip)
+    if ((current?.count ?? 0) >= 90 || (!current && visitorReads.size >= 10_000))
+      return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
+    visitorReads.set(request.ip, {
+      count: (current?.count ?? 0) + 1,
+      until: current?.until ?? now + 60_000,
+    })
+    if (!pool) return reply.code(503).send({ error: 'Client area unavailable' })
+    const connection = await pool.connect()
+    let discard = false
+    try {
+      await connection.query('BEGIN')
+      const found = (
+        await connection.query('SELECT luminix.public_booking_clinic($1) AS id', [clinicSlug])
+      ).rows[0]?.id
+      if (!found) {
+        await connection.query('ROLLBACK')
+        return reply.code(404).send({ error: 'Space unavailable' })
+      }
+      const scope: Scope = {
+        clinicId: String(found),
+        clientId: '00000000-0000-0000-0000-000000000000',
+        sex: null,
+        recordProblem: null,
+      }
+      await connection.query("SELECT set_config('luminix.clinic_id', $1, true)", [scope.clinicId])
+      const result = await work(connection, scope)
+      await connection.query('COMMIT')
+      return result
+    } catch (error) {
+      try {
+        await connection.query('ROLLBACK')
+      } catch {
+        discard = true
+      }
+      const failure = sqlFailure(error)
+      if (failure) return reply.code(failure.status).send({ error: failure.error })
+      request.log.warn({ event: 'visitor_booking_read_failed' }, 'Visitor booking read failed')
+      return reply.code(503).send({ error: 'Client area unavailable' })
+    } finally {
+      connection.release(discard)
+    }
+  }
+  app.get<{ Params: { slug: string }; Querystring: { serviceId: string } }>(
+    '/client/public/:slug/open-days',
+    {
+      schema: {
+        params: slugParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['serviceId'],
+          properties: { serviceId: { type: 'string', pattern: uuid } },
+        },
+      },
+    },
+    async (request, reply) =>
+      asVisitor(request, reply, request.params.slug, (connection, scope) =>
+        openDays(connection, scope, request.query, reply),
+      ),
+  )
+  app.get<{ Params: { slug: string }; Querystring: { serviceId: string; date: string } }>(
+    '/client/public/:slug/availability',
+    {
+      schema: {
+        params: slugParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['serviceId', 'date'],
+          properties: {
+            serviceId: { type: 'string', pattern: uuid },
+            date: { type: 'string', pattern: ymd },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      asVisitor(request, reply, request.params.slug, (connection, scope) =>
+        availability(connection, scope, request.query, reply),
+      ),
+  )
+
   app.get<{ Params: { slug: string }; Querystring: { serviceId: string } }>(
     '/client/spaces/:slug/open-days',
     {
@@ -1032,92 +1280,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       },
     },
     async (request, reply) =>
-      asClient(request, reply, request.params.slug, async (connection, scope) => {
-        const service = await serviceFor(connection, scope!, request.query.serviceId)
-        if (!service) return reply.code(404).send({ error: 'Service unavailable' })
-        const professionals = (await professionalsFor(connection, scope!, String(service.id))).map(
-          (item) => item.id,
-        )
-        const today = localDateTime(new Date(), timezone).date
-        const policy = await connection.query(
-          'SELECT booking_window_days FROM luminix.booking_policies WHERE clinic_id = $1',
-          [scope!.clinicId],
-        )
-        const windowDays = Number(policy.rows[0]?.booking_window_days ?? 60)
-        const last = new Date(Date.parse(`${today}T12:00:00Z`) + windowDays * 86_400_000)
-          .toISOString()
-          .slice(0, 10)
-        const [overrides, weekly, professionalWeeks, closures, professionalDates] =
-          await Promise.all([
-            connection.query(
-              `SELECT to_char(local_date, 'YYYY-MM-DD') AS day, is_available, periods
-                 FROM luminix.schedule_overrides
-                WHERE clinic_id = $1 AND local_date BETWEEN $2::date AND $3::date`,
-              [scope!.clinicId, today, last],
-            ),
-            connection.query(
-              'SELECT weekday, is_available, periods FROM luminix.weekly_availability WHERE clinic_id = $1',
-              [scope!.clinicId],
-            ),
-            connection.query(
-              `SELECT professional_id, weekday, is_available, periods
-                 FROM luminix.professional_weekly_availability WHERE clinic_id = $1`,
-              [scope!.clinicId],
-            ),
-            connection.query(
-              `SELECT professional_id, to_char(starts_on, 'YYYY-MM-DD') AS starts_on,
-                      to_char(ends_on, 'YYYY-MM-DD') AS ends_on
-                 FROM luminix.schedule_closures
-                WHERE clinic_id = $1 AND ends_on >= $2::date AND starts_on <= $3::date`,
-              [scope!.clinicId, today, last],
-            ),
-            connection.query(
-              `SELECT professional_id, to_char(local_date, 'YYYY-MM-DD') AS day, is_available, periods
-                 FROM luminix.professional_schedule_overrides
-                WHERE clinic_id = $1 AND local_date BETWEEN $2::date AND $3::date`,
-              [scope!.clinicId, today, last],
-            ),
-          ])
-        const open = (row: { is_available?: unknown; periods?: unknown } | undefined) =>
-          (row?.is_available ? row.periods : []) as Period[]
-        const days: string[] = []
-        for (let cursor = Date.parse(`${today}T12:00:00Z`); ; cursor += 86_400_000) {
-          const day = new Date(cursor).toISOString().slice(0, 10)
-          if (day > last) break
-          const weekday = new Date(cursor).getUTCDay()
-          const closed = closures.rows.filter(
-            (row) => String(row.starts_on) <= day && String(row.ends_on) >= day,
-          )
-          if (closed.some((row) => row.professional_id == null)) continue
-          const override = overrides.rows.find((row) => row.day === day)
-          const clinicPeriods = open(
-            override ?? weekly.rows.find((row) => Number(row.weekday) === weekday),
-          )
-          const works = (professionalId: string) => {
-            if (closed.some((row) => String(row.professional_id) === professionalId)) return false
-            const ownDate = professionalDates.rows.find(
-              (row) => row.day === day && String(row.professional_id) === professionalId,
-            )
-            const own = professionalWeeks.rows.find(
-              (row) =>
-                Number(row.weekday) === weekday && String(row.professional_id) === professionalId,
-            )
-            const periods = ownDate
-              ? intersect(clinicPeriods, open(ownDate))
-              : override
-                ? own
-                  ? intersect(clinicPeriods, open(own))
-                  : clinicPeriods
-                : own
-                  ? open(own)
-                  : clinicPeriods
-            return periods.length > 0
-          }
-          if (professionals.length ? professionals.some(works) : clinicPeriods.length > 0)
-            days.push(day)
-        }
-        return { today, lastDate: last, days }
-      }),
+      asClient(request, reply, request.params.slug, (connection, scope) =>
+        openDays(connection, scope!, request.query, reply),
+      ),
   )
 
   app.get<{
@@ -1142,67 +1307,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       },
     },
     async (request, reply) =>
-      asClient(request, reply, request.params.slug, async (connection, scope) => {
-        const service = await serviceFor(connection, scope!, request.query.serviceId)
-        if (
-          !service ||
-          (service.booking_mode === 'manual_release' &&
-            !(await hasDevice(connection, scope!, String(service.id))))
-        )
-          return reply.code(404).send({ error: 'Service unavailable' })
-        const moving = request.query.ignore
-          ? (
-              await connection.query(
-                `SELECT extract(epoch FROM (ends_at - starts_at))/60 AS duration FROM luminix.appointments
-            WHERE clinic_id=$1 AND clinic_client_id=$2 AND service_id=$3 AND id=$4`,
-                [scope!.clinicId, scope!.clientId, service.id, request.query.ignore],
-              )
-            ).rows[0]
-          : null
-        if (request.query.ignore && !moving)
-          return reply.code(404).send({ error: 'Appointment not found' })
-        // A combo visit lasts what the package says (all its services in one visit, ADR-044).
-        const comboMinutes = request.query.ignore
-          ? await appointmentComboMinutes(connection, scope!, request.query.ignore)
-          : request.query.packageId
-            ? await packageVisitMinutes(connection, scope!, request.query.packageId)
-            : null
-        const durationMinutes = Number(comboMinutes ?? moving?.duration ?? service.duration_minutes)
-        const professionals = await professionalsFor(connection, scope!, String(service.id))
-        const { slots, ends, lastDate } = await freeSlots(
-          connection,
-          scope!,
-          request.query.date,
-          durationMinutes,
-          professionals.length ? professionals.map((item) => item.id) : [''],
-          request.query.ignore ?? null,
-          String(service.id),
-          comboMinutes !== null,
-        )
-        // Pix/card only when the space turned on payments in the app.
-        // Switch on AND account approved (ADR-041), so the client never picks a dead option.
-        const inAppPayments =
-          (
-            await connection.query('SELECT luminix.clinic_online_ready($1) AS ready', [
-              scope!.clinicId,
-            ])
-          ).rows[0]?.ready === true
-        return {
-          date: request.query.date,
-          lastDate,
-          durationMinutes,
-          bookingMode: service.booking_mode,
-          // 0 or 1 professional: the agenda is chosen for the client, no picker.
-          choose: professionals.length > 1,
-          inAppPayments,
-          // Service with a deposit (ADR-042): paid in the app or by the space's own Pix.
-          deposit: moving ? null : await depositOffer(connection, scope!, String(service.id)),
-          professionals,
-          slots,
-          // Combo times that pause over the break: when each one ends.
-          ends,
-        }
-      }),
+      asClient(request, reply, request.params.slug, (connection, scope) =>
+        availability(connection, scope!, request.query, reply),
+      ),
   )
 
   app.post<{

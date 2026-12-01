@@ -1050,3 +1050,23 @@ export async function savePushSubscription(subscription: {
 export async function removePushSubscription(endpoint: string) {
   await api('/client/push/unsubscribe', { method: 'POST', body: { endpoint } })
 }
+
+/** Site booking (0083): days and times a visitor can see before signing in. */
+async function visitorGet<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`${API_URL}${path}`, { cache: 'no-store' })
+    return response.ok ? ((await response.json()) as T) : null
+  } catch {
+    return null
+  }
+}
+export function visitorOpenDays(slug: string, serviceId: string) {
+  return visitorGet<OpenDays>(
+    `/client/public/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId })}`,
+  )
+}
+export function visitorAvailability(slug: string, serviceId: string, date: string) {
+  return visitorGet<Availability>(
+    `/client/public/${encodeURIComponent(slug)}/availability?${new URLSearchParams({ serviceId, date })}`,
+  )
+}
