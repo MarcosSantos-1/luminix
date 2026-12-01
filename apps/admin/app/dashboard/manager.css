@@ -613,7 +613,7 @@
       color-mix(in srgb, var(--space-deep, #31051d) 23.92%, transparent),
       color-mix(in srgb, var(--space-deep, #31051d) 40%, transparent)
     ),
-    var(--space-background, url('/brand/background-desktop.png')) center/cover;
+    var(--space-background, url('/brand/background-desktop.webp')) center/cover;
 }
 .manager-shell h1,
 .manager-shell h2,
@@ -1607,7 +1607,7 @@
         color-mix(in srgb, var(--space-deep, #31051d) 31.37%, transparent),
         color-mix(in srgb, var(--space-deep, #31051d) 43.92%, transparent)
       ),
-      var(--space-background, url('/brand/background-portrait.png'));
+      var(--space-background, url('/brand/background-portrait.webp'));
   }
   .manager-header {
     flex-wrap: wrap;

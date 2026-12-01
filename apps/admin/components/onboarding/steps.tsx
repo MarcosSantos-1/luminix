@@ -2360,7 +2360,7 @@ export function ScheduleStep({
             <Button className="ob2-address-summary" variant="ghost" onPress={() => setOpen(true)}>
               <Image
                 className="ob2-address-art ob2-address-art-small"
-                src="/brand/onboarding/studio-1.png"
+                src="/brand/onboarding/studio-1.webp"
                 alt=""
                 width={1254}
                 height={1254}

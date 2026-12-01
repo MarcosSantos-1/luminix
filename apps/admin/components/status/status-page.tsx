@@ -70,7 +70,7 @@ export function StatusPage({
         <Link className="status-brand" href="/" aria-label="Luminix — início">
           <Image
             src={
-              tone === 'dark' ? '/brand/logo-letter-white.png' : '/brand/logo-letter-default.png'
+              tone === 'dark' ? '/brand/logo-letter-white.webp' : '/brand/logo-letter-default.webp'
             }
             width={2170}
             height={725}

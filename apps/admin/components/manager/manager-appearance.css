@@ -214,7 +214,7 @@
 }
 
 .manager-shell[data-manager-glass='custom'] {
-  --manager-glass-backdrop: var(--space-background, url('/brand/background-desktop.png'));
+  --manager-glass-backdrop: var(--space-background, url('/brand/background-desktop.webp'));
   --manager-glass-material: color-mix(in srgb, var(--manager-glass-tint) 33%, #150d1b);
   --manager-glass-fill: color-mix(
     in srgb,
@@ -284,7 +284,7 @@
     max-height: 61dvh;
   }
   .manager-shell[data-manager-glass='custom'] {
-    --manager-glass-backdrop: var(--space-background, url('/brand/background-portrait.png'));
+    --manager-glass-backdrop: var(--space-background, url('/brand/background-portrait.webp'));
   }
 }
 @media (prefers-reduced-motion: reduce) {

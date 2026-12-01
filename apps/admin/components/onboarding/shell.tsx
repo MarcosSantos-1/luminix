@@ -34,7 +34,7 @@ export function OnboardingShell({
         <div className="ob2-brand-row">
           <Image
             className="ob2-logo"
-            src="/brand/logo-letter-white.png"
+            src="/brand/logo-letter-white.webp"
             alt="Luminix"
             width={190}
             height={34}

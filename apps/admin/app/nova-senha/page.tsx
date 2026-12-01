@@ -79,7 +79,7 @@ export default function NewPasswordPage() {
       <div className="flex w-full max-w-[520px] flex-col">
         <Link href="/login" className="w-fit">
           <Image
-            src="/brand/logo-letter-default.png"
+            src="/brand/logo-letter-default.webp"
             width={267}
             height={60}
             alt="Luminix"

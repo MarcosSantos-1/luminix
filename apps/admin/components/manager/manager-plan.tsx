@@ -271,7 +271,7 @@ export function PlanModal({
         <>
           <Image
             className="plan-brand-desktop"
-            src="/brand/logo-letter-white.png"
+            src="/brand/logo-letter-white.webp"
             alt="Luminix"
             width={190}
             height={34}
@@ -285,7 +285,7 @@ export function PlanModal({
         <>
           <div className="qm-hero-art">
             <Image
-              src="/brand/onboarding/ministudio-illustration.png"
+              src="/brand/onboarding/ministudio-illustration.webp"
               width={220}
               height={220}
               sizes="(max-width: 650px) 62px, 200px"

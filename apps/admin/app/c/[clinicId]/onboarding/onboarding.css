@@ -44,7 +44,7 @@
   z-index: 0;
   pointer-events: none;
   background: var(--space-deep, #780033)
-    var(--space-background, url('/brand/background-desktop.png')) center / cover no-repeat;
+    var(--space-background, url('/brand/background-desktop.webp')) center / cover no-repeat;
 }
 
 .ob2[data-surface='solid'] {
@@ -4293,7 +4293,7 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
 
   .ob2::before {
     height: 100lvh;
-    background-image: var(--space-background, url('/brand/background-portrait.png'));
+    background-image: var(--space-background, url('/brand/background-portrait.webp'));
   }
 
   .ob2-top {

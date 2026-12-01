@@ -11,17 +11,17 @@ const preview = [
   {
     title: 'Seu negócio',
     text: 'Nome, endereço e informações do espaço.',
-    icon: '/brand/onboarding/studio-1.png',
+    icon: '/brand/onboarding/studio-1.webp',
   },
   {
     title: 'Serviços e equipe',
     text: 'O que você oferece, valores e quem atende.',
-    icon: '/brand/onboarding/team2.png',
+    icon: '/brand/onboarding/team2.webp',
   },
   {
     title: 'Sua agenda',
     text: 'Horários e preferências de agendamento.',
-    icon: '/brand/onboarding/calendar-3.png',
+    icon: '/brand/onboarding/calendar-3.webp',
   },
 ] as const
 
@@ -58,7 +58,7 @@ export function WelcomeStep({
         <header className="ob2-welcome-head">
           <Image
             className="ob2-logo"
-            src="/brand/logo-letter-white.png"
+            src="/brand/logo-letter-white.webp"
             alt="Luminix"
             width={190}
             height={34}
@@ -131,7 +131,7 @@ export function WelcomeStep({
             <figure className="ob2-welcome-figure">
               <Image
                 className="ob2-welcome-art"
-                src="/brand/onboarding/ministudio-illustration.png"
+                src="/brand/onboarding/ministudio-illustration.webp"
                 alt="Ilustração de um miniestúdio de atendimento, com maca, espelho e plantas."
                 width={1312}
                 height={1199}

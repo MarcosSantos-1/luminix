@@ -79,7 +79,7 @@ export function ContactSteps({
     <main className="auth-shell flex min-h-dvh w-full justify-center bg-[#fffafa] px-5 py-8 text-[#34101f] sm:px-8 sm:py-12">
       <div className="flex w-full max-w-[520px] flex-col">
         <Image
-          src="/brand/logo-letter-default.png"
+          src="/brand/logo-letter-default.webp"
           width={267}
           height={60}
           alt="Luminix"

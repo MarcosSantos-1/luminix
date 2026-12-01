@@ -55,7 +55,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
               className="auth-logo animate-element animate-delay-100 mb-1 inline-flex w-fit"
             >
               <Image
-                src="/brand/logo-letter-default.png"
+                src="/brand/logo-letter-default.webp"
                 width={267}
                 height={60}
                 alt="Luminix"

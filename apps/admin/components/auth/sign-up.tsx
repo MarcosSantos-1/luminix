@@ -80,7 +80,7 @@ export default function SignUpPage({
         <div className="animate-element mx-auto w-full max-w-[520px] xl:max-w-[560px]">
           <Link href="/" className="auth-logo mb-5 inline-flex w-fit sm:mb-7 xl:mb-10">
             <Image
-              src="/brand/logo-letter-default.png"
+              src="/brand/logo-letter-default.webp"
               width={285}
               height={65}
               alt="Luminix"
@@ -205,7 +205,7 @@ export default function SignUpPage({
       <aside className="auth-hero animate-slide-right hidden lg:block order-1 m-2.5 min-h-[160px] sm:m-3 sm:min-h-[220px] lg:sticky lg:top-2.5 lg:order-2 lg:h-[calc(100dvh-20px)] lg:min-h-0 lg:self-start">
         <div className="relative h-full min-h-[160px] overflow-hidden rounded-[22px] bg-[#f8d9e4] sm:min-h-[220px] sm:rounded-[28px] lg:min-h-0">
           <Image
-            src="/brand/cadastro.png"
+            src="/brand/cadastro.webp"
             alt="Profissional organizando a clínica com o Luminix"
             fill
             className="object-cover object-[58%_center]"

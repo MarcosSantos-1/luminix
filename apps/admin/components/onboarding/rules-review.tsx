@@ -351,7 +351,7 @@ export function RulesStep({
   function rulesSummary() {
     return (
       <>
-        <Image src="/brand/onboarding/calendar-3.png" width={112} height={112} alt="" />
+        <Image src="/brand/onboarding/calendar-3.webp" width={112} height={112} alt="" />
         <span className="ob2-rule-eyebrow">SEUS COMBINADOS</span>
         <h2>{payload.name || 'Seu espaço'}, do seu jeito</h2>
         <dl>

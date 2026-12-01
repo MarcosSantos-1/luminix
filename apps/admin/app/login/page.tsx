@@ -98,7 +98,7 @@ export default function LoginPage() {
   return (
     <>
       <SignInPage
-        heroImageSrc="/brand/login.png"
+        heroImageSrc="/brand/login.webp"
         busy={auth.busy}
         error={auth.error || staff.error}
         message={auth.message}
