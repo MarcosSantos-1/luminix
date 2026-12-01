@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import Image from 'next/image'
+import { useState, useSyncExternalStore } from 'react'
 import { Check, Copy, MapPin } from 'lucide-react'
 
 export function ClinicMiniMap({ address, autoLoad }: { address: string; autoLoad: boolean }) {
@@ -47,6 +48,46 @@ export function ClinicSpaceCode({ code }: { code: string }) {
             ? 'Selecione e copie o código acima.'
             : 'Toque para copiar e use no app.'}
       </small>
+    </div>
+  )
+}
+
+type Device = 'android' | 'ios' | 'other'
+function readDevice(): Device {
+  const agent = navigator.userAgent
+  if (/android/i.test(agent)) return 'android'
+  // iPadOS reports a Mac user agent; touch points tell it apart.
+  if (/iphone|ipad|ipod/i.test(agent) || (/macintosh/i.test(agent) && navigator.maxTouchPoints > 1))
+    return 'ios'
+  return 'other'
+}
+const stores = {
+  android: { image: '/clinic/google-play.webp', small: 'Em breve no', name: 'Google Play' },
+  ios: { image: '/clinic/app-store.webp', small: 'Em breve na', name: 'App Store' },
+} as const
+
+/**
+ * App store buttons. On a phone, only the store of that phone, without "Em breve"; on a
+ * computer (or before the device is known, as on the server), both stores.
+ */
+export function ClinicAppStores() {
+  const device = useSyncExternalStore(
+    () => () => {},
+    readDevice,
+    () => 'other' as Device,
+  )
+  const shown = device === 'other' ? (['android', 'ios'] as const) : [device]
+  return (
+    <div className="clinic-app-stores" data-device={device} aria-label="Lojas de aplicativos">
+      {shown.map((kind) => (
+        <button key={kind} className="clinic-app-store" type="button" disabled>
+          <Image src={stores[kind].image} alt="" width={24} height={24} unoptimized />
+          <span>
+            {device === 'other' ? <small>{stores[kind].small}</small> : null}
+            <strong>{stores[kind].name}</strong>
+          </span>
+        </button>
+      ))}
     </div>
   )
 }

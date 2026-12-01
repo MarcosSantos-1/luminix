@@ -24,7 +24,7 @@ import { demoOptions } from '../../../lib/preview-clinic'
 import { ClinicBookingButton } from './clinic-booking'
 import { ClinicDemoDebugger } from './clinic-demo-debugger'
 import { ClinicLinksView } from './clinic-links-view'
-import { ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
+import { ClinicAppStores, ClinicMiniMap, ClinicSpaceCode } from './clinic-interactions'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
 import { ClinicServiceCard } from './clinic-service-card'
 import {
@@ -418,22 +418,7 @@ export function ClinicSiteView({
                   <Wallet size={16} aria-hidden /> Pague pelo app
                 </li>
               </ul>
-              <div className="clinic-app-stores" aria-label="Lojas de aplicativos">
-                <button className="clinic-app-store" type="button" disabled>
-                  <Image src="/clinic/google-play.webp" alt="" width={24} height={24} unoptimized />
-                  <span>
-                    <small>Em breve no</small>
-                    <strong>Google Play</strong>
-                  </span>
-                </button>
-                <button className="clinic-app-store" type="button" disabled>
-                  <Image src="/clinic/app-store.webp" alt="" width={24} height={24} unoptimized />
-                  <span>
-                    <small>Em breve na</small>
-                    <strong>App Store</strong>
-                  </span>
-                </button>
-              </div>
+              <ClinicAppStores />
               <a
                 className="clinic-app-web"
                 href="https://luminix-client.vercel.app"

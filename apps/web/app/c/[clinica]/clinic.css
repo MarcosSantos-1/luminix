@@ -2155,3 +2155,18 @@ button.clinic-button {
 .clinic-app-store {
   background: #000000cc;
 }
+
+/* On a phone only that phone's store shows: one wide button. */
+.clinic-app-stores:not([data-device='other']) {
+  display: flex;
+}
+.clinic-app-stores:not([data-device='other']) .clinic-app-store {
+  flex: 1;
+  justify-content: center;
+  max-width: 320px;
+  margin-inline: auto;
+}
+.clinic-app-stores:not([data-device='other']) .clinic-app-store strong {
+  margin-top: 0;
+  font-size: 15px;
+}
