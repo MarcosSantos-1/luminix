@@ -3,9 +3,9 @@ import { adminUrl } from '../../lib/admin-url'
 import { PLAN_MONTHLY_PRICE, PLAN_YEARLY_PRICE, TRIAL_DAYS, formatBRL } from '../../lib/site'
 
 const included = [
-  'Todos os módulos do sistema',
-  'Acesso no celular e no computador',
-  'Página do seu espaço',
+  'Todos os recursos, sem módulo pago à parte',
+  'Site do espaço com agendamento',
+  'No celular e no computador',
   'Suporte com gente de verdade',
 ]
 
@@ -21,7 +21,15 @@ function Price({ value }: { value: number }) {
 }
 
 /** Seção de planos. Valores vêm de lib/site.ts. */
-export function Pricing({ id = 'planos' }: { id?: string }) {
+export function Pricing({
+  id = 'planos',
+  title = 'Um preço. Tudo incluso.',
+  lead,
+}: {
+  id?: string
+  title?: string
+  lead?: string
+}) {
   const yearlyPerMonth = PLAN_YEARLY_PRICE / 12
   const saving = Math.round((1 - PLAN_YEARLY_PRICE / (PLAN_MONTHLY_PRICE * 12)) * 100)
 
@@ -29,9 +37,10 @@ export function Pricing({ id = 'planos' }: { id?: string }) {
     <section className="lp-section lp-pricing" id={id} aria-labelledby={`${id}-title`}>
       <div className="lp-heading">
         <p className="lp-kicker">Planos</p>
-        <h2 id={`${id}-title`}>Um preço. Tudo incluso.</h2>
+        <h2 id={`${id}-title`}>{title}</h2>
         <p className="lp-lead">
-          Comece com {TRIAL_DAYS} dias grátis, sem cartão. Depois, pague no Pix ou no cartão.
+          {lead ??
+            `Comece com ${TRIAL_DAYS} dias grátis, sem cartão. Depois, pague no Pix ou no cartão.`}
         </p>
       </div>
       <div className="lp-plans">

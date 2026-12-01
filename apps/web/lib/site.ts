@@ -25,3 +25,10 @@ export const PLAN_YEARLY_PRICE = 900
 export function formatBRL(value: number): string {
   return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
+
+/**
+ * WhatsApp com IA e marketing com IA (artes, calendário, legendas e publicação no Instagram).
+ * Enquanto `false`, o site mostra a etiqueta "Em breve" nesses recursos. No lançamento, troque
+ * para `true` (e marque os itens em lib/modules.ts como disponíveis).
+ */
+export const AI_FEATURES_LIVE: boolean = false

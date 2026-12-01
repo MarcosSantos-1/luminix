@@ -6,11 +6,14 @@
 .lp {
   --wine: #3b0a22;
   --wine-2: #57102f;
-  --berry: #a30d47;
-  --pink: #e4175c;
-  --pink-soft: #ff7fa6;
-  --blush: #ffdfe9;
-  --petal: #fff5f7;
+  --berry: #d10f5e;
+  --pink: #f2176b;
+  --pink-hot: #ff3d8b;
+  --pink-soft: #ff8db4;
+  --coral: #ff7a59;
+  --violet: #8a3ffc;
+  --blush: #ffe1ec;
+  --petal: #fff6f9;
   --cream: #f9ece2;
   --paper: #ffffff;
   --ink: #2c0a1b;
@@ -22,7 +25,10 @@
   --r-m: 24px;
   --r-l: 36px;
   --r-xl: 96px;
-  --shadow: 0 18px 44px -18px rgba(87, 16, 47, 0.35);
+  --shadow: 0 24px 54px -24px rgba(180, 14, 78, 0.42);
+  --shadow-sm: 0 10px 26px -14px rgba(200, 16, 88, 0.38), 0 2px 6px -2px rgba(120, 10, 50, 0.08);
+  --grad: linear-gradient(125deg, #ff3d8b 0%, #f2176b 48%, #ff7a59 100%);
+  --grad-deep: linear-gradient(135deg, #f2176b 0%, #c01283 100%);
 
   background: var(--petal);
   color: var(--ink);
@@ -38,6 +44,53 @@
 .lp *::after {
   box-sizing: border-box;
   min-width: 0;
+}
+
+/* ───────────── Barra de rolagem: fina, arredondada, rosa da marca ───────────── */
+
+/* Chrome/Safari usam os pseudo-elementos (com degradê). O Firefox, que não tem, recebe as
+   propriedades padrão — no Chrome elas anulariam os pseudo-elementos, por isso o @supports. */
+@supports not selector(::-webkit-scrollbar) {
+  html:has(.lp) {
+    scrollbar-width: thin;
+    scrollbar-color: #f2176b #fff0f5;
+  }
+
+  html:has(.lp[data-theme='graphite']) {
+    scrollbar-color: #ff3d8b #141416;
+  }
+}
+
+html:has(.lp)::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+html:has(.lp)::-webkit-scrollbar-track {
+  background: #fff0f5;
+}
+
+html:has(.lp)::-webkit-scrollbar-thumb {
+  border: 3px solid #fff0f5;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff3d8b, #f2176b 55%, #ff7a59);
+}
+
+html:has(.lp)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #ff5a9c, #d10f5e);
+}
+
+/* Página escura (tatuagem): trilho escuro, mesmo rosa. */
+html:has(.lp[data-theme='graphite']) {
+  color-scheme: dark;
+}
+
+html:has(.lp[data-theme='graphite'])::-webkit-scrollbar-track {
+  background: #141416;
+}
+
+html:has(.lp[data-theme='graphite'])::-webkit-scrollbar-thumb {
+  border-color: #141416;
 }
 
 .lp h1,
@@ -540,80 +593,6 @@
   font-size: 0.82rem;
 }
 
-.lp-chip-agenda {
-  left: -18px;
-  bottom: 26px;
-  width: min(250px, 72%);
-  padding: 12px 12px 6px;
-  border-radius: 20px 20px 20px 6px;
-  animation: lp-float 7s ease-in-out infinite;
-}
-
-.lp-chip-agenda small {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--berry);
-  font-weight: 700;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.lp-chip-agenda div {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-soft);
-}
-
-.lp-chip-agenda time {
-  min-width: 34px;
-  text-align: center;
-  padding: 5px 7px;
-  border-radius: 8px;
-  background: var(--wine);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.72rem;
-}
-
-.lp-chip-agenda b {
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lp-chip-agenda i {
-  display: none;
-  font-style: normal;
-  font-weight: 700;
-  font-size: 0.68rem;
-  color: #17734a;
-  background: #e2f6ec;
-  padding: 3px 8px;
-  border-radius: 99px;
-}
-
-.lp-chip-new {
-  top: 18px;
-  right: -6px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px 10px 12px;
-  border-radius: 18px 18px 6px 18px;
-  color: var(--ink-soft);
-  animation: lp-float 8s 1s ease-in-out infinite;
-}
-
-.lp-chip-new b {
-  color: var(--ink);
-}
-
 .lp-chip-dot {
   width: 10px;
   height: 10px;
@@ -687,339 +666,6 @@
   margin-bottom: 30px;
 }
 
-.lp-heading-row {
-  display: grid;
-  gap: 18px;
-}
-
-/* ───────────── O que é ───────────── */
-
-.lp-what {
-  display: grid;
-  gap: 40px;
-}
-
-.lp-what-visual {
-  position: relative;
-  padding: 26px 0 30px;
-}
-
-.lp-what-panel {
-  position: absolute;
-  inset: 0 14% 0 -20px;
-  border-radius: 0 var(--r-l) var(--r-xl) 0;
-  background: var(--blush);
-}
-
-.lp-ring {
-  position: absolute;
-  right: 2%;
-  top: -18px;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  border: 18px solid var(--cream);
-}
-
-.lp-what-visual img {
-  position: relative;
-  width: 100%;
-  filter: drop-shadow(0 24px 30px rgba(59, 10, 34, 0.28));
-}
-
-.lp-what h2 {
-  margin-bottom: 16px;
-}
-
-.lp-swaps {
-  display: grid;
-  gap: 10px;
-  margin-top: 26px !important;
-}
-
-.lp-swaps li {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 2px;
-  padding: 14px 18px;
-  border-radius: var(--r-s) var(--r-m) var(--r-m) var(--r-s);
-  background: var(--paper);
-  border-left: 4px solid var(--pink);
-}
-
-.lp-swaps s {
-  color: #a58a96;
-  font-size: 0.9rem;
-}
-
-.lp-swaps svg {
-  display: none;
-  color: var(--pink);
-}
-
-.lp-swaps strong {
-  font-size: 1.02rem;
-}
-
-/* ───────────── Para quem ───────────── */
-
-.lp-who-grid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(76vw, 300px);
-  gap: 16px;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: 4px var(--gutter) 18px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
-
-.lp-who-grid::-webkit-scrollbar {
-  display: none;
-}
-
-.lp-who-card {
-  scroll-snap-align: center;
-}
-
-/* A foto já traz o cartão arredondado e a cabeça "saindo" por cima dele (PNG transparente):
-   nada de moldura, recorte ou zoom aqui, senão o rosto volta a ser cortado. */
-.lp-who-photo {
-  position: relative;
-  display: block;
-  text-decoration: none;
-  transition:
-    transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
-    box-shadow 0.35s;
-}
-
-.lp-who-photo img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-/* sem zoom na foto (cortaria o rosto): o cartão inteiro sobe um pouco */
-.lp-who-card:hover .lp-who-photo {
-  transform: translateY(-4px);
-}
-
-/* etiqueta encaixada no canto da foto (cantos côncavos) */
-.lp-who-tag {
-  --notch: 22px;
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  padding: 12px 22px 2px 2px;
-  border-top-right-radius: var(--notch);
-  background: var(--petal);
-  font-size: 1.5rem !important;
-  color: var(--wine);
-}
-
-.lp-who-tag::before,
-.lp-who-tag::after {
-  content: '';
-  position: absolute;
-  width: var(--notch);
-  height: var(--notch);
-  background: radial-gradient(
-    circle at 100% 0,
-    transparent calc(var(--notch) - 0.5px),
-    var(--petal) var(--notch)
-  );
-}
-
-.lp-who-tag::before {
-  left: 0;
-  bottom: 100%;
-}
-
-.lp-who-tag::after {
-  left: 100%;
-  bottom: 0;
-}
-
-.lp-who-card > p {
-  margin-top: 12px;
-  font-weight: 600;
-  font-size: 1.02rem;
-}
-
-.lp-who-card ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.lp-who-card li {
-  padding: 4px 11px;
-  border-radius: 99px;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--ink-soft);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-/* ───────────── Bento de funcionalidades ───────────── */
-
-.lp-bento {
-  display: grid;
-  gap: 14px;
-}
-
-.lp-tile {
-  position: relative;
-  overflow: hidden;
-  padding: 26px;
-  min-height: 190px;
-}
-
-.lp-tile h3 {
-  margin-bottom: 8px;
-}
-
-.lp-tile p {
-  color: var(--ink-soft);
-  max-width: 26rem;
-}
-
-.lp-tile-agenda {
-  display: grid;
-  gap: 26px;
-  border-radius: var(--r-l) var(--r-l) var(--r-xl) var(--r-l);
-  background: var(--wine);
-  color: #fff;
-}
-
-.lp-tile-agenda h3 {
-  font-size: 1.7rem;
-}
-
-.lp-tile-agenda p {
-  color: #e9c9d6;
-}
-
-.lp-mini-agenda {
-  display: grid;
-  gap: 8px;
-  padding-bottom: 10px;
-}
-
-.lp-mini-agenda div {
-  display: grid;
-  grid-template-columns: 62px 1fr;
-  align-items: center;
-  gap: 10px;
-}
-
-.lp-mini-agenda time {
-  color: #cf9db3;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.lp-mini-agenda span {
-  width: var(--w);
-  padding: 9px 14px;
-  border-radius: 10px 10px 10px 2px;
-  background: var(--pink);
-  font-size: 0.82rem;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lp-mini-agenda span[data-tone='light'] {
-  background: #7a2347;
-}
-
-.lp-tile-clients {
-  border-radius: var(--r-l) var(--r-xl) var(--r-l) var(--r-l);
-  background: var(--blush);
-}
-
-.lp-avatars {
-  display: flex;
-  margin-bottom: 22px;
-}
-
-.lp-avatars span {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-right: -10px;
-  border-radius: 50%;
-  border: 3px solid var(--blush);
-  background: var(--wine);
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.lp-avatars span:nth-child(2) {
-  background: var(--pink);
-}
-.lp-avatars span:nth-child(3) {
-  background: var(--berry);
-}
-.lp-avatars span:last-child {
-  background: var(--paper);
-  color: var(--wine);
-}
-
-.lp-tile-page {
-  display: flex;
-  align-items: flex-end;
-  min-height: 300px;
-  padding: 0;
-  border-radius: var(--r-xl) var(--r-l) var(--r-l) var(--r-l);
-  color: #fff;
-}
-
-.lp-tile-page img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.lp-tile-page div {
-  position: relative;
-  width: 100%;
-  padding: 70px 26px 24px;
-  background: linear-gradient(to top, rgba(40, 6, 22, 0.88), rgba(40, 6, 22, 0));
-}
-
-.lp-tile-page p {
-  color: #f6dfe7;
-}
-
-.lp-tile-team {
-  border-radius: var(--r-l) var(--r-l) var(--r-l) var(--r-xl);
-  background: var(--cream);
-  padding-left: 34px;
-}
-
-.lp-tile-team .lp-dots {
-  right: 14px;
-  bottom: 12px;
-  width: 70px;
-  height: 56px;
-}
-
-.lp-tile-devices {
-  border-radius: var(--r-l);
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--line);
-}
-
 /* ───────────── Como começar ───────────── */
 
 .lp-start-top {
@@ -1047,8 +693,6 @@
   left: -34px;
   bottom: 30px;
 }
-
-
 
 .lp-needs {
   display: grid;
@@ -1172,40 +816,6 @@
 }
 
 /* ───────────── Módulos (ecossistema) ───────────── */
-
-.lp-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  height: 74px;
-  margin-bottom: 22px;
-}
-
-.lp-bars span {
-  flex: 1;
-  max-width: 34px;
-  height: var(--h);
-  border-radius: 10px 10px 10px 2px;
-  background: var(--berry);
-}
-
-.lp-bars span:last-child {
-  background: var(--pink);
-}
-
-.lp-soon {
-  display: inline-block;
-  margin-bottom: 14px;
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: var(--wine);
-  color: #fff;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  width: fit-content;
-}
 
 .lp-modules {
   display: flex;
@@ -1736,38 +1346,9 @@
     width: auto;
   }
 
-  .lp-chip-agenda i {
-    display: inline;
-  }
-
-  .lp-chip-agenda {
-    width: 300px;
-  }
-
   .lp-hero-visual {
     width: min(100%, 520px);
     margin-inline: auto;
-  }
-
-  .lp-swaps li {
-    grid-template-columns: 1fr auto 1.25fr;
-    align-items: center;
-    gap: 14px;
-  }
-
-  .lp-swaps svg {
-    display: block;
-  }
-
-  .lp-bento {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .lp-tile-agenda {
-    grid-column: 1 / -1;
-    grid-template-columns: 1fr 1.1fr;
-    align-items: center;
-    padding: 36px;
   }
 
   .lp-steps {
@@ -1857,16 +1438,6 @@
     bottom: -30px;
   }
 
-  .lp-chip-agenda {
-    left: -70px;
-    bottom: 60px;
-  }
-
-  .lp-chip-new {
-    right: -26px;
-    top: 56px;
-  }
-
   .lp-sticker {
     width: 128px;
     height: 128px;
@@ -1892,79 +1463,7 @@
     margin-bottom: 44px;
   }
 
-  .lp-heading-row {
-    grid-template-columns: 1fr auto;
-    align-items: end;
-  }
-
-  .lp-what {
-    grid-template-columns: 1.15fr 1fr;
-    align-items: center;
-    gap: 56px;
-  }
-
-  .lp-what-panel {
-    inset: 6% 16% 0 -60px;
-    border-radius: var(--r-l) var(--r-l) 180px var(--r-l);
-  }
-
-  .lp-what-visual {
-    padding: 60px 0 50px;
-  }
-
-  .lp-ring {
-    width: 170px;
-    height: 170px;
-    border-width: 26px;
-    right: 6%;
-    top: 0;
-  }
-
-  .lp-who-grid {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 22px;
-    margin: 0;
-    padding: 0 0 48px;
-    overflow: visible;
-  }
-
   /* cartões em alturas alternadas, para fugir da fileira reta */
-  .lp-who-card:nth-child(even) {
-    transform: translateY(48px);
-  }
-
-  .lp-bento {
-    grid-template-columns: repeat(6, 1fr);
-    gap: 18px;
-  }
-
-  .lp-tile {
-    padding: 32px;
-  }
-
-  .lp-tile-agenda {
-    grid-column: span 4;
-    padding: 44px;
-  }
-
-  .lp-tile-clients {
-    grid-column: span 2;
-  }
-
-  .lp-tile-page,
-  .lp-tile-team,
-  .lp-tile-devices {
-    grid-column: span 2;
-    min-height: 280px;
-  }
-
-  .lp-tile-team,
-  .lp-tile-devices {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-  }
 
   .lp-start-top {
     grid-template-columns: 1fr 1fr;
@@ -2155,6 +1654,168 @@
   }
 }
 
+/* ==========================================================================
+   Camada viva (2026-12): rosa como cor principal, gradientes e sombras no lugar das
+   bordas. Fica antes do tema grafite, que continua sobrescrevendo o que precisa.
+   ========================================================================== */
+
+.lp-heading h2 + .lp-lead {
+  margin-top: 12px;
+}
+
+.lp-btn-primary {
+  background: var(--grad);
+  box-shadow: 0 14px 30px -12px rgba(242, 23, 107, 0.7);
+}
+
+.lp-btn-primary:hover {
+  background: var(--grad);
+  filter: saturate(1.15) brightness(1.03);
+}
+
+.lp-hero-block {
+  background: var(--grad-deep);
+}
+
+.lp-sticker {
+  background: var(--grad);
+}
+
+.lp-steps {
+  background: var(--grad-deep);
+  box-shadow: var(--shadow);
+}
+
+.lp-steps::before {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.lp-steps li > span {
+  background: #fff;
+  color: var(--pink);
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.18);
+}
+
+.lp-steps li:not(:last-child)::after {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.lp-steps p {
+  color: #ffe3ee;
+}
+
+.lp-steps .lp-btn-light {
+  color: var(--pink) !important;
+}
+
+.lp-needs li {
+  border-bottom: 0;
+}
+
+.lp-needs li::before {
+  background: var(--grad);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-modules li {
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-modules li[data-soon] {
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+
+.lp-plan {
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-plan-featured {
+  background: var(--grad-deep);
+  box-shadow: var(--shadow);
+}
+
+.lp-plan-featured h3,
+.lp-plan-featured .lp-plan-note {
+  color: #ffe3ee;
+}
+
+.lp-plan-featured .lp-btn-light {
+  color: var(--pink) !important;
+}
+
+.lp-plan-badge {
+  background: #fff;
+  color: var(--pink);
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-btn-outline {
+  color: var(--pink) !important;
+  box-shadow: inset 0 0 0 2px var(--pink);
+}
+
+.lp-btn-outline:hover {
+  background: var(--pink);
+  color: #fff !important;
+}
+
+.lp-faq details {
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-faq details[open] {
+  box-shadow:
+    inset 3px 0 0 var(--pink),
+    var(--shadow-sm);
+}
+
+.lp-support {
+  background: linear-gradient(135deg, #fff 0%, var(--blush) 100%);
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-support a {
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-support a:first-child {
+  background: #25d366;
+  color: #06361b;
+}
+
+.lp-client {
+  border: 0;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-final {
+  background: var(--grad);
+  box-shadow: var(--shadow);
+}
+
+.lp-final .lp-btn-light {
+  color: var(--pink) !important;
+}
+
+.lp-header-bar {
+  box-shadow: 0 12px 34px -20px rgba(180, 14, 78, 0.45);
+}
+
+.lp-menu nav {
+  box-shadow: var(--shadow);
+}
+
+.lp-play-icon {
+  box-shadow: var(--shadow-sm);
+}
+
+.lp-chip {
+  box-shadow: var(--shadow);
+}
+
 /* ───────────── Tema grafite (página de tatuagem) ───────────── */
 
 .lp[data-theme='graphite'] {
@@ -2169,6 +1830,12 @@
   --ink-soft: #a9a5a8;
   --line: #34343a;
   --shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.8);
+  --shadow-sm: 0 10px 26px -14px rgba(0, 0, 0, 0.75);
+}
+
+.lp[data-theme='graphite'] .lp-support,
+.lp[data-theme='graphite'] .lp-client {
+  background: var(--paper);
 }
 
 .lp[data-theme='graphite'] .lp-plan-featured {
@@ -2187,10 +1854,6 @@
 
 .lp[data-theme='graphite'] .lp-chip {
   color: #cfcacd;
-}
-
-.lp[data-theme='graphite'] .lp-chip-agenda time {
-  background: var(--pink);
 }
 
 @media (prefers-reduced-motion: reduce) {

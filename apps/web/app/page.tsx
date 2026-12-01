@@ -1,14 +1,41 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, Check, MessageCircle } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BellRing,
+  Boxes,
+  CalendarCheck,
+  CalendarClock,
+  CalendarX2,
+  Check,
+  ClipboardList,
+  Globe,
+  HandCoins,
+  Images,
+  Megaphone,
+  MessageCircle,
+  Package,
+  Percent,
+  PiggyBank,
+  Repeat,
+  Send,
+  ShoppingBag,
+  Smartphone,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 import { LandingHeader } from '../components/landing/landing-header'
 import { LandingFooter } from '../components/landing/landing-footer'
 import { Pricing } from '../components/landing/pricing'
 import { SupportFab } from '../components/landing/support-fab'
 import { VideoButton } from '../components/landing/video-button'
 import { adminUrl } from '../lib/admin-url'
-import { modules } from '../lib/modules'
 import {
+  AI_FEATURES_LIVE,
   PLAN_MONTHLY_PRICE,
   PLAN_YEARLY_PRICE,
   SUPPORT_EMAIL,
@@ -17,13 +44,45 @@ import {
   formatBRL,
 } from '../lib/site'
 import './landing.css'
+import './home.css'
 
 const trialLabel = `Testar ${TRIAL_DAYS} dias grátis`
+const monthly = formatBRL(PLAN_MONTHLY_PRICE)
 
-const swaps = [
-  ['Caderno, planilha e cinco aplicativos', 'Agenda, financeiro e estoque juntos'],
-  ['O dia inteiro respondendo WhatsApp', 'Atendimento com IA que agenda por você'],
-  ['Sem tempo nem ideia para postar', 'Campanhas, dicas de post e imagens por IA'],
+/** A rotina que faz a gestora procurar um sistema — e o que muda com o Luminix. */
+const pains: { icon: LucideIcon; pain: string; fix: string }[] = [
+  {
+    icon: MessageCircle,
+    pain: 'Respondendo WhatsApp até meia-noite',
+    fix: 'As clientes agendam sozinhas pelo seu site e pelo WhatsApp, a qualquer hora.',
+  },
+  {
+    icon: CalendarX2,
+    pain: 'Cliente que marca e não aparece',
+    fix: 'Sinal no Pix ou no cartão, lembrete e confirmação automáticos.',
+  },
+  {
+    icon: PiggyBank,
+    pain: 'Fim do mês sem saber quanto sobrou',
+    fix: 'Caixa, comissões e estoque fechando sozinhos, em uma tela.',
+  },
+]
+
+/** O resto do sistema: tudo o que o espaço já precisa no dia a dia, sem módulo à parte. */
+const everyday: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Wallet, title: 'Financeiro e caixa', text: 'Entradas, despesas e o lucro do mês.' },
+  { icon: HandCoins, title: 'Comissões', text: 'Quanto cada profissional rendeu.' },
+  { icon: Boxes, title: 'Estoque', text: 'Aviso antes do produto acabar.' },
+  { icon: ClipboardList, title: 'Fichas e anamnese', text: 'Histórico de cada cliente.' },
+  { icon: Images, title: 'Antes e depois', text: 'Evolução e galeria no seu site.' },
+  { icon: Users, title: 'Equipe e férias', text: 'Agendas, folgas e fechamentos.' },
+  { icon: TrendingUp, title: 'Relatórios', text: 'O que mais vende e quem mais volta.' },
+  { icon: Smartphone, title: 'App da cliente', text: 'Horários, pacotes e avisos no celular.' },
+]
+
+const later: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: ShoppingBag, title: 'Loja na área da cliente', text: 'Venda produtos pelo app.' },
+  { icon: Repeat, title: 'Assinaturas', text: 'Planos mensais de tratamento no cartão.' },
 ]
 
 const audiences = [
@@ -31,9 +90,8 @@ const audiences = [
     id: 'studios',
     name: 'Studios',
     href: '/para/tatuagem',
-    image: '/landing/studio-pop.webp',
-    size: [900, 839],
-    alt: 'Tatuador de braços cruzados em seu estúdio',
+    image: '/landing/foto-tatuador.webp',
+    alt: 'Tatuador sorrindo com um tablet em seu estúdio',
     line: 'Sessões longas, sinal e portfólio.',
     tags: ['Tatuagem', 'Piercing', 'Sobrancelhas', 'Cílios'],
   },
@@ -41,9 +99,8 @@ const audiences = [
     id: 'saloes',
     name: 'Salões',
     href: '/para/cabeleireiras',
-    image: '/landing/salao-pop.webp',
-    size: [900, 844],
-    alt: 'Cabeleireira sorrindo em um salão com espelhos iluminados',
+    image: '/landing/foto-salao.webp',
+    alt: 'Cabeleireira atendendo uma cliente sorridente no salão',
     line: 'Várias cadeiras, comissões e estoque.',
     tags: ['Cabelo', 'Unhas', 'Barbearia'],
   },
@@ -51,9 +108,8 @@ const audiences = [
     id: 'espacos',
     name: 'Espaços',
     href: '/para/estetica',
-    image: '/landing/espaco-pop.webp',
-    size: [900, 838],
-    alt: 'Terapeuta em uma sala de massagem aconchegante',
+    image: '/landing/foto-massagem.webp',
+    alt: 'Massoterapeuta sorrindo ao lado da maca',
     line: 'Salas, pacotes e clientes que voltam.',
     tags: ['Massoterapia', 'Quiropraxia', 'Spa'],
   },
@@ -61,9 +117,8 @@ const audiences = [
     id: 'clinicas',
     name: 'Clínicas',
     href: '/para/estetica',
-    image: '/landing/clinica-pop.webp',
-    size: [900, 820],
-    alt: 'Esteticista de jaleco branco em uma clínica',
+    image: '/landing/foto-estetica.webp',
+    alt: 'Esteticista aplicando tratamento facial em uma cliente',
     line: 'Fichas, fotos de evolução e financeiro.',
     tags: ['Facial', 'Corporal', 'Depilação', 'Avançada'],
   },
@@ -79,7 +134,7 @@ const needs = [
 const steps = [
   ['Crie sua conta', 'E-mail e senha. Sem cartão.'],
   ['Configure seu espaço', 'Cadastro guiado, uma etapa por vez.'],
-  ['Comece a usar', 'Agenda, clientes e financeiro prontos.'],
+  ['Mande o link', 'As clientes já podem agendar sozinhas.'],
 ]
 
 const questions = [
@@ -89,45 +144,51 @@ const questions = [
   ],
   [
     'Quanto custa depois do teste?',
-    `${formatBRL(PLAN_MONTHLY_PRICE)} por mês ou ${formatBRL(PLAN_YEARLY_PRICE)} por ano. Você paga no Pix ou no cartão.`,
+    `${monthly} por mês ou ${formatBRL(PLAN_YEARLY_PRICE)} por ano, com todos os recursos. Você paga no Pix ou no cartão.`,
+  ],
+  [
+    'Minhas clientes conseguem agendar sem falar comigo?',
+    'Sim. Seu espaço ganha um site com serviços, valores, fotos e horários livres. A cliente escolhe, agenda e, se você quiser, já paga o sinal. Você só recebe o aviso.',
+  ],
+  [
+    'E o atendimento por WhatsApp com IA?',
+    AI_FEATURES_LIVE
+      ? 'A IA responde suas clientes no WhatsApp, tira dúvidas sobre serviços e valores e marca o horário direto na sua agenda.'
+      : 'Está chegando. A IA vai responder suas clientes no WhatsApp, tirar dúvidas sobre serviços e valores e marcar direto na sua agenda. Quando liberar, aparece no seu painel.',
   ],
   [
     'Serve para o meu tipo de negócio?',
     'Se você atende com hora marcada — studio, salão, espaço ou clínica — serve. Serviços, equipe e horários são configurados do seu jeito.',
   ],
   [
-    'É só uma agenda?',
-    'Não. A agenda é um dos módulos. O Luminix também cuida de financeiro, estoque, equipe, relatórios e do marketing do seu espaço.',
-  ],
-  [
     'Preciso entender de tecnologia?',
-    'Não. O cadastro é guiado, e você pode parar e continuar depois.',
-  ],
-  [
-    'Meus clientes também usam?',
-    'Sim. Eles terão um app instalável para acompanhar horários e pacotes, e atendimento pelo WhatsApp. Esses recursos estão chegando em etapas.',
+    'Não. O cadastro é guiado, e um tour mostra cada parte do painel. Você pode parar e continuar depois.',
   ],
   [
     'Sou cliente de um espaço. Onde entro?',
-    'Pela área “Sou cliente”. O portal está em preparação; até lá, confirme horários direto com o seu espaço.',
+    'Pela Área do cliente: você encontra o seu espaço, agenda, confirma presença e acompanha seus pacotes.',
   ],
 ]
 
+function Soon() {
+  return AI_FEATURES_LIVE ? null : <span className="hm-soon">Em breve</span>
+}
+
 export default function HomePage() {
   return (
-    <div className="lp" id="topo">
+    <div className="lp hm" id="topo">
       <LandingHeader />
       <main id="conteudo">
         {/* ───────────── Hero ───────────── */}
         <section className="lp-hero" id="inicio" aria-labelledby="hero-title">
           <div className="lp-hero-copy">
-            <p className="lp-kicker">Gestão completa para beleza e bem-estar</p>
+            <p className="lp-kicker">Para studios, salões, espaços e clínicas</p>
             <h1 id="hero-title">
-              Seu espaço inteiro <span className="lp-mark">num só lugar.</span>
+              Agenda cheia, <span className="lp-mark">sem viver no WhatsApp.</span>
             </h1>
             <p className="lp-lead">
-              Agenda, clientes, financeiro, estoque, equipe e marketing. Um sistema prático e bonito
-              para quem cuida de um espaço.
+              Suas clientes agendam e pagam o sinal sozinhas, pelo seu site e pelo WhatsApp. O
+              Luminix confirma, lembra e organiza o caixa — enquanto você atende.
             </p>
             <div className="lp-hero-actions">
               <a className="lp-btn lp-btn-primary" href={adminUrl('/cadastro')}>
@@ -140,7 +201,7 @@ export default function HomePage() {
                 <Check size={15} aria-hidden /> Sem cartão
               </li>
               <li>
-                <Check size={15} aria-hidden /> Pix ou cartão depois
+                <Check size={15} aria-hidden /> {monthly}/mês depois
               </li>
               <li>
                 <Check size={15} aria-hidden /> Nada para instalar
@@ -161,27 +222,22 @@ export default function HomePage() {
                 sizes="(min-width: 960px) 46vw, 92vw"
               />
             </div>
-            <div className="lp-chip lp-chip-agenda" aria-hidden>
-              <small>Seu dia · resumo</small>
-              <div>
-                <time>8</time>
-                <span>
-                  <b>Atendimentos hoje</b>2 a confirmar
-                </span>
-                <i>Agenda</i>
-              </div>
-              <div>
-                <time>R$</time>
-                <span>
-                  <b>1.240,00 no caixa</b>3 pacotes vendidos
-                </span>
-                <i>Financeiro</i>
-              </div>
-            </div>
-            <div className="lp-chip lp-chip-new" aria-hidden>
-              <span className="lp-chip-dot" />
+            <div className="hm-toast hm-toast-top" aria-hidden>
+              <span className="hm-toast-icon">
+                <CalendarCheck size={16} />
+              </span>
               <span>
-                <b>Aniversariantes da semana</b>3 clientes · enviar mimo
+                <b>Novo agendamento pelo site</b>
+                Juliana · Limpeza de pele, amanhã 14h
+              </span>
+            </div>
+            <div className="hm-toast hm-toast-bottom" aria-hidden>
+              <span className="hm-toast-icon is-green">
+                <Wallet size={16} />
+              </span>
+              <span>
+                <b>Sinal recebido</b>
+                R$ 40,00 no Pix
               </span>
             </div>
             <a className="lp-sticker" href={adminUrl('/cadastro')} aria-label={trialLabel}>
@@ -195,156 +251,292 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* ───────────── O que é ───────────── */}
-        <section className="lp-section lp-what" id="o-que-e" aria-labelledby="what-title">
+        {/* ───────────── A dor ───────────── */}
+        <section className="lp-section hm-pains" id="o-que-e" aria-labelledby="pains-title">
           <span id="para-seu-espaco" aria-hidden />
-          <div className="lp-what-visual">
-            <span className="lp-what-panel" aria-hidden />
-            <span className="lp-ring" aria-hidden />
-            <Image
-              src="/landing/devices.webp"
-              alt="Painel do Luminix aberto em um notebook e em um celular"
-              width={1400}
-              height={933}
-              sizes="(min-width: 960px) 52vw, 96vw"
-            />
+          <div className="lp-heading hm-center">
+            <p className="lp-kicker">Reconhece o seu dia?</p>
+            <h2 id="pains-title">Você abriu um espaço, não uma central de atendimento.</h2>
           </div>
-          <div className="lp-what-copy">
-            <p className="lp-kicker">O que é o Luminix</p>
-            <h2 id="what-title">O maior aliado de quem tem um espaço.</h2>
+          <ul className="hm-pain-grid">
+            {pains.map(({ icon: Icon, pain, fix }) => (
+              <li key={pain}>
+                <span className="hm-icon">
+                  <Icon size={22} aria-hidden />
+                </span>
+                <s>{pain}</s>
+                <p>
+                  <Check size={16} aria-hidden /> {fix}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ───────────── Pilar 1: agenda que se preenche sozinha ───────────── */}
+        <section className="lp-section hm-pillar" id="funcionalidades" aria-labelledby="p1-title">
+          <div className="hm-pillar-copy">
+            <p className="lp-kicker">Agendamento 24 horas</p>
+            <h2 id="p1-title">Suas clientes agendam sozinhas. Até de madrugada.</h2>
             <p className="lp-lead">
-              Um ecossistema de gestão: organiza o dia, cuida do dinheiro, atende seus clientes e
-              ainda ajuda a divulgar o seu trabalho.
+              Seu espaço ganha um site com serviços, valores, fotos e horários livres. A cliente
+              escolhe, agenda e paga o sinal — sem esperar você responder.
             </p>
-            <ul className="lp-swaps">
-              {swaps.map(([before, after]) => (
-                <li key={before}>
-                  <s>{before}</s>
-                  <ArrowRight size={16} aria-hidden />
-                  <strong>{after}</strong>
+            <ul className="hm-points">
+              <li>
+                <Globe size={18} aria-hidden /> Site próprio com o seu link e as suas cores
+              </li>
+              <li>
+                <MessageCircle size={18} aria-hidden /> WhatsApp com IA que responde e marca na
+                agenda <Soon />
+              </li>
+              <li>
+                <BellRing size={18} aria-hidden /> Aviso no seu celular a cada novo horário
+              </li>
+            </ul>
+          </div>
+          <div className="hm-pillar-visual hm-chat-visual" aria-hidden>
+            <div className="hm-phone">
+              <div className="hm-chat-head">
+                <span className="hm-avatar">L</span>
+                <span>
+                  <b>Studio Lumière</b>
+                  <small>responde na hora</small>
+                </span>
+              </div>
+              <div className="hm-chat">
+                <p className="is-in">Oi! Tem horário para limpeza de pele amanhã?</p>
+                <p className="is-out">
+                  Oi, Juliana! Amanhã tenho 10h, 14h e 16h30. A limpeza custa R$ 150 e leva 60 min.
+                  Qual prefere? 😊
+                </p>
+                <p className="is-in">14h!</p>
+                <p className="is-out">
+                  Prontinho: amanhã às 14h. Para garantir, o sinal de R$ 40 é por este Pix 👇
+                </p>
+                <div className="hm-chat-card">
+                  <CalendarCheck size={16} />
+                  <span>
+                    <b>Agendado</b> Limpeza de pele · amanhã 14h
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="hm-site-card">
+              <Image
+                src="/landing/foto-sala.webp"
+                alt=""
+                width={1000}
+                height={1000}
+                sizes="220px"
+              />
+              <span>
+                <b>luminix.beauty/c/seu-espaco</b>
+                <i>Agendar horário</i>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────────── Pilar 2: menos faltas, mais caixa ───────────── */}
+        <section className="lp-section hm-pillar hm-pillar-flip" aria-labelledby="p2-title">
+          <div className="hm-pillar-copy">
+            <p className="lp-kicker">Menos faltas, mais caixa</p>
+            <h2 id="p2-title">Horário marcado é horário pago.</h2>
+            <p className="lp-lead">
+              Cobre o sinal no Pix ou no cartão, mande lembrete e confirmação automáticos e traga a
+              cliente de volta com pacotes e promoções.
+            </p>
+            <ul className="hm-points">
+              <li>
+                <Wallet size={18} aria-hidden /> Sinal no Pix ou no cartão, direto na sua conta
+              </li>
+              <li>
+                <CalendarClock size={18} aria-hidden /> Lembrete e confirmação de presença
+              </li>
+              <li>
+                <Package size={18} aria-hidden /> Pacotes de sessões e promoções com prazo
+              </li>
+            </ul>
+          </div>
+          <div className="hm-pillar-visual hm-money-visual" aria-hidden>
+            <div className="hm-money-card hm-money-main">
+              <small>Caixa de hoje</small>
+              <b>R$ 1.240,00</b>
+              <div className="hm-bars">
+                <span style={{ ['--h' as string]: '40%' }} />
+                <span style={{ ['--h' as string]: '62%' }} />
+                <span style={{ ['--h' as string]: '48%' }} />
+                <span style={{ ['--h' as string]: '78%' }} />
+                <span style={{ ['--h' as string]: '100%' }} />
+              </div>
+            </div>
+            <div className="hm-money-card hm-money-a">
+              <span className="hm-toast-icon is-green">
+                <Check size={15} />
+              </span>
+              <span>
+                <b>Presença confirmada</b>
+                Camila · hoje, 10h30
+              </span>
+            </div>
+            <div className="hm-money-card hm-money-b">
+              <span className="hm-toast-icon">
+                <Package size={15} />
+              </span>
+              <span>
+                <b>Pacote · sessão 4 de 10</b>
+                Drenagem linfática
+              </span>
+            </div>
+            <div className="hm-money-card hm-money-c">
+              <span className="hm-toast-icon is-violet">
+                <Percent size={15} />
+              </span>
+              <span>
+                <b>-20% na terça</b>
+                Promoção até sexta
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────────── Pilar 3: marketing com IA ───────────── */}
+        <section className="lp-section hm-pillar" aria-labelledby="p3-title">
+          <div className="hm-pillar-copy">
+            <p className="lp-kicker">
+              Marketing com IA <Soon />
+            </p>
+            <h2 id="p3-title">Seu Instagram pronto, sem agência.</h2>
+            <p className="lp-lead">
+              A IA usa seu logo, seus serviços e seus preços para criar as artes, montar o
+              calendário do mês e escrever as legendas. Você aprova e ela publica.
+            </p>
+            <ul className="hm-points">
+              <li>
+                <Sparkles size={18} aria-hidden /> Artes e campanhas com a cara do seu espaço
+              </li>
+              <li>
+                <Megaphone size={18} aria-hidden /> Calendário de posts e datas comemorativas
+              </li>
+              <li>
+                <Send size={18} aria-hidden /> Publicação no Instagram com a sua aprovação
+              </li>
+            </ul>
+          </div>
+          <div className="hm-pillar-visual hm-posts-visual" aria-hidden>
+            <div className="hm-post hm-post-1">
+              <Image
+                src="/landing/foto-estetica.webp"
+                alt=""
+                width={1000}
+                height={1000}
+                sizes="240px"
+              />
+              <span>
+                <b>-20%</b> Limpeza de pele
+              </span>
+            </div>
+            <div className="hm-post hm-post-2">
+              <Image
+                src="/landing/foto-manicure.webp"
+                alt=""
+                width={667}
+                height={1000}
+                sizes="200px"
+              />
+              <span>Unhas de festa ✨</span>
+            </div>
+            <div className="hm-post hm-post-3">
+              <Image
+                src="/landing/foto-salao.webp"
+                alt=""
+                width={1000}
+                height={1000}
+                sizes="200px"
+              />
+              <span>Agenda de sábado aberta</span>
+            </div>
+            <div className="hm-approve">
+              <Sparkles size={16} />
+              <span>
+                <b>3 posts prontos para esta semana</b>
+                Legendas e horários sugeridos
+              </span>
+              <i>Aprovar</i>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────────── O dia a dia inteiro ───────────── */}
+        <section className="lp-section hm-whole" aria-labelledby="whole-title">
+          <div className="hm-whole-panel">
+            <div className="hm-whole-head">
+              <div>
+                <p className="lp-kicker">E o dia a dia inteiro</p>
+                <h2 id="whole-title">Tudo o que o espaço precisa, já incluso.</h2>
+              </div>
+              <Link className="lp-link" href="/funcionalidades">
+                Ver todas as funcionalidades <ArrowUpRight size={17} aria-hidden />
+              </Link>
+            </div>
+            <ul className="hm-feature-grid">
+              {everyday.map(({ icon: Icon, title, text }) => (
+                <li key={title}>
+                  <span className="hm-icon">
+                    <Icon size={20} aria-hidden />
+                  </span>
+                  <b>{title}</b>
+                  <small>{text}</small>
                 </li>
               ))}
             </ul>
+            <div className="hm-later">
+              <p>Chegando depois</p>
+              <ul>
+                {later.map(({ icon: Icon, title, text }) => (
+                  <li key={title}>
+                    <Icon size={18} aria-hidden />
+                    <span>
+                      <b>{title}</b> {text}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
         {/* ───────────── Para quem ───────────── */}
-        <section className="lp-section lp-who" id="para-quem" aria-labelledby="who-title">
+        <section className="lp-section hm-who" id="para-quem" aria-labelledby="who-title">
           <div className="lp-heading">
             <p className="lp-kicker">Para quem é</p>
             <h2 id="who-title">Feito para o seu tipo de negócio.</h2>
           </div>
-          <div className="lp-who-grid">
+          <div className="hm-who-grid">
             {audiences.map((audience) => (
-              <article className={`lp-who-card lp-who-${audience.id}`} key={audience.id}>
-                <Link href={audience.href} className="lp-who-photo">
-                  <Image
-                    src={audience.image}
-                    alt={audience.alt}
-                    width={audience.size[0]}
-                    height={audience.size[1]}
-                    sizes="(min-width: 960px) 24vw, 80vw"
-                  />
-                  <h3 className="lp-who-tag">{audience.name}</h3>
-                </Link>
-                <p>{audience.line}</p>
-                <ul>
-                  {audience.tags.map((tag) => (
-                    <li key={tag}>{tag}</li>
-                  ))}
-                </ul>
-              </article>
+              <Link className="hm-who-card" href={audience.href} key={audience.id}>
+                <Image
+                  src={audience.image}
+                  alt={audience.alt}
+                  width={1000}
+                  height={1000}
+                  sizes="(min-width: 960px) 25vw, 78vw"
+                />
+                <span className="hm-who-info">
+                  <b>
+                    {audience.name} <ArrowUpRight size={18} aria-hidden />
+                  </b>
+                  <small>{audience.line}</small>
+                  <span className="hm-who-tags">
+                    {audience.tags.map((tag) => (
+                      <i key={tag}>{tag}</i>
+                    ))}
+                  </span>
+                </span>
+              </Link>
             ))}
           </div>
-        </section>
-
-        {/* ───────────── Ecossistema ───────────── */}
-        <section className="lp-section lp-feat" id="funcionalidades" aria-labelledby="feat-title">
-          <div className="lp-heading lp-heading-row">
-            <div>
-              <p className="lp-kicker">Tudo em um sistema</p>
-              <h2 id="feat-title">Muito além da agenda.</h2>
-            </div>
-            <Link className="lp-link" href="/funcionalidades">
-              Ver todas as funcionalidades <ArrowUpRight size={17} aria-hidden />
-            </Link>
-          </div>
-          <div className="lp-bento">
-            <article className="lp-tile lp-tile-agenda">
-              <div>
-                <h3>Gestão do dia a dia</h3>
-                <p>
-                  Agenda, clientes, equipe e estoque conversando entre si. Você vê o espaço inteiro
-                  em uma tela.
-                </p>
-              </div>
-              <div className="lp-mini-agenda" aria-hidden>
-                <div>
-                  <time>Agenda</time>
-                  <span style={{ ['--w' as string]: '86%' }}>8 atendimentos hoje</span>
-                </div>
-                <div>
-                  <time>Equipe</time>
-                  <span style={{ ['--w' as string]: '62%' }} data-tone="light">
-                    4 profissionais
-                  </span>
-                </div>
-                <div>
-                  <time>Estoque</time>
-                  <span style={{ ['--w' as string]: '74%' }}>2 itens acabando</span>
-                </div>
-                <div>
-                  <time>Clientes</time>
-                  <span style={{ ['--w' as string]: '50%' }} data-tone="light">
-                    89 ativos
-                  </span>
-                </div>
-              </div>
-            </article>
-            <article className="lp-tile lp-tile-clients">
-              <div className="lp-bars" aria-hidden>
-                <span style={{ ['--h' as string]: '38%' }} />
-                <span style={{ ['--h' as string]: '56%' }} />
-                <span style={{ ['--h' as string]: '47%' }} />
-                <span style={{ ['--h' as string]: '72%' }} />
-                <span style={{ ['--h' as string]: '100%' }} />
-              </div>
-              <h3>Financeiro e relatórios</h3>
-              <p>Entradas, saídas, comissões e o que mais vende.</p>
-            </article>
-            <article className="lp-tile lp-tile-page">
-              <Image
-                src="/landing/unhas.webp"
-                alt="Manicure finalizando unhas em tom rosé"
-                width={1000}
-                height={908}
-                sizes="(min-width: 960px) 32vw, 92vw"
-              />
-              <div>
-                <h3>Marketing e campanhas</h3>
-                <p>Calendário de campanhas, dicas de postagem e imagens criadas por IA.</p>
-              </div>
-            </article>
-            <article className="lp-tile lp-tile-team">
-              <span className="lp-soon">Em breve</span>
-              <h3>WhatsApp com IA</h3>
-              <p>Agenda, confirma e lembra dos aniversários por você.</p>
-              <span className="lp-dots" aria-hidden />
-            </article>
-            <article className="lp-tile lp-tile-devices">
-              <span className="lp-soon">Em breve</span>
-              <h3>App do cliente</h3>
-              <p>Seus clientes instalam e acompanham horários e pacotes.</p>
-            </article>
-          </div>
-          <ul className="lp-modules" aria-label="Módulos do Luminix">
-            {modules.map((module) => (
-              <li key={module.name} data-soon={module.soon || undefined}>
-                {module.name}
-                {module.soon && <i>em breve</i>}
-              </li>
-            ))}
-          </ul>
         </section>
 
         {/* ───────────── Como começar ───────────── */}
@@ -378,7 +570,7 @@ export default function HomePage() {
           </div>
 
           <div className="lp-steps">
-            <h3>Do cadastro ao primeiro cliente em 3 passos</h3>
+            <h3>Do cadastro ao primeiro agendamento em 3 passos</h3>
             <ol>
               {steps.map(([title, text], index) => (
                 <li key={title}>
@@ -394,7 +586,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        <Pricing />
+        <Pricing
+          title={`Tudo isso por ${monthly} por mês.`}
+          lead={`Sem módulo pago à parte. Comece com ${TRIAL_DAYS} dias grátis, sem cartão, e depois pague no Pix ou no cartão.`}
+        />
 
         {/* ───────────── FAQ + suporte ───────────── */}
         <section className="lp-section lp-faq" id="duvidas" aria-labelledby="faq-title">
@@ -438,8 +633,8 @@ export default function HomePage() {
         {/* ───────────── CTA final ───────────── */}
         <section className="lp-final" aria-labelledby="final-title">
           <div className="lp-final-copy">
-            <h2 id="final-title">Teste no seu espaço, com os seus clientes.</h2>
-            <p>{TRIAL_DAYS} dias grátis, sem cartão, para ver o Luminix na sua rotina.</p>
+            <h2 id="final-title">Teste no seu espaço, com as suas clientes.</h2>
+            <p>{TRIAL_DAYS} dias grátis, sem cartão, para ver sua agenda andar sozinha.</p>
             <div className="lp-hero-actions">
               <a className="lp-btn lp-btn-light" href={adminUrl('/cadastro')}>
                 {trialLabel} <ArrowRight size={18} aria-hidden />

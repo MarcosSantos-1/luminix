@@ -30,7 +30,6 @@ export type AdPage = {
   faq: { question: string; answer: string }[]
 }
 
-const portrait = { width: 928, height: 878 }
 const closeUp = { width: 1000, height: 908 }
 
 export const adPages: AdPage[] = [
