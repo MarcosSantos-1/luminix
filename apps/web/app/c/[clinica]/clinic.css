@@ -2992,17 +2992,62 @@ button.clinic-button {
   }
 }
 
-/* ---------- iPhone: no rubber-band or sideways scroll on the space's pages ---------- */
-html:has(.clinic-site),
-body:has(.clinic-site) {
-  overscroll-behavior: none;
-  overflow-x: hidden;
-}
+/* ---------- iPhone: no rubber-band or sideways scroll on the space's pages ----------
+   `clip` (not `hidden`) on the root only: it never becomes a scroll container of its own, so the
+   page keeps scrolling normally on every device. */
 html:has(.clinic-site) {
+  overflow-x: clip;
+  overscroll-behavior-y: none;
   background: #111;
 }
-body:has(.clinic-site) {
+
+/* ---------- Scrollbar (HeroUI look): thin, rounded, light or dark with the page ---------- */
+html:has(.clinic-site) {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d8 transparent;
+}
+html:has(.clinic-site[data-surface='dark']),
+html:has(.clinic-links) {
+  color-scheme: dark;
+  scrollbar-color: #3f3f46 #0a0a0c;
+}
+html:has(.clinic-site)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html:has(.clinic-site)::-webkit-scrollbar-track {
   background: transparent;
+}
+html:has(.clinic-site)::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #d4d4d8 padding-box;
+}
+html:has(.clinic-site)::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa padding-box;
+}
+html:has(.clinic-site[data-surface='dark'])::-webkit-scrollbar-track,
+html:has(.clinic-links)::-webkit-scrollbar-track {
+  background: #0a0a0c;
+}
+html:has(.clinic-site[data-surface='dark'])::-webkit-scrollbar-thumb,
+html:has(.clinic-links)::-webkit-scrollbar-thumb {
+  background: #3f3f46 padding-box;
+}
+html:has(.clinic-site[data-surface='dark'])::-webkit-scrollbar-thumb:hover,
+html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
+  background: #52525b padding-box;
+}
+/* Inner scrollers (carousels, sheets, booking) follow the same look. */
+.clinic-site
+  :is(.clinic-service-grid, .clinic-package-grid, .clinic-links-featured-row, .clinic-sheet),
+.cb-body {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d8 transparent;
+}
+.clinic-site[data-surface='dark'] :is(.clinic-service-grid, .clinic-package-grid),
+.clinic-links .clinic-links-featured-row {
+  scrollbar-color: #3f3f46 transparent;
 }
 @media (prefers-reduced-motion: reduce) {
   .clinic-viewer,
