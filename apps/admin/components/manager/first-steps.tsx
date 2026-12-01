@@ -78,6 +78,21 @@ export function FirstSteps({
   const [open, setOpen] = useState(true)
   const [pushOpen, setPushOpen] = useState(false)
   const [shared, setShared] = useState('')
+  /** Shown to copy by hand when the browser refuses the clipboard. */
+  const [manual, setManual] = useState<string | null>(null)
+  /** Loaded ahead: copying must start in the tap itself, or Safari blocks the clipboard. */
+  const [publicUrl, setPublicUrl] = useState<string | null | undefined>(
+    getPublicUrl ? undefined : 'https://luminix.beauty/c/seu-espaco',
+  )
+  const published = data?.published === true
+  useEffect(() => {
+    if (!getPublicUrl || !published) return
+    const controller = new AbortController()
+    void getPublicUrl(AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]))
+      .then((url) => !controller.signal.aborted && setPublicUrl(url))
+      .catch(() => !controller.signal.aborted && setPublicUrl(null))
+    return () => controller.abort()
+  }, [getPublicUrl, published])
 
   const refresh = useCallback(() => {
     setLocal({
@@ -116,28 +131,62 @@ export function FirstSteps({
 
   if (!data || local.hidden) return null
 
+  /** Old-style copy: works inside the tap where the clipboard API is not allowed. */
+  function copyBySelection(text: string) {
+    const field = document.createElement('textarea')
+    field.value = text
+    field.setAttribute('readonly', '')
+    field.style.position = 'fixed'
+    field.style.opacity = '0'
+    document.body.append(field)
+    field.select()
+    let ok = false
+    try {
+      ok = document.execCommand('copy')
+    } catch {
+      ok = false
+    }
+    field.remove()
+    return ok
+  }
+
   async function shareLink() {
-    const url = getPublicUrl
-      ? await getPublicUrl(AbortSignal.timeout(10_000)).catch(() => null)
-      : 'https://luminix.beauty/c/seu-espaco'
-    if (!url) {
+    setManual(null)
+    // Nothing to send while the site is off the air: open the place to publish it.
+    if (!published && getPublicUrl) {
       go({ section: 'configuracoes', tab: 'vitrine' })
       return
     }
-    const text = `Agende seu horário comigo pelo link: ${url}`
+    const url = publicUrl
+    if (!url) {
+      setShared(
+        url === undefined
+          ? 'Carregando o endereço do site… toque de novo em instantes.'
+          : 'Não encontramos o endereço do site. Confira em Configurações → Vitrine.',
+      )
+      return
+    }
     try {
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-        await navigator.share({ text })
+        await navigator.share({ text: `Agende seu horário comigo pelo link: ${url}` })
         setShared('')
-      } else {
-        await navigator.clipboard.writeText(url)
-        setShared('Link copiado. Cole no WhatsApp ou na bio do Instagram.')
+        setFlag(scope, 'link')
+        return
       }
-      setFlag(scope, 'link')
     } catch (error) {
-      // Closing the share sheet is not an error worth showing.
-      if ((error as Error).name !== 'AbortError')
-        setShared('Não deu para copiar. Abra a vitrine e copie o endereço pelo navegador.')
+      // Closing the share sheet is not an error; anything else falls back to copying.
+      if ((error as Error).name === 'AbortError') return
+    }
+    const copied = await navigator.clipboard
+      .writeText(url)
+      .then(() => true)
+      .catch(() => copyBySelection(url))
+    if (copied) {
+      setShared('Link copiado. Cole no WhatsApp ou na bio do Instagram.')
+      setFlag(scope, 'link')
+    } else {
+      setShared('')
+      setManual(url)
     }
   }
 
@@ -305,6 +354,31 @@ export function FirstSteps({
             <p className="fs-msg" role="status">
               {shared}
             </p>
+          ) : null}
+          {manual ? (
+            <div className="fs-manual" role="status">
+              <label htmlFor="fs-manual-link">
+                O navegador não deixou copiar sozinho. Copie o link abaixo:
+              </label>
+              <div>
+                <input
+                  id="fs-manual-link"
+                  readOnly
+                  value={manual}
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  size="sm"
+                  onPress={() => {
+                    setManual(null)
+                    setShared('Pronto! Mande no WhatsApp ou coloque na bio do Instagram.')
+                    setFlag(scope, 'link')
+                  }}
+                >
+                  Já copiei
+                </Button>
+              </div>
+            </div>
           ) : null}
           <footer className="fs-foot">
             <Button size="sm" variant="ghost" onPress={onTour}>

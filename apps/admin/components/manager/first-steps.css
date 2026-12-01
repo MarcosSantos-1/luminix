@@ -158,3 +158,26 @@
 .ws-push.fs-push {
   margin: 0;
 }
+.fs-manual {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #ffffff12;
+  font-size: 13px;
+}
+.fs-manual div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fs-manual input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--manager-border, #ffffff26);
+  border-radius: 10px;
+  color: var(--manager-text, #fff);
+  background: #0000002e;
+  font: inherit;
+}
