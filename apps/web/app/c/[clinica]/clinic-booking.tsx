@@ -581,8 +581,11 @@ function GuestAuth() {
         />
         {mode === 'cadastro' && (
           <label className="clinic-booking-terms">
-            <input type="checkbox" name="terms" /> Aceito os <Link href="/termos">termos</Link> e a{' '}
-            <Link href="/privacidade">privacidade</Link>
+            <input type="checkbox" name="terms" />
+            <span>
+              Aceito os <Link href="/termos">termos</Link> e a{' '}
+              <Link href="/privacidade">privacidade</Link>
+            </span>
           </label>
         )}
         {error && (

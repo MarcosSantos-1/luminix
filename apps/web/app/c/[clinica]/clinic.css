@@ -1402,7 +1402,9 @@ button.clinic-button {
   font-size: 14px;
   font-weight: 700;
   text-align: right;
-  text-transform: capitalize;
+}
+.clinic-booking-summary dd::first-letter {
+  text-transform: uppercase;
 }
 .clinic-booking-me {
   cursor: default;
