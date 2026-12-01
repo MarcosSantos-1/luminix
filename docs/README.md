@@ -59,6 +59,7 @@ Situação da conta Stripe com aviso por e-mail, cadastro seguindo durante a an�
 Sinal pelo app (só o sinal ou tudo), restante no espaço, comprovante e agendamento em etapas na área da cliente: [ADR-042](decisions/ADR-042-SINAL-PELO-APP.md).
 Confirmar presença pela área da cliente e pacotes visíveis: [ADR-043](decisions/ADR-043-CONFIRMAR-PRESENCA-E-AREA-DA-CLIENTE.md).
 Pacotes agendáveis (pago no espaço, à vista pelo app ou à escolha da cliente): [ADR-044](decisions/ADR-044-PACOTES-AGENDAVEIS.md).
+Marketing: memória da marca (IA) e biblioteca de criativos, abas Hoje/Calendário/Criativos/Promoções/Marca e IA: [ADR-045](decisions/ADR-045-MARCA-E-CRIATIVOS-DO-MARKETING.md).
 
 ## Diretórios
 

@@ -1,0 +1,615 @@
+/*
+ * Marketing (marketing-panel.tsx): abas Hoje, Calendário, Criativos, Promoções e Marca e IA.
+ * Pensado primeiro para o celular: alvos de toque de 44px+, listas no lugar de grades, botão de
+ * salvar sempre à mão. O calendário e o editor de posts antigos continuam em business.css.
+ */
+
+/* ───────── Abas: no celular rolam de lado, sem cortar o rótulo ───────── */
+.svc-tabs.mk-tabs {
+  display: flex;
+  grid-template-columns: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.svc-tabs.mk-tabs button {
+  flex: 1 0 auto;
+}
+.svc-tabs.mk-tabs button {
+  scroll-snap-align: start;
+}
+@media (max-width: 650px) {
+  .svc-tabs.mk-tabs button {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+}
+
+/* ───────── Hoje ───────── */
+.mk-today-day {
+  display: grid;
+  gap: 8px;
+}
+.mk-today-day + .mk-today-day {
+  margin-top: 16px;
+}
+.mk-today-day h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+.mk-today-day h4 small {
+  color: var(--manager-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.mk-today-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-today-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--manager-border);
+  border-radius: 16px;
+  background: #ffffff0a;
+}
+.mk-today-list li[data-status='published'] {
+  opacity: 0.7;
+}
+.mk-today-main {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mk-today-main strong,
+.mk-today-main small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-today-main small {
+  color: var(--manager-muted);
+  font-size: 12.5px;
+}
+.mk-today-emoji {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff12;
+  font-size: 19px;
+}
+.mk-today-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.mk-today-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #5fc98a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.mk-today-empty button {
+  padding: 0;
+  border: 0;
+  color: var(--space-highlight, #ffb5d3);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mk-today-more {
+  justify-self: start;
+  margin-top: 10px;
+}
+
+/* ───────── Calendário no celular: lista por dia ───────── */
+.mk-agenda {
+  display: none;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-agenda li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 14px;
+  background: #ffffff08;
+}
+.mk-agenda li[data-today] {
+  outline: 1px solid var(--space-highlight, #ffb5d3);
+}
+.mk-agenda-date {
+  display: grid;
+  justify-items: center;
+  padding: 4px 0;
+  border-radius: 10px;
+  background: #ffffff10;
+  line-height: 1.1;
+}
+.mk-agenda-date b {
+  font-size: 18px;
+}
+.mk-agenda-date small {
+  color: var(--manager-muted);
+  font-size: 11px;
+  text-transform: capitalize;
+}
+.mk-agenda-posts {
+  display: grid;
+  gap: 6px;
+}
+.mk-agenda-posts .mk-chip {
+  min-height: 36px;
+  font-size: 13px;
+}
+.mk-agenda-posts .mk-chip span:last-child {
+  display: block;
+}
+.mk-agenda-empty {
+  display: block !important;
+  color: var(--manager-muted);
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .mk-cal {
+    display: none;
+  }
+  .mk-agenda {
+    display: grid;
+  }
+}
+
+/* ───────── Criativos ───────── */
+.mk-filters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.mk-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--manager-border);
+  border-radius: 14px;
+  background: #0000001f;
+}
+.mk-search svg {
+  flex: none;
+  color: var(--manager-muted);
+}
+.mk-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+}
+.mk-pills.is-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.mk-pills.is-scroll::-webkit-scrollbar {
+  display: none;
+}
+.mk-pills.is-scroll button {
+  flex: none;
+}
+.mk-pills em {
+  font-size: 12px;
+  font-style: normal;
+  opacity: 0.7;
+}
+.mk-creatives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-creatives button {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--manager-border);
+  border-radius: 18px;
+  color: inherit;
+  background: #ffffff0a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.mk-creatives button:hover {
+  transform: translateY(-2px);
+}
+.mk-creative-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background:
+    radial-gradient(circle at 80% 20%, #ffffff26, transparent 50%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--space-accent, #ec287a) 55%, transparent),
+      #ffffff10
+    );
+  font-size: 38px;
+}
+.mk-creative-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.mk-creative-source {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: #00000066;
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.mk-creative-source[data-source='ai'] {
+  background: linear-gradient(135deg, #8a3ffc, #ec287a);
+}
+.mk-creative-copy {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 14px;
+}
+.mk-creative-copy strong {
+  font-size: 14.5px;
+}
+.mk-creative-copy small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--manager-muted);
+  font-size: 12.5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.mk-creative-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--manager-muted);
+  font-size: 12px;
+}
+.mk-creative-meta i {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #ffffff14;
+  color: var(--manager-text, #fff);
+  font-style: normal;
+  font-weight: 700;
+}
+.mk-creative-meta i[data-status='approved'] {
+  background: #5aa9e633;
+}
+.mk-creative-meta i[data-status='published'] {
+  background: #5fc98a33;
+}
+.mk-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 28px 12px;
+  text-align: center;
+}
+.mk-empty > span {
+  font-size: 38px;
+}
+.mk-empty small {
+  max-width: 40ch;
+  color: var(--manager-muted);
+}
+.mk-editor-art {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #00000033;
+}
+
+/* Seções recolhíveis do editor (no celular, abre só o que importa). */
+.mk-section {
+  border: 1px solid var(--manager-border);
+  border-radius: 16px;
+  background: #ffffff06;
+}
+.mk-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.mk-section > summary::-webkit-details-marker {
+  display: none;
+}
+.mk-section > summary::after {
+  content: '+';
+  font-size: 20px;
+  opacity: 0.7;
+}
+.mk-section[open] > summary::after {
+  content: '–';
+}
+.mk-section[open] {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+.mk-section[open] > :not(summary) {
+  margin-inline: 14px;
+}
+.mk-hint {
+  color: var(--manager-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* ───────── Etiquetas (palavras, hashtags) ───────── */
+.mk-tags {
+  display: grid;
+  gap: 6px;
+}
+.mk-tags-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 48px;
+  padding: 6px;
+  border: 1px solid var(--manager-border);
+  border-radius: 14px;
+  background: #0000001f;
+}
+.mk-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 30%, transparent);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.mk-tag button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.mk-tag button:hover {
+  background: #ffffff1f;
+}
+.mk-tags-entry {
+  display: flex;
+  flex: 1 1 140px;
+  align-items: center;
+}
+.mk-tags-entry input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+}
+.mk-tags-entry button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+  cursor: pointer;
+}
+
+/* ───────── Variáveis ───────── */
+.mk-vars {
+  display: grid;
+  gap: 8px;
+}
+.mk-vars ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-vars li {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) 40px;
+  gap: 6px;
+}
+.mk-vars input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--manager-border);
+  border-radius: 12px;
+  color: inherit;
+  background: #0000001f;
+  font: inherit;
+  font-size: 15px;
+}
+.mk-vars li button,
+.mk-vars-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px dashed var(--manager-border);
+  border-radius: 12px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.mk-vars li button {
+  border-style: solid;
+}
+.mk-vars-add {
+  justify-self: start;
+  padding: 0 14px;
+}
+@media (max-width: 520px) {
+  /* Celular: nome em cima, valor embaixo, para caber o texto. */
+  .mk-vars li {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    padding: 8px;
+    border-radius: 14px;
+    background: #ffffff08;
+  }
+  .mk-vars li input:nth-child(2) {
+    grid-column: 1;
+  }
+  .mk-vars li button {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    height: 100%;
+  }
+}
+
+/* ───────── Marca e IA ───────── */
+.mk-brand {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+.mk-brand-intro {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #8a3ffc 35%, transparent),
+    color-mix(in srgb, var(--space-accent, #ec287a) 30%, transparent)
+  );
+}
+.mk-brand-intro small {
+  display: block;
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--manager-text, #fff) 80%, transparent);
+  font-size: 13px;
+}
+.mk-brand-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #ffffff26;
+}
+.mk-brand .settings-card > :not(header) {
+  display: grid;
+  gap: 12px;
+}
+.mk-suggest {
+  margin-top: -4px;
+}
+.mk-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--manager-border);
+  border-radius: 18px;
+  background: var(--space-deep, #56203c);
+  box-shadow: 0 12px 30px #0d050d66;
+  font-size: 13.5px;
+}
+.mk-savebar [data-tone='ok'] {
+  color: #5fc98a;
+}
+.mk-savebar [data-tone='error'] {
+  color: #ff8fa3;
+}
+.mk-savebar:not([data-dirty]) {
+  opacity: 0.85;
+}
+@media (max-width: 900px) {
+  /* Acima da barra de navegação de baixo. */
+  .mk-savebar {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+}

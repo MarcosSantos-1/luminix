@@ -1184,6 +1184,47 @@ export default function QASettings({
           } as T
         }
         if (path.startsWith('library/items') && !fixtures[path]) return { items: [] } as T
+        if (path === 'marketing/brand')
+          return {
+            canManage: true,
+            brand: {
+              voice: 'Acolhedora e próxima, com poucos emojis',
+              audience: '',
+              wordsUse: ['autocuidado', 'pele leve'],
+              wordsAvoid: ['barato'],
+              hashtags: ['#espacokw'],
+              highlights: ['Limpeza de pele'],
+              rules: '',
+              variables: { paleta: 'rosa e dourado' },
+              updatedAt: null,
+            },
+          } as T
+        if (path === 'marketing/creatives')
+          return {
+            canManage: true,
+            creatives: [
+              ['Arte da promoção de terça', 'image', 'ai', 'draft'],
+              ['Carrossel antes e depois', 'carousel', 'manual', 'approved'],
+              ['Legenda de aniversário', 'text', 'manual', 'published'],
+            ].map(([title, kind, source, status], index) => ({
+              id: `c-${index}`,
+              title,
+              kind,
+              source,
+              status,
+              caption: 'Terça é dia de cuidar de você ✨ Agende pelo link da bio.',
+              hashtags: ['#limpezadepele', '#autocuidado'],
+              prompt:
+                source === 'ai' ? 'Rosto com pele iluminada, fundo rosa claro, luz suave' : '',
+              notes: '',
+              variables: source === 'ai' ? { modelo: 'mulher 30 anos' } : {},
+              mediaItemId: null,
+              postId: null,
+              createdAt: null,
+              updatedAt: null,
+              mediaUrl: null,
+            })),
+          } as T
         if (path.startsWith('marketing/posts')) {
           const day = (offset: number) => {
             const date = new Date(Date.now() + offset * 86_400_000)
@@ -1193,6 +1234,7 @@ export default function QASettings({
             canManage: true,
             posts: [
               ['Dica pós-depilação', null, 'post', 'idea'],
+              ['Promoção de terça no story', day(0), 'stories', 'planned'],
               ['Antes e depois da limpeza', day(1), 'carousel', 'planned'],
               ['Bastidores da semana', day(3), 'reels', 'planned'],
               ['Promo de terça', day(-2), 'stories', 'published'],

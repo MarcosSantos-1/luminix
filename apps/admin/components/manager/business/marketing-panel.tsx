@@ -2,17 +2,20 @@
 
 import {
   BadgePercent,
+  Brain,
   Cake,
+  CalendarDays,
   Check,
   ChevronDown,
   Copy,
   ExternalLink,
   Globe,
   HeartHandshake,
-  Megaphone,
+  Layers,
   MessageCircle,
   Pencil,
   Send,
+  Sun,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchFocus, type SearchFocus } from '../workspace/workspace-signals'
@@ -21,9 +24,12 @@ import { useClinicApi, useClinicResource } from '../settings/clinic-api'
 import { LoadError, SettingsCard, SettingsSkeleton, StatusPill } from '../settings/settings-kit'
 import { dateBr, whatsapp } from './format'
 import { promotionState, type Catalog } from './catalog-model'
+import { MarketingBrand } from './marketing-brand'
+import { MarketingCreatives } from './marketing-creatives'
 import { MarketingStudio } from './marketing-studio'
 import { PromotionsSection } from './promotions'
 import './business.css'
+import './marketing.css'
 
 type Person = { id: string; name: string; phone: string | null }
 type Marketing = {
@@ -32,6 +38,8 @@ type Marketing = {
   birthdays: (Person & { day: number })[]
   inactive: (Person & { lastVisit: string | null })[]
 }
+type MarketingTab = 'today' | 'calendar' | 'creatives' | 'promotions' | 'brand'
+
 function first(name: string) {
   return name.trim().split(/\s+/)[0]
 }
@@ -88,9 +96,7 @@ export function MarketingPanel({
   const marketing = useClinicResource<Marketing>(api, 'marketing')
   const catalog = useClinicResource<Catalog>(api, 'catalog')
   const [copied, setCopied] = useState(false)
-  const [tab, setTab] = useState<'marketing' | 'promotions'>(
-    focus?.tab === 'promotions' ? 'promotions' : 'marketing',
-  )
+  const [tab, setTab] = useState<MarketingTab>(focus?.tab === 'promotions' ? 'promotions' : 'today')
   const [highlight, setHighlight] = useState<string>()
   useSearchFocus(focus, (query) => {
     if (focus?.tab !== 'promotions') return
@@ -107,14 +113,21 @@ export function MarketingPanel({
   const live = (catalog.data?.promotions ?? []).filter(
     (item) => promotionState(item, catalog.data!.today).tone !== 'off',
   ).length
+  const services = (catalog.data?.services ?? [])
+    .filter((service) => service.status === 'active')
+    .sort((a, b) => b.bookings90d - a.bookings90d)
+  const serviceNames = services.map((service) => service.name)
 
   return (
     <div className="biz-stack">
       <div className="svc-tabs mk-tabs" role="tablist" aria-label="Marketing">
         {(
           [
-            ['marketing', <Megaphone key="m" size={18} />, 'Divulgação', null],
+            ['today', <Sun key="t" size={18} />, 'Hoje', null],
+            ['calendar', <CalendarDays key="c" size={18} />, 'Calendário', null],
+            ['creatives', <Layers key="r" size={18} />, 'Criativos', null],
             ['promotions', <BadgePercent key="p" size={18} />, 'Promoções', live],
+            ['brand', <Brain key="b" size={18} />, 'Marca e IA', null],
           ] as const
         ).map(([id, icon, label, count]) => (
           <button
@@ -146,8 +159,34 @@ export function MarketingPanel({
         )
       ) : null}
 
-      {tab === 'marketing' ? (
+      {tab === 'calendar' ? (
+        <MarketingStudio
+          api={api}
+          clinicName={clinicName}
+          services={serviceNames.map((name) => name.toLocaleLowerCase('pt-BR'))}
+        />
+      ) : null}
+
+      {tab === 'creatives' ? <MarketingCreatives api={api} /> : null}
+
+      {tab === 'brand' ? (
+        <MarketingBrand
+          api={api}
+          services={serviceNames}
+          onOpenShowcase={onOpen ? () => onOpen('Vitrine e site') : undefined}
+        />
+      ) : null}
+
+      {tab === 'today' ? (
         <>
+          <MarketingStudio
+            api={api}
+            clinicName={clinicName}
+            view="today"
+            services={serviceNames.map((name) => name.toLocaleLowerCase('pt-BR'))}
+            onOpenCalendar={() => setTab('calendar')}
+          />
+
           <details className="mk-site">
             <summary>
               <span className="mk-site-icon" aria-hidden>
@@ -214,15 +253,6 @@ export function MarketingPanel({
               </div>
             </div>
           </details>
-
-          <MarketingStudio
-            api={api}
-            clinicName={clinicName}
-            services={(catalog.data?.services ?? [])
-              .filter((service) => service.status === 'active')
-              .sort((a, b) => b.bookings90d - a.bookings90d)
-              .map((service) => service.name.toLocaleLowerCase('pt-BR'))}
-          />
 
           <div className="biz-columns">
             <SettingsCard

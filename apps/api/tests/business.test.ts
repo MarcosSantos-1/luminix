@@ -780,6 +780,100 @@ describe('inventory and marketing', () => {
     ).toHaveLength(1)
   })
 
+  it('keeps the brand memory and the creatives library per clinic', async () => {
+    const brandPath = `/clinics/${c('a').id}/marketing/brand`
+    const empty = (await call('owner-a', 'GET', brandPath)).json()
+    expect(empty).toMatchObject({ canManage: true, brand: { voice: '', hashtags: [] } })
+    const saved = await call('owner-a', 'PUT', brandPath, {
+      voice: 'Acolhedora e direta',
+      audience: 'Mulheres de 25 a 45 anos',
+      wordsUse: ['autocuidado', ' autocuidado ', 'pele leve'],
+      wordsAvoid: ['barato'],
+      hashtags: ['#limpezadepele'],
+      highlights: ['Limpeza de pele'],
+      rules: 'Nunca mostrar preço no story.',
+      variables: { paleta: 'rosa e dourado', fundo: 'mármore claro' },
+    })
+    expect(saved.statusCode).toBe(200)
+    const brand = (await call('owner-a', 'GET', brandPath)).json().brand
+    expect(brand).toMatchObject({
+      voice: 'Acolhedora e direta',
+      wordsUse: ['autocuidado', 'pele leve'],
+      variables: { paleta: 'rosa e dourado', fundo: 'mármore claro' },
+    })
+    expect((await call('owner-a', 'PUT', brandPath, { variables: { x: 1 } })).statusCode).toBe(400)
+    expect((await call('reception-a', 'PUT', brandPath, { voice: 'x' })).statusCode).toBe(403)
+    expect((await call('owner-b', 'GET', brandPath)).statusCode).toBe(403)
+    expect(
+      (await call('owner-b', 'GET', `/clinics/${c('b').id}/marketing/brand`)).json().brand.voice,
+    ).toBe('')
+
+    const base = `/clinics/${c('a').id}/marketing/creatives`
+    const post = crypto.randomUUID()
+    await call('owner-a', 'PUT', `/clinics/${c('a').id}/marketing/posts/${post}`, {
+      title: 'Post da semana',
+    })
+    const creative = crypto.randomUUID()
+    const created = await call('owner-a', 'PUT', `${base}/${creative}`, {
+      title: 'Arte da promoção de terça',
+      kind: 'image',
+      source: 'ai',
+      caption: 'Terça é dia de cuidar de você ✨',
+      hashtags: ['#terca', '#promo'],
+      prompt: 'Foto de rosto com pele iluminada, fundo rosa, luz suave',
+      variables: { modelo: 'mulher 30 anos' },
+      postId: post,
+    })
+    expect(created.statusCode).toBe(200)
+    // Editing keeps where it came from (source) and links the post.
+    await call('owner-a', 'PUT', `${base}/${creative}`, {
+      title: 'Arte da promoção de terça',
+      source: 'manual',
+      status: 'approved',
+      postId: post,
+    })
+    const list = (await call('owner-a', 'GET', base)).json()
+    expect(list.creatives).toHaveLength(1)
+    expect(list.creatives[0]).toMatchObject({
+      source: 'ai',
+      status: 'approved',
+      postId: post,
+      caption: '',
+    })
+    // Another clinic cannot link this clinic's post, nor see or change its creatives.
+    expect(
+      (
+        await call('owner-b', 'PUT', `/clinics/${c('b').id}/marketing/creatives/${creative}`, {
+          title: 'Invasão',
+        })
+      ).statusCode,
+    ).not.toBe(200)
+    expect(
+      (
+        await call(
+          'owner-b',
+          'PUT',
+          `/clinics/${c('b').id}/marketing/creatives/${crypto.randomUUID()}`,
+          {
+            title: 'Post alheio',
+            postId: post,
+          },
+        )
+      ).statusCode,
+    ).not.toBe(200)
+    expect(
+      (await call('owner-b', 'GET', `/clinics/${c('b').id}/marketing/creatives`)).json().creatives,
+    ).toEqual([])
+    expect((await call('reception-a', 'POST', `${base}/${creative}/remove`, {})).statusCode).toBe(
+      403,
+    )
+    // Removing the post keeps the creative, unlinked.
+    await call('owner-a', 'POST', `/clinics/${c('a').id}/marketing/posts/${post}/remove`, {})
+    expect((await call('owner-a', 'GET', base)).json().creatives[0].postId).toBeNull()
+    expect((await call('owner-a', 'POST', `${base}/${creative}/remove`, {})).statusCode).toBe(200)
+    expect((await call('owner-a', 'GET', base)).json().creatives).toEqual([])
+  })
+
   it('lists birthdays of the month for marketing', async () => {
     const marketing = (await call('owner-a', 'GET', `/clinics/${c('a').id}/marketing`)).json()
     expect(marketing.birthdays.map((b: { name: string }) => b.name)).toEqual(['Cliente a'])

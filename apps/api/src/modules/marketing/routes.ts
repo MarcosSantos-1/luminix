@@ -37,9 +37,65 @@ const postBody = {
   },
 } as const
 
+const shortList = (maxItems: number, maxLength: number) =>
+  ({
+    type: 'array',
+    maxItems,
+    items: { type: 'string', maxLength },
+  }) as const
+
+const variablesSchema = {
+  type: 'object',
+  maxProperties: 40,
+  propertyNames: { minLength: 1, maxLength: 40 },
+  additionalProperties: { type: 'string', maxLength: 500 },
+} as const
+
+const brandBody = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    voice: { type: 'string', maxLength: 500 },
+    audience: { type: 'string', maxLength: 500 },
+    wordsUse: shortList(30, 60),
+    wordsAvoid: shortList(30, 60),
+    hashtags: shortList(30, 60),
+    highlights: shortList(12, 120),
+    rules: { type: 'string', maxLength: 1000 },
+    variables: variablesSchema,
+  },
+} as const
+
+const creativeBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title'],
+  properties: {
+    title: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+    kind: { type: 'string', enum: ['image', 'carousel', 'video', 'story', 'text'] },
+    source: { type: 'string', enum: ['manual', 'ai'] },
+    status: { type: 'string', enum: ['draft', 'approved', 'published', 'archived'] },
+    caption: { type: 'string', maxLength: 2200 },
+    hashtags: shortList(30, 60),
+    prompt: { type: 'string', maxLength: 4000 },
+    notes: { type: 'string', maxLength: 1000 },
+    variables: variablesSchema,
+    mediaItemId: { anyOf: [uuidSchema, { type: 'null' }] },
+    postId: { anyOf: [uuidSchema, { type: 'null' }] },
+  },
+} as const
+
+const textList = (value: unknown) => (Array.isArray(value) ? value.map(String) : [])
+const textMap = (value: unknown): Record<string, string> =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, String(item)]))
+    : {}
+const isoTime = (value: unknown) => (value ? new Date(String(value)).toISOString() : null)
+
 /**
- * Marketing: calendário de postagens. Reading follows the Marketing page (client:read); writing
- * follows promotions (service:manage), re-checked by the SQL function.
+ * Marketing: calendário de postagens, memória da marca (o que a IA e a equipe usam para criar no
+ * estilo do espaço) e biblioteca de criativos. Reading follows the Marketing page (client:read);
+ * writing needs marketing:manage, re-checked by the SQL functions.
  */
 export async function marketingRoutes(
   app: FastifyInstance,
@@ -123,6 +179,125 @@ export async function marketingRoutes(
         await connection.query(
           "SELECT luminix.save_marketing_post($1::uuid, $2::uuid, '{}'::jsonb, true)",
           [tenant.clinicId, request.params.postId],
+        )
+        return { removed: true }
+      }),
+  )
+
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/marketing/brand',
+    { schema: { params: clinicRefParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:read', async (connection, tenant) => {
+        const [brand, permissions] = await Promise.all([
+          connection.query(
+            `SELECT voice, audience, words_use, words_avoid, hashtags, highlights, rules,
+                    variables, updated_at
+               FROM luminix.marketing_brand WHERE clinic_id = $1`,
+            [tenant.clinicId],
+          ),
+          rolePermissions(connection, tenant),
+        ])
+        const row = brand.rows[0]
+        return {
+          canManage: permissions.has('marketing:manage'),
+          brand: {
+            voice: String(row?.voice ?? ''),
+            audience: String(row?.audience ?? ''),
+            wordsUse: textList(row?.words_use),
+            wordsAvoid: textList(row?.words_avoid),
+            hashtags: textList(row?.hashtags),
+            highlights: textList(row?.highlights),
+            rules: String(row?.rules ?? ''),
+            variables: textMap(row?.variables),
+            updatedAt: isoTime(row?.updated_at),
+          },
+        }
+      }),
+  )
+
+  app.put<{ Params: { clinicId: string }; Body: Record<string, unknown> }>(
+    '/clinics/:clinicId/marketing/brand',
+    { bodyLimit: 65536, schema: { params: clinicRefParams, body: brandBody } },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.save_marketing_brand($1::uuid, $2::jsonb)', [
+          tenant.clinicId,
+          JSON.stringify(request.body),
+        ])
+        return { saved: true }
+      }),
+  )
+
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/marketing/creatives',
+    { schema: { params: clinicRefParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:read', async (connection, tenant) => {
+        const [creatives, permissions] = await Promise.all([
+          connection.query(
+            `SELECT c.id, c.title, c.kind, c.source, c.status, c.caption, c.hashtags, c.prompt,
+                    c.notes, c.variables, c.media_item_id, c.post_id, c.created_at, c.updated_at,
+                    a.small_object_key AS media_key
+               FROM luminix.marketing_creatives c
+               LEFT JOIN luminix.media_items i ON i.clinic_id = c.clinic_id
+                 AND i.id = c.media_item_id AND i.status = 'active'
+               LEFT JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
+              WHERE c.clinic_id = $1
+              ORDER BY c.updated_at DESC
+              LIMIT 300`,
+            [tenant.clinicId],
+          ),
+          rolePermissions(connection, tenant),
+        ])
+        const ready = privateStorageReady()
+        return {
+          canManage: permissions.has('marketing:manage'),
+          creatives: await Promise.all(
+            creatives.rows.map(async (row) => ({
+              id: String(row.id),
+              title: String(row.title),
+              kind: String(row.kind),
+              source: String(row.source),
+              status: String(row.status),
+              caption: String(row.caption ?? ''),
+              hashtags: textList(row.hashtags),
+              prompt: String(row.prompt ?? ''),
+              notes: String(row.notes ?? ''),
+              variables: textMap(row.variables),
+              mediaItemId: row.media_item_id ? String(row.media_item_id) : null,
+              postId: row.post_id ? String(row.post_id) : null,
+              createdAt: isoTime(row.created_at),
+              updatedAt: isoTime(row.updated_at),
+              mediaUrl:
+                ready && row.media_key ? await privateMediaUrl(String(row.media_key)) : null,
+            })),
+          ),
+        }
+      }),
+  )
+
+  app.put<{ Params: { clinicId: string; creativeId: string }; Body: Record<string, unknown> }>(
+    '/clinics/:clinicId/marketing/creatives/:creativeId',
+    { bodyLimit: 65536, schema: { params: clinicItemParams('creativeId'), body: creativeBody } },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query(
+          'SELECT luminix.save_marketing_creative($1::uuid, $2::uuid, $3::jsonb, false)',
+          [tenant.clinicId, request.params.creativeId, JSON.stringify(request.body)],
+        )
+        return { id: request.params.creativeId }
+      }),
+  )
+
+  app.post<{ Params: { clinicId: string; creativeId: string } }>(
+    '/clinics/:clinicId/marketing/creatives/:creativeId/remove',
+    { schema: { params: clinicItemParams('creativeId') } },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query(
+          "SELECT luminix.save_marketing_creative($1::uuid, $2::uuid, '{}'::jsonb, true)",
+          [tenant.clinicId, request.params.creativeId],
         )
         return { removed: true }
       }),

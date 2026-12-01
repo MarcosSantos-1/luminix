@@ -11,6 +11,7 @@ import {
   Plus,
   Send,
   Flower2,
+  Sun,
   Trash2,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -202,31 +203,44 @@ const quickIdeas = (clinic: string, service: string): Idea[] => [
   },
 ]
 
+const addDays = (date: string, days: number) => {
+  const value = new Date(`${date}T12:00:00`)
+  value.setDate(value.getDate() + days)
+  return iso(value)
+}
+
 /**
- * Marketing: a month calendar of posts (where, when, what format, the caption) and a helper with
- * ready ideas and dates that sell. An idea becomes a post in one tap. Prepared for AI-made art
- * and captions later.
+ * Marketing: posts. `today` lists what goes out today and tomorrow with one-tap actions (copy the
+ * caption, mark as published). `calendar` is the month (a list per day on a phone) plus ready
+ * ideas and dates that sell. An idea becomes a post in one tap.
  */
 export function MarketingStudio({
   api,
   clinicName,
   services,
+  view = 'calendar',
+  onOpenCalendar,
 }: {
   api: ClinicApi
   clinicName: string
   services: string[]
+  view?: 'today' | 'calendar'
+  onOpenCalendar?: () => void
 }) {
   const [month, setMonth] = useState(() => iso(new Date()).slice(0, 7))
+  const today = iso(new Date())
+  const tomorrow = addDays(today, 1)
   const range = useMemo(() => {
+    if (view === 'today') return { from: today, to: tomorrow }
     const [year, value] = month.split('-').map(Number)
     return { from: `${month}-01`, to: iso(new Date(year, value, 0)) }
-  }, [month])
+  }, [month, view, today, tomorrow])
   const posts = useClinicResource<{ posts: Post[]; canManage: boolean }>(
     api,
     `marketing/posts?from=${range.from}&to=${range.to}`,
   )
   const [editing, setEditing] = useState<Post | null>(null)
-  const today = iso(new Date())
+  const [copiedId, setCopiedId] = useState<string>()
   const service = services[0] ?? 'um cuidado especial'
   const canManage = posts.data?.canManage !== false
   const list = posts.data?.posts ?? []
@@ -257,6 +271,164 @@ export function MarketingStudio({
   })
   const planned = dated.filter((post) => post.status !== 'published').length
   const published = dated.filter((post) => post.status === 'published').length
+  const editor = editing ? (
+    <PostEditor
+      key={editing.id}
+      api={api}
+      initial={editing}
+      isNew={!list.some((post) => post.id === editing.id)}
+      canManage={canManage}
+      onClose={(changed) => {
+        setEditing(null)
+        if (changed) posts.reload()
+      }}
+    />
+  ) : null
+
+  async function markPublished(post: Post) {
+    await api.put(`marketing/posts/${post.id}`, {
+      title: post.title,
+      caption: post.caption,
+      scheduledOn: post.scheduledOn,
+      scheduledTime: post.scheduledTime,
+      channels: post.channels,
+      format: post.format,
+      status: 'published',
+      mediaItemId: post.mediaItemId,
+    })
+    posts.reload()
+  }
+
+  function copyCaption(post: Post) {
+    void navigator.clipboard?.writeText(post.caption).then(() => {
+      setCopiedId(post.id)
+      setTimeout(() => setCopiedId(undefined), 2000)
+    })
+  }
+
+  if (view === 'today') {
+    const groups = [
+      { date: today, label: 'Hoje' },
+      { date: tomorrow, label: 'Amanhã' },
+    ]
+    return (
+      <>
+        <SettingsCard
+          icon={<Sun size={20} />}
+          title="Para postar hoje e amanhã"
+          description="Copie a legenda, poste e marque como publicado. Tudo em um toque."
+          badge={
+            canManage ? (
+              <Button size="sm" onPress={() => setEditing(blank())}>
+                <Plus size={15} aria-hidden /> Nova postagem
+              </Button>
+            ) : null
+          }
+        >
+          {groups.map(({ date, label }) => {
+            const items = dated.filter((post) => post.scheduledOn === date)
+            return (
+              <section key={date} className="mk-today-day">
+                <h4>
+                  {label}
+                  <small>
+                    {new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', {
+                      weekday: 'long',
+                      day: '2-digit',
+                      month: 'long',
+                    })}
+                  </small>
+                </h4>
+                {items.length ? (
+                  <ul className="mk-today-list">
+                    {items.map((post) => (
+                      <li key={post.id} data-status={post.status}>
+                        <button
+                          type="button"
+                          className="mk-today-main"
+                          onClick={() => setEditing(post)}
+                        >
+                          <span className="mk-today-emoji" aria-hidden>
+                            {formatOf(post.format).emoji}
+                          </span>
+                          <span>
+                            <strong>{post.title}</strong>
+                            <small>
+                              {post.scheduledTime ?? 'Sem horário'} ·{' '}
+                              {post.channels
+                                .map((id) => channels.find((item) => item.id === id)?.label ?? id)
+                                .join(', ') || 'Sem rede'}
+                            </small>
+                          </span>
+                        </button>
+                        <div className="mk-today-actions">
+                          {post.caption.trim() ? (
+                            <Button size="sm" variant="secondary" onPress={() => copyCaption(post)}>
+                              {copiedId === post.id ? (
+                                <Check size={14} aria-hidden />
+                              ) : (
+                                <Copy size={14} aria-hidden />
+                              )}{' '}
+                              {copiedId === post.id ? 'Copiada' : 'Legenda'}
+                            </Button>
+                          ) : null}
+                          {post.status === 'published' ? (
+                            <span className="mk-today-done">
+                              <Check size={14} aria-hidden /> Publicado
+                            </span>
+                          ) : canManage ? (
+                            <Button size="sm" onPress={() => void markPublished(post)}>
+                              <Check size={14} aria-hidden /> Publiquei
+                            </Button>
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="settings-muted mk-today-empty">
+                    Nada agendado.{' '}
+                    {canManage ? (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(blank({ scheduledOn: date }))}
+                      >
+                        Planejar um post
+                      </button>
+                    ) : null}
+                  </p>
+                )}
+              </section>
+            )
+          })}
+          {ideas.length ? (
+            <div className="mk-ideas-bank">
+              <span>
+                💡{' '}
+                {ideas.length === 1
+                  ? '1 ideia guardada, pronta'
+                  : `${ideas.length} ideias guardadas, prontas`}{' '}
+                para ganhar uma data
+              </span>
+              <div className="biz-chips">
+                {ideas.slice(0, 6).map((post) => (
+                  <button key={post.id} type="button" onClick={() => setEditing(post)}>
+                    {formatOf(post.format).emoji} {post.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {onOpenCalendar ? (
+            <Button size="sm" variant="ghost" className="mk-today-more" onPress={onOpenCalendar}>
+              <CalendarDays size={15} aria-hidden /> Ver o mês inteiro
+            </Button>
+          ) : null}
+        </SettingsCard>
+        {editor}
+      </>
+    )
+  }
 
   return (
     <>
@@ -345,6 +517,40 @@ export function MarketingStudio({
             )
           })}
         </div>
+        {/* Celular: o mês vira uma lista por dia (a grade fica pequena demais). */}
+        <ol className="mk-agenda" aria-label={`Postagens de ${monthLabel(month)}`}>
+          {[...new Set(dated.map((post) => post.scheduledOn as string))].sort().map((date) => (
+            <li key={date} data-today={date === today || undefined}>
+              <span className="mk-agenda-date">
+                <b>{Number(date.slice(8, 10))}</b>
+                <small>
+                  {new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short' })}
+                </small>
+              </span>
+              <span className="mk-agenda-posts">
+                {dated
+                  .filter((post) => post.scheduledOn === date)
+                  .map((post) => (
+                    <button
+                      key={post.id}
+                      type="button"
+                      className={`mk-chip is-${post.status}`}
+                      onClick={() => setEditing(post)}
+                    >
+                      <span aria-hidden>{formatOf(post.format).emoji}</span>
+                      <span>
+                        {post.scheduledTime ? `${post.scheduledTime} · ` : ''}
+                        {post.title}
+                      </span>
+                    </button>
+                  ))}
+              </span>
+            </li>
+          ))}
+          {dated.length === 0 ? (
+            <li className="mk-agenda-empty">Nenhuma postagem neste mês ainda.</li>
+          ) : null}
+        </ol>
         {ideas.length ? (
           <div className="mk-ideas-bank">
             <span>💡 Ideias guardadas (sem data)</span>
@@ -438,7 +644,8 @@ export function MarketingStudio({
               <span>
                 <strong>Em breve: artes e legendas com IA</strong>
                 <small>
-                  Montagens com as fotos do seu acervo e planos de postagem prontos para o mês.
+                  A IA vai usar a aba Marca e IA para criar no seu estilo. O que ela gerar fica em
+                  Criativos.
                 </small>
               </span>
             </div>
@@ -446,19 +653,7 @@ export function MarketingStudio({
         </div>
       </SettingsCard>
 
-      {editing ? (
-        <PostEditor
-          key={editing.id}
-          api={api}
-          initial={editing}
-          isNew={!list.some((post) => post.id === editing.id)}
-          canManage={canManage}
-          onClose={(changed) => {
-            setEditing(null)
-            if (changed) posts.reload()
-          }}
-        />
-      ) : null}
+      {editor}
     </>
   )
 }
