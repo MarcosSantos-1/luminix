@@ -3105,3 +3105,12 @@ html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
 .clinic-links-foot a:hover {
   opacity: 1;
 }
+
+/* Links page: real brand marks for WhatsApp and Google Maps. */
+.clinic-site .clinic-link-icon[data-brand='whatsapp'] {
+  color: white;
+  background: #25d366;
+}
+.clinic-site .clinic-link-icon[data-brand='location'] {
+  background: white;
+}
