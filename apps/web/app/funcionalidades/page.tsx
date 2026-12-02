@@ -33,16 +33,54 @@ function Media({ feature }: { feature: Feature }) {
       </div>
     )
   }
+  if (media.type === 'clip') {
+    return (
+      <div className="docs-media">
+        <video
+          src={media.src}
+          poster={media.poster}
+          aria-label={media.alt}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+        />
+      </div>
+    )
+  }
   return (
-    <div className="docs-media">
+    <a className="docs-media" href={media.src} target="_blank" rel="noreferrer">
       <Image
         src={media.src}
         alt={media.alt}
-        width={1400}
-        height={933}
-        sizes="(min-width: 960px) 760px, 92vw"
-        unoptimized={media.type === 'gif'}
+        width={2400}
+        height={1350}
+        sizes="(min-width: 960px) 780px, 92vw"
+        // Capturas já saem em WebP nítido (2400px); reprocessar borraria o texto da interface.
+        unoptimized
       />
+    </a>
+  )
+}
+
+function Gallery({ feature }: { feature: Feature }) {
+  if (!feature.gallery?.length) return null
+  return (
+    <div className="docs-gallery">
+      {feature.gallery.map((item) => (
+        <a key={item.src} href={item.src} target="_blank" rel="noreferrer">
+          <Image
+            src={item.src}
+            alt={item.alt}
+            width={2400}
+            height={1350}
+            sizes="380px"
+            loading="lazy"
+            unoptimized
+          />
+        </a>
+      ))}
     </div>
   )
 }
@@ -76,6 +114,7 @@ export default function FeaturesPage() {
                   </div>
                   <p className="docs-summary">{feature.summary}</p>
                   <Media feature={feature} />
+                  <Gallery feature={feature} />
                   <ul className="docs-points">
                     {feature.points.map((point) => (
                       <li key={point}>
