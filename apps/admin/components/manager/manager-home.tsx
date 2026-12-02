@@ -144,6 +144,7 @@ export function ManagerHome({
         navigate: (label: string) => void
         /** Set when a search result opened this page with its search box filled. */
         focus: SearchFocus | null
+        tourOpen: boolean
         go: (target: GoTarget) => void
       }) => ReactNode
     >
@@ -710,7 +711,7 @@ export function ManagerHome({
         ) : null}
         {section.id !== 'configuracoes' && banner}
         {section.id === 'financeiro' && paymentsAction}
-        {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go }) : null}
+        {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go, tourOpen }) : null}
         {section.id === 'inicio' && !realPanel && (
           <HomePanels
             announcement={announcement}

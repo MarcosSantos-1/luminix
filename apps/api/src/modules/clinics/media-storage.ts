@@ -45,13 +45,37 @@ export function privateStorageReady() {
 }
 
 /** Signed, expiring read URL for a private library object. */
-export async function privateMediaUrl(key: string, seconds = 900) {
+export async function privateMediaUrl(key: string, seconds = 900, download = false) {
   const config = storageFor('library_photo')
   return getSignedUrl(
     createR2ClientFor(config),
-    new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: key,
+      ...(download ? { ResponseContentDisposition: 'attachment; filename="criativo.webp"' } : {}),
+    }),
     { expiresIn: seconds },
   )
+}
+
+/** Embed a small, authorized logo in a canvas without depending on bucket CORS. */
+export async function marketingLogoDataUrl(key: string, isPrivate: boolean) {
+  try {
+    const config = storageFor(isPrivate ? 'library_photo' : 'clinic_logo')
+    const response = await createR2ClientFor(config).send(
+      new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+      { abortSignal: AbortSignal.timeout(2_000) },
+    )
+    if (!response.Body || !response.ContentLength || response.ContentLength > 600_000) {
+      await response.Body?.transformToWebStream().cancel()
+      return null
+    }
+    const bytes = await response.Body.transformToByteArray()
+    if (!readWebpDimensions(Buffer.from(bytes))) return null
+    return `data:image/webp;base64,${Buffer.from(bytes).toString('base64')}`
+  } catch {
+    return null
+  }
 }
 
 export function mediaObjectKey(

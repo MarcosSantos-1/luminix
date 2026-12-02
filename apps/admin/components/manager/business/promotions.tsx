@@ -79,12 +79,14 @@ export function PromotionsSection({
   data,
   highlightId,
   onChanged,
+  onCreative,
 }: {
   api: ClinicApi
   data: Catalog
   /** Opened from Serviços → "Ver em Marketing": scrolls to and lights up this promotion. */
   highlightId?: string
   onChanged: () => void
+  onCreative?: (promotion: Promotion) => void
 }) {
   const [promo, setPromo] = useState<Promotion | null>(null)
   const [notice, setNotice] = useState('')
@@ -117,6 +119,13 @@ export function PromotionsSection({
             setNotice(message)
             onChanged()
           }
+        }}
+        onSaved={(item) => {
+          if (
+            !data.promotions.some((entry) => entry.id === item.id) &&
+            promotionState(item, data.today).tone !== 'off'
+          )
+            onCreative?.(item)
         }}
       />
     )
@@ -215,6 +224,11 @@ export function PromotionsSection({
                       </Button>
                     </div>
                   ) : null}
+                  {onCreative && state.tone !== 'off' ? (
+                    <Button size="sm" variant="secondary" onPress={() => onCreative(item)}>
+                      Criar divulgação
+                    </Button>
+                  ) : null}
                 </li>
               )
             })}
@@ -312,6 +326,7 @@ export function PromotionEditor({
   example,
   backLabel = 'Voltar para as promoções',
   onClose,
+  onSaved,
 }: {
   api: ClinicApi
   initial: Promotion
@@ -322,6 +337,7 @@ export function PromotionEditor({
   example: string
   backLabel?: string
   onClose: (message?: string) => void
+  onSaved?: (promotion: Promotion) => void
 }) {
   useScrollTop()
   const [promotion, setPromotion] = useState(initial)
@@ -396,7 +412,7 @@ export function PromotionEditor({
     }
     setState({ status: 'saving' })
     try {
-      await api.put(`catalog/promotions/${promotion.id}`, {
+      const values = {
         name: promotion.name.trim(),
         kind: promotion.kind,
         percent: custom ? customPercent : promotion.percent,
@@ -406,7 +422,8 @@ export function PromotionEditor({
         status,
         showOnSite: promotion.showOnSite,
         serviceIds: custom ? chosen.map((service) => service.id) : promotion.serviceIds,
-      })
+      }
+      await api.put(`catalog/promotions/${promotion.id}`, values)
       onClose(
         status === 'archived'
           ? 'Promoção encerrada. Os preços voltaram ao normal.'
@@ -416,6 +433,7 @@ export function PromotionEditor({
               ? 'Promoção criada! O site já mostra os novos preços no período.'
               : 'Promoção atualizada.',
       )
+      onSaved?.({ ...promotion, ...values })
     } catch {
       setState({ status: 'error', message: 'Não foi possível salvar. Tente de novo.' })
     }

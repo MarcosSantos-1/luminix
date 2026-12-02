@@ -613,3 +613,131 @@
     bottom: calc(86px + env(safe-area-inset-bottom));
   }
 }
+
+.mk-plan-buttons,
+.mk-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mk-plan-buttons {
+  justify-content: flex-end;
+}
+
+.mk-plan-actions button {
+  appearance: none;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.65rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mk-plan-actions button:hover {
+  text-decoration: underline;
+}
+
+.mk-plan-notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+}
+
+.mk-planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.mk-plan-form,
+.mk-plan-label {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.mk-plan-label {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.mk-plan-label select,
+.mk-plan-label input[type='file'] {
+  width: 100%;
+  color: #241a22;
+  background: #fff8f3;
+  border: 1px solid #a18c99;
+  border-radius: 0.6rem;
+  padding: 0.55rem;
+}
+
+.mk-color input {
+  height: 2rem;
+  width: 4rem;
+}
+
+.mk-plan-check {
+  display: flex;
+  align-items: start;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.mk-photo-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.mk-plan-preview {
+  display: grid;
+  gap: 0.55rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.mk-plan-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 26rem;
+  width: auto;
+  height: auto;
+  border-radius: 0.65rem;
+}
+
+.mk-plan-preview a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: underline;
+}
+
+.mk-creative-art .mk-art-tile {
+  display: grid;
+  place-items: center;
+  width: 76%;
+  height: 77%;
+  padding: 0.5rem;
+  border-left: 0.35rem solid;
+  background: #fff8f3;
+  color: #241a22;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 0.95rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .mk-planner {
+    grid-template-columns: 1fr;
+  }
+
+  .mk-plan-preview img {
+    max-height: 20rem;
+  }
+}

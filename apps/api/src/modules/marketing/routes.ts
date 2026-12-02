@@ -12,7 +12,11 @@ import {
   rolePermissions,
   uuidSchema,
 } from '../../shared/tenant/route-helpers.js'
-import { privateMediaUrl, privateStorageReady } from '../clinics/media-storage.js'
+import {
+  marketingLogoDataUrl,
+  privateMediaUrl,
+  privateStorageReady,
+} from '../clinics/media-storage.js'
 
 const postBody = {
   type: 'object',
@@ -104,6 +108,76 @@ export async function marketingRoutes(
 ) {
   const authorized = createAuthorizedRoute(authenticate, pool)
 
+  app.post<{
+    Params: { clinicId: string }
+    Body: {
+      pieces: { id: string; creative: Record<string, unknown>; post?: Record<string, unknown> }[]
+    }
+  }>(
+    '/clinics/:clinicId/marketing/plan',
+    {
+      bodyLimit: 131072,
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['pieces'],
+          properties: {
+            pieces: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 14,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['id', 'creative'],
+                properties: { id: uuidSchema, creative: creativeBody, post: postBody },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const pieces = [...request.body.pieces].sort((a, b) => a.id.localeCompare(b.id))
+        if (new Set(pieces.map((piece) => piece.id)).size !== pieces.length)
+          throw Object.assign(new Error('Duplicate pieces'), { statusCode: 400 })
+        for (const { id, creative, post } of pieces) {
+          await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+            `${tenant.clinicId}:marketing:${id}`,
+          ])
+          const existing = await connection.query(
+            'SELECT id FROM luminix.marketing_creatives WHERE clinic_id = $1 AND id = $2',
+            [tenant.clinicId, id],
+          )
+          if (existing.rows.length) continue
+          const mediaItemId = creative.mediaItemId ?? null
+          if (post) {
+            await connection.query(
+              'SELECT luminix.save_marketing_post($1::uuid, $2::uuid, $3::jsonb, false)',
+              [tenant.clinicId, id, JSON.stringify({ ...post, mediaItemId, status: 'planned' })],
+            )
+          }
+          await connection.query(
+            'SELECT luminix.save_marketing_creative($1::uuid, $2::uuid, $3::jsonb, false)',
+            [
+              tenant.clinicId,
+              id,
+              JSON.stringify({
+                ...creative,
+                source: 'manual',
+                status: 'draft',
+                postId: post ? id : null,
+              }),
+            ],
+          )
+        }
+        return { ids: request.body.pieces.map((piece) => piece.id) }
+      }),
+  )
+
   app.get<{ Params: { clinicId: string }; Querystring: { from?: string; to?: string } }>(
     '/clinics/:clinicId/marketing/posts',
     {
@@ -121,8 +195,14 @@ export async function marketingRoutes(
         const [posts, permissions] = await Promise.all([
           connection.query(
             `SELECT p.id, p.title, p.caption, p.scheduled_on, p.scheduled_time, p.channels,
-                    p.format, p.status, p.media_item_id, a.small_object_key AS media_key
+                    p.format, p.status, p.media_item_id, a.large_object_key AS media_key,
+                    creative.variables
                FROM luminix.marketing_posts p
+               LEFT JOIN LATERAL (
+                 SELECT c.variables FROM luminix.marketing_creatives c
+                  WHERE c.clinic_id = p.clinic_id AND c.post_id = p.id
+                  ORDER BY (c.id = p.id) DESC, c.updated_at DESC LIMIT 1
+               ) creative ON true
                LEFT JOIN luminix.media_items i ON i.clinic_id = p.clinic_id
                  AND i.id = p.media_item_id AND i.status = 'active'
                LEFT JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
@@ -150,8 +230,11 @@ export async function marketingRoutes(
               format: String(row.format),
               status: String(row.status),
               mediaItemId: row.media_item_id ? String(row.media_item_id) : null,
+              variables: textMap(row.variables),
               mediaUrl:
-                ready && row.media_key ? await privateMediaUrl(String(row.media_key)) : null,
+                ready && row.media_key
+                  ? await privateMediaUrl(String(row.media_key), 900, true)
+                  : null,
             })),
           ),
         }
@@ -189,7 +272,7 @@ export async function marketingRoutes(
     { schema: { params: clinicRefParams } },
     async (request, reply) =>
       authorized(request, reply, 'client:read', async (connection, tenant) => {
-        const [brand, permissions] = await Promise.all([
+        const [brand, permissions, defaults] = await Promise.all([
           connection.query(
             `SELECT voice, audience, words_use, words_avoid, hashtags, highlights, rules,
                     variables, updated_at
@@ -197,10 +280,46 @@ export async function marketingRoutes(
             [tenant.clinicId],
           ),
           rolePermissions(connection, tenant),
+          connection.query(
+            `SELECT c.name, c.space_kind, s.theme, logo.small_object_key AS logo_key
+               FROM luminix.clinics c
+               LEFT JOIN luminix.clinic_settings s ON s.clinic_id = c.id
+               LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
+               LEFT JOIN luminix.media_assets logo ON logo.clinic_id = c.id
+                 AND logo.id = p.logo_asset_id AND logo.status = 'ready'
+              WHERE c.id = $1`,
+            [tenant.clinicId],
+          ),
         ])
         const row = brand.rows[0]
+        const base = defaults.rows[0]
+        const variables = textMap(row?.variables)
+        const logoId = variables['marca.logo']
+        let logoKey = base?.logo_key ? String(base.logo_key) : null
+        let logoIsPrivate = false
+        if (privateStorageReady() && logoId && /^[0-9a-f-]{36}$/i.test(logoId)) {
+          const { rows } = await connection.query(
+            `SELECT a.small_object_key FROM luminix.media_items i
+               JOIN luminix.media_folders f ON f.clinic_id = i.clinic_id AND f.id = i.folder_id
+               JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
+              WHERE i.clinic_id = $1 AND i.id::text = $2 AND i.status = 'active'
+                AND f.system_key = 'marketing' AND a.status = 'ready'`,
+            [tenant.clinicId, logoId],
+          )
+          if (rows[0]?.small_object_key) {
+            logoKey = String(rows[0].small_object_key)
+            logoIsPrivate = true
+          }
+        }
+        const logoUrl = logoKey ? await marketingLogoDataUrl(logoKey, logoIsPrivate) : null
         return {
           canManage: permissions.has('marketing:manage'),
+          identity: {
+            name: String(base?.name ?? ''),
+            kind: String(base?.space_kind ?? ''),
+            theme: String(base?.theme ?? ''),
+            logoUrl,
+          },
           brand: {
             voice: String(row?.voice ?? ''),
             audience: String(row?.audience ?? ''),
@@ -209,7 +328,7 @@ export async function marketingRoutes(
             hashtags: textList(row?.hashtags),
             highlights: textList(row?.highlights),
             rules: String(row?.rules ?? ''),
-            variables: textMap(row?.variables),
+            variables,
             updatedAt: isoTime(row?.updated_at),
           },
         }
@@ -238,7 +357,7 @@ export async function marketingRoutes(
           connection.query(
             `SELECT c.id, c.title, c.kind, c.source, c.status, c.caption, c.hashtags, c.prompt,
                     c.notes, c.variables, c.media_item_id, c.post_id, c.created_at, c.updated_at,
-                    a.small_object_key AS media_key
+                    a.small_object_key AS media_key, a.large_object_key AS download_key
                FROM luminix.marketing_creatives c
                LEFT JOIN luminix.media_items i ON i.clinic_id = c.clinic_id
                  AND i.id = c.media_item_id AND i.status = 'active'
@@ -271,6 +390,10 @@ export async function marketingRoutes(
               updatedAt: isoTime(row.updated_at),
               mediaUrl:
                 ready && row.media_key ? await privateMediaUrl(String(row.media_key)) : null,
+              downloadUrl:
+                ready && row.download_key
+                  ? await privateMediaUrl(String(row.download_key), 900, true)
+                  : null,
             })),
           ),
         }

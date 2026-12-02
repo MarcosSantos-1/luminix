@@ -12,6 +12,9 @@ import { FinancePanel } from '@/components/manager/business/finance-panel'
 import { ReportsPanel } from '@/components/manager/business/reports-panel'
 import { InventoryPanel } from '@/components/manager/business/inventory-panel'
 import { MarketingPanel } from '@/components/manager/business/marketing-panel'
+import type { Brand } from '@/components/manager/business/marketing-brand'
+import type { PlanPiece } from '@/components/manager/business/marketing-planner'
+import type { Catalog } from '@/components/manager/business/catalog-model'
 import { allowedSections } from '@/lib/access'
 
 const qaPermissions = [
@@ -1148,8 +1151,27 @@ export default function QASettings({
   tab?: string
   section?: string
 }) {
-  const api = useMemo<ClinicApi>(
-    () => ({
+  const api = useMemo<ClinicApi>(() => {
+    const planned = new Map<string, PlanPiece>()
+    const libraryItems = new Map<string, string>()
+    const uploads = new Map<string, string>()
+    const savedBrand = new Map<string, Brand>()
+    const defaultBrand: Brand = {
+      voice: 'Acolhedora e próxima, com poucos emojis',
+      audience: '',
+      wordsUse: ['autocuidado', 'pele leve'],
+      wordsAvoid: ['barato'],
+      hashtags: ['#espacokw'],
+      highlights: ['Limpeza de pele'],
+      rules: '',
+      variables: { paleta: 'rosa e dourado' },
+      updatedAt: null,
+    }
+    const day = (offset: number) => {
+      const date = new Date(Date.now() + offset * 86_400_000)
+      return date.toLocaleDateString('en-CA')
+    }
+    return {
       ready: true,
       async get<T>(path: string, query?: Record<string, string>) {
         await wait(700)
@@ -1185,71 +1207,115 @@ export default function QASettings({
           } as T
         }
         if (path.startsWith('library/items') && !fixtures[path]) return { items: [] } as T
-        if (path === 'marketing/brand')
+        if (path === 'marketing') return { ...(fixtures.marketing as object), today: day(0) } as T
+        if (path === 'catalog') {
+          const catalog = fixtures.catalog as Catalog
+          return {
+            ...catalog,
+            today: day(0),
+            promotions: catalog.promotions.map((item) => ({
+              ...item,
+              name: 'Semana da cor',
+              startsOn: day(-2),
+              endsOn: day(5),
+            })),
+          } as T
+        }
+        if (path === 'marketing/brand') {
+          const marketingBrand = savedBrand.get(path) ?? defaultBrand
           return {
             canManage: true,
-            brand: {
-              voice: 'Acolhedora e próxima, com poucos emojis',
-              audience: '',
-              wordsUse: ['autocuidado', 'pele leve'],
-              wordsAvoid: ['barato'],
-              hashtags: ['#espacokw'],
-              highlights: ['Limpeza de pele'],
-              rules: '',
-              variables: { paleta: 'rosa e dourado' },
-              updatedAt: null,
+            brand: marketingBrand,
+            identity: {
+              name: 'Studio Lumière',
+              kind: 'studio',
+              theme: 'rosa',
+              logoUrl: libraryItems.get(marketingBrand.variables['marca.logo'] ?? '') ?? null,
             },
           } as T
+        }
         if (path === 'marketing/creatives')
           return {
             canManage: true,
             creatives: [
-              ['Arte da promoção de terça', 'image', 'ai', 'draft'],
-              ['Carrossel antes e depois', 'carousel', 'manual', 'approved'],
-              ['Legenda de aniversário', 'text', 'manual', 'published'],
-            ].map(([title, kind, source, status], index) => ({
-              id: `c-${index}`,
-              title,
-              kind,
-              source,
-              status,
-              caption: 'Terça é dia de cuidar de você ✨ Agende pelo link da bio.',
-              hashtags: ['#limpezadepele', '#autocuidado'],
-              prompt:
-                source === 'ai' ? 'Rosto com pele iluminada, fundo rosa claro, luz suave' : '',
-              notes: '',
-              variables: source === 'ai' ? { modelo: 'mulher 30 anos' } : {},
-              mediaItemId: null,
-              postId: null,
-              createdAt: null,
-              updatedAt: null,
-              mediaUrl: null,
-            })),
+              ...Array.from(planned.values(), ({ id, creative, post }) => ({
+                ...creative,
+                id,
+                source: 'manual',
+                status: 'draft',
+                prompt: '',
+                notes: '',
+                hashtags: creative.hashtags ?? [],
+                postId: post ? id : null,
+                mediaUrl: libraryItems.get(creative.mediaItemId ?? '') ?? null,
+              })),
+              ...[
+                ['Arte da promoção de terça', 'image', 'ai', 'draft'],
+                ['Carrossel antes e depois', 'carousel', 'manual', 'approved'],
+                ['Legenda de aniversário', 'text', 'manual', 'published'],
+              ].map(([title, kind, source, status], index) => ({
+                id: `c-${index}`,
+                title,
+                kind,
+                source,
+                status,
+                caption: 'Terça é dia de cuidar de você ✨ Agende pelo link da bio.',
+                hashtags: ['#limpezadepele', '#autocuidado'],
+                prompt:
+                  source === 'ai' ? 'Rosto com pele iluminada, fundo rosa claro, luz suave' : '',
+                notes: '',
+                variables: source === 'ai' ? { modelo: 'mulher 30 anos' } : {},
+                mediaItemId: null,
+                postId: null,
+                createdAt: null,
+                updatedAt: null,
+                mediaUrl: null,
+              })),
+            ],
           } as T
         if (path.startsWith('marketing/posts')) {
-          const day = (offset: number) => {
-            const date = new Date(Date.now() + offset * 86_400_000)
-            return date.toLocaleDateString('en-CA')
-          }
+          const params = new URLSearchParams(path.split('?')[1])
+          const from = params.get('from')
+          const to = params.get('to')
           return {
             canManage: true,
             posts: [
-              ['Dica pós-depilação', null, 'post', 'idea'],
-              ['Promoção de terça no story', day(0), 'stories', 'planned'],
-              ['Antes e depois da limpeza', day(1), 'carousel', 'planned'],
-              ['Bastidores da semana', day(3), 'reels', 'planned'],
-              ['Promo de terça', day(-2), 'stories', 'published'],
-            ].map(([title, date, format, status], index) => ({
-              id: `p-${index}`,
-              title,
-              caption: 'Legenda de exemplo ✨',
-              scheduledOn: date,
-              scheduledTime: date ? '18:00' : null,
-              channels: ['instagram'],
-              format,
-              status,
-              mediaItemId: null,
-            })),
+              ...Array.from(planned.values()).flatMap(({ id, creative, post }) =>
+                post
+                  ? [
+                      {
+                        ...post,
+                        id,
+                        status: 'planned',
+                        scheduledTime: null,
+                        variables: creative.variables,
+                        mediaItemId: creative.mediaItemId ?? null,
+                        mediaUrl: libraryItems.get(creative.mediaItemId ?? '') ?? null,
+                      },
+                    ]
+                  : [],
+              ),
+              ...[
+                ['Dica pós-depilação', null, 'post', 'idea'],
+                ['Promoção de terça no story', day(0), 'stories', 'planned'],
+                ['Antes e depois da limpeza', day(1), 'carousel', 'planned'],
+                ['Bastidores da semana', day(3), 'reels', 'planned'],
+                ['Promo de terça', day(-2), 'stories', 'published'],
+              ].map(([title, date, format, status], index) => ({
+                id: `p-${index}`,
+                title,
+                caption: 'Legenda de exemplo ✨',
+                scheduledOn: date,
+                scheduledTime: date ? '18:00' : null,
+                channels: ['instagram'],
+                format,
+                status,
+                mediaItemId: null,
+              })),
+            ].filter(
+              ({ scheduledOn }) =>
+                !scheduledOn || ((!from || scheduledOn >= from) && (!to || scheduledOn <= to)),
+            ),
           } as T
         }
         if (path === 'agenda') return qaAgenda() as T
@@ -1455,12 +1521,25 @@ export default function QASettings({
           } as T
         return structuredClone(fixtures[path]) as T
       },
-      async put<T>() {
+      async put<T>(path: string, body: unknown) {
         await wait(600)
+        if (path === 'marketing/brand')
+          savedBrand.set(path, { ...(body as Brand), updatedAt: new Date().toISOString() })
         return { saved: true } as T
       },
       async post<T>(path: string, body?: unknown) {
         await wait(600)
+        if (path === 'marketing/plan') {
+          const { pieces } = body as { pieces: PlanPiece[] }
+          for (const piece of pieces) planned.set(piece.id, piece)
+          return { ids: pieces.map(({ id }) => id) } as T
+        }
+        if (path === 'library/items') {
+          const { assetId } = body as { assetId: string }
+          const id = crypto.randomUUID()
+          libraryItems.set(id, uploads.get(assetId) ?? '')
+          return { id } as T
+        }
         if (path === 'activity/state') {
           const { ids, all, state } = body as { ids?: string[]; all?: boolean; state: string }
           for (const item of qaActivity)
@@ -1503,7 +1582,9 @@ export default function QASettings({
       },
       async upload(_kind, file) {
         await wait(500)
-        return { id: crypto.randomUUID(), url: URL.createObjectURL(file) }
+        const result = { id: crypto.randomUUID(), url: URL.createObjectURL(file) }
+        uploads.set(result.id, result.url)
+        return result
       },
       async postalCode() {
         await wait(400)
@@ -1514,9 +1595,8 @@ export default function QASettings({
           state: 'SP',
         }
       },
-    }),
-    [],
-  )
+    }
+  }, [])
   const clinic = {
     id: '00000000-0000-4000-8000-000000000000',
     name: 'Studio Lumière',
@@ -1580,8 +1660,13 @@ export default function QASettings({
               estoque: ({ createSignal, focus }) => (
                 <InventoryPanel clinicId={clinic.id} createSignal={createSignal} focus={focus} />
               ),
-              marketing: ({ navigate }) => (
-                <MarketingPanel clinicId={clinic.id} clinicName={clinic.name} onOpen={navigate} />
+              marketing: ({ navigate, tourOpen }) => (
+                <MarketingPanel
+                  clinicId={clinic.id}
+                  clinicName={clinic.name}
+                  onOpen={navigate}
+                  tourOpen={tourOpen}
+                />
               ),
             }}
             shareCode="KW-4374"

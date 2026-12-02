@@ -35,5 +35,13 @@ Tudo isso precisa funcionar à mão desde já; a IA passa a preencher e ler os m
 - A IA, quando integrada, monta o contexto a partir de `marketing_brand` + vitrine + catálogo e
   grava resultados em `marketing_creatives` com `source = 'ai'` e `status = 'draft'`, para aprovação.
 - Destaques guardam nomes de serviço, não IDs: um serviço renomeado precisa ser escolhido de novo.
-- Ainda não há upload/seleção de arte no editor de criativos (o campo `mediaItemId` já existe e a
-  API devolve a URL assinada); entra junto com a geração de imagens.
+- Depois do tour, o primeiro acesso oferece uma configuração curta em Marca e IA. Nome de
+  divulgação, tipo do espaço, cor, informações e logo exclusivo são substituições opcionais sob
+  `marca.*` em `marketing_brand.variables`. O logo exclusivo é um item privado da pasta Marketing.
+- Hoje e Calendário oferecem geração por data e campanhas com modelos locais. `POST marketing/plan`
+  salva os criativos e os respectivos posts em uma transação por clínica. Cada peça tem um ID estável
+  para repetir a mesma solicitação. A arte dos modelos pode ser renderizada novamente pelas
+  variáveis `arte.*`, sem chamada externa. Promoções podem iniciar uma divulgação preenchida.
+- Antes e depois monta as duas fotos selecionadas no navegador e salva somente o resultado na
+  pasta privada Marketing, após confirmação da autorização pela equipe. Integração com o álbum
+  da cliente, geração por IA e publicação em redes sociais são evoluções separadas.

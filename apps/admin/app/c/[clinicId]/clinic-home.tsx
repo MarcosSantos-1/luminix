@@ -204,12 +204,13 @@ export function ClinicHome({
                     ),
                   }
                 : {}),
-              marketing: ({ navigate, focus }) => (
+              marketing: ({ navigate, focus, tourOpen }) => (
                 <MarketingPanel
                   clinicId={clinic.id}
                   clinicName={clinic.name}
                   onOpen={navigate}
                   focus={focus}
+                  tourOpen={tourOpen}
                 />
               ),
             }

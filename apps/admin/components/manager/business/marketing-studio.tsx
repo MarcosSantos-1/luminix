@@ -11,6 +11,7 @@ import {
   Plus,
   Send,
   Flower2,
+  Sparkles,
   Sun,
   Trash2,
 } from 'lucide-react'
@@ -23,7 +24,9 @@ import {
 } from '@/components/ui/fields'
 import { QuickModal } from '../quick-modal'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
-import { SettingsCard } from '../settings/settings-kit'
+import { LoadError, SettingsCard, SettingsSkeleton } from '../settings/settings-kit'
+import { MarketingArtAction } from './marketing-art-action'
+import type { MarketingPlanRequest } from './marketing-planner'
 
 export type Post = {
   id: string
@@ -36,6 +39,7 @@ export type Post = {
   status: string
   mediaItemId: string | null
   mediaUrl?: string | null
+  variables?: Record<string, string>
 }
 
 const channels = [
@@ -218,17 +222,24 @@ export function MarketingStudio({
   api,
   clinicName,
   services,
+  today,
+  initialDate,
+  logoUrl,
+  onPlan,
   view = 'calendar',
   onOpenCalendar,
 }: {
   api: ClinicApi
   clinicName: string
   services: string[]
+  today: string
+  initialDate?: string
+  logoUrl?: string | null
+  onPlan?: (request: MarketingPlanRequest) => void
   view?: 'today' | 'calendar'
   onOpenCalendar?: () => void
 }) {
-  const [month, setMonth] = useState(() => iso(new Date()).slice(0, 7))
-  const today = iso(new Date())
+  const [month, setMonth] = useState(() => (initialDate || today).slice(0, 7))
   const tomorrow = addDays(today, 1)
   const range = useMemo(() => {
     if (view === 'today') return { from: today, to: tomorrow }
@@ -242,7 +253,7 @@ export function MarketingStudio({
   const [editing, setEditing] = useState<Post | null>(null)
   const [copiedId, setCopiedId] = useState<string>()
   const service = services[0] ?? 'um cuidado especial'
-  const canManage = posts.data?.canManage !== false
+  const canManage = posts.data?.canManage === true
   const list = posts.data?.posts ?? []
   const dated = list.filter((post) => post.scheduledOn)
   const ideas = list.filter((post) => !post.scheduledOn)
@@ -278,6 +289,7 @@ export function MarketingStudio({
       initial={editing}
       isNew={!list.some((post) => post.id === editing.id)}
       canManage={canManage}
+      logoUrl={logoUrl}
       onClose={(changed) => {
         setEditing(null)
         if (changed) posts.reload()
@@ -306,6 +318,9 @@ export function MarketingStudio({
     })
   }
 
+  if (posts.error && !posts.data) return <LoadError message={posts.error} onRetry={posts.reload} />
+  if (!posts.data) return <SettingsSkeleton cards={1} />
+
   if (view === 'today') {
     const groups = [
       { date: today, label: 'Hoje' },
@@ -319,9 +334,16 @@ export function MarketingStudio({
           description="Copie a legenda, poste e marque como publicado. Tudo em um toque."
           badge={
             canManage ? (
-              <Button size="sm" onPress={() => setEditing(blank())}>
-                <Plus size={15} aria-hidden /> Nova postagem
-              </Button>
+              <div className="mk-plan-buttons">
+                {onPlan ? (
+                  <Button size="sm" onPress={() => onPlan({ mode: 'single', date: today })}>
+                    <Sparkles size={15} aria-hidden /> Gerar criativo hoje
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="secondary" onPress={() => setEditing(blank())}>
+                  <Plus size={15} aria-hidden /> Nova postagem
+                </Button>
+              </div>
             ) : null
           }
         >
@@ -362,6 +384,12 @@ export function MarketingStudio({
                           </span>
                         </button>
                         <div className="mk-today-actions">
+                          <MarketingArtAction
+                            title={post.title}
+                            variables={post.variables}
+                            url={post.mediaUrl}
+                            logoUrl={logoUrl}
+                          />
                           {post.caption.trim() ? (
                             <Button size="sm" variant="secondary" onPress={() => copyCaption(post)}>
                               {copiedId === post.id ? (
@@ -391,9 +419,13 @@ export function MarketingStudio({
                     {canManage ? (
                       <button
                         type="button"
-                        onClick={() => setEditing(blank({ scheduledOn: date }))}
+                        onClick={() =>
+                          onPlan
+                            ? onPlan({ mode: 'single', date })
+                            : setEditing(blank({ scheduledOn: date }))
+                        }
                       >
-                        Planejar um post
+                        {onPlan ? 'Gerar para este dia' : 'Planejar um post'}
                       </button>
                     ) : null}
                   </p>
@@ -438,9 +470,38 @@ export function MarketingStudio({
         description="Planeje o que postar, onde e quando. Constância é o que faz o perfil crescer."
         badge={
           canManage ? (
-            <Button size="sm" onPress={() => setEditing(blank())}>
-              <Plus size={15} aria-hidden /> Nova postagem
-            </Button>
+            <div className="mk-plan-buttons">
+              {onPlan ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onPress={() =>
+                      onPlan({
+                        mode: 'single',
+                        date: month > today.slice(0, 7) ? month + '-01' : today,
+                      })
+                    }
+                  >
+                    <Sparkles size={15} aria-hidden /> Gerar para uma data
+                  </Button>
+                  <Button
+                    size="sm"
+                    onPress={() =>
+                      onPlan({
+                        mode: 'week',
+                        date: month > today.slice(0, 7) ? month + '-01' : today,
+                      })
+                    }
+                  >
+                    <CalendarDays size={15} aria-hidden /> Planejar campanha
+                  </Button>
+                </>
+              ) : null}
+              <Button size="sm" variant="secondary" onPress={() => setEditing(blank())}>
+                <Plus size={15} aria-hidden /> Nova postagem
+              </Button>
+            </div>
           ) : null
         }
       >
@@ -494,8 +555,12 @@ export function MarketingStudio({
                     <button
                       type="button"
                       className="mk-day-add"
-                      aria-label={`Nova postagem em ${day.toLocaleDateString('pt-BR')}`}
-                      onClick={() => setEditing(blank({ scheduledOn: date }))}
+                      aria-label={`${onPlan ? 'Gerar criativo' : 'Nova postagem'} em ${day.toLocaleDateString('pt-BR')}`}
+                      onClick={() =>
+                        onPlan
+                          ? onPlan({ mode: 'single', date })
+                          : setEditing(blank({ scheduledOn: date }))
+                      }
                     >
                       <Plus size={13} />
                     </button>
@@ -663,12 +728,14 @@ function PostEditor({
   initial,
   isNew,
   canManage,
+  logoUrl,
   onClose,
 }: {
   api: ClinicApi
   initial: Post
   isNew: boolean
   canManage: boolean
+  logoUrl?: string | null
   onClose: (changed?: boolean) => void
 }) {
   const [post, setPost] = useState(initial)
@@ -745,6 +812,12 @@ function PostEditor({
       }
     >
       <div className="mk-form">
+        <MarketingArtAction
+          title={post.title}
+          variables={post.variables}
+          url={post.mediaUrl}
+          logoUrl={logoUrl}
+        />
         <TextInputField
           label="Sobre o que é"
           maxLength={120}

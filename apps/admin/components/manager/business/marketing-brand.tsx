@@ -56,11 +56,13 @@ export function MarketingBrand({
   api,
   services,
   onOpenShowcase,
+  onEditIdentity,
 }: {
   api: ClinicApi
   /** Active services, most booked first (to pick highlights). */
   services: string[]
   onOpenShowcase?: () => void
+  onEditIdentity?: () => void
 }) {
   const resource = useClinicResource<{ brand: Brand; canManage: boolean }>(api, 'marketing/brand')
   const [brand, setBrand] = useState<Brand | null>(null)
@@ -115,6 +117,10 @@ export function MarketingBrand({
     current.highlights.length,
     current.rules,
   ].filter(Boolean).length
+  const identityKeys = ['marca.nome', 'marca.tipo', 'marca.cor', 'marca.info', 'marca.logo']
+  const identity = Object.fromEntries(
+    Object.entries(current.variables).filter(([key]) => identityKeys.includes(key)),
+  )
 
   return (
     <div className="mk-brand">
@@ -134,9 +140,13 @@ export function MarketingBrand({
       <SettingsCard
         icon={<Palette size={20} />}
         title="Identidade visual"
-        description="Logo, cores e fotos vêm da vitrine do espaço. A IA usa os mesmos para as artes."
+        description="Personalize o nome, a cor e o logo que aparecem nas suas peças."
         badge={
-          onOpenShowcase ? (
+          onEditIdentity ? (
+            <Button size="sm" variant="secondary" onPress={onEditIdentity}>
+              Personalizar marca
+            </Button>
+          ) : onOpenShowcase ? (
             <Button size="sm" variant="secondary" onPress={onOpenShowcase}>
               Abrir vitrine
             </Button>
@@ -144,8 +154,7 @@ export function MarketingBrand({
         }
       >
         <p className="settings-muted">
-          Para mudar logo, cores ou fotos do site, ajuste em Vitrine e site. Detalhes extras de
-          estilo (fundo preferido, tipo de foto, enquadramento) entram nas variáveis abaixo.
+          {identity['marca.nome'] || 'Use a identidade da vitrine como ponto de partida.'}
         </p>
       </SettingsCard>
 
@@ -258,9 +267,11 @@ export function MarketingBrand({
         description="Detalhes livres que a IA lembra ao criar: paleta, cenário, tipo de modelo, frase de assinatura…"
       >
         <VariablesEditor
-          value={current.variables}
+          value={Object.fromEntries(
+            Object.entries(current.variables).filter(([key]) => !identityKeys.includes(key)),
+          )}
           disabled={!canManage}
-          onChange={(variables) => set({ variables })}
+          onChange={(variables) => set({ variables: { ...variables, ...identity } })}
         />
       </SettingsCard>
 

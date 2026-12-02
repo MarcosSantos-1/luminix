@@ -8,6 +8,8 @@ import { QuickModal } from '../quick-modal'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsCard, SettingsSkeleton } from '../settings/settings-kit'
 import { TagInput, VariablesEditor } from './marketing-kit'
+import { MarketingArtAction } from './marketing-art-action'
+import { readMarketingArt } from './marketing-art'
 
 export type Creative = {
   id: string
@@ -25,6 +27,7 @@ export type Creative = {
   createdAt: string | null
   updatedAt: string | null
   mediaUrl?: string | null
+  downloadUrl?: string | null
 }
 
 const kinds = [
@@ -48,7 +51,15 @@ const statusOf = (id: string) => statuses.find((item) => item.id === id) ?? stat
  * prompt usado para criar a arte, as variáveis da geração e notas. Hoje a equipe cria e organiza;
  * quando a IA chegar, o que ela gerar entra aqui marcado como "IA" para aprovar.
  */
-export function MarketingCreatives({ api }: { api: ClinicApi }) {
+export function MarketingCreatives({
+  api,
+  onCompose,
+  logoUrl,
+}: {
+  api: ClinicApi
+  onCompose?: () => void
+  logoUrl?: string | null
+}) {
   const resource = useClinicResource<{ creatives: Creative[]; canManage: boolean }>(
     api,
     'marketing/creatives',
@@ -105,9 +116,16 @@ export function MarketingCreatives({ api }: { api: ClinicApi }) {
         description="Artes, legendas, hashtags e prompts guardados em um só lugar, prontos para reaproveitar."
         badge={
           canManage ? (
-            <Button size="sm" onPress={() => setEditing(blank())}>
-              <Plus size={15} aria-hidden /> Novo criativo
-            </Button>
+            <div className="mk-plan-buttons">
+              {onCompose ? (
+                <Button size="sm" onPress={onCompose}>
+                  Montar antes e depois
+                </Button>
+              ) : null}
+              <Button size="sm" variant="secondary" onPress={() => setEditing(blank())}>
+                <Plus size={15} aria-hidden /> Novo criativo
+              </Button>
+            </div>
           ) : null
         }
       >
@@ -157,40 +175,51 @@ export function MarketingCreatives({ api }: { api: ClinicApi }) {
 
         {shown.length ? (
           <ul className="mk-creatives">
-            {shown.map((item) => (
-              <li key={item.id}>
-                <button type="button" onClick={() => setEditing(item)}>
-                  <span className="mk-creative-art" data-kind={item.kind}>
-                    {item.mediaUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- signed private URL
-                      <img src={item.mediaUrl} alt="" loading="lazy" decoding="async" />
-                    ) : (
-                      <span aria-hidden>{kindOf(item.kind).emoji}</span>
-                    )}
-                    <i className="mk-creative-source" data-source={item.source}>
-                      {item.source === 'ai' ? (
-                        <>
-                          <Sparkles size={11} aria-hidden /> IA
-                        </>
+            {shown.map((item) => {
+              const art = readMarketingArt(item.variables)
+              return (
+                <li key={item.id}>
+                  <button type="button" onClick={() => setEditing(item)}>
+                    <span className="mk-creative-art" data-kind={item.kind}>
+                      {item.mediaUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- signed private URL
+                        <img src={item.mediaUrl} alt="" loading="lazy" decoding="async" />
+                      ) : art ? (
+                        <span
+                          className="mk-art-tile"
+                          style={{ borderColor: art.color }}
+                          aria-hidden
+                        >
+                          {art.title}
+                        </span>
                       ) : (
-                        <>
-                          <UserRound size={11} aria-hidden /> Você
-                        </>
+                        <span aria-hidden>{kindOf(item.kind).emoji}</span>
                       )}
-                    </i>
-                  </span>
-                  <span className="mk-creative-copy">
-                    <strong>{item.title}</strong>
-                    <small>{item.caption || item.prompt || 'Sem legenda ainda'}</small>
-                    <span className="mk-creative-meta">
-                      <i data-status={item.status}>{statusOf(item.status).label}</i>
-                      {kindOf(item.kind).label}
-                      {item.hashtags.length ? ` · ${item.hashtags.length} hashtags` : ''}
+                      <i className="mk-creative-source" data-source={item.source}>
+                        {item.source === 'ai' ? (
+                          <>
+                            <Sparkles size={11} aria-hidden /> IA
+                          </>
+                        ) : (
+                          <>
+                            <UserRound size={11} aria-hidden /> Você
+                          </>
+                        )}
+                      </i>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                    <span className="mk-creative-copy">
+                      <strong>{item.title}</strong>
+                      <small>{item.caption || item.prompt || 'Sem legenda ainda'}</small>
+                      <span className="mk-creative-meta">
+                        <i data-status={item.status}>{statusOf(item.status).label}</i>
+                        {kindOf(item.kind).label}
+                        {item.hashtags.length ? ` · ${item.hashtags.length} hashtags` : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <div className="mk-empty">
@@ -216,6 +245,7 @@ export function MarketingCreatives({ api }: { api: ClinicApi }) {
           initial={editing}
           isNew={!list.some((item) => item.id === editing.id)}
           canManage={canManage}
+          logoUrl={logoUrl}
           onClose={(changed) => {
             setEditing(null)
             if (changed) resource.reload()
@@ -251,12 +281,14 @@ function CreativeEditor({
   initial,
   isNew,
   canManage,
+  logoUrl,
   onClose,
 }: {
   api: ClinicApi
   initial: Creative
   isNew: boolean
   canManage: boolean
+  logoUrl?: string | null
   onClose: (changed?: boolean) => void
 }) {
   const [item, setItem] = useState(initial)
@@ -348,6 +380,12 @@ function CreativeEditor({
           // eslint-disable-next-line @next/next/no-img-element -- signed private URL
           <img className="mk-editor-art" src={item.mediaUrl} alt="" />
         ) : null}
+        <MarketingArtAction
+          title={item.title}
+          variables={item.variables}
+          url={item.downloadUrl ?? item.mediaUrl}
+          logoUrl={logoUrl}
+        />
         <TextInputField
           label="Nome"
           maxLength={120}

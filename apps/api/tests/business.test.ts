@@ -874,6 +874,52 @@ describe('inventory and marketing', () => {
     expect((await call('owner-a', 'GET', base)).json().creatives).toEqual([])
   })
 
+  it('saves a campaign atomically, links its pieces, and tolerates retries', async () => {
+    const base = `/clinics/${c('a').id}/marketing`
+    const identifiers: string[] = [crypto.randomUUID(), crypto.randomUUID()].sort()
+    const pieces = identifiers.map((id, index) => ({
+      id,
+      creative: {
+        title: `Semana da Beleza ${index + 1}`,
+        kind: 'story',
+        variables: { 'arte.modelo': '1' },
+      },
+      post: {
+        title: `Semana da Beleza ${index + 1}`,
+        scheduledOn: `2030-06-${10 + index}`,
+        format: 'stories',
+      },
+    }))
+    const invalid = {
+      pieces: [
+        pieces[0],
+        { ...pieces[1], creative: { ...pieces[1]!.creative, mediaItemId: crypto.randomUUID() } },
+      ],
+    }
+    expect((await call('reception-a', 'POST', `${base}/plan`, { pieces })).statusCode).toBe(403)
+    expect((await call('owner-b', 'POST', `${base}/plan`, { pieces })).statusCode).toBe(403)
+    expect((await call('owner-a', 'POST', `${base}/plan`, invalid)).statusCode).toBe(400)
+    const posts = async () =>
+      (await call('owner-a', 'GET', `${base}/posts?from=2030-06-10&to=2030-06-11`)).json().posts
+    expect((await posts()).filter((item: { id: string }) => identifiers.includes(item.id))).toEqual(
+      [],
+    )
+    for (let retry = 0; retry < 2; retry++)
+      expect((await call('owner-a', 'POST', `${base}/plan`, { pieces })).json()).toEqual({
+        ids: identifiers,
+      })
+    expect((await posts()).filter((item: { id: string }) => identifiers.includes(item.id))).toEqual(
+      identifiers.map((id) =>
+        expect.objectContaining({ id, status: 'planned', variables: { 'arte.modelo': '1' } }),
+      ),
+    )
+    const creatives = (await call('owner-a', 'GET', `${base}/creatives`)).json().creatives
+    for (const id of identifiers)
+      expect(creatives).toContainEqual(
+        expect.objectContaining({ id, postId: id, source: 'manual', status: 'draft' }),
+      )
+  })
+
   it('lists birthdays of the month for marketing', async () => {
     const marketing = (await call('owner-a', 'GET', `/clinics/${c('a').id}/marketing`)).json()
     expect(marketing.birthdays.map((b: { name: string }) => b.name)).toEqual(['Cliente a'])
