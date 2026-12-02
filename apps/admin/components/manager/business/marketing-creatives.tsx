@@ -1,15 +1,16 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { Check, Copy, Layers, Plus, Search, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { Check, Columns2, Copy, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { TextAreaField, TextInputField } from '@/components/ui/fields'
+import { SearchInput, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { QuickModal } from '../quick-modal'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
-import { LoadError, SettingsCard, SettingsSkeleton } from '../settings/settings-kit'
-import { TagInput, VariablesEditor } from './marketing-kit'
+import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
+import { TagInput } from './marketing-kit'
 import { MarketingArtAction } from './marketing-art-action'
 import { readMarketingArt } from './marketing-art'
+import { Chips, Panel, Poster, photoFor, type PosterShape } from './marketing-visuals'
 
 export type Creative = {
   id: string
@@ -31,11 +32,11 @@ export type Creative = {
 }
 
 const kinds = [
-  { id: 'image', label: 'Arte', emoji: '🖼️' },
-  { id: 'carousel', label: 'Carrossel', emoji: '🗂️' },
-  { id: 'video', label: 'Vídeo', emoji: '🎬' },
-  { id: 'story', label: 'Story', emoji: '⏱️' },
-  { id: 'text', label: 'Só texto', emoji: '✍️' },
+  { id: 'image', label: 'Arte' },
+  { id: 'carousel', label: 'Carrossel' },
+  { id: 'video', label: 'Vídeo' },
+  { id: 'story', label: 'Story' },
+  { id: 'text', label: 'Só texto' },
 ]
 const statuses = [
   { id: 'draft', label: 'Rascunho' },
@@ -43,22 +44,27 @@ const statuses = [
   { id: 'published', label: 'Publicado' },
   { id: 'archived', label: 'Arquivado' },
 ]
-const kindOf = (id: string) => kinds.find((item) => item.id === id) ?? kinds[0]
-const statusOf = (id: string) => statuses.find((item) => item.id === id) ?? statuses[0]
+const kindOf = (id: string) => kinds.find((item) => item.id === id) ?? kinds[0]!
+const statusOf = (id: string) => statuses.find((item) => item.id === id) ?? statuses[0]!
+const shapes: PosterShape[] = ['arch', 'split', 'blob']
 
 /**
- * Criativos: a biblioteca de peças do espaço. Cada uma guarda a arte, a legenda, as hashtags, o
- * prompt usado para criar a arte, as variáveis da geração e notas. Hoje a equipe cria e organiza;
- * quando a IA chegar, o que ela gerar entra aqui marcado como "IA" para aprovar.
+ * Criativos: a biblioteca de peças do espaço, em formato de galeria. Cada uma guarda a arte, a
+ * legenda, as hashtags, a instrução para a IA e notas (as variáveis da geração são preservadas,
+ * mas não aparecem). Quando a IA chegar, o que ela gerar entra aqui para aprovar.
  */
 export function MarketingCreatives({
   api,
   onCompose,
   logoUrl,
+  color,
+  brandName,
 }: {
   api: ClinicApi
   onCompose?: () => void
   logoUrl?: string | null
+  color: string
+  brandName: string
 }) {
   const resource = useClinicResource<{ creatives: Creative[]; canManage: boolean }>(
     api,
@@ -110,111 +116,86 @@ export function MarketingCreatives({
 
   return (
     <>
-      <SettingsCard
-        icon={<Layers size={20} />}
-        title="Criativos"
-        description="Artes, legendas, hashtags e prompts guardados em um só lugar, prontos para reaproveitar."
-        badge={
+      <Panel
+        title="Sua biblioteca"
+        hint="Artes e legendas que funcionam, prontas para reaproveitar."
+        actions={
           canManage ? (
-            <div className="mk-plan-buttons">
+            <>
               {onCompose ? (
-                <Button size="sm" onPress={onCompose}>
-                  Montar antes e depois
+                <Button size="sm" variant="secondary" onPress={onCompose}>
+                  <Columns2 size={15} aria-hidden /> Antes e depois
                 </Button>
               ) : null}
-              <Button size="sm" variant="secondary" onPress={() => setEditing(blank())}>
+              <Button size="sm" onPress={() => setEditing(blank())}>
                 <Plus size={15} aria-hidden /> Novo criativo
               </Button>
-            </div>
+            </>
           ) : null
         }
       >
         <div className="mk-filters">
-          <label className="mk-search">
-            <Search size={16} aria-hidden />
-            <input
-              type="search"
-              placeholder="Buscar por título, legenda ou hashtag"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-          <div className="mk-pills is-scroll" role="radiogroup" aria-label="Situação">
-            {[{ id: 'active', label: 'Em uso' }, ...statuses].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={status === item.id}
-                onClick={() => setStatus(item.id)}
-              >
-                {item.label} <em>{count(item.id)}</em>
-              </button>
-            ))}
-          </div>
-          <div className="mk-pills is-scroll" role="radiogroup" aria-label="Quem criou">
-            {(
-              [
-                ['all', 'Todos'],
-                ['manual', 'Feitos por você'],
-                ['ai', 'Gerados pela IA'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={source === id}
-                onClick={() => setSource(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <SearchInput
+            ariaLabel="Buscar criativos"
+            placeholder="Buscar por título, legenda ou hashtag"
+            value={query}
+            onChange={setQuery}
+          />
+          <Chips
+            scroll
+            label="Situação"
+            value={status}
+            options={[{ id: 'active', label: 'Em uso' }, ...statuses].map((item) => ({
+              id: item.id,
+              label: (
+                <>
+                  {item.label} <em>{count(item.id)}</em>
+                </>
+              ),
+            }))}
+            onChange={setStatus}
+          />
+          <Chips
+            scroll
+            label="Quem criou"
+            value={source}
+            options={[
+              { id: 'all', label: 'Todos' },
+              { id: 'manual', label: 'Feitos pela equipe' },
+              { id: 'ai', label: 'Gerados pela IA' },
+            ]}
+            onChange={setSource}
+          />
         </div>
 
         {shown.length ? (
-          <ul className="mk-creatives">
-            {shown.map((item) => {
+          <ul className="mk-gallery">
+            {shown.map((item, index) => {
               const art = readMarketingArt(item.variables)
               return (
                 <li key={item.id}>
                   <button type="button" onClick={() => setEditing(item)}>
-                    <span className="mk-creative-art" data-kind={item.kind}>
-                      {item.mediaUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- signed private URL
+                    {item.mediaUrl ? (
+                      <span className="mk-gallery-photo">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed private URL */}
                         <img src={item.mediaUrl} alt="" loading="lazy" decoding="async" />
-                      ) : art ? (
-                        <span
-                          className="mk-art-tile"
-                          style={{ borderColor: art.color }}
-                          aria-hidden
-                        >
-                          {art.title}
-                        </span>
-                      ) : (
-                        <span aria-hidden>{kindOf(item.kind).emoji}</span>
-                      )}
-                      <i className="mk-creative-source" data-source={item.source}>
-                        {item.source === 'ai' ? (
-                          <>
-                            <Sparkles size={11} aria-hidden /> IA
-                          </>
-                        ) : (
-                          <>
-                            <UserRound size={11} aria-hidden /> Você
-                          </>
-                        )}
-                      </i>
-                    </span>
-                    <span className="mk-creative-copy">
+                      </span>
+                    ) : (
+                      <Poster
+                        shape={art || item.kind === 'text' ? 'blob' : shapes[index % 3]}
+                        color={art?.color ?? color}
+                        photo={art || item.kind === 'text' ? null : photoFor(item.title)}
+                        eyebrow={art?.name || brandName}
+                        title={art?.title || item.title}
+                      />
+                    )}
+                    <span className="mk-gallery-copy">
                       <strong>{item.title}</strong>
-                      <small>{item.caption || item.prompt || 'Sem legenda ainda'}</small>
-                      <span className="mk-creative-meta">
+                      <small>
                         <i data-status={item.status}>{statusOf(item.status).label}</i>
                         {kindOf(item.kind).label}
-                        {item.hashtags.length ? ` · ${item.hashtags.length} hashtags` : ''}
-                      </span>
+                        {item.source === 'ai' ? ' · IA' : ''}
+                      </small>
                     </span>
                   </button>
                 </li>
@@ -223,11 +204,10 @@ export function MarketingCreatives({
           </ul>
         ) : (
           <div className="mk-empty">
-            <span aria-hidden>🎨</span>
             <strong>{list.length ? 'Nada com esse filtro.' : 'Sua biblioteca está vazia.'}</strong>
             <small>
-              Guarde aqui as artes e legendas que funcionam. Quando a IA chegar, o que ela criar
-              aparece aqui para você aprovar.
+              Guarde aqui as artes e legendas que funcionam. O que a IA criar também vai aparecer
+              aqui, para você aprovar.
             </small>
             {canManage && !list.length ? (
               <Button size="sm" onPress={() => setEditing(blank())}>
@@ -236,7 +216,7 @@ export function MarketingCreatives({
             ) : null}
           </div>
         )}
-      </SettingsCard>
+      </Panel>
 
       {editing ? (
         <CreativeEditor
@@ -341,12 +321,12 @@ function CreativeEditor({
       isOpen
       onOpenChange={(open) => !open && onClose()}
       size="lg"
-      className="mk-editor"
-      title={isNew ? '🎨 Novo criativo' : `🎨 ${initial.title}`}
+      className="mk-modal"
+      title={isNew ? 'Novo criativo' : initial.title}
       subtitle={
         item.source === 'ai'
           ? 'Gerado pela IA. Revise e aprove antes de publicar.'
-          : 'Feito por você. Guarde o que funciona para reaproveitar.'
+          : 'Guarde o que funciona para reaproveitar.'
       }
       footer={
         canManage ? (
@@ -394,99 +374,56 @@ function CreativeEditor({
           onChange={(title) => set({ title })}
         />
         <span className="mk-label">Tipo</span>
-        <div className="mk-pills" role="radiogroup" aria-label="Tipo">
-          {kinds.map((kind) => (
-            <button
-              key={kind.id}
-              type="button"
-              role="radio"
-              aria-checked={item.kind === kind.id}
-              disabled={locked}
-              onClick={() => set({ kind: kind.id })}
-            >
-              <span aria-hidden>{kind.emoji}</span> {kind.label}
-            </button>
-          ))}
-        </div>
+        <Chips
+          label="Tipo"
+          value={item.kind}
+          options={kinds}
+          disabled={locked}
+          onChange={(kind) => set({ kind })}
+        />
         <span className="mk-label">Situação</span>
-        <div className="mk-pills" role="radiogroup" aria-label="Situação">
-          {statuses.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              role="radio"
-              aria-checked={item.status === entry.id}
-              disabled={locked}
-              onClick={() => set({ status: entry.id })}
-            >
-              {entry.label}
-            </button>
-          ))}
+        <Chips
+          label="Situação"
+          value={item.status}
+          options={statuses}
+          disabled={locked}
+          onChange={(status) => set({ status })}
+        />
+        <TextAreaField
+          label="Legenda"
+          rows={5}
+          maxLength={2200}
+          placeholder="O texto que vai com a arte."
+          value={item.caption}
+          onChange={(caption) => set({ caption })}
+        />
+        <TagInput
+          label="Hashtags"
+          prefix="#"
+          placeholder="#limpezadepele"
+          value={item.hashtags}
+          disabled={locked}
+          onChange={(hashtags) => set({ hashtags })}
+        />
+        <div className="mk-row">
+          <CopyButton text={captionWithTags} label="Copiar legenda e hashtags" />
         </div>
-
-        <details className="mk-section" open>
-          <summary>Legenda e hashtags</summary>
-          <TextAreaField
-            label="Legenda"
-            rows={5}
-            maxLength={2200}
-            placeholder="O texto que vai com a arte ✨"
-            value={item.caption}
-            onChange={(caption) => set({ caption })}
-          />
-          <TagInput
-            label="Hashtags"
-            prefix="#"
-            placeholder="#limpezadepele"
-            value={item.hashtags}
-            disabled={locked}
-            onChange={(hashtags) => set({ hashtags })}
-          />
-          <div className="mk-caption-tools">
-            <CopyButton text={captionWithTags} label="Copiar legenda + hashtags" />
-            <small>{item.caption.length}/2200</small>
-          </div>
-        </details>
-
-        <details className="mk-section" open={Boolean(item.prompt || item.source === 'ai')}>
-          <summary>Prompt da arte</summary>
-          <TextAreaField
-            label="Como a arte deve ser"
-            rows={4}
-            maxLength={4000}
-            placeholder="Ex.: foto de rosto com pele iluminada, fundo rosa claro, luz suave, espaço para o texto em cima"
-            value={item.prompt}
-            onChange={(prompt) => set({ prompt })}
-          />
-          <div className="mk-caption-tools">
-            <CopyButton text={item.prompt} label="Copiar prompt" />
-          </div>
-        </details>
-
-        <details className="mk-section" open={Object.keys(item.variables).length > 0}>
-          <summary>Variáveis desta peça</summary>
-          <small className="mk-hint">
-            Detalhes usados para criar esta arte (modelo, cenário, cores). Somam-se às variáveis da
-            aba Marca e IA.
-          </small>
-          <VariablesEditor
-            value={item.variables}
-            disabled={locked}
-            onChange={(variables) => set({ variables })}
-          />
-        </details>
-
-        <details className="mk-section" open={Boolean(item.notes)}>
-          <summary>Anotações</summary>
-          <TextAreaField
-            label="Anotações"
-            rows={3}
-            maxLength={1000}
-            placeholder="O que funcionou, onde foi usado, o que mudar na próxima"
-            value={item.notes}
-            onChange={(notes) => set({ notes })}
-          />
-        </details>
+        <TextAreaField
+          label="Como a arte deve ser (para a IA)"
+          rows={3}
+          maxLength={4000}
+          placeholder="Ex.: rosto com pele iluminada, fundo claro, espaço para o título em cima"
+          value={item.prompt}
+          onChange={(prompt) => set({ prompt })}
+        />
+        <TextAreaField
+          label="Anotações da equipe"
+          rows={2}
+          maxLength={1000}
+          placeholder="O que funcionou, onde foi usado, o que mudar na próxima"
+          value={item.notes}
+          onChange={(notes) => set({ notes })}
+        />
 
         {error ? (
           <p className="apt-error" role="alert">

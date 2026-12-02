@@ -81,15 +81,37 @@ export function renderMarketingArt(
   const width = canvas.width
   const height = canvas.height
   const inset = 90
-  const top = art.vertical ? 190 : 95
-  ctx.fillStyle = '#fff8f3'
+  const top = art.vertical ? 190 : 110
+  const color = safeMarketingColor(art.color)
+  const cream = '#fff8f3'
+  const ink = '#241a22'
+  // Text drawn straight on the brand color must stay readable on light and dark brands.
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16))
+  const onColor = r! * 0.299 + g! * 0.587 + b! * 0.114 > 150 ? ink : cream
+
+  ctx.fillStyle = photos ? cream : color
   ctx.fillRect(0, 0, width, height)
-  ctx.fillStyle = safeMarketingColor(art.color)
-  ctx.fillRect(0, 0, width, 24)
-  ctx.beginPath()
-  ctx.arc(width, height, 360, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#241a22'
+  if (photos) {
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, width, 24)
+  } else {
+    // Asymmetric shapes: a tall arch on the right and a quarter circle bottom left.
+    ctx.globalAlpha = 0.14
+    ctx.fillStyle = onColor
+    ctx.beginPath()
+    ctx.moveTo(width * 0.52, height)
+    ctx.lineTo(width * 0.52, height * 0.62)
+    ctx.arc(width * 0.76, height * 0.62, width * 0.24, Math.PI, 0)
+    ctx.lineTo(width, height)
+    ctx.closePath()
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(0, height, width * 0.34, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
+  const text = photos ? ink : onColor
+  ctx.fillStyle = text
   ctx.font = '600 34px system-ui'
   const brandOffset = logo ? 100 : 0
   if (logo) {
@@ -98,19 +120,19 @@ export function renderMarketingArt(
   }
   ctx.fillText(art.name, inset + brandOffset, top, width - 2 * inset - brandOffset)
 
-  ctx.font = '700 92px Georgia'
+  ctx.font = photos ? '700 92px Georgia' : '800 118px system-ui'
   const titleEnd = writeLines(
     ctx,
     art.title,
     inset,
-    top + (photos ? 145 : 315),
+    top + (photos ? 145 : 300),
     900,
-    105,
+    photos ? 105 : 130,
     photos ? 2 : 4,
   )
   ctx.font = '400 42px system-ui'
   if (!photos) {
-    writeLines(ctx, art.subtitle, inset, top + 360 + titleEnd, 830, 64, 4)
+    writeLines(ctx, art.subtitle, inset, top + 340 + titleEnd, 780, 62, 4)
     return canvas
   }
 

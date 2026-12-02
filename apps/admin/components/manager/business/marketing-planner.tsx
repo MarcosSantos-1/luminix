@@ -3,7 +3,13 @@
 import { Button } from '@heroui/react'
 import { CalendarDays, Download, ImagePlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { DateInputField, TextAreaField, TextInputField } from '@/components/ui/fields'
+import {
+  CheckboxField,
+  DateInputField,
+  SelectField,
+  TextAreaField,
+  TextInputField,
+} from '@/components/ui/fields'
 import { QuickModal } from '../quick-modal'
 import type { ClinicApi } from '../settings/clinic-api'
 import { priceLabel, promoPrice, type Promotion, type Service } from './catalog-model'
@@ -20,9 +26,19 @@ import {
   saveMarketingMedia,
   type MarketingBrandResource,
 } from './marketing-identity'
+import { PhotoDrop } from './marketing-kit'
+import { Chips } from './marketing-visuals'
 
 export type MarketingPlanRequest =
-  | { mode: 'single' | 'week' | 'photos'; date: string }
+  | {
+      mode: 'single' | 'week' | 'photos'
+      date: string
+      theme?: string
+      topic?: string
+      /** Text chosen in "Criar com IA"; used while the topic is unchanged. */
+      subtitle?: string
+      caption?: string
+    }
   | { mode: 'promotion'; date: string; promotion: Promotion }
 
 const formats = {
@@ -201,10 +217,16 @@ export function MarketingPlanner({
   const isPhoto = request.mode === 'photos'
   const promotion = request.mode === 'promotion' ? request.promotion : null
   const [date, setDate] = useState(request.date)
-  const [theme, setTheme] = useState('')
+  const [theme, setTheme] = useState(request.mode === 'promotion' ? '' : (request.theme ?? ''))
   const [cadence, setCadence] = useState('3')
   const [topic, setTopic] = useState(
-    isPhoto ? 'Antes e depois' : promotion ? promotion.name : 'Automático',
+    request.mode !== 'promotion' && request.topic
+      ? request.topic
+      : isPhoto
+        ? 'Antes e depois'
+        : promotion
+          ? promotion.name
+          : 'Automático',
   )
   const [chosenFormat, setFormat] = useState<FormatChoice>()
   const [selected, setSelected] = useState(0)
@@ -246,58 +268,68 @@ export function MarketingPlanner({
       : voice === 'Sofisticado'
         ? 'Entre em contato para reservar.'
         : 'Conta pra gente o que você procura. Vamos conversar!'
-  const single: Draft = promotion
+  const chosen =
+    request.mode !== 'promotion' && request.caption && topic === request.topic ? request : null
+  const single: Draft = chosen
     ? {
         date,
-        title: promotion.name,
-        subtitle: [promoDetails[0], validity].filter(Boolean).join(' • '),
-        caption: [promotion.name, ...promoDetails.slice(0, 8), validity, action]
-          .filter(Boolean)
-          .join('\n')
-          .slice(0, 2200),
+        title: topic,
+        subtitle: chosen.subtitle ?? '',
+        caption: chosen.caption!,
         format,
       }
-    : isPhoto
+    : promotion
       ? {
           date,
-          title: 'Antes e depois',
-          subtitle: '',
-          caption: `Um antes e depois de ${identity.name}. Quer saber mais sobre esse trabalho? Fale com a equipe.`,
+          title: promotion.name,
+          subtitle: [promoDetails[0], validity].filter(Boolean).join(' • '),
+          caption: [promotion.name, ...promoDetails.slice(0, 8), validity, action]
+            .filter(Boolean)
+            .join('\n')
+            .slice(0, 2200),
           format,
         }
-      : useOccasion
+      : isPhoto
         ? {
             date,
-            title: celebration === 'Natal' ? 'Feliz Natal!' : celebration,
-            subtitle:
-              celebration === 'Natal'
-                ? 'Obrigada por fazer parte do nosso ano.'
-                : 'Um abraço de toda a nossa equipe.',
-            caption:
-              celebration === 'Natal'
-                ? `Neste Natal, a equipe de ${identity.name} agradece a quem passou por aqui. ${service ? `Foi bom receber vocês e compartilhar nosso trabalho com ${service.name.toLocaleLowerCase('pt-BR')}.` : 'Cada visita fez parte da nossa história neste ano.'} Boas festas!`
-                : `Um abraço da equipe de ${identity.name} neste ${celebration}. Obrigada por acompanhar nosso trabalho!`,
+            title: 'Antes e depois',
+            subtitle: '',
+            caption: `Um antes e depois de ${identity.name}. Quer saber mais sobre esse trabalho? Fale com a equipe.`,
             format,
           }
-        : {
-            date,
-            title:
-              topic !== 'Automático'
-                ? topic
-                : service
-                  ? ('Conheça ' + service.name).slice(0, 120)
-                  : topics[0][0],
-            subtitle: info || topics[0][1],
-            caption:
-              topic === 'Dica para sua próxima visita'
-                ? topics[1][2]
-                : topic === 'Horários da semana'
-                  ? topics[4][2]
-                  : service && topic === 'Automático'
-                    ? `Quer entender como funciona ${service.name.toLocaleLowerCase('pt-BR')} em ${identity.name}? ${action}`
-                    : `Conheça ${identity.name}, o seu ${identity.kind.toLocaleLowerCase('pt-BR')}. ${action}`,
-            format,
-          }
+        : useOccasion
+          ? {
+              date,
+              title: celebration === 'Natal' ? 'Feliz Natal!' : celebration,
+              subtitle:
+                celebration === 'Natal'
+                  ? 'Obrigada por fazer parte do nosso ano.'
+                  : 'Um abraço de toda a nossa equipe.',
+              caption:
+                celebration === 'Natal'
+                  ? `Neste Natal, a equipe de ${identity.name} agradece a quem passou por aqui. ${service ? `Foi bom receber vocês e compartilhar nosso trabalho com ${service.name.toLocaleLowerCase('pt-BR')}.` : 'Cada visita fez parte da nossa história neste ano.'} Boas festas!`
+                  : `Um abraço da equipe de ${identity.name} neste ${celebration}. Obrigada por acompanhar nosso trabalho!`,
+              format,
+            }
+          : {
+              date,
+              title:
+                topic !== 'Automático'
+                  ? topic
+                  : service
+                    ? ('Conheça ' + service.name).slice(0, 120)
+                    : topics[0][0],
+              subtitle: info || topics[0][1],
+              caption:
+                topic === 'Dica para sua próxima visita'
+                  ? topics[1][2]
+                  : topic === 'Horários da semana'
+                    ? topics[4][2]
+                    : service && topic === 'Automático'
+                      ? `Quer entender como funciona ${service.name.toLocaleLowerCase('pt-BR')} em ${identity.name}? ${action}`
+                      : `Conheça ${identity.name}, o seu ${identity.kind.toLocaleLowerCase('pt-BR')}. ${action}`,
+              format,
+            }
   const drafts = (
     isWeek
       ? (days.length ? days : ['']).map((day, index): Draft => {
@@ -307,7 +339,10 @@ export function MarketingPlanner({
             return {
               date: day,
               title: holiday === 'Natal' ? 'Feliz Natal!' : holiday,
-              subtitle: 'Obrigada por fazer parte do nosso ano.',
+              subtitle:
+                holiday === 'Natal' || holiday === 'Ano Novo'
+                  ? 'Obrigada por fazer parte do nosso ano.'
+                  : 'Um abraço de toda a nossa equipe.',
               caption:
                 holiday === 'Natal' || holiday === 'Ano Novo'
                   ? `Boas festas da equipe de ${identity.name}! Obrigada a quem fez parte do nosso ano.`
@@ -471,7 +506,8 @@ export function MarketingPlanner({
   return (
     <QuickModal
       isOpen
-      size="lg"
+      size="xl"
+      className="mk-modal"
       onOpenChange={(open) => !open && !saving && onClose()}
       title={
         isWeek
@@ -523,100 +559,92 @@ export function MarketingPlanner({
                 maxLength={100}
                 placeholder="Ex.: Semana da Beleza"
               />
-              <label className="mk-plan-label">
-                Frequência
-                <select value={cadence} onChange={(event) => setCadence(event.target.value)}>
-                  <option value="3">3 peças na semana</option>
-                  <option value="7">Uma peça por dia por 7 dias</option>
-                  <option value="month">4 semanas, 3 peças por semana</option>
-                </select>
-              </label>
-              <label className="mk-plan-label">
-                Peça para revisar
-                <select
-                  value={activeIndex}
-                  onChange={(event) => setSelected(Number(event.target.value))}
-                >
-                  {drafts.map((item, index) => (
-                    <option value={index} key={ids[index]}>
-                      {dateBr(item.date)} · {item.title} · {formats[item.format]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <span className="mk-label">Frequência</span>
+              <Chips
+                label="Frequência"
+                value={cadence}
+                options={[
+                  { id: '3', label: '3 peças na semana' },
+                  { id: '7', label: '1 por dia, 7 dias' },
+                  { id: 'month', label: '4 semanas' },
+                ]}
+                onChange={setCadence}
+              />
+              <span className="mk-label">Peças da campanha (toque para revisar)</span>
+              <ol className="mk-pieces">
+                {drafts.map((item, index) => (
+                  <li key={ids[index]}>
+                    <button
+                      type="button"
+                      aria-pressed={activeIndex === index}
+                      onClick={() => setSelected(index)}
+                    >
+                      <small>
+                        {dateBr(item.date)} · {formats[item.format]}
+                      </small>
+                      <span>{item.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
             </>
           ) : (
             <>
               {!isPhoto && !promotion ? (
-                <label className="mk-plan-label">
-                  Assunto
-                  <select value={topic} onChange={(event) => setTopic(event.target.value)}>
-                    {[
+                <SelectField
+                  label="Assunto"
+                  value={topic}
+                  onChange={setTopic}
+                  options={[
+                    ...new Set([
+                      ...(request.mode !== 'promotion' && request.topic ? [request.topic] : []),
                       'Automático',
                       'Dica para sua próxima visita',
                       'Conheça o espaço',
                       'Horários da semana',
                       'Natal',
-                    ].map((item) => (
-                      <option key={item}>{item}</option>
-                    ))}
-                  </select>
-                </label>
+                    ]),
+                  ].map((item) => ({ id: item, label: item }))}
+                />
               ) : null}
-              <label className="mk-plan-label">
-                Formato
-                <select
-                  value={formatChoice}
-                  onChange={(event) => setFormat(event.target.value as FormatChoice)}
-                >
-                  {Object.entries(formats).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                  {!isPhoto ? <option value="social">Story e Status do WhatsApp</option> : null}
-                </select>
-              </label>
+              <span className="mk-label">Formato</span>
+              <Chips
+                label="Formato"
+                value={formatChoice}
+                options={[
+                  ...(Object.entries(formats) as [Format, string][]).map(([id, label]) => ({
+                    id: id as FormatChoice,
+                    label,
+                  })),
+                  ...(isPhoto
+                    ? []
+                    : [{ id: 'social' as FormatChoice, label: 'Story e Status juntos' }]),
+                ]}
+                onChange={setFormat}
+              />
             </>
           )}
           {isPhoto ? (
             <>
               <div className="mk-photo-fields">
-                <label className="mk-plan-label">
-                  Foto do antes
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => setBefore(event.target.files?.[0])}
-                  />
-                </label>
-                <label className="mk-plan-label">
-                  Foto do depois
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(event) => setAfter(event.target.files?.[0])}
-                  />
-                </label>
+                <PhotoDrop label="Foto do antes" file={before} onChange={setBefore} />
+                <PhotoDrop label="Foto do depois" file={after} onChange={setAfter} />
               </div>
-              <label className="mk-plan-label">
-                Enquadramento
-                <select
-                  value={fit ? 'fit' : 'fill'}
-                  onChange={(event) => setFit(event.target.value === 'fit')}
-                >
-                  <option value="fit">Mostrar a foto inteira</option>
-                  <option value="fill">Preencher o quadro</option>
-                </select>
-              </label>
-              <label className="mk-plan-check">
-                <input
-                  type="checkbox"
-                  checked={authorized}
-                  onChange={(event) => setAuthorized(event.target.checked)}
-                />{' '}
-                Tenho autorização para divulgar estas imagens.
-              </label>
+              <span className="mk-label">Enquadramento</span>
+              <Chips
+                label="Enquadramento"
+                value={fit ? 'fit' : 'fill'}
+                options={[
+                  { id: 'fit', label: 'Foto inteira' },
+                  { id: 'fill', label: 'Preencher o quadro' },
+                ]}
+                onChange={(value) => setFit(value === 'fit')}
+              />
+              <CheckboxField
+                isSelected={authorized}
+                onChange={setAuthorized}
+                label="Tenho autorização para divulgar estas imagens."
+              />
             </>
           ) : null}
           <TextInputField
@@ -632,7 +660,11 @@ export function MarketingPlanner({
             maxLength={2200}
             rows={4}
           />
-          {error || previewError ? <p role="alert">{error || previewError}</p> : null}
+          {error || previewError ? (
+            <p className="apt-error" role="alert">
+              {error || previewError}
+            </p>
+          ) : null}
         </div>
         <div className="mk-plan-preview">
           {preview && (!isPhoto || (before && after)) ? (
@@ -640,7 +672,12 @@ export function MarketingPlanner({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="Prévia do criativo" />
           ) : (
-            <ImagePlus size={36} aria-hidden />
+            <span className="mk-preview-empty">
+              <ImagePlus size={32} aria-hidden />
+              <small>
+                {isPhoto ? 'Escolha as duas fotos para ver a montagem.' : 'Montando a prévia…'}
+              </small>
+            </span>
           )}
           {preview && (!isPhoto || (before && after && authorized)) ? (
             <a href={preview} download={current.title + '.webp'}>

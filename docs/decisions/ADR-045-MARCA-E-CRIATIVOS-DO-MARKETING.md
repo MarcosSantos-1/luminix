@@ -26,8 +26,9 @@ Tudo isso precisa funcionar à mão desde já; a IA passa a preencher e ler os m
 - Escrita só por `save_marketing_brand` e `save_marketing_creative` (SECURITY DEFINER), que exigem
   `marketing:manage` e validam listas e variáveis; leitura por `client:read`, como a página.
   RLS por clínica, `prevent_tenant_move` e `audit_change` como nas demais tabelas.
-- Admin: página Marketing com abas **Hoje**, **Calendário**, **Criativos**, **Promoções** e
-  **Marca e IA** (`apps/admin/components/manager/business/marketing-*.tsx`, `marketing.css`).
+- Admin: página Marketing com abas **Hoje**, **Calendário**, **Criativos**, **Campanhas** (promoções
+  e campanhas prontas) e **Marca** (`apps/admin/components/manager/business/marketing-*.tsx`,
+  `marketing.css`).
   Rotas liberadas no proxy fechado do admin.
 
 ## Consequências
@@ -35,10 +36,14 @@ Tudo isso precisa funcionar à mão desde já; a IA passa a preencher e ler os m
 - A IA, quando integrada, monta o contexto a partir de `marketing_brand` + vitrine + catálogo e
   grava resultados em `marketing_creatives` com `source = 'ai'` e `status = 'draft'`, para aprovação.
 - Destaques guardam nomes de serviço, não IDs: um serviço renomeado precisa ser escolhido de novo.
-- Depois do tour, o primeiro acesso oferece uma configuração curta em Marca e IA. Nome de
+- Depois do tour, enquanto não houver marca salva, a aba Hoje mostra um convite (sem abrir janela
+  sozinho) para a configuração curta. Nome de
   divulgação, tipo do espaço, cor, informações e logo exclusivo são substituições opcionais sob
   `marca.*` em `marketing_brand.variables`. O logo exclusivo é um item privado da pasta Marketing.
-- Hoje e Calendário oferecem geração por data e campanhas com modelos locais. `POST marketing/plan`
+- **Criar com IA** (`marketing-ai.tsx`) é vitrine (2026-12-02): sugestões vêm de modelos fixos no
+  navegador, com aviso de demonstração na tela. Nada é salvo sem passar pelo editor. A integração
+  real substitui `samples()` e deve remover o aviso.
+- Hoje, Calendário e Campanhas oferecem geração por data e campanhas com modelos locais. `POST marketing/plan`
   salva os criativos e os respectivos posts em uma transação por clínica. Cada peça tem um ID estável
   para repetir a mesma solicitação. A arte dos modelos pode ser renderizada novamente pelas
   variáveis `arte.*`, sem chamada externa. Promoções podem iniciar uma divulgação preenchida.

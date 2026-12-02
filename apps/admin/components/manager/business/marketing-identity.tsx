@@ -2,12 +2,14 @@
 
 import { Button } from '@heroui/react'
 import { useState } from 'react'
-import { TextInputField } from '@/components/ui/fields'
+import { SelectField, TextInputField } from '@/components/ui/fields'
 import { spaceThemes } from '@/lib/space-theme'
 import { QuickModal } from '../quick-modal'
 import type { ClinicApi } from '../settings/clinic-api'
 import type { Brand } from './marketing-brand'
 import { marketingTypes, safeMarketingColor } from './marketing-art'
+import { PhotoDrop } from './marketing-kit'
+import { Chips, Poster, photos } from './marketing-visuals'
 
 export type MarketingIdentity = {
   name: string
@@ -30,6 +32,9 @@ const kinds: Record<string, string> = {
   spa: 'SPA',
 }
 const voices = ['Acolhedor', 'Direto', 'Sofisticado']
+const swatches = [
+  ...new Set(['#943963', '#c2255c', '#a8452f', ...spaceThemes.map((item) => item.dark as string)]),
+]
 
 export function effectiveMarketingIdentity(
   resource: MarketingBrandResource | undefined,
@@ -80,6 +85,7 @@ export function MarketingIdentityEditor({
   const [name, setName] = useState(initial.name)
   const [kind, setKind] = useState(initial.kind)
   const [color, setColor] = useState(initial.color)
+  const [hex, setHex] = useState('')
   const [voice, setVoice] = useState(resource.brand.voice || voices[0])
   const [file, setFile] = useState<File | null>(null)
   const [logoOverride, setLogoOverride] = useState<string | null>(
@@ -133,13 +139,15 @@ export function MarketingIdentityEditor({
   return (
     <QuickModal
       isOpen
+      size="lg"
+      className="mk-modal"
       onOpenChange={(open) => !open && !saving && onClose()}
       title="Sua marca no Marketing"
-      subtitle="Confira os dados que vão aparecer nas suas peças."
+      subtitle="É o que aparece nas peças. A prévia muda enquanto você escolhe."
       footer={
         <>
           <Button variant="secondary" onPress={onClose} isDisabled={saving}>
-            Agora não
+            Cancelar
           </Button>
           <Button onPress={() => void save()} isDisabled={!name.trim() || saving}>
             {saving ? 'Salvando…' : 'Salvar marca'}
@@ -147,61 +155,95 @@ export function MarketingIdentityEditor({
         </>
       }
     >
-      <div className="mk-plan-form">
-        <TextInputField
-          label="Nome de divulgação"
-          value={name}
-          onChange={setName}
-          maxLength={100}
-        />
-        <label className="mk-plan-label">
-          Tipo de espaço
-          <select value={kind} onChange={(event) => setKind(event.target.value)}>
-            {marketingTypes.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </label>
-        <label className="mk-plan-label mk-color">
-          Cor da marca
-          <input type="color" value={color} onChange={(event) => setColor(event.target.value)} />
-        </label>
-        <label className="mk-plan-label">
-          Jeito de falar
-          <select value={voice} onChange={(event) => setVoice(event.target.value)}>
-            {[...new Set([voice, ...voices])].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-        <TextInputField
-          label="Informação para as peças (opcional)"
-          value={info}
-          onChange={setInfo}
-          maxLength={120}
-          placeholder="Ex.: Atendimento com hora marcada"
-        />
-        <label className="mk-plan-label">
-          Logo exclusivo (opcional)
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+      <div className="mk-planner">
+        <div className="mk-form">
+          <TextInputField
+            label="Nome de divulgação"
+            value={name}
+            onChange={setName}
+            maxLength={100}
           />
-        </label>
-        {logoOverride ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onPress={() => {
-              setLogoOverride(null)
-              setFile(null)
+          <SelectField
+            label="Tipo de espaço"
+            value={kind}
+            onChange={setKind}
+            options={[...new Set([kind, ...marketingTypes])].map((item) => ({
+              id: item,
+              label: item,
+            }))}
+          />
+          <span className="mk-label">Cor da marca</span>
+          <div className="mk-swatches" role="radiogroup" aria-label="Cor da marca">
+            {[...new Set([color, ...swatches])].map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={color === item}
+                aria-label={`Cor ${item}`}
+                style={{ background: item }}
+                onClick={() => setColor(item)}
+              />
+            ))}
+          </div>
+          <TextInputField
+            label="Outra cor (código)"
+            value={hex}
+            maxLength={7}
+            placeholder="#943963"
+            onChange={(value) => {
+              setHex(value)
+              const next = value.startsWith('#') ? value : `#${value}`
+              if (/^#[0-9a-f]{6}$/i.test(next)) setColor(next.toLowerCase())
             }}
-          >
-            Voltar ao logo da vitrine
-          </Button>
-        ) : null}
-        {error ? <p role="alert">{error}</p> : null}
+          />
+          <span className="mk-label">Jeito de falar</span>
+          <Chips
+            label="Jeito de falar"
+            value={voice}
+            options={[...new Set([voice, ...voices])].map((item) => ({ id: item, label: item }))}
+            onChange={setVoice}
+          />
+          <TextInputField
+            label="Informação para as peças (opcional)"
+            value={info}
+            onChange={setInfo}
+            maxLength={120}
+            placeholder="Ex.: Atendimento com hora marcada"
+          />
+          <PhotoDrop
+            label="Logo exclusivo (opcional)"
+            file={file ?? undefined}
+            onChange={(value) => setFile(value ?? null)}
+          />
+          {logoOverride ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onPress={() => {
+                setLogoOverride(null)
+                setFile(null)
+              }}
+            >
+              Voltar ao logo da vitrine
+            </Button>
+          ) : null}
+          {error ? (
+            <p className="apt-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <div className="mk-plan-preview">
+          <Poster
+            color={color}
+            photo={photos.room}
+            eyebrow={name || clinicName}
+            title={`${kind} que cuida de você`}
+            footer={info}
+          />
+          <small className="mk-muted">Exemplo de peça</small>
+        </div>
       </div>
     </QuickModal>
   )

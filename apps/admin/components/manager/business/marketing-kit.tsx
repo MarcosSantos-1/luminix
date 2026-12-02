@@ -1,12 +1,13 @@
 'use client'
 
-import { Plus, X } from 'lucide-react'
+import { Check, ImagePlus, Plus, X } from 'lucide-react'
 import { useId, useState } from 'react'
 
 /**
  * Peças pequenas do Marketing, usadas em Criativos e em Marca e IA:
  * - TagInput: lista curta de palavras/hashtags (Enter, vírgula ou o botão + adicionam).
- * - VariablesEditor: variáveis livres chave → valor (a "memória" que a IA usa para criar).
+ * - VariablesEditor: detalhes livres nome → valor (a "memória" que a IA usa para criar).
+ * - PhotoDrop: escolher uma imagem (o seletor de arquivo do aparelho fica atrás do cartão).
  */
 export function TagInput({
   label,
@@ -125,8 +126,8 @@ export function VariablesEditor({
           {rows.map((row) => (
             <li key={row.id}>
               <input
-                aria-label="Nome da variável"
-                placeholder="Nome (ex.: paleta)"
+                aria-label="Nome do detalhe"
+                placeholder="O quê (ex.: paleta)"
                 maxLength={40}
                 value={row.key}
                 disabled={disabled}
@@ -139,8 +140,8 @@ export function VariablesEditor({
                 }
               />
               <input
-                aria-label={`Valor de ${row.key || 'variável'}`}
-                placeholder="Valor (ex.: rosa e dourado)"
+                aria-label={`Valor de ${row.key || 'detalhe'}`}
+                placeholder="Como (ex.: rosa e dourado)"
                 maxLength={500}
                 value={row.text}
                 disabled={disabled}
@@ -155,7 +156,7 @@ export function VariablesEditor({
               {disabled ? null : (
                 <button
                   type="button"
-                  aria-label={`Tirar ${row.key || 'variável'}`}
+                  aria-label={`Tirar ${row.key || 'detalhe'}`}
                   onClick={() => commit(rows.filter((item) => item.id !== row.id))}
                 >
                   <X size={15} aria-hidden />
@@ -165,7 +166,7 @@ export function VariablesEditor({
           ))}
         </ul>
       ) : (
-        <p className="settings-muted">Nenhuma variável ainda.</p>
+        <p className="settings-muted">Nada anotado ainda.</p>
       )}
       {disabled || rows.length >= max ? null : (
         <button
@@ -173,9 +174,33 @@ export function VariablesEditor({
           className="mk-vars-add"
           onClick={() => setRows([...rows, { id: crypto.randomUUID(), key: '', text: '' }])}
         >
-          <Plus size={15} aria-hidden /> Adicionar variável
+          <Plus size={15} aria-hidden /> Adicionar detalhe
         </button>
       )}
     </div>
+  )
+}
+
+export function PhotoDrop({
+  label,
+  file,
+  onChange,
+}: {
+  label: string
+  file?: File
+  onChange: (file: File | undefined) => void
+}) {
+  return (
+    <label className="mk-drop" data-filled={file ? true : undefined}>
+      <input
+        type="file"
+        className="mk-sr"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(event) => onChange(event.target.files?.[0])}
+      />
+      <span aria-hidden>{file ? <Check size={18} /> : <ImagePlus size={18} />}</span>
+      <strong>{label}</strong>
+      <small>{file ? file.name : 'Toque para escolher (JPG, PNG ou WebP)'}</small>
+    </label>
   )
 }
