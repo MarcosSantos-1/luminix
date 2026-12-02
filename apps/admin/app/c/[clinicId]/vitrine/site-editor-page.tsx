@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useClinic } from '@/components/clinic-workspace'
 import { SiteEditor } from '@/components/site-editor/site-editor'
+import { SiteEditorTour } from '@/components/site-editor/site-editor-tour'
 
 export function SiteEditorPage() {
   const { clinic, permissions } = useClinic()
@@ -19,5 +20,10 @@ export function SiteEditorPage() {
         <Link href={backHref}>Voltar ao painel</Link>
       </div>
     )
-  return <SiteEditor clinic={clinic} backHref={backHref} />
+  return (
+    <>
+      <SiteEditor clinic={clinic} backHref={backHref} />
+      <SiteEditorTour backHref={backHref} />
+    </>
+  )
 }

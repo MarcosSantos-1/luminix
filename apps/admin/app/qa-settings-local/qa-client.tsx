@@ -26,6 +26,7 @@ const qaPermissions = [
 ]
 import { ClinicApiProvider, type ClinicApi } from '@/components/manager/settings/clinic-api'
 import { SiteEditor } from '@/components/site-editor/site-editor'
+import { SiteEditorTour } from '@/components/site-editor/site-editor-tour'
 import { SpaceThemeProvider } from '@/components/space-theme'
 import '@/app/dashboard/manager.css'
 
@@ -1526,7 +1527,10 @@ export default function QASettings({
     <ClinicApiProvider value={api}>
       <SpaceThemeProvider initialTheme="rosa">
         {view === 'editor' ? (
-          <SiteEditor clinic={{ ...clinic, theme: 'rosa' }} backHref="/qa-settings-local" />
+          <>
+            <SiteEditor clinic={{ ...clinic, theme: 'rosa' }} backHref="/qa-settings-local" />
+            <SiteEditorTour backHref="/qa-settings-local?section=configuracoes" />
+          </>
         ) : (
           <ManagerHome
             clinicName={clinic.name}

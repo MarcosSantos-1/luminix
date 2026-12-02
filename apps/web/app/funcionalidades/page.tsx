@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import { ArrowRight, Check, ImagePlay } from 'lucide-react'
 import { LandingHeader } from '../../components/landing/landing-header'
 import { LandingFooter } from '../../components/landing/landing-footer'
 import { SupportFab } from '../../components/landing/support-fab'
 import { FeaturesNav } from '../../components/landing/features-nav'
+import { FeatureMediaViewer } from '../../components/landing/feature-media'
 import { adminUrl } from '../../lib/admin-url'
 import { featureGroups, type Feature } from '../../lib/features'
 import { TRIAL_DAYS } from '../../lib/site'
@@ -17,8 +17,7 @@ export const metadata: Metadata = {
 }
 
 function Media({ feature }: { feature: Feature }) {
-  const media = feature.media
-  if (!media) {
+  if (!feature.media && !feature.gallery?.length) {
     return (
       <div className="docs-media docs-media-empty">
         <ImagePlay size={22} aria-hidden />
@@ -26,63 +25,7 @@ function Media({ feature }: { feature: Feature }) {
       </div>
     )
   }
-  if (media.type === 'video') {
-    return (
-      <div className="docs-media">
-        <iframe src={media.src} title={media.title} loading="lazy" allowFullScreen />
-      </div>
-    )
-  }
-  if (media.type === 'clip') {
-    return (
-      <div className="docs-media">
-        <video
-          src={media.src}
-          poster={media.poster}
-          aria-label={media.alt}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-        />
-      </div>
-    )
-  }
-  return (
-    <a className="docs-media" href={media.src} target="_blank" rel="noreferrer">
-      <Image
-        src={media.src}
-        alt={media.alt}
-        width={2400}
-        height={1350}
-        sizes="(min-width: 960px) 780px, 92vw"
-        // Capturas já saem em WebP nítido (2400px); reprocessar borraria o texto da interface.
-        unoptimized
-      />
-    </a>
-  )
-}
-
-function Gallery({ feature }: { feature: Feature }) {
-  if (!feature.gallery?.length) return null
-  return (
-    <div className="docs-gallery">
-      {feature.gallery.map((item) => (
-        <a key={item.src} href={item.src} target="_blank" rel="noreferrer">
-          <Image
-            src={item.src}
-            alt={item.alt}
-            width={2400}
-            height={1350}
-            sizes="380px"
-            loading="lazy"
-            unoptimized
-          />
-        </a>
-      ))}
-    </div>
-  )
+  return <FeatureMediaViewer feature={feature} />
 }
 
 export default function FeaturesPage() {
@@ -114,7 +57,6 @@ export default function FeaturesPage() {
                   </div>
                   <p className="docs-summary">{feature.summary}</p>
                   <Media feature={feature} />
-                  <Gallery feature={feature} />
                   <ul className="docs-points">
                     {feature.points.map((point) => (
                       <li key={point}>

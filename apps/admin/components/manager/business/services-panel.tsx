@@ -444,6 +444,7 @@ export function ServicesPanel({
               type="button"
               role="tab"
               aria-selected={tab === item.id}
+              data-tour-tab={item.id}
               onClick={() => setTab(item.id)}
             >
               <span className="svc-tab-icon" aria-hidden>

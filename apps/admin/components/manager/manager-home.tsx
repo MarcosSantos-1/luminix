@@ -55,7 +55,13 @@ import {
   type PlanPreview,
 } from './manager-plan'
 import { ManagerSidebar } from './manager-sidebar'
-import { firstManagerTourStep, ManagerTour, type ManagerTourStep } from './manager-tour'
+import {
+  firstManagerTourStep,
+  clearTourHandoff,
+  ManagerTour,
+  takeTourHandoff,
+  type ManagerTourStep,
+} from './manager-tour'
 import {
   ManagerSettingsNav,
   managerSettingsSections,
@@ -305,7 +311,19 @@ export function ManagerHome({
     return () => window.clearTimeout(timer)
   }, [isHome, messageOpen, tourOpen, finishOpen])
 
+  /** Where the tour resumes when the person comes back from the site editor. */
+  const [tourResume, setTourResume] = useState<string>()
+  useEffect(() => {
+    const after = takeTourHandoff()
+    if (!after) return
+    /* eslint-disable react-hooks/set-state-in-effect -- resumes once, reading sessionStorage */
+    setTourResume(after)
+    setTourOpen(true)
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [])
+
   function startTour() {
+    setTourResume(undefined)
     setTourOpen(true)
     showTourStep(firstManagerTourStep)
   }
@@ -324,6 +342,7 @@ export function ManagerHome({
   }
 
   function closeTour() {
+    clearTourHandoff()
     setSpotlight(undefined)
     setTourOpen(false)
     offerInstall()
@@ -332,6 +351,7 @@ export function ManagerHome({
 
   /** Last step: back on Início, with the welcome screen; the phone install comes after it. */
   function finishTour() {
+    clearTourHandoff()
     setSpotlight(undefined)
     setTourOpen(false)
     select('inicio', 'replace')
@@ -900,6 +920,7 @@ export function ManagerHome({
         <ManagerTour
           canManageSettings={canManageSettings}
           sections={sections}
+          startAfter={tourResume}
           onStep={showTourStep}
           onClose={closeTour}
           onFinish={finishTour}

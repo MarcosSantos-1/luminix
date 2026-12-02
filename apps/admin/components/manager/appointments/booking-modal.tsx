@@ -42,6 +42,8 @@ import { clock, localDate, type BookingWarning } from './model'
 import { PackageProgress, type ClientPackage } from '../business/package-progress'
 import { BookingPackageSale } from './booking-package-sale'
 import { showToast } from '@/components/ui/toast-notice'
+import { useTourMode } from '@/lib/tour-mode'
+import { TourSafeNote } from '../tour-safe-note'
 import './complete-visit.css'
 
 type Period = { start: string; end: string }
@@ -282,6 +284,7 @@ export function BookingModal({
   initialClientId?: string
   onCreated: (message: string) => void
 }) {
+  const touring = useTourMode()
   const [step, setStep] = useState<Step>('client')
   const [clientId, setClientId] = useState('')
   const [serviceId, setServiceId] = useState('')
@@ -541,6 +544,10 @@ export function BookingModal({
   async function save(event?: FormEvent, confirm = false) {
     event?.preventDefault()
     if (saving) return
+    if (touring) {
+      setError('Durante o tour nada é agendado de verdade. Saia do tour para marcar este horário.')
+      return
+    }
     if (!clientId || !serviceId || !date || !time) {
       setError('Escolha a cliente, o serviço, o dia e o horário.')
       return
@@ -640,8 +647,9 @@ export function BookingModal({
                 {saving ? 'Confirmando…' : 'Entendi, agendar mesmo assim'}
               </Button>
             ) : (
-              <Button isDisabled={saving} onPress={() => void save()}>
-                <Check size={17} aria-hidden /> {saving ? 'Verificando…' : 'Agendar'}
+              <Button isDisabled={saving || touring} onPress={() => void save()}>
+                <Check size={17} aria-hidden />{' '}
+                {saving ? 'Verificando…' : touring ? 'Agendar (desligado no tour)' : 'Agendar'}
               </Button>
             )
           ) : step === 'when' ? (
@@ -652,6 +660,7 @@ export function BookingModal({
         </>
       }
     >
+      {touring ? <TourSafeNote /> : null}
       {!lists && !error ? (
         <div className="ws-loading" role="status">
           <Spinner size="sm" aria-hidden /> Carregando…

@@ -33,12 +33,12 @@ import { LandingFooter } from '../components/landing/landing-footer'
 import { Pricing } from '../components/landing/pricing'
 import { SupportFab } from '../components/landing/support-fab'
 import { VideoButton } from '../components/landing/video-button'
+import { WhatsAppLogo } from '../components/landing/whatsapp-logo'
 import { adminUrl } from '../lib/admin-url'
 import {
   AI_FEATURES_LIVE,
   PLAN_MONTHLY_PRICE,
   PLAN_YEARLY_PRICE,
-  SUPPORT_EMAIL,
   SUPPORT_WHATSAPP_URL,
   TRIAL_DAYS,
   formatBRL,
@@ -609,10 +609,14 @@ export default function HomePage() {
               <strong>Prefere falar com uma pessoa?</strong>
               <p>A gente responde em horário comercial.</p>
               <div>
-                <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle size={16} aria-hidden /> WhatsApp
+                <a
+                  className="lp-support-whats"
+                  href={SUPPORT_WHATSAPP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <WhatsAppLogo size={19} /> Chamar no WhatsApp
                 </a>
-                <a href={`mailto:${SUPPORT_EMAIL}`}>E-mail</a>
               </div>
             </div>
           </div>

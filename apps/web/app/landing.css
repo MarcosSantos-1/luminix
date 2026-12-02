@@ -1077,9 +1077,21 @@ html:has(.lp[data-theme='graphite'])::-webkit-scrollbar-thumb {
   text-decoration: none;
 }
 
-.lp-support a:first-child {
-  background: var(--wine);
+.lp-support a.lp-support-whats {
+  gap: 9px;
+  padding: 11px 20px 11px 16px;
+  background: #25d366;
   color: #fff;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 22px -12px rgba(18, 140, 74, 0.9);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.lp-support a.lp-support-whats:hover {
+  background: #1ebe5b;
+  transform: translateY(-1px);
 }
 
 /* ───────────── Clientes ───────────── */

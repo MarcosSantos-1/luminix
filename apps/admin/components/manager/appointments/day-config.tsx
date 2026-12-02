@@ -7,6 +7,8 @@ import { TextInputField, TimeInputField } from '@/components/ui/fields'
 import { holidayScopeLabel, type Holiday } from '@/lib/holidays'
 import type { ClinicApi } from '../settings/clinic-api'
 import { QuickModal } from '../quick-modal'
+import { TourSafeNote } from '../tour-safe-note'
+import { useTourMode } from '@/lib/tour-mode'
 import { canceledNote, confirmFlag, useCancellationGuard } from './cancellation-guard'
 import type { OverrideRow, WeeklyRow } from './schedule-modal'
 
@@ -83,6 +85,7 @@ export function DayConfigModal({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const { guard, dialog } = useCancellationGuard()
+  const touring = useTourMode()
 
   useEffect(() => {
     if (!date) return
@@ -120,6 +123,10 @@ export function DayConfigModal({
 
   async function save(kind: Choice | 'default') {
     if (!date) return
+    if (touring) {
+      setError('Durante o tour nada é salvo. Saia do tour para configurar este dia de verdade.')
+      return
+    }
     const periods: Period[] =
       kind === 'normal'
         ? basePeriods
@@ -192,7 +199,7 @@ export function DayConfigModal({
                 <Button
                   variant="ghost"
                   className="qm-foot-start"
-                  isDisabled={saving}
+                  isDisabled={saving || touring}
                   onPress={() => void save('default')}
                 >
                   <Undo2 size={15} aria-hidden /> Voltar ao padrão
@@ -202,10 +209,10 @@ export function DayConfigModal({
                 Cancelar
               </Button>
               <Button
-                isDisabled={saving || (choice === 'normal' && !normallyOpen)}
+                isDisabled={saving || touring || (choice === 'normal' && !normallyOpen)}
                 onPress={() => void save(choice)}
               >
-                {saving ? 'Salvando…' : 'Salvar este dia'}
+                {saving ? 'Salvando…' : touring ? 'Salvar (desligado no tour)' : 'Salvar este dia'}
               </Button>
             </>
           ) : (
@@ -215,6 +222,11 @@ export function DayConfigModal({
           )
         }
       >
+        {touring ? (
+          <TourSafeNote>
+            mude o horário, feche o dia ou crie uma pausa para ver como funciona. Nada será salvo.
+          </TourSafeNote>
+        ) : null}
         {holiday || closures.length || override ? (
           <div className="dc-facts">
             {holiday ? (

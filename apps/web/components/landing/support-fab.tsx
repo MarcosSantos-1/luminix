@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { MessageCircle, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { WhatsAppLogo } from './whatsapp-logo'
 import { SUPPORT_WHATSAPP_URL } from '../../lib/site'
 
 /** Blocos que já têm os próprios botões: o atendimento some para não cobrir nada. */
@@ -75,7 +76,7 @@ export function SupportFab({ afterId }: { afterId?: string }) {
         <strong>Ficou com dúvida?</strong>
         <p>Fale com uma pessoa do time Luminix.</p>
         <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={16} aria-hidden /> Chamar no WhatsApp
+          <WhatsAppLogo size={17} /> Chamar no WhatsApp
         </a>
       </div>
       <a
@@ -85,7 +86,7 @@ export function SupportFab({ afterId }: { afterId?: string }) {
         rel="noopener noreferrer"
         aria-label="Falar com atendente no WhatsApp"
       >
-        <MessageCircle size={24} aria-hidden />
+        <WhatsAppLogo size={26} />
       </a>
     </aside>
   )

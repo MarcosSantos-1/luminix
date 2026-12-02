@@ -4,6 +4,21 @@
  * Só transform/opacity animam, para rodar liso também em celulares simples.
  */
 
+/* O tour vive no body (por cima das janelas), fora do .manager-shell: traz os próprios tokens. */
+.mt-pop,
+.mt-pill {
+  --foreground: var(--space-highlight, #fff7fb);
+  --muted: var(--space-highlight, #f1cfdf);
+  --accent: var(--space-accent, #ec287a);
+  --accent-foreground: #fff;
+  --surface: var(--space-deep, #65213f);
+  --surface-foreground: var(--space-highlight, #fff7fb);
+  --focus: var(--space-highlight, #ffb5d3);
+  --manager-text: var(--space-highlight, #fff7fb);
+  --manager-muted: var(--space-highlight, #f1cfdf);
+  font-size: 14px;
+}
+
 /* Recorte: um único elemento com sombra gigante faz o escurecimento e o furo. */
 .mt-hole {
   position: fixed;
@@ -296,5 +311,55 @@
 
   .mt-hole[data-task]::after {
     animation: none;
+  }
+}
+
+/* Janela aberta por uma tarefa do tour: a dica fica no topo, sem cobrir os botões da janela. */
+.mt-pill[data-paused] {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+  /* Acima do fundo das janelas do painel (modal__backdrop usa 100000). */
+  z-index: 100001;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 24px));
+}
+
+.mt-pill[data-paused] > span {
+  align-items: flex-start;
+  border-radius: 18px;
+  line-height: 1.4;
+}
+
+.mt-pill[data-paused] > span > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.mt-pill-text {
+  display: grid;
+  gap: 2px;
+  font-weight: 500;
+}
+
+.mt-pill-text strong {
+  font-weight: 700;
+}
+
+.mt-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 18%, transparent);
+  color: var(--manager-text, #fff);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .mt-pill[data-paused] {
+    bottom: auto;
   }
 }
