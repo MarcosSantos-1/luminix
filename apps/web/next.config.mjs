@@ -35,6 +35,7 @@ const nextConfig = {
     return [
       { source: '/c/previa', headers: framedByAdmin },
       { source: '/cliente/previa', headers: framedByAdmin },
+      { source: '/cliente/previa-anamnese', headers: framedByAdmin },
     ]
   },
 }

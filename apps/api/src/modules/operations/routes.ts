@@ -847,10 +847,29 @@ export async function operationRoutes(
             [tenant.clinicId, request.params.clientId],
           )
         ).rows[0]
+        const rules = (
+          await connection.query(
+            `SELECT luminix.staff_client_anamnesis_extra($1, $2) AS extra,
+                    luminix.clinic_anamnesis_settings($1) AS settings`,
+            [tenant.clinicId, request.params.clientId],
+          )
+        ).rows[0] as {
+          extra?: {
+            discoverySource: string | null
+            requestedAt: string | null
+            hasAccount: boolean
+          } | null
+          settings?: { hidden?: string[]; validityMonths?: number } | null
+        }
         return {
           client,
           canSeeMoney,
           anamnesis: {
+            discoverySource: rules.extra?.discoverySource ?? null,
+            requestedAt: rules.extra?.requestedAt ?? null,
+            hasAccount: rules.extra?.hasAccount === true,
+            hidden: rules.settings?.hidden ?? [],
+            validityMonths: rules.settings?.validityMonths ?? 6,
             record: anamnesis?.record ?? null,
             requiredLevel: Number(anamnesis?.required_level ?? 1),
             shared: anamnesis?.shared === true,
@@ -879,7 +898,17 @@ export async function operationRoutes(
           'SELECT luminix.clinic_anamnesis_settings($1) AS settings',
           [tenant.clinicId],
         )
-        return rows[0]?.settings ?? { level: null, suggestedLevel: 1, effectiveLevel: 1, extra: [] }
+        return (
+          rows[0]?.settings ?? {
+            level: null,
+            suggestedLevel: 1,
+            effectiveLevel: 1,
+            extra: [],
+            hidden: [],
+            validityMonths: 6,
+            askDiscovery: true,
+          }
+        )
       }),
   )
 
@@ -888,6 +917,9 @@ export async function operationRoutes(
     Body: {
       level: 1 | 2 | 3 | null
       extra: { id: string; label: string; kind: 'yesno' | 'text'; required: boolean }[]
+      hidden?: string[]
+      validityMonths?: 0 | 3 | 6 | 12
+      askDiscovery?: boolean
     }
   }>(
     '/clinics/:clinicId/settings/anamnesis',
@@ -900,6 +932,26 @@ export async function operationRoutes(
           required: ['level', 'extra'],
           properties: {
             level: { type: ['integer', 'null'], enum: [1, 2, 3, null] },
+            hidden: {
+              type: 'array',
+              maxItems: 8,
+              uniqueItems: true,
+              items: {
+                type: 'string',
+                enum: [
+                  'health',
+                  'medications',
+                  'body',
+                  'habits',
+                  'activity',
+                  'skin',
+                  'procedures',
+                  'goals',
+                ],
+              },
+            },
+            validityMonths: { type: 'integer', enum: [0, 3, 6, 12] },
+            askDiscovery: { type: 'boolean' },
             extra: {
               type: 'array',
               maxItems: 10,
@@ -929,6 +981,15 @@ export async function operationRoutes(
             JSON.stringify(
               request.body.extra.map((item) => ({ ...item, label: item.label.trim() })),
             ),
+          ],
+        )
+        await connection.query(
+          'SELECT luminix.save_clinic_anamnesis_rules($1, $2::jsonb, $3::smallint, $4)',
+          [
+            tenant.clinicId,
+            JSON.stringify(request.body.hidden ?? []),
+            request.body.validityMonths ?? 6,
+            request.body.askDiscovery ?? true,
           ],
         )
         return { ok: true }
@@ -978,11 +1039,16 @@ export async function operationRoutes(
       authorized(request, reply, 'client:manage', async (connection, tenant) => {
         const { level, answers } = request.body
         const birth = typeof answers.birthDate === 'string' ? answers.birthDate : ''
+        const hidden = (
+          await connection.query('SELECT luminix.clinic_anamnesis_settings($1) AS settings', [
+            tenant.clinicId,
+          ])
+        ).rows[0]?.settings as { hidden?: string[] } | null
         if (
           !['female', 'male'].includes(String(answers.sex)) ||
           !/^\d{4}-\d{2}-\d{2}$/.test(birth) ||
           Date.parse(`${birth}T12:00:00Z`) >= Date.now() ||
-          missingKeys(level, answers).length
+          missingKeys(level, answers, hidden?.hidden).length
         )
           return reply.code(400).send({ error: 'Incomplete anamnesis' })
         const record = { version: 2, level, answeredAt: new Date().toISOString(), answers }
@@ -992,6 +1058,20 @@ export async function operationRoutes(
           JSON.stringify(record),
         ])
         return { anamnesis: { level, answeredAt: record.answeredAt, by: 'staff' } }
+      }),
+  )
+
+  // Asks the client to answer her record again (she sees it in the app and before booking).
+  app.post<{ Params: { clinicId: string; clientId: string } }>(
+    '/clinics/:clinicId/clients/:clientId/anamnesis-request',
+    { schema: { params: clientParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.staff_request_anamnesis($1, $2)', [
+          tenant.clinicId,
+          request.params.clientId,
+        ])
+        return { requestedAt: new Date().toISOString() }
       }),
   )
 

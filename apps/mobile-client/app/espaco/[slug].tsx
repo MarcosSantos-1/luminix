@@ -184,7 +184,7 @@ export default function SpaceConfirm() {
     if (!known) return
     enterSpace(space.slug)
     const record = known.shareAnamnesis ? account.anamnesis : known.ownAnamnesis
-    if (recordState(record, known.requiredLevel) === 'ok') return setEntering(true)
+    if (recordState(record, known.requiredLevel, known.rules) === 'ok') return setEntering(true)
     router.replace(`/anamnese?espaco=${space.slug}&entrar=1`)
   }
 

@@ -832,6 +832,70 @@ describe('área do cliente', () => {
     ])
   })
 
+  it('aplica as regras de anamnese do espaço: etapas, pedido da equipe e "como descobriu"', async () => {
+    await call('cliente-5', 'PUT', '/client/me', { name: 'Cinco', phone: '11955554444' })
+    await call('cliente-5', 'PUT', '/client/me/anamnesis', anamnesis)
+    await call('cliente-5', 'POST', '/client/spaces', { slug: slugA, shareAnamnesis: true })
+    const space = async () =>
+      (await call('cliente-5', 'GET', '/client/me'))
+        .json()
+        .spaces.find((item: { slug: string }) => item.slug === slugA)
+    expect(await space()).toMatchObject({
+      hidden: [],
+      validityMonths: 6,
+      requestedAt: null,
+      discoveryPending: true,
+    })
+    const discovery = (source: string) =>
+      call('cliente-5', 'POST', `/client/spaces/${slugA}/discovery`, { source })
+    expect((await discovery('orkut')).statusCode).toBe(400)
+    expect((await discovery('google')).statusCode).toBe(200)
+    expect((await space()).discoveryPending).toBe(false)
+
+    const owner = (url: string, method: 'GET' | 'PUT' | 'POST', payload?: unknown) =>
+      call('owner-a', method, `/clinics/${clinicA}/${url}`, payload)
+    const base = { level: 3, extra: [], validityMonths: 3, askDiscovery: true }
+    expect(
+      (await owner('settings/anamnesis', 'PUT', { ...base, hidden: ['photo'] })).statusCode,
+    ).toBe(400)
+    expect(
+      (await owner('settings/anamnesis', 'PUT', { ...base, hidden: ['habits', 'goals'] }))
+        .statusCode,
+    ).toBe(200)
+    expect((await owner('settings/anamnesis', 'GET')).json()).toMatchObject({
+      hidden: ['habits', 'goals'],
+      validityMonths: 3,
+    })
+    // Full record without the hidden step is accepted for this space.
+    const full = {
+      ...basic,
+      ...health,
+      physicalLimitation: 'no',
+      physicalActivity: 'no',
+      waterIntake: 'medium',
+      skinType: 'dry',
+      previousAesthetic: 'no',
+    }
+    const body = { level: 3, answers: full, photo, consent: true }
+    expect((await call('cliente-5', 'PUT', '/client/me/anamnesis', body)).statusCode).toBe(400)
+    expect(
+      (await call('cliente-5', 'PUT', '/client/me/anamnesis', { ...body, space: slugA }))
+        .statusCode,
+    ).toBe(200)
+
+    const client = (await owner('clients', 'GET'))
+      .json()
+      .clients.find((item: { display_name: string }) => item.display_name === 'Cinco')
+    expect((await owner(`clients/${client.id}/anamnesis-request`, 'POST')).statusCode).toBe(200)
+    expect((await space()).requestedAt).toBeTruthy()
+    expect((await owner(`clients/${client.id}`, 'GET')).json().anamnesis).toMatchObject({
+      discoverySource: 'google',
+      hasAccount: true,
+      validityMonths: 3,
+    })
+    await owner('settings/anamnesis', 'PUT', { level: null, extra: [] })
+  })
+
   it('responde CORS só para as origens da área do cliente', async () => {
     const app = await makeApp()
     try {

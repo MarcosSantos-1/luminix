@@ -45,6 +45,8 @@ export default function RootLayout() {
           />
           <Stack.Screen name="notificacoes" />
           <Stack.Screen name="anamnese" />
+          <Stack.Screen name="ficha" />
+          <Stack.Screen name="pagamentos" />
         </Stack>
       </StoreProvider>
     </SafeAreaProvider>

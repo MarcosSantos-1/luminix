@@ -1,4 +1,4 @@
-import type { AnamnesisRecord, Level } from '@luminix/contracts/anamnesis'
+import type { AnamnesisRecord, Level, SpaceRules } from '@luminix/contracts/anamnesis'
 
 // Client area model, filled from the Luminix API (`/client/*`, ADR-029). Only view preferences,
 // the active space and which notices were read stay on the device.
@@ -141,6 +141,9 @@ export type SpaceLink = {
   anamnesis: Anamnesis | null
   /** Record level the space requires (I basic, II health, III complete). */
   requiredLevel: Level
+  /** Steps turned off, validity and team requests of this space. */
+  rules: SpaceRules
+  discoveryPending: boolean
   /** False until the appointments of this space were fetched at least once. */
   loaded: boolean
   policy: BookingPolicy | null

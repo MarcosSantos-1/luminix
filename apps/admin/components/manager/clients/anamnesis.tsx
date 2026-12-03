@@ -20,6 +20,7 @@ import {
   type AnswerValue,
   type Level,
   type Question,
+  type SpaceRules,
   type Step,
 } from '@luminix/contracts/anamnesis'
 import { dateBr } from '../business/format'
@@ -32,13 +33,22 @@ export type StaffAnamnesis = {
   answers: Answers
 }
 export type AnamnesisSummary = { level: Level; answeredAt: string; by: 'client' | 'staff' } | null
+/** What the client detail brings about the record, besides the answers. */
+export type AnamnesisDetail = SpaceRules & {
+  record: StaffAnamnesis | null
+  shared: boolean
+  discoverySource?: string | null
+  hasAccount?: boolean
+}
 
 const answered = (value: AnswerValue | undefined) =>
   value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
 
-/** The shared script without the photo: the team already has the client's photo on the record. */
-export function staffSteps(level: Level, answers: Answers): Step[] {
-  return stepsFor(level, answers).filter((step) => step.id !== 'photo')
+/** The shared script without photo and contact: the team already has both on the record. */
+export function staffSteps(level: Level, answers: Answers, hidden?: string[]): Step[] {
+  return stepsFor(level, answers, hidden).filter(
+    (step) => step.id !== 'photo' && step.id !== 'contact',
+  )
 }
 
 export function staffStepComplete(step: Step, answers: Answers) {
@@ -46,10 +56,12 @@ export function staffStepComplete(step: Step, answers: Answers) {
 }
 
 /** Valid (and not expired) for the level the space asks. */
-export function anamnesisState(summary: AnamnesisSummary, required: Level) {
+export function anamnesisState(summary: AnamnesisSummary, required: Level, rules?: SpaceRules) {
   if (!summary) return 'missing' as const
   if (summary.level < required) return 'incomplete' as const
-  const end = expiresAt({ level: summary.level, answeredAt: summary.answeredAt })
+  if (rules?.requestedAt && Date.parse(summary.answeredAt) < Date.parse(rules.requestedAt))
+    return 'expired' as const
+  const end = expiresAt({ level: summary.level, answeredAt: summary.answeredAt }, rules)
   if (end && end.getTime() < Date.now()) return 'expired' as const
   return 'ok' as const
 }
@@ -57,11 +69,13 @@ export function anamnesisState(summary: AnamnesisSummary, required: Level) {
 export function AnamnesisBadge({
   summary,
   required,
+  rules,
 }: {
   summary: AnamnesisSummary
   required: Level
+  rules?: SpaceRules
 }) {
-  const state = anamnesisState(summary, required)
+  const state = anamnesisState(summary, required, rules)
   if (state === 'missing') return null
   return (
     <span

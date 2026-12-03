@@ -1,32 +1,36 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { recordState, type Answers, type Level } from '@luminix/contracts/anamnesis'
+import { useCallback, useEffect, useState } from 'react'
+import { recordState, type Level } from '@luminix/contracts/anamnesis'
 import {
+  loadSpaceAnamnesis,
   saveAnamnesis,
-  signedInWithSocial,
+  saveDiscovery,
   updateAccount,
   useClient,
+  type SpaceAnamnesis,
 } from '../../../lib/client-app/store'
-import { ContactFields, readContact } from '../../../components/client-app/contact-fields'
 import { Splash } from '../../../components/client-app/shell'
 import { Preparing } from '../../../components/client-app/ui'
-import { AnamnesisWizard, type WizardMode } from '../../../components/client-app/anamnesis-wizard'
+import {
+  AnamnesisWizard,
+  type WizardMode,
+  type WizardResult,
+} from '../../../components/client-app/anamnesis-wizard'
 
 /**
  * One page for every record situation:
  * - no account record yet (right after sign-up): basic record, level I;
  * - a space that reuses the account record and needs a higher level: only the missing steps;
  * - a space with its own record (client did not share): that record, from scratch;
- * - a record past its yearly validity: everything prefilled, to confirm.
+ * - a record past the space's validity (or asked by the team): everything prefilled, to confirm.
  * `?espaco=<slug>` picks the space; `&entrar=1` shows the welcome animation at the end.
  */
 export default function AnamnesisPage() {
   const router = useRouter()
   const { ready, account } = useClient()
   const [params, setParams] = useState<{ slug: string | null; entering: boolean } | null>(null)
-  const goHome = useCallback(() => router.replace('/cliente'), [router])
 
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
@@ -44,17 +48,18 @@ export default function AnamnesisPage() {
   const level = (
     own ? space!.requiredLevel : Math.max(account.anamnesis?.level ?? 1, space?.requiredLevel ?? 1)
   ) as Level
-  const state = recordState(initial, level)
-  // Entering a space whose record is already enough: nothing to ask, straight in.
-  if (params.entering && space && state === 'ok')
-    return <Preparing space={space.summary} onDone={goHome} />
+  const state = recordState(initial, level, space?.rules)
+  const nothingToAsk = state === 'ok' && !space?.discoveryPending && Boolean(account.phone)
   const mode: WizardMode = !initial
     ? 'new'
     : state === 'incomplete'
       ? 'upgrade'
       : state === 'expired'
         ? 'renew'
-        : 'edit'
+        : // Entering a space with a record that already serves it: at most "como descobriu".
+          params.entering
+          ? 'upgrade'
+          : 'edit'
 
   return (
     <Form
@@ -64,6 +69,7 @@ export default function AnamnesisPage() {
       own={own}
       slug={space?.summary.slug ?? null}
       entering={params.entering}
+      nothingToAsk={nothingToAsk}
     />
   )
 }
@@ -74,23 +80,38 @@ function Form(props: {
   own: boolean
   slug: string | null
   entering: boolean
+  nothingToAsk: boolean
 }) {
   // Saving refreshes the account and would change the situation; the form keeps the one it opened.
-  const [{ mode, level, own, slug, entering }] = useState(props)
+  const [{ mode, level, own, slug, entering, nothingToAsk }] = useState(props)
   const router = useRouter()
   const { account } = useClient()
+  const space = slug && account ? (account.spaces[slug] ?? null) : null
+  const [discoveryPending] = useState(Boolean(space?.discoveryPending))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-  // New account from Google/Apple: she confirms how she wants to be called before the record.
-  const [confirming, setConfirming] = useState(() => mode === 'new' && signedInWithSocial())
+  // Entering a space with nothing to ask: straight in.
+  const [done, setDone] = useState(entering && nothingToAsk)
+  // The space's own questions decide the screens: wait for them before starting.
+  const [settings, setSettings] = useState<SpaceAnamnesis | null | undefined>(
+    slug ? undefined : null,
+  )
+  useEffect(() => {
+    if (!slug) return
+    let live = true
+    void loadSpaceAnamnesis(slug).then((found) => live && setSettings(found))
+    return () => {
+      live = false
+    }
+  }, [slug])
   const goHome = useCallback(() => router.replace('/cliente'), [router])
-  const space = slug && account ? (account.spaces[slug] ?? null) : null
   const initial = own ? (space?.anamnesis ?? null) : (account?.anamnesis ?? null)
 
-  async function save(record: { level: Level; answers: Answers; photo: string }) {
+  async function save({ discovery, discoveryOnly, ...record }: WizardResult) {
     setSaving(true)
-    const failure = await saveAnamnesis(own ? slug : null, record)
+    const failure =
+      (discovery && slug ? await saveDiscovery(slug, discovery) : null) ??
+      (discoveryOnly ? null : await saveAnamnesis(own ? slug : null, record, slug))
     setSaving(false)
     if (failure) return setError(failure)
     if (entering && space) return setDone(true)
@@ -99,37 +120,8 @@ function Form(props: {
     router.replace(mode === 'edit' ? '/cliente/perfil' : '/cliente')
   }
 
-  async function confirmContact(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const contact = readContact(event.currentTarget)
-    if (contact.name.length < 2) return setError('Informe seu nome.')
-    setSaving(true)
-    const failure = await updateAccount(contact)
-    setSaving(false)
-    setError(failure ?? '')
-    if (!failure) setConfirming(false)
-  }
-
   if (done && space) return <Preparing space={space.summary} onDone={goHome} />
-
-  if (confirming && account)
-    return (
-      <div className="ca ca-flow" data-theme={space?.summary.theme ?? 'luminix'}>
-        <div className="ca-flow-card">
-          <h1>Confira os seus dados</h1>
-          <p>É assim que os espaços vão ver você. Dá para mudar depois em Meus dados.</p>
-          <form className="ca-form" onSubmit={confirmContact}>
-            <ContactFields name={account.name} phone={account.phone} email={account.email} />
-            <p className="ca-error" role="alert">
-              {error}
-            </p>
-            <button className="ca-button" type="submit" disabled={saving}>
-              {saving ? 'Salvando…' : 'Continuar'}
-            </button>
-          </form>
-        </div>
-      </div>
-    )
+  if (!account || settings === undefined) return <Splash />
 
   return (
     <div className="ca ca-flow" data-theme={space?.summary.theme ?? 'luminix'}>
@@ -141,6 +133,11 @@ function Form(props: {
           space={space?.summary ?? null}
           saving={saving}
           error={error}
+          extra={settings?.extra}
+          hidden={settings?.hidden ?? space?.rules.hidden}
+          discovery={discoveryPending ? (space?.summary.name ?? null) : null}
+          account={{ name: account.name, phone: account.phone, email: account.email }}
+          onContact={updateAccount}
           onSave={(record) => void save(record)}
           onCancel={mode === 'edit' ? () => router.back() : undefined}
         />

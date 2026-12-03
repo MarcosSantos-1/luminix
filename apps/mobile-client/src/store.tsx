@@ -22,6 +22,7 @@ import {
   type Answers,
   type Level,
   type ExtraQuestion,
+  type SpaceRules,
 } from '@luminix/contracts/anamnesis'
 import { loadSpace, type SpaceSummary } from './api'
 import { clientAuth } from './firebase'
@@ -157,6 +158,9 @@ export type LinkedSpace = {
   ownAnamnesis: Anamnesis | null
   /** Record level the space requires (I basic, II health, III complete). */
   requiredLevel: Level
+  /** Steps turned off, validity and team requests of this space. */
+  rules: SpaceRules
+  discoveryPending: boolean
 }
 export type Account = {
   uid: string
@@ -185,6 +189,10 @@ type Me = {
     ownPhoto: string | null
     requiredLevel: Level
     linkedAt: string
+    hidden?: string[]
+    validityMonths?: number
+    requestedAt?: string | null
+    discoveryPending?: boolean
   }[]
 }
 type ApiAppointment = {
@@ -251,12 +259,24 @@ export function fetchOpenDays(slug: string, serviceId: string) {
   )
 }
 
-/** Extra questions the space added to its ficha (empty when it uses only the level). */
+export type SpaceAnamnesis = { level: number; extra: ExtraQuestion[]; hidden?: string[] }
+
+/** Extra questions and steps turned off by the space. */
 export function fetchSpaceAnamnesis(slug: string) {
-  return api<{ level: number; extra: ExtraQuestion[] }>(
-    `/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`,
-  )
+  return api<SpaceAnamnesis>(`/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`)
 }
+
+export type Cards = {
+  /** False when the space does not take payments in the app. */
+  available: boolean
+  cards: { id: string; brand: string; last4: string; expMonth: number; expYear: number }[]
+}
+const cardsPath = (slug: string) => `/client/spaces/${encodeURIComponent(slug)}/cards`
+export const fetchCards = (slug: string) => api<Cards>(cardsPath(slug))
+/** Stripe's page that saves a card without charging. */
+export const addCard = (slug: string) => api<{ url: string }>(cardsPath(slug), { method: 'POST' })
+export const removeCard = (slug: string, id: string) =>
+  api(`${cardsPath(slug)}/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 let pushToken: string | null = null
 /** Sends this phone's Expo token to the API (ADR-041). `ask` shows the system prompt. */
@@ -528,9 +548,12 @@ type Store = {
   changePassword: (current: string, next: string) => Promise<string | null>
   signOut: () => void
   saveProfile: (input: { name: string; phone: string; email: string }) => Promise<string | null>
+  saveDiscovery: (slug: string, source: string) => Promise<string | null>
   saveAnamnesis: (
     slug: string | null,
     record: { level: Level; answers: Answers; photo: string },
+    /** Space that asked for it: its rules apply to the account record. */
+    space?: string | null,
   ) => Promise<string | null>
   joinSpace: (space: SpaceSummary, share: boolean) => Promise<string | null>
   enterSpace: (slug: string) => void
@@ -727,6 +750,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         shareAnamnesis: item.shareAnamnesis,
         ownAnamnesis: toRecord(item.ownAnamnesis, item.ownPhoto),
         requiredLevel: item.requiredLevel ?? 1,
+        rules: {
+          hidden: item.hidden ?? [],
+          validityMonths: item.validityMonths,
+          requestedAt: item.requestedAt,
+        },
+        discoveryPending: item.discoveryPending === true,
       })),
     }
   }, [user, me, summaries])
@@ -894,7 +923,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       async saveProfile({ name, phone, email }) {
         const digits = phone.replace(/\D/g, '')
         const contact = email.trim().toLowerCase()
-        if (!isEmail(contact)) return 'Informe um e-mail válido.'
+        if (contact && !isEmail(contact)) return 'Confira o e-mail ou deixe em branco.'
         try {
           await api('/client/me', {
             method: 'PUT',
@@ -910,7 +939,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return friendly(error)
         }
       },
-      async saveAnamnesis(target, record) {
+      async saveDiscovery(target, source) {
+        try {
+          await api(`/client/spaces/${encodeURIComponent(target)}/discovery`, {
+            method: 'POST',
+            body: { source },
+          })
+          await loadMe()
+          return null
+        } catch (error) {
+          return friendly(error)
+        }
+      },
+      async saveAnamnesis(target, record, space) {
         try {
           await api(
             target
@@ -918,7 +959,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               : '/client/me/anamnesis',
             {
               method: 'PUT',
-              body: { ...record, consent: true },
+              // The account record is checked against the rules of the space that asked.
+              body: { ...record, consent: true, ...(!target && space ? { space } : {}) },
             },
           )
           await loadMe()

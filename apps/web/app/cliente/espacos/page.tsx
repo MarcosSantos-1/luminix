@@ -123,7 +123,8 @@ export default function SpacesPage() {
       if (linked) {
         setActiveSpace(found.summary.slug)
         const record = linked.shareAnamnesis ? current.anamnesis : linked.anamnesis
-        if (recordState(record, linked.requiredLevel) === 'ok') setEntering(found.summary)
+        if (recordState(record, linked.requiredLevel, linked.rules) === 'ok')
+          setEntering(found.summary)
         else router.push(`/cliente/anamnese?espaco=${found.summary.slug}&entrar=1`)
         return
       }
@@ -177,7 +178,7 @@ export default function SpacesPage() {
     rememberChosenSpace(slug)
     setActiveSpace(slug)
     const record = space.shareAnamnesis ? accountRecord : space.anamnesis
-    if (recordState(record, space.requiredLevel) === 'ok') setEntering(space.summary)
+    if (recordState(record, space.requiredLevel, space.rules) === 'ok') setEntering(space.summary)
     else router.push(`/cliente/anamnese?espaco=${slug}&entrar=1`)
   }
 

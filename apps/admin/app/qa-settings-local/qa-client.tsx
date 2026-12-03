@@ -1194,6 +1194,18 @@ export default function QASettings({
           } as T
         }
         if (path === 'notices') return { notices: qaNotices } as T
+        if (path === 'settings/anamnesis')
+          return {
+            level: null,
+            suggestedLevel: 3,
+            effectiveLevel: 3,
+            extra: [
+              { id: 'xlentes', label: 'Usa lente de contato?', kind: 'yesno', required: true },
+            ],
+            hidden: ['habits'],
+            validityMonths: 6,
+            askDiscovery: true,
+          } as T
         if (path === 'search') {
           const needle = qaFold(query?.q ?? '')
           return {

@@ -2,22 +2,27 @@
 
 /* eslint-disable @next/next/no-img-element -- local data URL preview */
 
-import { useState, type ChangeEvent } from 'react'
+import Image from 'next/image'
+import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Camera, Check, ClipboardCheck, RefreshCw } from 'lucide-react'
 import {
+  flowSteps,
   levelNames,
   minutesFor,
   missingSteps,
   questionVisible,
   stepComplete,
-  stepsFor,
+  stepEmoji,
   type AnamnesisRecord,
   type Answers,
   type AnswerValue,
+  type ExtraQuestion,
   type Level,
   type Question,
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../../lib/client-app/types'
+import { brandIcons } from './brand-icons'
+import { ContactFields, contactProblem, type Contact } from './contact-fields'
 import { SpaceLogo } from './ui'
 
 export type WizardMode = 'new' | 'upgrade' | 'renew' | 'edit'
@@ -44,6 +49,40 @@ async function toPortrait(file: File) {
   return canvas.toDataURL('image/jpeg', 0.82)
 }
 
+/** Answer card: picture, label and a radio (one answer) or checkbox (many). */
+function Option({
+  label,
+  emoji,
+  icon,
+  active,
+  onPick,
+  many,
+}: {
+  label: string
+  emoji?: string
+  icon?: ReactNode
+  active: boolean
+  onPick: () => void
+  many?: boolean
+}) {
+  return (
+    <button type="button" aria-pressed={active} data-many={many || undefined} onClick={onPick}>
+      {icon || emoji ? (
+        <span className="aw-emoji" aria-hidden>
+          {icon ?? emoji}
+        </span>
+      ) : null}
+      <span className="aw-option-label">{label}</span>
+      <span className="aw-mark" aria-hidden>
+        {active && <Check size={12} />}
+      </span>
+    </button>
+  )
+}
+
+/** Four or more answers sit in a 2×2 grid. */
+const gridOf = (count: number) => (count >= 4 ? true : undefined)
+
 function QuestionField({
   question,
   answers,
@@ -59,16 +98,16 @@ function QuestionField({
       return (
         <fieldset className="aw-field">
           {question.label && <legend>{question.label}</legend>}
-          <div className="aw-options" data-count={question.options.length}>
+          <div className="aw-options" data-grid={gridOf(question.options.length)}>
             {question.options.map((option) => (
-              <button
+              <Option
                 key={option.value}
-                type="button"
-                aria-pressed={answers[question.key] === option.value}
-                onClick={() => set(question.key, option.value)}
-              >
-                {option.label}
-              </button>
+                label={option.label}
+                emoji={option.emoji}
+                icon={question.key === 'discovery' ? brandIcons[option.value] : undefined}
+                active={answers[question.key] === option.value}
+                onPick={() => set(question.key, option.value)}
+              />
             ))}
           </div>
         </fieldset>
@@ -77,22 +116,22 @@ function QuestionField({
       return (
         <fieldset className="aw-field">
           <legend>{question.label}</legend>
-          <div className="aw-options" data-count="2">
-            {(
-              [
-                ['no', 'Não'],
-                ['yes', 'Sim'],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={answers[question.key] === value}
-                onClick={() => set(question.key, value)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="aw-options">
+            {(['no', 'yes'] as const).map((value) => {
+              const text = question.answers?.[value] ?? {
+                label: value === 'no' ? 'Não' : 'Sim',
+                emoji: value === 'no' ? '✖️' : '✔️',
+              }
+              return (
+                <Option
+                  key={value}
+                  label={text.label}
+                  emoji={text.emoji}
+                  active={answers[question.key] === value}
+                  onPick={() => set(question.key, value)}
+                />
+              )
+            })}
           </div>
           {question.details && answers[question.key] === 'yes' && (
             <input
@@ -111,15 +150,17 @@ function QuestionField({
       return (
         <fieldset className="aw-field">
           {question.label && <legend>{question.label}</legend>}
-          <div className="aw-chips">
+          <div className="aw-options" data-grid={gridOf(question.options.length)}>
             {question.options.map((option) => {
               const on = selected.includes(option.value)
               return (
-                <button
+                <Option
                   key={option.value}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() =>
+                  many
+                  label={option.label}
+                  emoji={option.emoji}
+                  active={on}
+                  onPick={() =>
                     set(
                       question.key,
                       on
@@ -127,9 +168,7 @@ function QuestionField({
                         : [...selected, option.value],
                     )
                   }
-                >
-                  {on && <Check size={14} aria-hidden />} {option.label}
-                </button>
+                />
               )
             })}
           </div>
@@ -151,7 +190,12 @@ function QuestionField({
                     aria-checked={on}
                     onClick={() => set(item.key, !on)}
                   >
-                    <span>{item.label}</span>
+                    {item.emoji ? (
+                      <span className="aw-emoji" aria-hidden>
+                        {item.emoji}
+                      </span>
+                    ) : null}
+                    <span className="aw-option-label">{item.label}</span>
                     <i aria-hidden />
                   </button>
                   {item.details && on && (
@@ -179,6 +223,20 @@ function QuestionField({
             value={String(answers[question.key] ?? '')}
             max={new Date().toISOString().slice(0, 10)}
             onChange={(event) => set(question.key, event.target.value)}
+          />
+        </label>
+      )
+    case 'text':
+      return (
+        <label className="aw-field">
+          <span className="aw-legend">{question.label}</span>
+          <textarea
+            className="aw-reveal"
+            rows={3}
+            maxLength={500}
+            placeholder={question.placeholder}
+            value={String(answers[question.key] ?? '')}
+            onChange={(event) => set(question.key, event.target.value || undefined)}
           />
         </label>
       )
@@ -215,6 +273,16 @@ function QuestionField({
   }
 }
 
+export type WizardResult = {
+  level: Level
+  answers: Answers
+  photo: string
+  /** "Como descobriu o espaço", stored apart from the record. */
+  discovery?: string
+  /** Nothing in the record changed: only "como descobriu" was asked. */
+  discoveryOnly?: boolean
+}
+
 export function AnamnesisWizard({
   mode,
   level,
@@ -224,6 +292,12 @@ export function AnamnesisWizard({
   error,
   onSave,
   onCancel,
+  extra = [],
+  hidden = [],
+  discovery = null,
+  account,
+  onContact,
+  preview,
 }: {
   mode: WizardMode
   level: Level
@@ -232,28 +306,67 @@ export function AnamnesisWizard({
   space: SpaceSummary | null
   saving: boolean
   error: string
-  onSave: (record: { level: Level; answers: Answers; photo: string }) => void
+  onSave: (record: WizardResult) => void
   onCancel?: () => void
+  /** The space's own questions (asked last, before consent). */
+  extra?: ExtraQuestion[]
+  /** Steps the space turned off. */
+  hidden?: string[]
+  /** Space name when it still wants to know how she found it. */
+  discovery?: string | null
+  /** Name, phone and e-mail already known (Google/Apple or typed before). */
+  account: Contact
+  onContact: (contact: Contact) => Promise<string | null>
+  /** Admin preview: shows the asked screen and never saves. */
+  preview?: string
 }) {
   const [answers, setAnswers] = useState<Answers>(
     mode === 'new' ? {} : { ...(initial?.answers ?? {}) },
   )
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
-  // Upgrades ask only what is missing; renewals and edits go through everything, prefilled.
+  const [contact, setContact] = useState<Contact>(account)
+  const [busy, setBusy] = useState(false)
+  // Upgrades ask only what is missing (and the phone, when the account still has none).
   const [plan] = useState(() =>
     mode === 'upgrade'
-      ? missingSteps(level, initial?.answers ?? {}, initial?.photo).map((step) => step.id)
+      ? [
+          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden).map(
+            (step) => step.id,
+          ),
+          ...(account.phone ? [] : ['contact']),
+        ]
       : null,
   )
-  const [index, setIndex] = useState(-1)
+  const [at, setIndex] = useState(-1)
   const [direction, setDirection] = useState<1 | -1>(1)
   const [consent, setConsent] = useState(false)
   const [problem, setProblem] = useState('')
 
-  const visible = stepsFor(level, answers).filter((step) => !plan || plan.includes(step.id))
+  const visible = flowSteps({
+    level,
+    // The preview lists the conditional steps too, without preselecting anything.
+    answers: preview ? { ...answers, sex: 'female' } : answers,
+    hidden,
+    discovery,
+    extra,
+  }).filter(
+    (step) =>
+      !plan ||
+      plan.includes(step.id) ||
+      step.id === 'discovery' ||
+      (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
+  )
   const total = visible.length
+  const index = preview
+    ? preview === 'intro'
+      ? -1
+      : preview === 'consent'
+        ? total
+        : visible.findIndex((item) => item.id === preview)
+    : at
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total
+  const discoveryOnly = Boolean(plan) && visible.every((item) => item.id === 'discovery')
 
   function set(key: string, value: AnswerValue | undefined) {
     setProblem('')
@@ -271,8 +384,30 @@ export function AnamnesisWizard({
     setIndex(to)
   }
 
-  function next() {
+  function finish() {
+    if (preview) return
+    const { discovery: source, ...record } = answers
+    onSave({
+      level,
+      answers: record,
+      photo,
+      discovery: typeof source === 'string' && discovery ? source : undefined,
+      discoveryOnly,
+    })
+  }
+
+  async function next() {
+    if (preview) return
     if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
+    if (step?.id === 'contact') {
+      const invalid = contactProblem(contact)
+      if (invalid) return setProblem(invalid)
+      setBusy(true)
+      const failure = await onContact(contact)
+      setBusy(false)
+      if (failure) return setProblem(failure)
+    }
+    if (discoveryOnly) return finish()
     go(index + 1)
   }
 
@@ -299,7 +434,7 @@ export function AnamnesisWizard({
     },
     renew: {
       title: 'Hora de atualizar sua ficha',
-      body: 'Fichas de saúde valem um ano. Suas respostas já estão preenchidas: confira, ajuste o que mudou e confirme.',
+      body: 'De tempos em tempos o espaço pede para confirmar. Suas respostas já estão preenchidas: confira, ajuste o que mudou e confirme.',
     },
     edit: {
       title: 'Revisar sua ficha',
@@ -324,7 +459,14 @@ export function AnamnesisWizard({
             <ArrowLeft size={18} aria-hidden />
           </button>
         ) : (
-          <span className="ca-wordmark">Luminix</span>
+          <Image
+            className="aw-logo"
+            src="/brand/logo-letter-default.png"
+            width={1774}
+            height={400}
+            alt="Luminix"
+            priority
+          />
         )}
         {space ? (
           <span className="ca-flow-space">
@@ -360,17 +502,32 @@ export function AnamnesisWizard({
             <ul className="aw-promises">
               <li>Uma pergunta por vez, sem textos longos.</li>
               <li>Só {who} verá as respostas.</li>
-              {level > 1 && <li>Fichas de saúde são confirmadas uma vez por ano.</li>}
+              {level > 1 && <li>De tempos em tempos pedimos para confirmar.</li>}
             </ul>
           </div>
         )}
 
         {step && (
           <div className="aw-step">
+            <span className="aw-step-icon" aria-hidden>
+              {stepEmoji[step.id] ?? '📝'}
+            </span>
             <h1>{step.title}</h1>
             <p className="ca-lead">{step.subtitle}</p>
             {step.questions.map((question, position) =>
-              question.kind === 'photo' ? (
+              question.kind === 'contact' ? (
+                <div
+                  key="contact"
+                  className="ca-form"
+                  onChange={(event) => {
+                    const input = event.target as HTMLInputElement
+                    setProblem('')
+                    setContact((current) => ({ ...current, [input.name]: input.value }))
+                  }}
+                >
+                  <ContactFields {...contact} />
+                </div>
+              ) : question.kind === 'photo' ? (
                 <label key="photo" className="ca-photo aw-photo">
                   {photo ? <img src={photo} alt="Sua foto" /> : <Camera size={34} aria-hidden />}
                   <span>{photo ? 'Trocar foto' : 'Tirar ou escolher foto'}</span>
@@ -423,14 +580,19 @@ export function AnamnesisWizard({
           <button
             type="button"
             className="ca-button"
-            disabled={!consent || saving}
-            onClick={() => onSave({ level, answers, photo })}
+            disabled={!preview && (!consent || saving)}
+            onClick={finish}
           >
             {saving ? 'Salvando…' : 'Salvar ficha'} <Check size={18} aria-hidden />
           </button>
         ) : (
-          <button type="button" className="ca-button" onClick={next}>
-            Continuar <ArrowRight size={18} aria-hidden />
+          <button
+            type="button"
+            className="ca-button"
+            disabled={busy || saving}
+            onClick={() => void next()}
+          >
+            {busy || saving ? 'Salvando…' : 'Continuar'} <ArrowRight size={18} aria-hidden />
           </button>
         )}
       </footer>

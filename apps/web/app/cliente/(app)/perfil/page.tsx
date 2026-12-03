@@ -13,6 +13,7 @@ import {
   Bell,
   ChevronRight,
   ClipboardList,
+  CreditCard,
   Globe,
   History,
   Info,
@@ -121,7 +122,7 @@ export default function ProfilePage() {
     toast.success('Senha alterada')
   }
 
-  const expiry = expiresAt(anamnesis)
+  const expiry = expiresAt(anamnesis, space.rules)
   const validity = expiry
     ? `vale até ${expiry.toLocaleDateString('pt-BR')}`
     : `respondida em ${new Date(anamnesis.answeredAt).toLocaleDateString('pt-BR')}`
@@ -203,7 +204,13 @@ export default function ProfilePage() {
               icon={<ClipboardList size={18} />}
               label="Ficha de anamnese"
               hint={`${levelNames[anamnesis.level]}${space.shareAnamnesis ? '' : ' só deste espaço'} · ${validity}`}
-              href={`/cliente/anamnese?espaco=${space.summary.slug}`}
+              href="/cliente/perfil/ficha"
+            />
+            <Row
+              icon={<CreditCard size={18} />}
+              label="Pagamentos"
+              hint="Cartões salvos"
+              href="/cliente/perfil/pagamentos"
             />
             <Row
               icon={<History size={18} />}

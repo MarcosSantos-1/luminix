@@ -1,3 +1,4 @@
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5'
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator'
 import * as ImagePicker from 'expo-image-picker'
 import { useEffect, useRef, useState } from 'react'
@@ -14,23 +15,25 @@ import {
   View,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import logoWord from '../../assets/brand/logo-word-pink.png'
 import {
+  flowSteps,
   levelNames,
   minutesFor,
   missingSteps,
   questionVisible,
   stepComplete,
   stepEmoji,
-  stepsFor,
   type AnamnesisRecord,
   type Answers,
   type AnswerValue,
+  type ExtraQuestion,
   type Level,
   type Question,
-  type Step,
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../api'
 import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
+import { ContactFields, contactProblem, type Contact } from './contact-fields'
 import { Button, ErrorText, Icon, Press, SpaceLogo, type } from './index'
 
 export type WizardMode = 'new' | 'upgrade' | 'renew' | 'edit'
@@ -77,32 +80,84 @@ const fromIso = (iso: unknown) =>
     ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
     : ''
 
+const brands: Record<string, { name: string; color: string }> = {
+  instagram: { name: 'instagram', color: '#e1306c' },
+  google: { name: 'google', color: '#4285f4' },
+  facebook: { name: 'facebook', color: '#1877f2' },
+  tiktok: { name: 'tiktok', color: '#111111' },
+  whatsapp: { name: 'whatsapp', color: '#1faf54' },
+}
+
+/** Answer card: picture, label and a radio (one answer) or checkbox (many). */
 function Option({
   label,
+  emoji,
+  brand,
   active,
   onPress,
   palette,
-  flex = true,
+  many = false,
 }: {
   label: string
+  emoji?: string
+  brand?: string
   active: boolean
   onPress: () => void
   palette: Palette
-  flex?: boolean
+  many?: boolean
 }) {
+  const logo = brand ? brands[brand] : undefined
   return (
-    <View style={flex ? { flex: 1, minWidth: 96 } : undefined}>
-      <Press
-        onPress={onPress}
-        selected={active}
+    <Press
+      onPress={onPress}
+      selected={active}
+      label={label}
+      style={[
+        styles.option,
+        active && { borderColor: palette.deep, borderWidth: 2, backgroundColor: palette.light },
+      ]}
+    >
+      {logo ? (
+        <FontAwesome5 name={logo.name} brand size={19} color={logo.color} />
+      ) : emoji ? (
+        <Text
+          style={[styles.emoji, (emoji === '♀️' || emoji === '♂️') && { color: palette.accent }]}
+        >
+          {emoji}
+        </Text>
+      ) : null}
+      <Text style={styles.optionText}>{label}</Text>
+      <View
         style={[
-          styles.option,
-          !flex && { paddingHorizontal: 16, minHeight: 44 },
-          active && { backgroundColor: palette.deep, borderColor: palette.deep },
+          styles.mark,
+          many && { borderRadius: 6 },
+          active && { backgroundColor: palette.accent, borderColor: palette.accent },
         ]}
       >
-        <Text style={[styles.optionText, active && { color: '#fff' }]}>{label}</Text>
-      </Press>
+        {active && <Icon name="check" size={12} color="#fff" />}
+      </View>
+    </Press>
+  )
+}
+
+/** Four or more answers sit in a 2×2 grid (an odd last one takes the whole row). */
+function Options({ count, children }: { count: number; children: React.ReactNode[] }) {
+  const grid = count >= 4
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {children.map((child, index) => (
+        <View
+          key={index}
+          style={
+            grid && !(count % 2 === 1 && index === count - 1)
+              ? // Basis below half leaves room for the gap on any screen width.
+                { flexBasis: '45%', flexGrow: 1 }
+              : { width: '100%' }
+          }
+        >
+          {child}
+        </View>
+      ))}
     </View>
   )
 }
@@ -165,39 +220,43 @@ function QuestionField({
       return (
         <View style={styles.field}>
           {label}
-          <View style={styles.row}>
+          <Options count={question.options.length}>
             {question.options.map((option) => (
               <Option
                 key={option.value}
                 label={option.label}
+                emoji={option.emoji}
+                brand={question.key === 'discovery' ? option.value : undefined}
                 active={answers[question.key] === option.value}
                 onPress={() => set(question.key, option.value)}
                 palette={palette}
               />
             ))}
-          </View>
+          </Options>
         </View>
       )
     case 'yesno':
       return (
         <View style={styles.field}>
           {label}
-          <View style={styles.row}>
-            {(
-              [
-                ['no', 'Não'],
-                ['yes', 'Sim'],
-              ] as const
-            ).map(([value, text]) => (
-              <Option
-                key={value}
-                label={text}
-                active={answers[question.key] === value}
-                onPress={() => set(question.key, value)}
-                palette={palette}
-              />
-            ))}
-          </View>
+          <Options count={2}>
+            {(['no', 'yes'] as const).map((value) => {
+              const text = question.answers?.[value] ?? {
+                label: value === 'no' ? 'Não' : 'Sim',
+                emoji: value === 'no' ? '✖️' : '✔️',
+              }
+              return (
+                <Option
+                  key={value}
+                  label={text.label}
+                  emoji={text.emoji}
+                  active={answers[question.key] === value}
+                  onPress={() => set(question.key, value)}
+                  palette={palette}
+                />
+              )
+            })}
+          </Options>
           {question.details && answers[question.key] === 'yes' && (
             <Reveal
               value={String(answers[question.details.key] ?? '')}
@@ -213,14 +272,15 @@ function QuestionField({
       return (
         <View style={styles.field}>
           {label}
-          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          <Options count={question.options.length}>
             {question.options.map((option) => {
               const on = selected.includes(option.value)
               return (
                 <Option
                   key={option.value}
-                  flex={false}
-                  label={on ? `✓ ${option.label}` : option.label}
+                  many
+                  label={option.label}
+                  emoji={option.emoji}
                   active={on}
                   onPress={() =>
                     set(
@@ -234,7 +294,7 @@ function QuestionField({
                 />
               )
             })}
-          </View>
+          </Options>
         </View>
       )
     }
@@ -249,8 +309,10 @@ function QuestionField({
                 <Press
                   onPress={() => set(item.key, !on)}
                   selected={on}
+                  label={item.label}
                   style={[styles.toggle, on && { borderColor: palette.deep, borderWidth: 2 }]}
                 >
+                  {item.emoji ? <Text style={styles.emoji}>{item.emoji}</Text> : null}
                   <Text style={[type.strong, { flex: 1 }]}>{item.label}</Text>
                   <View style={[styles.switch, on && { backgroundColor: palette.deep }]}>
                     <View style={[styles.knob, on && { transform: [{ translateX: 18 }] }]} />
@@ -369,6 +431,16 @@ function Stage({ direction, children }: { direction: 1 | -1; children: React.Rea
   )
 }
 
+export type WizardResult = {
+  level: Level
+  answers: Answers
+  photo: string
+  /** "Como descobriu o espaço", stored apart from the record. */
+  discovery?: string
+  /** Nothing in the record changed: only "como descobriu" was asked. */
+  discoveryOnly?: boolean
+}
+
 export function AnamnesisWizard({
   mode,
   level,
@@ -378,17 +450,31 @@ export function AnamnesisWizard({
   error,
   onSave,
   onClose,
-  extra = null,
+  extra = [],
+  hidden = [],
+  discovery = null,
+  account,
+  onContact,
+  preview,
 }: {
-  /** Step with the space's own questions (asked after the level steps). */
-  extra?: Step | null
+  /** The space's own questions (asked last, before consent). */
+  extra?: ExtraQuestion[]
+  /** Steps the space turned off. */
+  hidden?: string[]
+  /** Space name when it still wants to know how she found it. */
+  discovery?: string | null
+  /** Name, phone and e-mail already known (Google/Apple or typed before). */
+  account: Contact
+  onContact: (contact: Contact) => Promise<string | null>
+  /** Admin preview: shows the asked screen and never saves. */
+  preview?: string
   mode: WizardMode
   level: Level
   initial: AnamnesisRecord | null
   space: SpaceSummary | null
   saving: boolean
   error: string
-  onSave: (record: { level: Level; answers: Answers; photo: string }) => void
+  onSave: (record: WizardResult) => void
   onClose?: () => void
 }) {
   const insets = useSafeAreaInsets()
@@ -397,12 +483,20 @@ export function AnamnesisWizard({
     mode === 'new' ? {} : { ...(initial?.answers ?? {}) },
   )
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
+  const [contact, setContact] = useState<Contact>(account)
+  const [busy, setBusy] = useState(false)
+  // Upgrades ask only what is missing (and the phone, when the account still has none).
   const [plan] = useState(() =>
     mode === 'upgrade'
-      ? missingSteps(level, initial?.answers ?? {}, initial?.photo).map((step) => step.id)
+      ? [
+          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden).map(
+            (step) => step.id,
+          ),
+          ...(account.phone ? [] : ['contact']),
+        ]
       : null,
   )
-  const [index, setIndex] = useState(-1)
+  const [at, setIndex] = useState(-1)
   const [direction, setDirection] = useState<1 | -1>(1)
   const [consent, setConsent] = useState(false)
   const [problem, setProblem] = useState('')
@@ -411,13 +505,31 @@ export function AnamnesisWizard({
   const more = box.content - box.view - box.offset > 24
   const progress = useRef(new Animated.Value(0)).current
 
-  const visible = [
-    ...stepsFor(level, answers).filter((step) => !plan || plan.includes(step.id)),
-    ...(extra && (!plan || !stepComplete(extra, answers)) ? [extra] : []),
-  ]
+  const visible = flowSteps({
+    level,
+    // The preview lists the conditional steps too, without preselecting anything.
+    answers: preview ? { ...answers, sex: 'female' } : answers,
+    hidden,
+    discovery,
+    extra,
+  }).filter(
+    (step) =>
+      !plan ||
+      plan.includes(step.id) ||
+      step.id === 'discovery' ||
+      (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
+  )
   const total = visible.length
+  const index = preview
+    ? preview === 'intro'
+      ? -1
+      : preview === 'consent'
+        ? total
+        : visible.findIndex((item) => item.id === preview)
+    : at
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total
+  const discoveryOnly = Boolean(plan) && visible.every((item) => item.id === 'discovery')
 
   useEffect(() => {
     Animated.timing(progress, {
@@ -442,8 +554,29 @@ export function AnamnesisWizard({
     setProblem('')
     setIndex(to)
   }
-  function next() {
+  function finish() {
+    if (preview) return
+    const { discovery: source, ...record } = answers
+    onSave({
+      level,
+      answers: record,
+      photo,
+      discovery: typeof source === 'string' && discovery ? source : undefined,
+      discoveryOnly,
+    })
+  }
+  async function next() {
+    if (preview) return
     if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
+    if (step?.id === 'contact') {
+      const invalid = contactProblem(contact)
+      if (invalid) return setProblem(invalid)
+      setBusy(true)
+      const failure = await onContact(contact)
+      setBusy(false)
+      if (failure) return setProblem(failure)
+    }
+    if (discoveryOnly) return finish()
     go(index + 1)
   }
   async function pick(source: 'camera' | 'library') {
@@ -485,7 +618,7 @@ export function AnamnesisWizard({
     },
     renew: {
       title: 'Hora de atualizar sua ficha',
-      body: 'Fichas de saúde valem um ano. Suas respostas já estão preenchidas: confira, ajuste o que mudou e confirme.',
+      body: 'De tempos em tempos o espaço pede para confirmar. Suas respostas já estão preenchidas: confira, ajuste o que mudou e confirme.',
     },
     edit: {
       title: 'Revisar sua ficha',
@@ -525,16 +658,12 @@ export function AnamnesisWizard({
               <Icon name="x" size={19} color={colors.ink} />
             </Press>
           ) : (
-            <Text
-              style={{
-                fontFamily: fonts.display,
-                fontSize: 22,
-                letterSpacing: -0.6,
-                color: colors.ink,
-              }}
-            >
-              Luminix
-            </Text>
+            <Image
+              source={logoWord}
+              accessibilityLabel="Luminix"
+              resizeMode="contain"
+              style={{ width: 128, height: 29, marginLeft: -8 }}
+            />
           )}
           {space ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -615,7 +744,7 @@ export function AnamnesisWizard({
                 space
                   ? `Só ${space.name} verá as respostas.`
                   : 'Só os espaços que você permitir verão as respostas.',
-                ...(level > 1 ? ['Fichas de saúde são confirmadas uma vez por ano.'] : []),
+                ...(level > 1 ? ['De tempos em tempos pedimos para confirmar.'] : []),
               ].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                   <View
@@ -648,7 +777,17 @@ export function AnamnesisWizard({
               <Text style={type.h1}>{step.title}</Text>
               <Text style={[type.body, { color: palette.muted }]}>{step.subtitle}</Text>
               {step.questions.map((question, position) =>
-                question.kind === 'photo' ? (
+                question.kind === 'contact' ? (
+                  <ContactFields
+                    key="contact"
+                    value={contact}
+                    onChange={(value) => {
+                      setProblem('')
+                      setContact(value)
+                    }}
+                    palette={palette}
+                  />
+                ) : question.kind === 'photo' ? (
                   <View key="photo" style={{ alignItems: 'center', gap: 16, paddingVertical: 10 }}>
                     <View
                       style={{
@@ -673,7 +812,7 @@ export function AnamnesisWizard({
                         style={[styles.chip, { backgroundColor: palette.deep }]}
                       >
                         <Icon name="camera" size={17} color="#fff" />
-                        <Text style={[styles.optionText, { color: '#fff' }]}>Tirar foto</Text>
+                        <Text style={[styles.chipText, { color: '#fff' }]}>Tirar foto</Text>
                       </Press>
                       <Press
                         onPress={() => void pick('library')}
@@ -687,7 +826,7 @@ export function AnamnesisWizard({
                         ]}
                       >
                         <Icon name="image" size={17} color={colors.ink} />
-                        <Text style={styles.optionText}>Galeria</Text>
+                        <Text style={styles.chipText}>Galeria</Text>
                       </Press>
                     </View>
                   </View>
@@ -791,11 +930,17 @@ export function AnamnesisWizard({
             label={saving ? 'Salvando…' : 'Salvar ficha'}
             icon="check"
             palette={palette}
-            disabled={!consent || saving}
-            onPress={() => onSave({ level, answers, photo })}
+            disabled={!preview && (!consent || saving)}
+            onPress={finish}
           />
         ) : (
-          <Button label="Continuar" icon="arrow-right" palette={palette} onPress={next} />
+          <Button
+            label={busy || saving ? 'Salvando…' : 'Continuar'}
+            icon="arrow-right"
+            palette={palette}
+            disabled={busy || saving}
+            onPress={() => void next()}
+          />
         )}
       </View>
     </KeyboardAvoidingView>
@@ -805,23 +950,35 @@ export function AnamnesisWizard({
 const styles = StyleSheet.create({
   field: { gap: 10 },
   label: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink },
-  row: { flexDirection: 'row', gap: 10 },
   option: {
-    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    minHeight: 58,
     borderRadius: radius.field,
     borderWidth: 1.5,
     borderColor: colors.line,
     backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   optionText: {
+    flex: 1,
     fontFamily: fonts.bodySemi,
     fontSize: 14.5,
     color: colors.ink,
-    textAlign: 'center',
   },
+  emoji: { fontSize: 19, minWidth: 23, textAlign: 'center' },
+  mark: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#cfcfd8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipText: { fontFamily: fonts.bodySemi, fontSize: 14.5, color: colors.ink },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',

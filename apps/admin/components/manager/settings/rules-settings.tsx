@@ -235,6 +235,7 @@ export function RulesSettings({
   return (
     <RulesEditor
       api={api}
+      clinicName={clinicName}
       initial={toPayload(clinicName, data, data.rules)}
       focusPayments={focusPayments}
       onlineReady={onlineReady ?? data.onlineReady ?? data.acceptInApp}
@@ -249,12 +250,14 @@ export function RulesSettings({
 
 function RulesEditor({
   api,
+  clinicName,
   initial,
   initialPix,
   focusPayments,
   onlineReady,
 }: {
   api: ClinicApi
+  clinicName: string
   initial: Payload
   initialPix: Pix
   focusPayments: boolean
@@ -742,7 +745,7 @@ function RulesEditor({
               ) : null}
             </SettingsCard>
           ) : null}
-          {!focusPayments ? <AnamnesisSettings api={api} /> : null}
+          {!focusPayments ? <AnamnesisSettings api={api} clinicName={clinicName} /> : null}
         </div>
 
         <aside className="manager-panel rules-preview" aria-label="Como a cliente vê">

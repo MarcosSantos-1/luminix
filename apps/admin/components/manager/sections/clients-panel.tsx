@@ -29,7 +29,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Answers, Level } from '@luminix/contracts/anamnesis'
+import { discoverySources, type Answers, type Level } from '@luminix/contracts/anamnesis'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { isValidBrazilianTaxId } from '@/lib/tax-id'
 import { CheckboxField, SearchInput } from '@/components/ui/fields'
@@ -44,8 +44,8 @@ import {
   levelNames,
   staffStepComplete,
   staffSteps,
+  type AnamnesisDetail,
   type AnamnesisSummary,
-  type StaffAnamnesis,
 } from '../clients/anamnesis'
 import {
   ClientCreateSteps,
@@ -221,11 +221,10 @@ export function ClientsPanel({
   const [mountedAt] = useState(() => Date.now())
   const [sheet, setSheet] = useState<{ id: string; from: DOMRect | null } | null>(null)
   const [history, setHistory] = useState<HistoryItem[] | null>(null)
-  const [sheetDetail, setSheetDetail] = useState<{
-    record: StaffAnamnesis | null
-    shared: boolean
-  } | null>(null)
+  const [sheetDetail, setSheetDetail] = useState<AnamnesisDetail | null>(null)
   const [requiredLevel, setRequiredLevel] = useState<Level>(1)
+  const hiddenSteps = useClinicResource<{ hidden?: string[] }>(api, 'settings/anamnesis').data
+    ?.hidden
   // Optional anamnese inside "Adicionar cliente": -1 = personal data, then one step per screen.
   const [intake, setIntake] = useState<{
     on: boolean
@@ -331,10 +330,11 @@ export function ClientsPanel({
     try {
       const body = await api.get<{
         history: HistoryItem[]
-        anamnesis?: { record: StaffAnamnesis | null; shared: boolean; requiredLevel?: number }
+        anamnesis?: AnamnesisDetail & { requiredLevel?: number; hidden?: string[] }
       }>(`clients/${id}`)
       setHistory(body.history)
       setSheetDetail({
+        ...body.anamnesis,
         record: body.anamnesis?.record ?? null,
         shared: body.anamnesis?.shared === true,
       })
@@ -496,7 +496,7 @@ export function ClientsPanel({
       only: id === 'all' ? [] : current.only?.length === 1 && current.only[0] === id ? [] : [id],
     }))
   const selected = sheet ? clients.find((client) => client.id === sheet.id) : null
-  const intakeSteps = intake.on ? staffSteps(requiredLevel, intake.answers) : []
+  const intakeSteps = intake.on ? staffSteps(requiredLevel, intake.answers, hiddenSteps) : []
   const intakeStep = intake.index >= 0 ? intakeSteps[intake.index] : undefined
   const intakeAtEnd = intake.on && intake.index >= intakeSteps.length
   function startIntake() {
@@ -939,7 +939,7 @@ export function ClientsPanel({
                   taxIdError={fieldErrors.taxId}
                   emailError={fieldErrors.email}
                   anamnesisLabel={levelNames[requiredLevel]}
-                  anamnesisSteps={staffSteps(requiredLevel, intake.answers).length}
+                  anamnesisSteps={staffSteps(requiredLevel, intake.answers, hiddenSteps).length}
                   onGoTo={setCreateStep}
                   onStartAnamnesis={() => {
                     setIntake((current) => ({ ...current, on: true }))
@@ -1233,7 +1233,7 @@ function ClientProfile({
   checks: ReturnType<typeof clientChecks>
   history: HistoryItem[] | null
   /** Health record (null while loading or when there is none). */
-  detail: { record: StaffAnamnesis | null; shared: boolean } | null
+  detail: AnamnesisDetail | null
   requiredLevel: Level
   photoBusy: boolean
   photoError: string
@@ -1310,7 +1310,11 @@ function ClientProfile({
         <>
           <span className="cpf-badges">
             <ClientTags client={client} checks={checks} />
-            <AnamnesisBadge summary={client.anamnesis ?? null} required={requiredLevel} />
+            <AnamnesisBadge
+              summary={client.anamnesis ?? null}
+              required={requiredLevel}
+              rules={detail ?? undefined}
+            />
           </span>
           <dl className="cli-strip">
             <div>
@@ -1590,7 +1594,7 @@ function AnamnesisTab({
 }: {
   api: ClinicApi
   client: Client
-  detail: { record: StaffAnamnesis | null; shared: boolean } | null
+  detail: AnamnesisDetail | null
   requiredLevel: Level
   onSaved: (message: string) => void
 }) {
@@ -1608,10 +1612,21 @@ function AnamnesisTab({
   const [error, setError] = useState('')
   if (!detail) return <p className="apt-hint">Carregando a ficha…</p>
   const level = Math.max(requiredLevel, record?.level ?? 1) as Level
-  const state = anamnesisState(client.anamnesis ?? null, requiredLevel)
+  async function ask() {
+    setSaving(true)
+    try {
+      await api.post(`clients/${client.id}/anamnesis-request`, {})
+      onSaved(`Atualização pedida a ${client.display_name.split(' ')[0]}.`)
+    } catch {
+      onSaved('Não foi possível pedir a atualização.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  const state = anamnesisState(client.anamnesis ?? null, requiredLevel, detail)
 
   if (filling) {
-    const list = staffSteps(level, filling.answers)
+    const list = staffSteps(level, filling.answers, detail.hidden)
     const step = list[filling.index]
     const atEnd = filling.index >= list.length
     async function save() {
@@ -1739,6 +1754,27 @@ function AnamnesisTab({
         <p className="apt-hint">
           A cliente compartilha a própria ficha. As alterações da equipe ficam salvas somente nesta
           clínica.
+        </p>
+      ) : null}
+      {detail.hasAccount ? (
+        <div className="anm-request">
+          <span>
+            {detail.requestedAt &&
+            (!client.anamnesis || client.anamnesis.answeredAt < detail.requestedAt)
+              ? `Atualização pedida em ${dateBr(detail.requestedAt)}.`
+              : 'A cliente responde no app ou no site antes de agendar de novo.'}
+          </span>
+          <Button size="sm" variant="secondary" isDisabled={saving} onPress={() => void ask()}>
+            Pedir atualização
+          </Button>
+        </div>
+      ) : null}
+      {detail.discoverySource ? (
+        <p className="apt-hint">
+          Como conheceu:{' '}
+          <strong>
+            {discoverySources.find((item) => item.value === detail.discoverySource)?.label}
+          </strong>
         </p>
       ) : null}
       {record ? <AnamnesisView record={record} extra={extraQuestions} /> : null}

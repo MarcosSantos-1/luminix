@@ -4,6 +4,17 @@
   "devCommand": "pnpm dev",
   "cleanUrls": true,
   "framework": null,
+  "headers": [
+    {
+      "source": "/previa-anamnese",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://app.luminix.beauty https://admin-xi-snowy.vercel.app"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/:path*",

@@ -250,7 +250,7 @@ export default function FindSpace() {
     if (!space || !account) return
     enterSpace(slug)
     const record = space.shareAnamnesis ? account.anamnesis : space.ownAnamnesis
-    if (recordState(record, space.requiredLevel) === 'ok') setEntering(space.summary)
+    if (recordState(record, space.requiredLevel, space.rules) === 'ok') setEntering(space.summary)
     else router.push(`/anamnese?espaco=${slug}&entrar=1`)
   }
 

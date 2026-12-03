@@ -19,7 +19,12 @@ import {
   updatePassword,
   type User,
 } from 'firebase/auth'
-import { normalizeRecord, type Answers, type Level } from '@luminix/contracts/anamnesis'
+import {
+  normalizeRecord,
+  type Answers,
+  type ExtraQuestion,
+  type Level,
+} from '@luminix/contracts/anamnesis'
 import { clientAuth } from './firebase'
 import type {
   Account,
@@ -55,6 +60,10 @@ type Me = {
     ownPhoto: string | null
     requiredLevel: Level
     linkedAt: string
+    hidden?: string[]
+    validityMonths?: number
+    requestedAt?: string | null
+    discoveryPending?: boolean
   }[]
 }
 type ApiAppointment = {
@@ -466,6 +475,12 @@ function accountOf(current: State): Account | null {
         shareAnamnesis: link.shareAnamnesis,
         anamnesis: toAnamnesis(link.ownAnamnesis, link.ownPhoto),
         requiredLevel: link.requiredLevel ?? 1,
+        rules: {
+          hidden: link.hidden ?? [],
+          validityMonths: link.validityMonths,
+          requestedAt: link.requestedAt,
+        },
+        discoveryPending: link.discoveryPending === true,
         loaded: Boolean(data),
         policy: data?.policy ?? null,
         appointments,
@@ -716,7 +731,8 @@ export async function updateAccount(
     })
   if (patch.name === undefined && patch.phone === undefined && patch.email === undefined)
     return null
-  if (patch.email !== undefined && !isEmail(patch.email.trim())) return 'Informe um e-mail válido.'
+  if (patch.email?.trim() && !isEmail(patch.email.trim()))
+    return 'Confira o e-mail ou deixe em branco.'
   const profile = state.me?.profile
   const digits = (patch.phone ?? profile?.phone ?? '').replace(/\D/g, '')
   try {
@@ -783,15 +799,83 @@ export async function unlinkSpace(slug: string) {
   }
 }
 
-/** `slug` null saves the account record; a slug saves that space's own record. */
+export type SpaceAnamnesis = { level: number; extra: ExtraQuestion[]; hidden?: string[] }
+
+/** Extra questions and steps turned off by the space. */
+export async function loadSpaceAnamnesis(slug: string) {
+  try {
+    return await api<SpaceAnamnesis>(
+      `/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`,
+    )
+  } catch {
+    return null
+  }
+}
+
+export type Cards = {
+  /** False when the space does not take payments in the app. */
+  available: boolean
+  cards: { id: string; brand: string; last4: string; expMonth: number; expYear: number }[]
+}
+const cardsPath = (slug: string) => `/client/spaces/${encodeURIComponent(slug)}/cards`
+
+export async function loadCards(slug: string) {
+  try {
+    return await api<Cards>(cardsPath(slug))
+  } catch {
+    return null
+  }
+}
+
+/** Opens Stripe's page that saves a card without charging. */
+export async function addCard(slug: string) {
+  try {
+    const { url } = await api<{ url: string }>(cardsPath(slug), { method: 'POST' })
+    window.location.assign(url)
+    return null
+  } catch (error) {
+    return friendly(error)
+  }
+}
+
+export async function removeCard(slug: string, id: string) {
+  try {
+    await api(`${cardsPath(slug)}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    return null
+  } catch (error) {
+    return friendly(error)
+  }
+}
+
+export async function saveDiscovery(slug: string, source: string) {
+  try {
+    await api(`/client/spaces/${encodeURIComponent(slug)}/discovery`, {
+      method: 'POST',
+      body: { source },
+    })
+    await refreshMe()
+    return null
+  } catch (error) {
+    return friendly(error)
+  }
+}
+
+/**
+ * `slug` null saves the account record; a slug saves that space's own record. `space` is the one
+ * that asked, whose rules apply to the account record.
+ */
 export async function saveAnamnesis(
   slug: string | null,
   record: { level: Level; answers: Answers; photo: string },
+  space?: string | null,
 ) {
   try {
     await api(
       slug ? `/client/spaces/${encodeURIComponent(slug)}/anamnesis` : '/client/me/anamnesis',
-      { method: 'PUT', body: { ...record, consent: true } },
+      {
+        method: 'PUT',
+        body: { ...record, consent: true, ...(!slug && space ? { space } : {}) },
+      },
     )
     await refreshMe()
     return null

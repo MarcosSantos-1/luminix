@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ? '/cliente/espacos'
             : !space
               ? '/cliente/espacos'
-              : recordState(anamnesis, space.requiredLevel) !== 'ok'
+              : recordState(anamnesis, space.requiredLevel, space.rules) !== 'ok'
                 ? `/cliente/anamnese?espaco=${space.summary.slug}`
                 : null
   useEffect(() => {

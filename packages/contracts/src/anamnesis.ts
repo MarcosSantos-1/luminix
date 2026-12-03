@@ -19,21 +19,36 @@ export type AnamnesisRecord = {
   photo: string
 }
 
-export type Option = { value: string; label: string }
+export type Option = { value: string; label: string; emoji?: string }
+export type YesNoText = { label: string; emoji: string }
 
 export type Question =
   | { kind: 'choice'; key: string; label?: string; options: Option[] }
-  | { kind: 'yesno'; key: string; label: string; details?: { key: string; placeholder: string } }
+  | {
+      kind: 'yesno'
+      key: string
+      label: string
+      details?: { key: string; placeholder: string }
+      /** Replaces the plain "Não"/"Sim" of this question. */
+      answers?: { no: YesNoText; yes: YesNoText }
+    }
   | { kind: 'multi'; key: string; label?: string; options: Option[] }
   | {
       kind: 'toggles'
       label?: string
-      items: { key: string; label: string; details?: { key: string; placeholder: string } }[]
+      items: {
+        key: string
+        label: string
+        emoji?: string
+        details?: { key: string; placeholder: string }
+      }[]
     }
   | { kind: 'date'; key: string; label: string }
   | { kind: 'counter'; key: string; label: string; min: number; max: number; unit: string }
   | { kind: 'text'; key: string; label: string; placeholder?: string }
   | { kind: 'photo'; key: 'photo' }
+  /** Name, phone (required) and e-mail (optional): saved in the account, not in the record. */
+  | { kind: 'contact'; key: 'contact' }
 
 export type Step = {
   id: string
@@ -46,15 +61,10 @@ export type Step = {
   when?: (answers: Answers) => boolean
 }
 
-const yesNoUnknown: Option[] = [
-  { value: 'no', label: 'Não' },
-  { value: 'yes', label: 'Sim' },
-  { value: 'unknown', label: 'Não sei' },
-]
 const habit: Option[] = [
-  { value: 'never', label: 'Não' },
-  { value: 'socially', label: 'Socialmente' },
-  { value: 'yes', label: 'Sim, com frequência' },
+  { value: 'never', label: 'Não', emoji: '🚫' },
+  { value: 'socially', label: 'Socialmente', emoji: '🥂' },
+  { value: 'yes', label: 'Sim, com frequência', emoji: '🔁' },
 ]
 
 export const steps: Step[] = [
@@ -65,6 +75,14 @@ export const steps: Step[] = [
     subtitle: 'Rosto visível, sem filtro. Aparece na sua ficha e para a equipe na recepção.',
     required: ['photo'],
     questions: [{ kind: 'photo', key: 'photo' }],
+  },
+  {
+    id: 'contact',
+    level: 1,
+    title: 'Como falamos com você?',
+    subtitle: 'Confira o nome e o celular. O e-mail é opcional.',
+    required: [],
+    questions: [{ kind: 'contact', key: 'contact' }],
   },
   {
     id: 'about',
@@ -78,8 +96,8 @@ export const steps: Step[] = [
         key: 'sex',
         label: 'Sexo biológico',
         options: [
-          { value: 'female', label: 'Feminino' },
-          { value: 'male', label: 'Masculino' },
+          { value: 'female', label: 'Feminino', emoji: '♀️' },
+          { value: 'male', label: 'Masculino', emoji: '♂️' },
         ],
       },
       { kind: 'date', key: 'birthDate', label: 'Data de nascimento' },
@@ -96,13 +114,21 @@ export const steps: Step[] = [
         kind: 'yesno',
         key: 'allergies',
         label: 'Alergia a remédios, alimentos ou materiais',
+        answers: {
+          no: { label: 'Não tenho', emoji: '✅' },
+          yes: { label: 'Sim, tenho', emoji: '⚠️' },
+        },
         details: { key: 'allergiesDetails', placeholder: 'Ex.: dipirona, látex, níquel' },
       },
       {
         kind: 'choice',
         key: 'cosmeticAllergy',
         label: 'Alergia a cosméticos ou esmaltes',
-        options: yesNoUnknown,
+        options: [
+          { value: 'no', label: 'Não tenho', emoji: '✅' },
+          { value: 'yes', label: 'Sim, tenho', emoji: '⚠️' },
+          { value: 'unknown', label: 'Não sei', emoji: '🤔' },
+        ],
       },
     ],
   },
@@ -144,9 +170,9 @@ export const steps: Step[] = [
         kind: 'toggles',
         label: 'Marque se usa algum destes',
         items: [
-          { key: 'anticoagulants', label: 'Anticoagulante' },
-          { key: 'roacutan', label: 'Isotretinoína (Roacutan)' },
-          { key: 'corticosteroids', label: 'Corticoide' },
+          { key: 'anticoagulants', emoji: '🩸', label: 'Anticoagulante' },
+          { key: 'roacutan', emoji: '💊', label: 'Isotretinoína (Roacutan)' },
+          { key: 'corticosteroids', emoji: '💉', label: 'Corticoide' },
         ],
       },
     ],
@@ -164,16 +190,16 @@ export const steps: Step[] = [
         key: 'pregnant',
         label: 'Está grávida?',
         options: [
-          { value: 'no', label: 'Não' },
-          { value: 'yes', label: 'Sim' },
-          { value: 'suspect', label: 'Suspeito' },
+          { value: 'no', label: 'Não', emoji: '✅' },
+          { value: 'yes', label: 'Sim', emoji: '🤰' },
+          { value: 'suspect', label: 'Suspeito', emoji: '🤔' },
         ],
       },
       {
         kind: 'toggles',
         items: [
-          { key: 'breastfeeding', label: 'Amamentando' },
-          { key: 'birthControl', label: 'Uso anticoncepcional' },
+          { key: 'breastfeeding', emoji: '🤱', label: 'Amamentando' },
+          { key: 'birthControl', emoji: '📅', label: 'Uso anticoncepcional' },
         ],
       },
     ],
@@ -189,13 +215,13 @@ export const steps: Step[] = [
         kind: 'toggles',
         label: 'Marque o que se aplica',
         items: [
-          { key: 'diabetes', label: 'Diabetes' },
-          { key: 'hypertension', label: 'Pressão alta' },
-          { key: 'hypotension', label: 'Pressão baixa' },
-          { key: 'epilepsy', label: 'Epilepsia ou convulsões' },
-          { key: 'bleedingDisorder', label: 'Sangra com facilidade ou tem hemofilia' },
-          { key: 'keloid', label: 'Cicatriz que cresce (queloide)' },
-          { key: 'herpes', label: 'Herpes (labial ou outro)' },
+          { key: 'diabetes', emoji: '🍬', label: 'Diabetes' },
+          { key: 'hypertension', emoji: '📈', label: 'Pressão alta' },
+          { key: 'hypotension', emoji: '📉', label: 'Pressão baixa' },
+          { key: 'epilepsy', emoji: '⚡', label: 'Epilepsia ou convulsões' },
+          { key: 'bleedingDisorder', emoji: '🩸', label: 'Sangra com facilidade ou tem hemofilia' },
+          { key: 'keloid', emoji: '🩹', label: 'Cicatriz que cresce (queloide)' },
+          { key: 'herpes', emoji: '👄', label: 'Herpes (labial ou outro)' },
         ],
       },
       {
@@ -217,24 +243,27 @@ export const steps: Step[] = [
         kind: 'toggles',
         label: 'Marque o que se aplica',
         items: [
-          { key: 'pacemaker', label: 'Marcapasso' },
+          { key: 'pacemaker', emoji: '❤️', label: 'Marcapasso' },
           {
             key: 'metalImplants',
+            emoji: '🔩',
             label: 'Implante metálico ou prótese',
             details: { key: 'metalImplantsDetails', placeholder: 'Onde?' },
           },
           {
             key: 'cancerHistory',
+            emoji: '🎗️',
             label: 'Histórico de câncer',
             details: { key: 'cancerHistoryDetails', placeholder: 'Qual e quando?' },
           },
-          { key: 'circulatory', label: 'Trombose ou varizes' },
+          { key: 'circulatory', emoji: '🦵', label: 'Trombose ou varizes' },
           {
             key: 'skinDisease',
+            emoji: '🧴',
             label: 'Doença de pele (psoríase, vitiligo, dermatite)',
             details: { key: 'skinDiseaseDetails', placeholder: 'Qual?' },
           },
-          { key: 'hormonal', label: 'Tireoide, SOP ou outra alteração hormonal' },
+          { key: 'hormonal', emoji: '🦋', label: 'Tireoide, SOP ou outra alteração hormonal' },
         ],
       },
       {
@@ -277,9 +306,9 @@ export const steps: Step[] = [
         key: 'waterIntake',
         label: 'Quanta água bebe por dia?',
         options: [
-          { value: 'low', label: 'Pouca' },
-          { value: 'medium', label: '1 a 2 litros' },
-          { value: 'high', label: 'Mais de 2 litros' },
+          { value: 'low', label: 'Pouca', emoji: '🥤' },
+          { value: 'medium', label: '1 a 2 litros', emoji: '💧' },
+          { value: 'high', label: 'Mais de 2 litros', emoji: '🌊' },
         ],
       },
     ],
@@ -295,25 +324,27 @@ export const steps: Step[] = [
         kind: 'choice',
         key: 'skinType',
         options: [
-          { value: 'oily', label: 'Oleosa' },
-          { value: 'dry', label: 'Seca' },
-          { value: 'combination', label: 'Mista' },
-          { value: 'sensitive', label: 'Sensível' },
-          { value: 'unknown', label: 'Não sei' },
+          { value: 'oily', label: 'Oleosa', emoji: '💧' },
+          { value: 'dry', label: 'Seca', emoji: '🏜️' },
+          { value: 'combination', label: 'Mista', emoji: '🌓' },
+          { value: 'sensitive', label: 'Sensível', emoji: '🌸' },
+          { value: 'unknown', label: 'Não sei', emoji: '🤔' },
         ],
       },
       {
         kind: 'toggles',
         items: [
-          { key: 'acne', label: 'Acne' },
+          { key: 'acne', emoji: '🔴', label: 'Acne' },
           {
             key: 'spots',
+            emoji: '🟤',
             label: 'Manchas',
             details: { key: 'spotsDetails', placeholder: 'Onde?' },
           },
-          { key: 'sunExposure', label: 'Tomei sol forte nos últimos 15 dias' },
+          { key: 'sunExposure', emoji: '☀️', label: 'Tomei sol forte nos últimos 15 dias' },
           {
             key: 'skinAcids',
+            emoji: '🧪',
             label: 'Uso ácidos ou retinoides na pele',
             details: { key: 'skinAcidsDetails', placeholder: 'Quais?' },
           },
@@ -334,13 +365,13 @@ export const steps: Step[] = [
         key: 'previousProcedures',
         label: 'Quais?',
         options: [
-          { value: 'botox', label: 'Botox' },
-          { value: 'filler', label: 'Preenchimento' },
-          { value: 'laser', label: 'Laser' },
-          { value: 'cleaning', label: 'Limpeza de pele' },
-          { value: 'microneedling', label: 'Microagulhamento' },
-          { value: 'peeling', label: 'Peeling' },
-          { value: 'other', label: 'Outros' },
+          { value: 'botox', label: 'Botox', emoji: '💉' },
+          { value: 'filler', label: 'Preenchimento', emoji: '👄' },
+          { value: 'laser', label: 'Laser', emoji: '🔦' },
+          { value: 'cleaning', label: 'Limpeza de pele', emoji: '🧼' },
+          { value: 'microneedling', label: 'Microagulhamento', emoji: '📍' },
+          { value: 'peeling', label: 'Peeling', emoji: '✨' },
+          { value: 'other', label: 'Outros', emoji: '➕' },
         ],
       },
     ],
@@ -357,18 +388,18 @@ export const steps: Step[] = [
         key: 'goals',
         label: 'Objetivos',
         options: [
-          { value: 'rejuvenation', label: 'Rejuvenescimento' },
-          { value: 'wrinkles', label: 'Rugas e linhas de expressão' },
-          { value: 'dark_circles', label: 'Olheiras' },
-          { value: 'weight_loss', label: 'Emagrecimento' },
-          { value: 'localized_fat', label: 'Gordura localizada' },
-          { value: 'cellulite', label: 'Celulite' },
-          { value: 'stretch_marks', label: 'Estrias' },
-          { value: 'sagging', label: 'Flacidez' },
-          { value: 'acne', label: 'Acne' },
-          { value: 'spots', label: 'Manchas' },
-          { value: 'hair_removal', label: 'Depilação' },
-          { value: 'relaxation', label: 'Relaxamento' },
+          { value: 'rejuvenation', label: 'Rejuvenescimento', emoji: '🌟' },
+          { value: 'wrinkles', label: 'Rugas e linhas de expressão', emoji: '〰️' },
+          { value: 'dark_circles', label: 'Olheiras', emoji: '👀' },
+          { value: 'weight_loss', label: 'Emagrecimento', emoji: '⚖️' },
+          { value: 'localized_fat', label: 'Gordura localizada', emoji: '🎯' },
+          { value: 'cellulite', label: 'Celulite', emoji: '🍊' },
+          { value: 'stretch_marks', label: 'Estrias', emoji: '🦓' },
+          { value: 'sagging', label: 'Flacidez', emoji: '🪢' },
+          { value: 'acne', label: 'Acne', emoji: '🔴' },
+          { value: 'spots', label: 'Manchas', emoji: '🟤' },
+          { value: 'hair_removal', label: 'Depilação', emoji: '🪒' },
+          { value: 'relaxation', label: 'Relaxamento', emoji: '🧘' },
         ],
       },
       {
@@ -376,13 +407,13 @@ export const steps: Step[] = [
         key: 'regions',
         label: 'Regiões',
         options: [
-          { value: 'face', label: 'Rosto' },
-          { value: 'abdomen', label: 'Abdômen' },
-          { value: 'legs', label: 'Pernas' },
-          { value: 'arms', label: 'Braços' },
-          { value: 'back', label: 'Costas' },
-          { value: 'groin', label: 'Virilha' },
-          { value: 'full_body', label: 'Corpo todo' },
+          { value: 'face', label: 'Rosto', emoji: '🙂' },
+          { value: 'abdomen', label: 'Abdômen', emoji: '⭕' },
+          { value: 'legs', label: 'Pernas', emoji: '🦵' },
+          { value: 'arms', label: 'Braços', emoji: '💪' },
+          { value: 'back', label: 'Costas', emoji: '🔙' },
+          { value: 'groin', label: 'Virilha', emoji: '🩲' },
+          { value: 'full_body', label: 'Corpo todo', emoji: '🧍' },
         ],
       },
     ],
@@ -395,7 +426,31 @@ export const levelNames: Record<Level, string> = {
   3: 'Ficha completa',
 }
 
-/** Days a record stays valid; basic records do not expire. */
+/** Steps a space may turn off. Photo, contact, basics, allergies, pregnancy and conditions stay. */
+export const optionalSteps = [
+  'health',
+  'medications',
+  'body',
+  'habits',
+  'activity',
+  'skin',
+  'procedures',
+  'goals',
+]
+
+/** Validity choices a space has, in months (0 = never ask again). */
+export const validityChoices = [3, 6, 12, 0]
+export const daysForMonths = (months: number) => Math.round(months * 30.42)
+
+/** What a space changes in the standard record. */
+export type SpaceRules = {
+  hidden?: string[]
+  validityMonths?: number | null
+  /** The team asked for a new answer at this moment. */
+  requestedAt?: string | null
+}
+
+/** Days a record stays valid when no space says otherwise; basic records do not expire. */
 export const validityDays: Record<Level, number | null> = { 1: null, 2: 365, 3: 365 }
 
 const answered = (value: AnswerValue | undefined) =>
@@ -409,8 +464,13 @@ export function questionVisible(question: Question, answers: Answers) {
   return true
 }
 
-export function stepsFor(level: Level, answers: Answers) {
-  return steps.filter((step) => step.level <= level && (!step.when || step.when(answers)))
+export function stepsFor(level: Level, answers: Answers, hidden: string[] = []) {
+  return steps.filter(
+    (step) =>
+      step.level <= level &&
+      !(hidden.includes(step.id) && optionalSteps.includes(step.id)) &&
+      (!step.when || step.when(answers)),
+  )
 }
 
 export function stepComplete(step: Step, answers: Answers, photo?: string) {
@@ -418,12 +478,21 @@ export function stepComplete(step: Step, answers: Answers, photo?: string) {
 }
 
 /** Steps still unanswered for a level: what to ask when an existing record is reused. */
-export function missingSteps(level: Level, answers: Answers, photo?: string) {
-  return stepsFor(level, answers).filter((step) => !stepComplete(step, answers, photo))
+export function missingSteps(level: Level, answers: Answers, photo?: string, hidden?: string[]) {
+  return stepsFor(level, answers, hidden).filter((step) => !stepComplete(step, answers, photo))
 }
 
-export function expiresAt(record: Pick<AnamnesisRecord, 'level' | 'answeredAt'>) {
-  const days = validityDays[record.level]
+export function expiresAt(
+  record: Pick<AnamnesisRecord, 'level' | 'answeredAt'>,
+  rules?: SpaceRules,
+) {
+  const months = rules?.validityMonths
+  const days =
+    months === undefined || months === null
+      ? validityDays[record.level]
+      : months > 0
+        ? daysForMonths(months)
+        : null
   return days ? new Date(Date.parse(record.answeredAt) + days * 86_400_000) : null
 }
 
@@ -433,12 +502,18 @@ export type RecordState = 'missing' | 'incomplete' | 'expired' | 'ok'
 export function recordState(
   record: AnamnesisRecord | null,
   level: Level,
+  rules?: SpaceRules,
   now = Date.now(),
 ): RecordState {
   if (!record) return 'missing'
-  if (record.level < level || missingSteps(level, record.answers, record.photo).length)
+  if (
+    record.level < level ||
+    missingSteps(level, record.answers, record.photo, rules?.hidden).length
+  )
     return 'incomplete'
-  const expiry = expiresAt(record)
+  if (rules?.requestedAt && Date.parse(record.answeredAt) < Date.parse(rules.requestedAt))
+    return 'expired'
+  const expiry = expiresAt(record, rules)
   return expiry && expiry.getTime() < now ? 'expired' : 'ok'
 }
 
@@ -775,9 +850,104 @@ export function extraStep(extra: ExtraQuestion[], level: Level): Step | null {
   }
 }
 
+/** "Como você descobriu o espaço?": the answer stays with that space, never in the record. */
+export const discoverySources = [
+  { value: 'instagram', label: 'Instagram', emoji: '📸' },
+  { value: 'google', label: 'Google', emoji: '🔎' },
+  { value: 'facebook', label: 'Facebook', emoji: '👍' },
+  { value: 'tiktok', label: 'TikTok', emoji: '🎵' },
+  { value: 'whatsapp', label: 'WhatsApp', emoji: '💬' },
+  { value: 'friend', label: 'Indicação', emoji: '🤝' },
+  { value: 'street', label: 'Passei em frente', emoji: '🚶' },
+  { value: 'other', label: 'Outro', emoji: '➕' },
+]
+
+export function discoveryStep(spaceName: string): Step {
+  return {
+    id: 'discovery',
+    level: 1,
+    title: `Como você descobriu ${spaceName}?`,
+    subtitle: 'Só o espaço vê essa resposta.',
+    required: ['discovery'],
+    questions: [{ kind: 'choice', key: 'discovery', options: discoverySources }],
+  }
+}
+
+/**
+ * Every screen of a record, in order: standard steps, then "como descobriu", then the space's own
+ * questions. App, site and the admin preview build their screens from this.
+ */
+export function flowSteps(input: {
+  level: Level
+  answers: Answers
+  hidden?: string[]
+  discovery?: string | null
+  extra?: ExtraQuestion[]
+}) {
+  const own = extraStep(input.extra ?? [], input.level)
+  return [
+    ...stepsFor(input.level, input.answers, input.hidden),
+    ...(input.discovery ? [discoveryStep(input.discovery)] : []),
+    ...(own ? [own] : []),
+  ]
+}
+
+const yesNoText = { no: 'Não', yes: 'Sim' }
+
+/** Readable answers grouped by step, for the "ver ficha" screens. */
+export function recordSummary(answers: Answers, level: Level, extra: ExtraQuestion[] = []) {
+  const groups: {
+    id: string
+    title: string
+    emoji: string
+    items: { label: string; value: string }[]
+  }[] = []
+  for (const step of flowSteps({ level, answers, extra })) {
+    const items: { label: string; value: string }[] = []
+    const detail = (key?: string) => {
+      const text = key ? String(answers[key] ?? '').trim() : ''
+      return text ? `: ${text}` : ''
+    }
+    for (const question of step.questions) {
+      if (!questionVisible(question, answers)) continue
+      if (question.kind === 'photo' || question.kind === 'contact') continue
+      if (question.kind === 'toggles') {
+        const on = question.items.filter((item) => answers[item.key] === true)
+        for (const item of on)
+          items.push({ label: item.label, value: `Sim${detail(item.details?.key)}` })
+        continue
+      }
+      const raw = answers[question.key]
+      if (!answered(raw)) continue
+      const label = ('label' in question && question.label) || step.title
+      let value = String(raw)
+      if (question.kind === 'yesno')
+        value =
+          (question.answers?.[raw as 'no' | 'yes']?.label ??
+            yesNoText[raw as 'no' | 'yes'] ??
+            value) + detail(question.details?.key)
+      else if (question.kind === 'choice')
+        value = question.options.find((option) => option.value === raw)?.label ?? value
+      else if (question.kind === 'multi')
+        value = question.options
+          .filter((option) => (raw as string[]).includes(option.value))
+          .map((option) => option.label)
+          .join(', ')
+      else if (question.kind === 'date') value = value.split('-').reverse().join('/')
+      else if (question.kind === 'counter') value = `${value}${question.unit}`
+      items.push({ label, value })
+    }
+    if (items.length)
+      groups.push({ id: step.id, title: step.title, emoji: stepEmoji[step.id] ?? '📝', items })
+  }
+  return groups
+}
+
 /** A friendly emoji per step (site and app show it above the question). */
 export const stepEmoji: Record<string, string> = {
   photo: '📸',
+  contact: '📱',
+  discovery: '🔎',
   about: '🙋‍♀️',
   allergies: '🌸',
   health: '🩺',
@@ -791,4 +961,34 @@ export const stepEmoji: Record<string, string> = {
   procedures: '💉',
   goals: '🎯',
   'space-extra': '📝',
+}
+
+/** What the admin sends to the preview frames of the app and the site (postMessage). */
+export type AnamnesisPreview = {
+  type: 'luminix:anamnesis-preview'
+  level: Level
+  hidden: string[]
+  extra: ExtraQuestion[]
+  spaceName: string
+  theme: string
+  askDiscovery: boolean
+  /** Step id, "intro" or "consent". */
+  step: string
+}
+export const previewReady = 'luminix:anamnesis-preview-ready'
+
+/** Screens of a preview, in order, for the admin's step list. */
+export function previewScreens(input: Omit<AnamnesisPreview, 'type' | 'step' | 'theme'>) {
+  const list = flowSteps({
+    level: input.level,
+    answers: { sex: 'female' },
+    hidden: input.hidden,
+    discovery: input.askDiscovery ? input.spaceName : null,
+    extra: input.extra,
+  }).map((step) => ({ id: step.id, title: step.title, emoji: stepEmoji[step.id] ?? '📝' }))
+  return [
+    { id: 'intro', title: 'Abertura', emoji: '📋' },
+    ...list,
+    { id: 'consent', title: 'Aceite', emoji: '🤝' },
+  ]
 }

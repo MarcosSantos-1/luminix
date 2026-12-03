@@ -46,3 +46,22 @@ Perguntas novas, todas opcionais (sem mudar `requiredKeys`): pressão baixa, san
 queloide, herpes, trombose/varizes, doença de pele, alteração hormonal, sol recente, ácidos e os
 objetivos rugas, olheiras e estrias. `anamnesisAlerts`/`anamnesisGoals` no mesmo roteiro alimentam
 os alertas do admin.
+
+## Revisão 2026-12-03 — ajustes do espaço, renovação e prévia (migration 0092)
+
+- **Tipos padrão do Luminix:** Básica, Saúde e Completa continuam no roteiro compartilhado. O gestor
+  escolhe o tipo, pode desligar `optionalSteps` (foto, contato, dados básicos, alergias, gestação e
+  condições de atenção ficam sempre) e mantém as perguntas próprias, feitas antes do aceite (agora
+  também no site).
+- **Contato:** etapa depois da foto (nome e celular obrigatórios, e-mail opcional), salva na conta e
+  não na ficha. Substitui a tela "Confira os seus dados".
+- **Validade:** por espaço (3, 6, 12 meses ou nunca; padrão 6), em todos os níveis. A equipe pode
+  "Pedir atualização" (`anamnesis_requested_at`). Sem espaço, vale a regra anterior.
+- **"Como você descobriu":** uma vez por cliente e por espaço, em `clinic_clients.discovery_source`;
+  nunca entra na ficha compartilhada.
+- **Etapas desligadas:** a API só exige as respostas das etapas ligadas; salvar a ficha da conta
+  informa o espaço (`space`). Outro espaço que as peça pede só o que falta.
+- **Prévia no admin:** iframes de `/previa-anamnese` (export web do app) e `/cliente/previa-anamnese`
+  (site) rodam os wizards reais, por `postMessage` de origens permitidas. O app nativo pode diferir
+  em detalhes de fonte e emoji. `NEXT_PUBLIC_CLIENT_APP_URL` troca a origem do app.
+- Textos e opções das perguntas padrão continuam sendo mudados no código.

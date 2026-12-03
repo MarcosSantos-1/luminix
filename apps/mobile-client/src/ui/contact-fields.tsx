@@ -4,6 +4,17 @@ import { Field, type } from '.'
 
 export type Contact = { name: string; phone: string; email: string }
 
+/** Name and phone (with DDD) are required; e-mail is optional. */
+export function contactProblem({ name, phone, email }: Contact) {
+  if (name.trim().length < 2) return 'Informe seu nome.'
+  const digits = phone.replace(/\D/g, '')
+  if (!(digits.length === 10 || digits.length === 11 || /^55\d{10,11}$/.test(digits)))
+    return 'Informe o celular com DDD.'
+  if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+    return 'Confira o e-mail ou deixe em branco.'
+  return ''
+}
+
 /** Name, phone and contact e-mail, as asked after Google/Apple and edited in "Meus dados". */
 export function ContactFields({
   value,
@@ -23,14 +34,14 @@ export function ContactFields({
         palette={palette}
       />
       <Field
-        label="Celular"
+        label="Celular (obrigatório)"
         value={value.phone}
         onChangeText={(phone) => onChange({ ...value, phone })}
         keyboardType="phone-pad"
         palette={palette}
       />
       <Field
-        label="E-mail de contato"
+        label="E-mail (opcional)"
         value={value.email}
         onChangeText={(email) => onChange({ ...value, email })}
         keyboardType="email-address"

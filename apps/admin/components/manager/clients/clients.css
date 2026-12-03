@@ -1037,3 +1037,11 @@
   color: var(--manager-muted);
   font-size: 12px;
 }
+.anm-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+}

@@ -201,6 +201,8 @@ describe('versioned core migration', () => {
       { name: '0089_holiday_closed_by_default.sql' },
       { name: '0090_client_profile_follows_edits.sql' },
       { name: '0091_refund_only_retries.sql' },
+      { name: '0092_anamnesis_space_rules.sql' },
+      { name: '0093_client_saved_cards.sql' },
     ])
   })
 

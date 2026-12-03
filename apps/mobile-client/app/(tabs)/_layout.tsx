@@ -159,7 +159,7 @@ export default function TabsLayout() {
   const { ready, account, space, anamnesis } = useStore()
   // Deep links and reloads land here directly: anything missing goes back through the gate.
   if (!ready) return null
-  if (!account || !space || recordState(anamnesis, space.requiredLevel) !== 'ok')
+  if (!account || !space || recordState(anamnesis, space.requiredLevel, space.rules) !== 'ok')
     return <Redirect href="/" />
   return (
     <Tabs

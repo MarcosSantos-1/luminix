@@ -39,7 +39,30 @@ const connect: ConnectProvider = {
   session: async () => 'secret',
 }
 
+const cards = new Map<string, string[]>()
+let customers = 0
 const online: OnlinePaymentsProvider = {
+  createCustomer: async () => `cus_test${++customers}`,
+  listCards: async (_account, customer) =>
+    (cards.get(customer) ?? []).map((id) => ({
+      id,
+      brand: 'visa',
+      last4: '4242',
+      expMonth: 12,
+      expYear: 2030,
+    })),
+  removeCard: async (_account, customer, card) => {
+    const list = cards.get(customer) ?? []
+    cards.set(
+      customer,
+      list.filter((id) => id !== card),
+    )
+    return list.includes(card)
+  },
+  setupUrl: async ({ customer }) => {
+    cards.set(customer, ['pm_saved1'])
+    return `https://checkout.stripe.test/setup/${customer}`
+  },
   createCheckout: async ({ method, account }) => {
     if (method === 'pix' && !pixWorks) throw new PixUnavailableError()
     sessions += 1
@@ -60,7 +83,7 @@ const online: OnlinePaymentsProvider = {
 
 async function call(
   user: string | null,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   url: string,
   payload?: object,
 ) {
@@ -370,6 +393,20 @@ describe('pagamento do atendimento pelo app', () => {
       ),
     )
     expect(held.total).toBe(0)
+  })
+
+  it('saved cards: add on Stripe, list and remove only her own', async () => {
+    const url = `/client/spaces/${slug}/cards`
+    expect((await call('ana-online', 'GET', url)).json()).toEqual({ available: true, cards: [] })
+    const setup = await call('ana-online', 'POST', url)
+    expect(setup.json().url).toContain('https://checkout.stripe.test/setup/cus_test')
+    expect((await call('ana-online', 'GET', url)).json().cards).toEqual([
+      expect.objectContaining({ id: 'pm_saved1', last4: '4242' }),
+    ])
+    expect((await call('ana-online', 'DELETE', `${url}/pm_other`)).statusCode).toBe(404)
+    expect((await call('ana-online', 'DELETE', `${url}/pm_saved1`)).statusCode).toBe(200)
+    expect((await call('ana-online', 'GET', url)).json().cards).toEqual([])
+    expect((await call('estranha', 'GET', url)).statusCode).not.toBe(200)
   })
 
   it('a space whose Stripe account is not ready never holds a slot', async () => {

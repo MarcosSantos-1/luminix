@@ -83,3 +83,11 @@ regra.
 Na mesma data: espaços novos passam a nascer com "ficar com o sinal só se faltar sem avisar"
 (cancelamento tardio 0%, falta 100% do sinal); os já cadastrados mantêm a regra que têm. "Não veio"
 em visita paga pelo app pede confirmação, mostrando quanto volta e quanto fica.
+
+## Revisão 2026-12-03 — cartões salvos (migration 0093)
+
+- Perfil → Pagamentos (app e site): listar, adicionar (Checkout em modo `setup`) e remover cartões.
+- Como a cobrança é direta na conta da clínica, o `Customer` e o cartão são **por espaço**
+  (`client_stripe_customers` guarda só o id). Número e dados do cartão ficam só na Stripe.
+- Checkout de cartão usa o `Customer`, oferece os cartões salvos e permite salvar o novo. Se a
+  criação do `Customer` falhar, o pagamento segue sem ele. Pix não é salvo.

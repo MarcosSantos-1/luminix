@@ -26,6 +26,8 @@ type Scope = {
   sex: string | null
   /** Why the space cannot take bookings from this person yet, if anything. */
   recordProblem: string | null
+  /** Steps of the standard record this space turned off. */
+  hidden: string[]
 }
 
 const uuid = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
@@ -80,6 +82,8 @@ const anamnesisBody = {
       maxLength: 400000,
     },
     consent: { type: 'boolean', const: true },
+    // Space whose rules (steps turned off) apply when saving the account record.
+    space: { type: 'string', pattern: '^[a-z0-9-]{1,80}$' },
   },
 } as const
 
@@ -89,32 +93,37 @@ type AnamnesisBody = {
   answers: Record<string, string | boolean | number | string[]>
   photo: string
   consent: true
+  space?: string
 }
 
-/** Keys each level must answer (mirrors `required` of the shared steps). */
-const requiredKeys: Record<Level, string[]> = {
-  1: ['sex', 'birthDate', 'allergies', 'cosmeticAllergy'],
-  2: ['diagnosedDisease', 'medicalTreatment', 'continuousMedications', 'aestheticReaction'],
-  3: [
-    'physicalLimitation',
-    'smoking',
-    'alcohol',
-    'physicalActivity',
-    'waterIntake',
-    'skinType',
-    'previousAesthetic',
-  ],
-}
+/** Keys each step of a level must answer (mirrors `required` of the shared steps). */
+const requiredKeys: { level: Level; step: string; keys: string[] }[] = [
+  { level: 1, step: 'about', keys: ['sex', 'birthDate'] },
+  { level: 1, step: 'allergies', keys: ['allergies', 'cosmeticAllergy'] },
+  { level: 2, step: 'health', keys: ['diagnosedDisease', 'medicalTreatment'] },
+  { level: 2, step: 'medications', keys: ['continuousMedications'] },
+  { level: 2, step: 'attention', keys: ['aestheticReaction'] },
+  { level: 3, step: 'body', keys: ['physicalLimitation'] },
+  { level: 3, step: 'habits', keys: ['smoking', 'alcohol'] },
+  { level: 3, step: 'activity', keys: ['physicalActivity', 'waterIntake'] },
+  { level: 3, step: 'skin', keys: ['skinType'] },
+  { level: 3, step: 'procedures', keys: ['previousAesthetic'] },
+]
 
-export function missingKeys(level: number, answers: Record<string, unknown>) {
-  const keys = ([1, 2, 3] as const)
-    .filter((item) => item <= level)
-    .flatMap((item) => requiredKeys[item])
+/** `hidden` are the steps the space turned off: their answers are not demanded. */
+export function missingKeys(
+  level: number,
+  answers: Record<string, unknown>,
+  hidden: string[] = [],
+) {
+  const keys = requiredKeys
+    .filter((item) => item.level <= level && !hidden.includes(item.step))
+    .flatMap((item) => item.keys)
   if (level >= 2 && answers.sex === 'female') keys.push('pregnant')
   return keys.filter((key) => answers[key] === undefined || answers[key] === '')
 }
 
-function validRecord(body: AnamnesisBody) {
+function validRecord(body: AnamnesisBody, hidden: string[] = []) {
   const { sex, birthDate } = body.answers
   if (!['female', 'male'].includes(String(sex))) return false
   if (typeof birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false
@@ -122,7 +131,7 @@ function validRecord(body: AnamnesisBody) {
   return (
     birth > Date.parse('1900-01-01') &&
     birth < Date.now() &&
-    !missingKeys(body.level, body.answers).length
+    !missingKeys(body.level, body.answers, hidden).length
   )
 }
 
@@ -135,8 +144,13 @@ function record(body: AnamnesisBody) {
   }
 }
 
-/** Levels II–III are asked again every year; level I does not expire. */
-function recordProblem(raw: unknown, hasPhoto: boolean, requiredLevel: number) {
+/** How long an answer stays valid is the space's choice (months, 0 = never). */
+function recordProblem(
+  raw: unknown,
+  hasPhoto: boolean,
+  requiredLevel: number,
+  rules: { hidden: string[]; validityMonths: number; requestedAt: Date | null },
+) {
   const value = raw as {
     version?: number
     level?: number
@@ -146,11 +160,16 @@ function recordProblem(raw: unknown, hasPhoto: boolean, requiredLevel: number) {
   if (!value || !hasPhoto) return 'Record required'
   const level = value.version === 2 ? Number(value.level ?? 1) : 1
   const answers = value.version === 2 ? (value.answers ?? {}) : (value as Record<string, unknown>)
-  if (level < requiredLevel || missingKeys(requiredLevel, answers).length) {
+  if (level < requiredLevel || missingKeys(requiredLevel, answers, rules.hidden).length) {
     // Version 1 records only had sex and birth date: they serve level I spaces.
     if (!(value.version !== 2 && requiredLevel === 1)) return 'Record required'
   }
-  if (level >= 2 && Date.parse(value.answeredAt ?? '') + 365 * 86_400_000 < Date.now())
+  const answeredAt = Date.parse(value.answeredAt ?? '') || 0
+  if (rules.requestedAt && answeredAt < rules.requestedAt.getTime()) return 'Record expired'
+  if (
+    rules.validityMonths > 0 &&
+    answeredAt + Math.round(rules.validityMonths * 30.42) * 86_400_000 < Date.now()
+  )
     return 'Record expired'
   return null
 }
@@ -303,7 +322,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             found.anamnesis,
             Boolean(found.has_photo),
             Number(found.required_level ?? 1),
+            {
+              hidden: (found.hidden_steps as string[] | null) ?? [],
+              validityMonths: Number(found.validity_months ?? 6),
+              requestedAt: found.requested_at ? new Date(found.requested_at as string) : null,
+            },
           ),
+          hidden: (found.hidden_steps as string[] | null) ?? [],
         }
         await connection.query("SELECT set_config('luminix.clinic_id', $1, true)", [scope.clinicId])
       }
@@ -328,11 +353,15 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   app.get('/client/me', async (request, reply) =>
     asClient(request, reply, null, async (connection) => {
       const me = (await connection.query('SELECT luminix.client_me() AS me')).rows[0]?.me
-      return me ?? { profile: null, spaces: [] }
+      if (!me) return { profile: null, spaces: [] }
+      const rules = (await connection.query('SELECT luminix.client_anamnesis_rules() AS rules'))
+        .rows[0]?.rules as Record<string, object> | undefined
+      const spaces = (me as { spaces: { slug: string }[] }).spaces
+      return { ...me, spaces: spaces.map((item) => ({ ...item, ...rules?.[item.slug] })) }
     }),
   )
 
-  app.put<{ Body: { name: string; email: string; phone?: string } }>(
+  app.put<{ Body: { name: string; email?: string; phone?: string } }>(
     '/client/me',
     {
       bodyLimit: 4096,
@@ -340,10 +369,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['name', 'email'],
+          required: ['name'],
           properties: {
             name: { type: 'string', minLength: 2, maxLength: 160 },
-            email: { type: 'string', format: 'email', maxLength: 254 },
+            email: { anyOf: [{ const: '' }, { type: 'string', format: 'email', maxLength: 254 }] },
             phone: { type: 'string', maxLength: 30 },
           },
         },
@@ -363,7 +392,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       return asClient(request, reply, null, async (connection) => {
         await connection.query('SELECT luminix.client_save_profile($1, $2, $3)', [
           request.body.name.trim(),
-          request.body.email.trim().toLowerCase(),
+          request.body.email?.trim().toLowerCase() || null,
           phone,
         ])
         return { ok: true }
@@ -374,32 +403,32 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   app.put<{ Body: AnamnesisBody }>(
     '/client/me/anamnesis',
     { bodyLimit: 450_000, schema: { body: anamnesisBody } },
-    async (request, reply) => {
-      if (!validRecord(request.body)) return reply.code(400).send({ error: 'Invalid birth date' })
-      return asClient(request, reply, null, async (connection) => {
+    async (request, reply) =>
+      asClient(request, reply, request.body.space ?? null, async (connection, scope) => {
+        if (!validRecord(request.body, scope?.hidden))
+          return reply.code(400).send({ error: 'Invalid birth date' })
         await connection.query('SELECT luminix.client_save_anamnesis(NULL, $1::jsonb, $2)', [
           JSON.stringify(record(request.body)),
           request.body.photo,
         ])
         return { ok: true }
-      })
-    },
+      }),
   )
 
   app.put<{ Params: { slug: string }; Body: AnamnesisBody }>(
     '/client/spaces/:slug/anamnesis',
     { bodyLimit: 450_000, schema: { params: slugParams, body: anamnesisBody } },
-    async (request, reply) => {
-      if (!validRecord(request.body)) return reply.code(400).send({ error: 'Invalid birth date' })
-      return asClient(request, reply, null, async (connection) => {
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection, scope) => {
+        if (!validRecord(request.body, scope!.hidden))
+          return reply.code(400).send({ error: 'Invalid birth date' })
         await connection.query('SELECT luminix.client_save_anamnesis($1, $2::jsonb, $3)', [
           request.params.slug,
           JSON.stringify(record(request.body)),
           request.body.photo,
         ])
         return { ok: true }
-      })
-    },
+      }),
   )
 
   app.post<{ Body: { slug: string; shareAnamnesis: boolean } }>(
@@ -448,9 +477,203 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           'SELECT luminix.clinic_anamnesis_settings($1) AS settings',
           [scope!.clinicId],
         )
-        const settings = rows[0]?.settings as { effectiveLevel?: number; extra?: unknown[] } | null
-        return { level: settings?.effectiveLevel ?? 1, extra: settings?.extra ?? [] }
+        const settings = rows[0]?.settings as {
+          effectiveLevel?: number
+          extra?: unknown[]
+          hidden?: string[]
+          validityMonths?: number
+          askDiscovery?: boolean
+        } | null
+        return {
+          level: settings?.effectiveLevel ?? 1,
+          extra: settings?.extra ?? [],
+          hidden: settings?.hidden ?? [],
+          validityMonths: settings?.validityMonths ?? 6,
+          askDiscovery: settings?.askDiscovery ?? true,
+        }
       }),
+  )
+
+  app.post<{ Params: { slug: string }; Body: { source: string } }>(
+    '/client/spaces/:slug/discovery',
+    {
+      bodyLimit: 256,
+      schema: {
+        params: slugParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['source'],
+          properties: {
+            source: {
+              type: 'string',
+              enum: [
+                'instagram',
+                'google',
+                'facebook',
+                'tiktok',
+                'whatsapp',
+                'friend',
+                'street',
+                'other',
+              ],
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection) => {
+        await connection.query('SELECT luminix.client_set_discovery($1, $2)', [
+          request.params.slug,
+          request.body.source,
+        ])
+        return { ok: true }
+      }),
+  )
+
+  /** The space's ready Stripe account, or null when it does not take payments in the app. */
+  async function readyAccount(request: FastifyRequest, reply: FastifyReply) {
+    const connect = dependencies.connectProvider ?? createConnectProvider()
+    const context = await connect.context()
+    const { slug } = request.params as { slug: string }
+    const found = (await asClient(request, reply, slug, async (connection, scope) => {
+      const { rows } = await connection.query(
+        'SELECT luminix.clinic_online_account($1, $2, $3) AS account',
+        [scope!.clinicId, context.platformAccountId, context.livemode],
+      )
+      return { account: String(rows[0]?.account ?? '') }
+    })) as { account?: string } | undefined
+    if (reply.sent || !found?.account) return null
+    return connectReady(await connect.status(found.account)) ? found.account : null
+  }
+
+  /** Her customer id on the space's account, created on first use. */
+  async function customerFor(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    provider: OnlinePaymentsProvider,
+    account: string,
+    create = true,
+  ): Promise<string | null> {
+    const { slug } = request.params as { slug: string }
+    const found = (await asClient(request, reply, slug, async (connection, scope) => {
+      const ids = [scope!.clinicId, scope!.clientId, account]
+      const existing = (
+        await connection.query('SELECT luminix.client_stripe_customer($1, $2, $3) AS id', ids)
+      ).rows[0]?.id
+      const me = (await connection.query('SELECT luminix.client_me() AS me')).rows[0]?.me as {
+        profile?: { name?: string | null; email?: string | null }
+      } | null
+      return { existing: existing ? String(existing) : null, profile: me?.profile }
+    })) as
+      | { existing: string | null; profile?: { name?: string | null; email?: string | null } }
+      | undefined
+    if (reply.sent || !found) return null
+    if (found.existing || !create) return found.existing
+    const created = await provider.createCustomer({
+      account,
+      name: found.profile?.name ?? '',
+      email: found.profile?.email ?? null,
+    })
+    const saved = (await asClient(request, reply, slug, async (connection, scope) => ({
+      id: (
+        await connection.query('SELECT luminix.client_save_stripe_customer($1, $2, $3, $4) AS id', [
+          scope!.clinicId,
+          scope!.clientId,
+          account,
+          created,
+        ])
+      ).rows[0]?.id,
+    }))) as { id?: string } | undefined
+    return saved?.id ?? null
+  }
+
+  const unavailable = { available: false, cards: [] }
+
+  // Saved cards of the client at this space (they live in the space's Stripe account).
+  app.get<{ Params: { slug: string } }>(
+    '/client/spaces/:slug/cards',
+    { schema: { params: slugParams } },
+    async (request, reply) => {
+      const provider = payments()
+      if (!provider) return unavailable
+      try {
+        const account = await readyAccount(request, reply)
+        if (reply.sent) return
+        if (!account) return unavailable
+        const customer = await customerFor(request, reply, provider, account, false)
+        if (reply.sent) return
+        return {
+          available: true,
+          cards: customer ? await provider.listCards(account, customer) : [],
+        }
+      } catch {
+        request.log.warn({ event: 'client_cards_failed' })
+        return reply.code(503).send({ error: 'Payment unavailable' })
+      }
+    },
+  )
+
+  app.post<{ Params: { slug: string } }>(
+    '/client/spaces/:slug/cards',
+    { schema: { params: slugParams } },
+    async (request, reply) => {
+      const provider = payments()
+      const site = paymentReturnUrl()
+      if (!provider || !site) return reply.code(409).send({ error: 'Payment unavailable' })
+      try {
+        const account = await readyAccount(request, reply)
+        if (reply.sent) return
+        if (!account) return reply.code(409).send({ error: 'Payment unavailable' })
+        const customer = await customerFor(request, reply, provider, account)
+        if (reply.sent) return
+        if (!customer) return reply.code(503).send({ error: 'Payment unavailable' })
+        const returnUrl = new URL('/cliente/perfil/pagamentos', site).toString()
+        return { url: await provider.setupUrl({ account, customer, returnUrl }) }
+      } catch {
+        request.log.warn({ event: 'client_card_setup_failed' })
+        return reply.code(503).send({ error: 'Payment unavailable' })
+      }
+    },
+  )
+
+  app.delete<{ Params: { slug: string; card: string } }>(
+    '/client/spaces/:slug/cards/:card',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['slug', 'card'],
+          properties: {
+            slug: slugParams.properties.slug,
+            card: { type: 'string', pattern: '^pm_[A-Za-z0-9]{1,80}$' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const provider = payments()
+      if (!provider) return reply.code(409).send({ error: 'Payment unavailable' })
+      try {
+        const account = await readyAccount(request, reply)
+        if (reply.sent) return
+        const customer = account
+          ? await customerFor(request, reply, provider, account, false)
+          : null
+        if (reply.sent) return
+        if (
+          !account ||
+          !customer ||
+          !(await provider.removeCard(account, customer, request.params.card))
+        )
+          return reply.code(404).send({ error: 'Card not found' })
+        return { ok: true }
+      } catch {
+        request.log.warn({ event: 'client_card_remove_failed' })
+        return reply.code(503).send({ error: 'Payment unavailable' })
+      }
+    },
   )
 
   app.get<{ Params: { slug: string } }>(
@@ -1207,6 +1430,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         clientId: '00000000-0000-0000-0000-000000000000',
         sex: null,
         recordProblem: null,
+        hidden: [],
       }
       await connection.query("SELECT set_config('luminix.clinic_id', $1, true)", [scope.clinicId])
       const result = await work(connection, scope)
@@ -1605,6 +1829,12 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           .send({ error: returnUrl ? 'Pay at the clinic' : 'Payment unavailable' })
       }
       // 3) Stripe outside any transaction, on the clinic's own account.
+      // Card payments offer her saved cards; without a customer the payment still goes through.
+      const customer =
+        request.body.paymentMethod === 'card'
+          ? await customerFor(request, reply, provider, account).catch(() => null)
+          : null
+      if (reply.sent) return
       let checkout
       try {
         checkout = await provider.createCheckout({
@@ -1621,6 +1851,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                 : hold.service,
           businessName: hold.clinicName,
           email: null,
+          customer,
           expiresAt: hold.dueAt,
           returnUrl,
         })

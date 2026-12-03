@@ -22,7 +22,23 @@ export class PixUnavailableError extends Error {
   }
 }
 
+export type SavedCard = {
+  id: string
+  brand: string
+  last4: string
+  expMonth: number
+  expYear: number
+}
+
 export interface OnlinePaymentsProvider {
+  /** The client as a customer of the space's account, where her cards are kept. */
+  createCustomer(input: { account: string; name: string; email: string | null }): Promise<string>
+  listCards(account: string, customer: string): Promise<SavedCard[]>
+  /** False when the card is not this customer's. */
+  removeCard(account: string, customer: string, card: string): Promise<boolean>
+  /** Stripe's page that saves a card without charging. */
+  setupUrl(input: { account: string; customer: string; returnUrl: string }): Promise<string>
+
   createCheckout(input: {
     account: string
     appointmentId: string
@@ -33,6 +49,8 @@ export interface OnlinePaymentsProvider {
     /** The space's name: Checkout refuses connected accounts without a business name. */
     businessName: string
     email: string | null
+    /** Her customer on the account: offers saved cards and saving this one. */
+    customer?: string | null
     expiresAt: Date
     returnUrl: string
   }): Promise<{ id: string; url: string }>
@@ -78,6 +96,48 @@ export function createOnlinePaymentsProvider(
     input.method === 'pix' && /pix/i.test((error as Error)?.message ?? '')
 
   return {
+    async createCustomer({ account, name, email }) {
+      const customer = await stripe.customers.create(
+        { ...(name ? { name } : {}), ...(email ? { email } : {}) },
+        { stripeAccount: account },
+      )
+      return customer.id
+    },
+    async listCards(account, customer) {
+      const found = await stripe.paymentMethods.list(
+        { customer, type: 'card', limit: 10 },
+        { stripeAccount: account },
+      )
+      return found.data.map((method) => ({
+        id: method.id,
+        brand: method.card?.brand ?? 'card',
+        last4: method.card?.last4 ?? '',
+        expMonth: method.card?.exp_month ?? 0,
+        expYear: method.card?.exp_year ?? 0,
+      }))
+    },
+    async removeCard(account, customer, card) {
+      const method = await stripe.paymentMethods.retrieve(card, {}, { stripeAccount: account })
+      const owner = typeof method.customer === 'string' ? method.customer : method.customer?.id
+      if (owner !== customer) return false
+      await stripe.paymentMethods.detach(card, {}, { stripeAccount: account })
+      return true
+    },
+    async setupUrl({ account, customer, returnUrl }) {
+      const session = await stripe.checkout.sessions.create(
+        {
+          mode: 'setup',
+          locale: 'pt-BR',
+          customer,
+          payment_method_types: ['card'],
+          success_url: `${returnUrl}?cartao=ok`,
+          cancel_url: returnUrl,
+        },
+        { stripeAccount: account },
+      )
+      if (!session.url) throw new Error('Checkout without URL')
+      return session.url
+    },
     async createCheckout(input) {
       try {
         return await open(input)
@@ -181,7 +241,26 @@ export function createOnlinePaymentsProvider(
             },
           },
         ],
-        ...(input.email ? { customer_email: input.email } : {}),
+        ...(input.customer
+          ? {
+              customer: input.customer,
+              ...(input.method === 'card'
+                ? {
+                    saved_payment_method_options: {
+                      payment_method_save: 'enabled' as const,
+                      // Cards saved on the profile page have no explicit redisplay consent.
+                      allow_redisplay_filters: [
+                        'always' as const,
+                        'limited' as const,
+                        'unspecified' as const,
+                      ],
+                    },
+                  }
+                : {}),
+            }
+          : input.email
+            ? { customer_email: input.email }
+            : {}),
         client_reference_id: input.appointmentId,
         expires_at: Math.floor(input.expiresAt.getTime() / 1000),
         success_url: `${input.returnUrl}?pagamento=ok`,

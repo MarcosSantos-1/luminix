@@ -2096,3 +2096,59 @@
     transparent
   );
 }
+
+/* Minha ficha: read-only record. */
+.ca-record {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.ca-record-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ca-record-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--card);
+}
+.ca-record-card h2 {
+  font-size: 16px;
+}
+.ca-record-person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ca-record-person div {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ca-record-status {
+  display: grid;
+  gap: 3px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--light);
+  color: var(--muted);
+  font-size: 13px;
+}
+.ca-record-status strong {
+  color: var(--deep);
+  font-size: 14px;
+}
+.ca-record dl > div {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.ca-record dt {
+  color: var(--muted);
+  font-size: 13px;
+}

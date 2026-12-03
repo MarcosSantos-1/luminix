@@ -71,8 +71,13 @@ export default function Profile() {
       icon: 'clipboard',
       label: 'Ficha de anamnese',
       hint: `${space.shareAnamnesis ? 'Ficha da conta' : 'Ficha só deste espaço'}${answered ? ` · ${answered}` : ''}`,
-      onPress: () =>
-        router.push(space.shareAnamnesis ? '/anamnese' : `/anamnese?espaco=${space.summary.slug}`),
+      onPress: () => router.push('/ficha'),
+    },
+    {
+      icon: 'credit-card',
+      label: 'Pagamentos',
+      hint: 'Cartões salvos',
+      onPress: () => router.push('/pagamentos'),
     },
     {
       icon: 'lock',

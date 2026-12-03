@@ -1,11 +1,19 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { levelNames, steps, type Level } from '@luminix/contracts/anamnesis'
-import { ClipboardList, Plus, Trash2 } from 'lucide-react'
+import {
+  levelNames,
+  optionalSteps,
+  stepEmoji,
+  steps,
+  validityChoices,
+  type Level,
+} from '@luminix/contracts/anamnesis'
+import { ClipboardList, Eye, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CheckboxField, SelectField, TextInputField } from '@/components/ui/fields'
 import { ToastNotice } from '@/components/ui/toast-notice'
+import { AnamnesisPreviewDialog } from './anamnesis-preview'
 import { useClinicResource, type ClinicApi } from './clinic-api'
 import { SettingsCard } from './settings-kit'
 
@@ -15,12 +23,21 @@ type Settings = {
   suggestedLevel: Level
   effectiveLevel: Level
   extra: Extra[]
+  hidden?: string[]
+  validityMonths?: number
+  askDiscovery?: boolean
+}
+
+const typeNames: Record<Level, string> = {
+  1: 'Básica · cabelo e barbearia',
+  2: 'Saúde · unhas, sobrancelhas, depilação, tatuagem',
+  3: 'Completa · estética, massagem, quiropraxia',
 }
 
 const levelHints: Record<Level, string> = {
-  1: 'Foto, sexo, nascimento e alergias. Salões e barbearias.',
-  2: '+ doenças, medicamentos, gestação e reações. Unhas, sobrancelhas, depilação, tatuagem.',
-  3: '+ corpo, hábitos, pele, procedimentos e objetivos. Estética, massagem, quiropraxia.',
+  1: 'Foto, contato, sexo, nascimento e alergias.',
+  2: 'A básica, mais doenças, medicamentos, gestação e reações.',
+  3: 'A de saúde, mais corpo, hábitos, pele, procedimentos e objetivos.',
 }
 
 function newId() {
@@ -29,10 +46,16 @@ function newId() {
 }
 
 /** Ficha de anamnese que a cliente responde no app/site antes de agendar (ADR-030). */
-export function AnamnesisSettings({ api }: { api: ClinicApi }) {
+export function AnamnesisSettings({ api, clinicName }: { api: ClinicApi; clinicName: string }) {
   const resource = useClinicResource<Settings>(api, 'settings/anamnesis')
   const [level, setLevel] = useState<string>('auto')
   const [extra, setExtra] = useState<Extra[]>([])
+  const [hidden, setHidden] = useState<string[]>([])
+  const [validity, setValidity] = useState('6')
+  const [discovery, setDiscovery] = useState(true)
+  const [previewing, setPreviewing] = useState(false)
+  const theme = useClinicResource<{ clientApp?: { theme?: string } }>(api, 'client-app').data
+    ?.clientApp?.theme
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const data = resource.data
@@ -41,11 +64,14 @@ export function AnamnesisSettings({ api }: { api: ClinicApi }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- form starts from the server copy
     setLevel(data.level ? String(data.level) : 'auto')
     setExtra(data.extra ?? [])
+    setHidden(data.hidden ?? [])
+    setValidity(String(data.validityMonths ?? 6))
+    setDiscovery(data.askDiscovery ?? true)
   }, [data])
   if (!data) return null
 
   const chosen = (level === 'auto' ? data.suggestedLevel : Number(level)) as Level
-  const asked = steps.filter((step) => step.level <= chosen)
+  const standard = steps.filter((step) => step.level <= chosen)
   const valid = extra.every((item) => item.label.trim().length >= 2)
 
   async function save() {
@@ -55,6 +81,9 @@ export function AnamnesisSettings({ api }: { api: ClinicApi }) {
       await api.put('settings/anamnesis', {
         level: level === 'auto' ? null : Number(level),
         extra: extra.map((item) => ({ ...item, label: item.label.trim() })),
+        hidden,
+        validityMonths: Number(validity),
+        askDiscovery: discovery,
       })
       setNotice({ kind: 'success', text: 'Ficha de anamnese salva.' })
       resource.reload()
@@ -75,7 +104,7 @@ export function AnamnesisSettings({ api }: { api: ClinicApi }) {
       description="O que a cliente responde no app ou no site antes do primeiro agendamento."
       help={{
         title: 'Como funcionam os níveis?',
-        text: 'Cada nível inclui o anterior. A cliente que já tem a ficha da conta só responde o que falta. Fichas de saúde (II e III) vencem em 1 ano. As perguntas extras aparecem como uma etapa a mais, só no seu espaço.',
+        text: 'As fichas são padrão do Luminix e cada uma inclui a anterior. A cliente que já tem a ficha da conta só responde o que falta. Foto, contato, dados básicos, alergias, gestação e condições de atenção não podem ser desligados. As suas perguntas aparecem como uma etapa a mais, antes do aceite.',
       }}
       badge={
         <Button size="sm" onPress={() => void save()} isDisabled={!valid || saving}>
@@ -89,25 +118,70 @@ export function AnamnesisSettings({ api }: { api: ClinicApi }) {
         onShown={() => setNotice(null)}
       />
       <SelectField
-        label="Nível da ficha"
+        label="Tipo de ficha"
         value={level}
         onChange={setLevel}
         options={[
           {
             id: 'auto',
-            label: `Automático pelos serviços (hoje: ${levelNames[data.suggestedLevel]})`,
+            label: `Recomendada pelos serviços (hoje: ${levelNames[data.suggestedLevel]})`,
           },
           ...([1, 2, 3] as Level[]).map((item) => ({
             id: String(item),
-            label: `Nível ${'I'.repeat(item)} · ${levelNames[item]}`,
+            label: typeNames[item],
           })),
         ]}
         description={levelHints[chosen]}
       />
-      <p className="settings-muted">
-        A cliente verá {asked.length} etapas: {asked.map((step) => step.title).join(' · ')}
-        {extra.length ? ' · Perguntas do espaço' : ''}.
-      </p>
+      <h4 className="settings-subtitle">Etapas desta ficha</h4>
+      <div className="anamnesis-steps">
+        {standard.map((step) => {
+          const optional = optionalSteps.includes(step.id)
+          return (
+            <CheckboxField
+              key={step.id}
+              isSelected={!optional || !hidden.includes(step.id)}
+              isDisabled={!optional}
+              onChange={(on) =>
+                setHidden((list) => (on ? list.filter((id) => id !== step.id) : [...list, step.id]))
+              }
+              label={`${stepEmoji[step.id] ?? ''} ${step.title}`}
+            />
+          )
+        })}
+      </div>
+      <SelectField
+        label="Pedir para atualizar"
+        value={validity}
+        onChange={setValidity}
+        options={validityChoices.map((months) => ({
+          id: String(months),
+          label: months ? `A cada ${months} meses` : 'Nunca automaticamente',
+        }))}
+        description="Vencido o prazo, a cliente confirma as respostas antes de agendar de novo."
+      />
+      <CheckboxField
+        isSelected={discovery}
+        onChange={setDiscovery}
+        label={`Perguntar "Como você descobriu ${clinicName}?"`}
+        description="Perguntado uma vez a cada cliente nova do app ou do site."
+      />
+      <Button size="sm" variant="secondary" onPress={() => setPreviewing(true)}>
+        <Eye size={14} aria-hidden /> Ver como fica no app e no site
+      </Button>
+      {previewing ? (
+        <AnamnesisPreviewDialog
+          config={{
+            level: chosen,
+            hidden,
+            extra: extra.filter((item) => item.label.trim().length >= 2),
+            spaceName: clinicName,
+            theme: theme || 'luminix',
+            askDiscovery: discovery,
+          }}
+          onClose={() => setPreviewing(false)}
+        />
+      ) : null}
 
       <h4 className="settings-subtitle">Perguntas extras do espaço</h4>
       {extra.map((item) => (
