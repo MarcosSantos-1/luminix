@@ -408,43 +408,44 @@ describe('pagamento do atendimento pelo app', () => {
     })
   })
 
-  it('"Estornar" refunds a completed visit; a failed refund can be retried', async () => {
-    const booked = (await book('card')).json()
+  it('a completed visit cannot be refunded; only a failed automatic refund is retried', async () => {
+    const refund = (id: string) =>
+      call('dona-online', 'POST', `/clinics/${clinic}/appointments/${id}/refund`)
+    const setStatus = (id: string, status: string) =>
+      call('dona-online', 'PUT', `/clinics/${clinic}/appointments/${id}/status`, {
+        status,
+        ...(status === 'canceled' ? { note: 'Imprevisto no espaço' } : {}),
+      })
+    const done = (await book('card')).json()
     await hook({ id: 'evt_paid_done', session: `cs_test_${sessions}` })
-    await call('dona-online', 'PUT', `/clinics/${clinic}/appointments/${booked.id}/status`, {
-      status: 'completed',
-    })
+    await setStatus(done.id, 'completed')
+    expect((await refund(done.id)).statusCode).toBe(409)
+
+    const booked = (await book('card')).json()
+    await hook({ id: 'evt_paid_retry', session: `cs_test_${sessions}` })
     refundWorks = false
-    const failed = await call(
-      'dona-online',
-      'POST',
-      `/clinics/${clinic}/appointments/${booked.id}/refund`,
-    )
-    expect(failed.statusCode).toBe(502)
-    const [state] = await asOwner(() =>
-      sql(
-        'SELECT refund_status FROM luminix.online_payments WHERE clinic_id = $1 AND appointment_id = $2',
-        [clinic, booked.id],
-      ),
-    )
-    expect(state.refund_status).toBe('failed')
+    await setStatus(booked.id, 'canceled')
+    const status = async () =>
+      (
+        await asOwner(() =>
+          sql(
+            'SELECT refund_status FROM luminix.online_payments WHERE clinic_id = $1 AND appointment_id = $2',
+            [clinic, booked.id],
+          ),
+        )
+      )[0]?.refund_status
+    for (let tries = 0; tries < 20 && (await status()) !== 'failed'; tries++)
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(await status()).toBe('failed')
     refundWorks = true
-    const retried = await call(
-      'dona-online',
-      'POST',
-      `/clinics/${clinic}/appointments/${booked.id}/refund`,
-    )
-    expect(retried.statusCode).toBe(200)
+    expect((await refund(booked.id)).statusCode).toBe(200)
     expect(await visit(booked.id)).toMatchObject({
-      status: 'completed',
+      status: 'canceled',
       online_payment_status: 'refunded',
       paid: 0,
     })
     // Nothing left to refund.
-    expect(
-      (await call('dona-online', 'POST', `/clinics/${clinic}/appointments/${booked.id}/refund`))
-        .statusCode,
-    ).toBe(409)
+    expect((await refund(booked.id)).statusCode).toBe(409)
   })
 
   it('refunds a no-show in full when the space keeps nothing', async () => {
@@ -714,8 +715,9 @@ describe('pagamento do atendimento pelo app', () => {
       `/clinics/${clinic}/appointments/${missedId}/refund`,
       {},
     )
-    expect(refund.statusCode).toBe(200)
-    expect(await visit(missedId)).toMatchObject({ online_payment_status: 'refunded', paid: 0 })
+    // The retained deposit stays: the team cannot refund it from the panel.
+    expect(refund.statusCode).toBe(409)
+    expect(await visit(missedId)).toMatchObject({ online_payment_status: 'paid', paid: 5000 })
   })
 
   it('lists the packages the space sells, with the price one by one', async () => {

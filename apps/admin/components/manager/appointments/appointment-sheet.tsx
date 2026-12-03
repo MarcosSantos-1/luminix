@@ -752,50 +752,41 @@ function SheetBody({
                           ? 'Pacote pago pelo app'
                           : 'Pago pelo app'}
             </strong>
-            <small>
-              {item.onlinePayment.status === 'refunded' ||
-              item.onlinePayment.refundStatus === 'refunded'
-                ? 'O valor voltou para a cliente. A taxa da Stripe fica com o espaço.'
-                : item.onlinePayment.refundStatus === 'failed'
-                  ? 'Tente de novo. Se continuar, estorne pelo painel da Stripe.'
-                  : item.onlinePayment.refundStatus === 'retained' ||
-                      item.onlinePayment.refundStatus === 'partial' ||
-                      item.onlinePayment.status === 'partially_refunded'
-                    ? 'A regra de devolução ficou com o sinal. O que passou dele voltou. Estornar devolve o que restou.'
-                    : item.onlinePayment.kind === 'deposit'
-                      ? 'Dentro do prazo, cancelar devolve o sinal. Depois do prazo, vale a regra de retenção.'
-                      : 'Dentro do prazo, cancelar devolve o valor. Depois do prazo, o espaço fica no máximo com o sinal.'}
-            </small>
+            {/* O que acontece com o dinheiro só aparece depois de cancelar ou faltar. */}
+            {item.status === 'canceled' ||
+            item.status === 'no_show' ||
+            item.onlinePayment.refundStatus ||
+            item.onlinePayment.status === 'refunded' ||
+            item.onlinePayment.status === 'partially_refunded' ? (
+              <small>
+                {item.onlinePayment.status === 'refunded' ||
+                item.onlinePayment.refundStatus === 'refunded'
+                  ? 'O valor voltou para a cliente. A taxa da Stripe fica com o espaço.'
+                  : item.onlinePayment.refundStatus === 'failed'
+                    ? 'O dinheiro ainda não voltou. Tente de novo; se continuar, use o painel da Stripe.'
+                    : item.onlinePayment.refundStatus === 'retained'
+                      ? 'Pela regra de devolução, o valor ficou com o espaço.'
+                      : item.onlinePayment.refundStatus === 'partial' ||
+                          item.onlinePayment.status === 'partially_refunded'
+                        ? 'A regra de devolução ficou com o sinal. O que passou dele voltou.'
+                        : 'A devolução segue a regra do espaço.'}
+              </small>
+            ) : null}
           </div>
-          {access.charge &&
-          (item.onlinePayment.status === 'paid' ||
-            item.onlinePayment.status === 'partially_refunded') &&
-          item.onlinePayment.refundStatus !== 'pending' &&
-          item.onlinePayment.refundStatus !== 'refunded' ? (
+          {/* A devolução é automática; o botão só repete uma que a Stripe recusou. */}
+          {access.charge && item.onlinePayment.refundStatus === 'failed' ? (
             <Button
               size="sm"
               variant="secondary"
               isDisabled={busy}
-              onPress={() => {
-                if (
-                  !window.confirm(
-                    item.onlinePayment?.refundStatus === 'retained' ||
-                      item.onlinePayment?.refundStatus === 'partial' ||
-                      item.onlinePayment?.status === 'partially_refunded'
-                      ? `Estornar o que ficou do pagamento de ${item.client}? Esse valor volta para ela.`
-                      : item.onlinePayment?.kind === 'deposit'
-                        ? `Estornar o sinal de ${item.client}? O valor do sinal volta para ela.`
-                        : `Estornar o pagamento de ${item.client}? O valor inteiro volta para ela.`,
-                  )
-                )
-                  return
+              onPress={() =>
                 void run(
                   () => api.post(`appointments/${item.id}/refund`, {}),
-                  `Pagamento de ${item.client} estornado.`,
+                  `Dinheiro de ${item.client} devolvido.`,
                 )
-              }}
+              }
             >
-              {item.onlinePayment.refundStatus === 'failed' ? 'Tentar de novo' : 'Estornar'}
+              Tentar de novo
             </Button>
           ) : null}
         </section>

@@ -1700,8 +1700,8 @@ export async function operationRoutes(
     },
   )
 
-  // "Estornar" (ADR-040): full refund of what the client paid in the app, on the clinic's
-  // Stripe account. Also retries a refund that failed. Canceling a paid visit refunds by itself.
+  // "Tentar de novo" (ADR-040): repeats an automatic refund that Stripe refused, same amount.
+  // Refunds only start by themselves: canceled visit, no-show or late payment.
   app.post<{ Params: { clinicId: string; appointmentId: string } }>(
     '/clinics/:clinicId/appointments/:appointmentId/refund',
     {

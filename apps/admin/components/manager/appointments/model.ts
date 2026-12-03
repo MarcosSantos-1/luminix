@@ -53,7 +53,7 @@ export type AppointmentView = {
     dueAt: string | null
     /** Only the deposit of the visit, or all of it (ADR-042). */
     kind?: 'full' | 'deposit' | 'package'
-    /** Refund of the app payment: pending, refunded or failed (retry with "Estornar"). */
+    /** Refund of the app payment: pending, refunded or failed (retry with "Tentar de novo"). */
     refundStatus?: 'pending' | 'refunded' | 'failed' | 'retained' | 'partial' | null
   } | null
 }

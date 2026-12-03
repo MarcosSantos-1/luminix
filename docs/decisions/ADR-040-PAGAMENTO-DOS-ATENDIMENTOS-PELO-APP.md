@@ -71,3 +71,11 @@ preenche o nome do espaço e repete uma vez quando a Stripe recusa por isso.
   bloco "Pago pelo app" (Estornar, estorno em andamento, estornado ou "tentar de novo").
 - **Validado na Stripe de teste:** pagamento de R$ 10 e estorno na conta Connect da clínica
   (`acct_1UV3LdCz54IQYanW`) com sucesso.
+
+## Estorno só pela regra (migration 0091, 2026-12-03)
+
+Substitui o "Estornar" manual descrito acima. Pedido do dono: o dinheiro só volta, e o painel só
+fala em devolução, quando o atendimento é cancelado ou a cliente falta (e no pagamento atrasado).
+A equipe não estorna atendimento concluído nem o sinal retido; exceções são feitas no painel da
+Stripe. Resta "Tentar de novo" quando a Stripe recusa um estorno automático, no mesmo valor da
+regra.
