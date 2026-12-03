@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { AlertTriangle, Check, LogIn } from 'lucide-react'
+import { AlertTriangle, Check, Clock3, CreditCard, LogIn } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { MoneyField } from '@/components/ui/fields'
 import { money, moneyInput, parseMoney } from '../business/format'
@@ -159,10 +159,10 @@ export function ChargeVisit({
         <div className="cv-choice" role="radiogroup" aria-label="Quando cobrar">
           {(
             [
-              [true, '💳', 'Cobrar agora', 'Na entrada'],
-              [false, '⏳', 'Cobrar no final', 'Ao concluir o atendimento'],
+              [true, CreditCard, 'Cobrar agora', 'Na entrada'],
+              [false, Clock3, 'Cobrar no final', 'Ao concluir o atendimento'],
             ] as const
-          ).map(([id, emoji, title, hint]) => (
+          ).map(([id, Icon, title, hint]) => (
             <button
               key={String(id)}
               type="button"
@@ -174,9 +174,12 @@ export function ChargeVisit({
                 setError('')
               }}
             >
-              <span aria-hidden>{emoji}</span>
+              <span className="cv-choice-icon" aria-hidden>
+                <Icon size={22} />
+              </span>
               <strong>{title}</strong>
               <small>{hint}</small>
+              <span className="cv-choice-mark" aria-hidden />
             </button>
           ))}
         </div>

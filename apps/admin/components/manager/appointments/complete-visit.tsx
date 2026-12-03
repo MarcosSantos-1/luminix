@@ -7,8 +7,11 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleCheckBig,
+  Clock3,
   ImagePlus,
   Minus,
+  PieChart,
   Plus,
   RotateCcw,
   X,
@@ -651,7 +654,7 @@ export function CompleteVisit({
                 [
                   [
                     'full',
-                    '✅',
+                    CircleCheckBig,
                     quote
                       ? 'Pagou'
                       : pk && pk.plan !== 'per_visit'
@@ -659,12 +662,12 @@ export function CompleteVisit({
                         : 'Pagou tudo',
                     quote ? 'Valor acertado' : money(target),
                   ],
-                  ['part', '🌗', 'Pagou uma parte', 'O resto fica a receber'],
-                  ['later', '⏳', 'Vai pagar depois', 'Fica em aberto'],
+                  ['part', PieChart, 'Pagou uma parte', 'O resto fica a receber'],
+                  ['later', Clock3, 'Vai pagar depois', 'Fica em aberto'],
                 ] as const
               )
                 .filter(([id]) => id !== 'full' || target > 0 || quote || variable)
-                .map(([id, emoji, title, hint]) => (
+                .map(([id, Icon, title, hint]) => (
                   <button
                     key={id}
                     type="button"
@@ -678,9 +681,12 @@ export function CompleteVisit({
                       if (id === 'full' && !quote) setCash(target ? moneyInput(target) : '')
                     }}
                   >
-                    <span aria-hidden>{emoji}</span>
+                    <span className="cv-choice-icon" aria-hidden>
+                      <Icon size={22} />
+                    </span>
                     <strong>{title}</strong>
                     <small>{hint}</small>
+                    <span className="cv-choice-mark" aria-hidden />
                   </button>
                 ))}
             </div>

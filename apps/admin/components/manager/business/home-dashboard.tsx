@@ -207,6 +207,27 @@ export function HomeDashboard({
     }
   }
   const dashboard = useClinicResource<Dashboard>(api, 'dashboard')
+  // "Clientes do dia" and "Atividades recentes" follow what happens elsewhere (bookings from the
+  // site, confirmations, the team) without reloading the page. Paused while the tab is hidden.
+  const reloadDashboard = dashboard.reload
+  const refreshSignals = signals?.refresh
+  useEffect(() => {
+    let last = Date.now()
+    const update = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 5_000) return
+      last = Date.now()
+      reloadDashboard()
+      refreshSignals?.()
+    }
+    const timer = window.setInterval(update, 30_000)
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('focus', update)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('focus', update)
+    }
+  }, [reloadDashboard, refreshSignals])
   const dayCard = useRef<HTMLDivElement>(null)
   const overdueId = dashboard.data?.overdue?.id
   useEffect(() => {

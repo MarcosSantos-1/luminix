@@ -700,15 +700,23 @@ export function signOut() {
   void firebaseSignOut(clientAuth())
 }
 
+/** Signed in with Google or Apple: the name came from there and was never confirmed. */
+export function signedInWithSocial() {
+  const providers = clientAuth().currentUser?.providerData ?? []
+  return providers.length > 0 && providers.every((item) => item.providerId !== 'password')
+}
+
 export async function updateAccount(
-  patch: Partial<Pick<Account, 'name' | 'phone' | 'language' | 'notify'>>,
+  patch: Partial<Pick<Account, 'name' | 'phone' | 'email' | 'language' | 'notify'>>,
 ): Promise<string | null> {
   if (patch.language || patch.notify)
     savePrefs({
       ...(patch.language ? { language: patch.language } : {}),
       ...(patch.notify ? { notify: patch.notify } : {}),
     })
-  if (patch.name === undefined && patch.phone === undefined) return null
+  if (patch.name === undefined && patch.phone === undefined && patch.email === undefined)
+    return null
+  if (patch.email !== undefined && !isEmail(patch.email.trim())) return 'Informe um e-mail válido.'
   const profile = state.me?.profile
   const digits = (patch.phone ?? profile?.phone ?? '').replace(/\D/g, '')
   try {
@@ -716,7 +724,7 @@ export async function updateAccount(
       method: 'PUT',
       body: {
         name: (patch.name ?? profile?.name ?? '').trim(),
-        email: profile?.email ?? state.user?.email ?? '',
+        email: (patch.email ?? profile?.email ?? state.user?.email ?? '').trim().toLowerCase(),
         ...(digits ? { phone: digits } : {}),
       },
     })

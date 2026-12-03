@@ -1,9 +1,15 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { recordState, type Answers, type Level } from '@luminix/contracts/anamnesis'
-import { saveAnamnesis, useClient } from '../../../lib/client-app/store'
+import {
+  saveAnamnesis,
+  signedInWithSocial,
+  updateAccount,
+  useClient,
+} from '../../../lib/client-app/store'
+import { ContactFields, readContact } from '../../../components/client-app/contact-fields'
 import { Splash } from '../../../components/client-app/shell'
 import { Preparing } from '../../../components/client-app/ui'
 import { AnamnesisWizard, type WizardMode } from '../../../components/client-app/anamnesis-wizard'
@@ -76,6 +82,8 @@ function Form(props: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  // New account from Google/Apple: she confirms how she wants to be called before the record.
+  const [confirming, setConfirming] = useState(() => mode === 'new' && signedInWithSocial())
   const goHome = useCallback(() => router.replace('/cliente'), [router])
   const space = slug && account ? (account.spaces[slug] ?? null) : null
   const initial = own ? (space?.anamnesis ?? null) : (account?.anamnesis ?? null)
@@ -91,7 +99,37 @@ function Form(props: {
     router.replace(mode === 'edit' ? '/cliente/perfil' : '/cliente')
   }
 
+  async function confirmContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const contact = readContact(event.currentTarget)
+    if (contact.name.length < 2) return setError('Informe seu nome.')
+    setSaving(true)
+    const failure = await updateAccount(contact)
+    setSaving(false)
+    setError(failure ?? '')
+    if (!failure) setConfirming(false)
+  }
+
   if (done && space) return <Preparing space={space.summary} onDone={goHome} />
+
+  if (confirming && account)
+    return (
+      <div className="ca ca-flow" data-theme={space?.summary.theme ?? 'luminix'}>
+        <div className="ca-flow-card">
+          <h1>Confira os seus dados</h1>
+          <p>É assim que os espaços vão ver você. Dá para mudar depois em Meus dados.</p>
+          <form className="ca-form" onSubmit={confirmContact}>
+            <ContactFields name={account.name} phone={account.phone} email={account.email} />
+            <p className="ca-error" role="alert">
+              {error}
+            </p>
+            <button className="ca-button" type="submit" disabled={saving}>
+              {saving ? 'Salvando…' : 'Continuar'}
+            </button>
+          </form>
+        </div>
+      </div>
+    )
 
   return (
     <div className="ca ca-flow" data-theme={space?.summary.theme ?? 'luminix'}>

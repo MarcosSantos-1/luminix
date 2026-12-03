@@ -527,7 +527,7 @@ type Store = {
   resetPassword: (email: string) => Promise<string | null>
   changePassword: (current: string, next: string) => Promise<string | null>
   signOut: () => void
-  saveProfile: (input: { name: string; phone: string }) => Promise<string | null>
+  saveProfile: (input: { name: string; phone: string; email: string }) => Promise<string | null>
   saveAnamnesis: (
     slug: string | null,
     record: { level: Level; answers: Answers; photo: string },
@@ -574,6 +574,12 @@ const DEFAULT_LOCAL: Local = {
   permissionsSeen: false,
   activeSlug: null,
   read: [],
+}
+
+/** Signed in with Google or Apple: the name came from there and was never confirmed. */
+export function signedInWithSocial() {
+  const providers = clientAuth().currentUser?.providerData ?? []
+  return providers.length > 0 && providers.every((item) => item.providerId !== 'password')
 }
 
 export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
@@ -885,14 +891,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         patchLocal({ activeSlug: null, read: [], hidden: [], notify: undefined })
         void forgetPushDevice().finally(() => firebaseSignOut(clientAuth()))
       },
-      async saveProfile({ name, phone }) {
+      async saveProfile({ name, phone, email }) {
         const digits = phone.replace(/\D/g, '')
+        const contact = email.trim().toLowerCase()
+        if (!isEmail(contact)) return 'Informe um e-mail válido.'
         try {
           await api('/client/me', {
             method: 'PUT',
             body: {
               name: name.trim(),
-              email: account?.email ?? user?.email ?? '',
+              email: contact,
               ...(digits ? { phone: digits } : {}),
             },
           })

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Alert, Linking, Modal, Pressable, Switch, Text, View } from 'react-native'
 import { useStore } from '../../src/store'
 import { brand, colors, fonts, shadow } from '../../src/theme'
+import { ContactFields } from '../../src/ui/contact-fields'
 import { ConfirmSheet, useSignOut } from '../../src/ui/confirm'
 import {
   Button,
@@ -43,6 +44,7 @@ export default function Profile() {
   const [panel, setPanel] = useState<Panel>(null)
   const [name, setName] = useState(account?.name ?? '')
   const [phone, setPhone] = useState(account?.phone ?? '')
+  const [email, setEmail] = useState(account?.email ?? '')
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [message, setMessage] = useState('')
@@ -59,7 +61,12 @@ export default function Profile() {
     ? new Date(anamnesis.answeredAt).toLocaleDateString('pt-BR')
     : ''
   const rows: { icon: IconName; label: string; hint: string; onPress: () => void }[] = [
-    { icon: 'user', label: 'Meus dados', hint: 'Nome e celular', onPress: () => setPanel('data') },
+    {
+      icon: 'user',
+      label: 'Meus dados',
+      hint: 'Nome, celular e e-mail',
+      onPress: () => setPanel('data'),
+    },
     {
       icon: 'clipboard',
       label: 'Ficha de anamnese',
@@ -70,7 +77,7 @@ export default function Profile() {
     {
       icon: 'lock',
       label: 'Acesso e senha',
-      hint: account.email,
+      hint: 'Senha de entrada',
       onPress: () => setPanel('password'),
     },
     {
@@ -352,22 +359,15 @@ export default function Profile() {
             {panel === 'data' && (
               <>
                 <Text style={type.h2}>Meus dados</Text>
-                <Field
-                  label="Nome completo"
-                  value={name}
-                  onChangeText={setName}
+                <ContactFields
+                  value={{ name, phone, email }}
+                  onChange={(value) => {
+                    setName(value.name)
+                    setPhone(value.phone)
+                    setEmail(value.email)
+                  }}
                   palette={palette}
                 />
-                <Field
-                  label="Celular"
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                  palette={palette}
-                />
-                <Text style={[type.small, { color: palette.muted }]}>
-                  O e-mail é o seu acesso e não muda por aqui.
-                </Text>
                 <ErrorText>{message}</ErrorText>
                 <Button
                   label={busy ? 'Salvando…' : 'Salvar'}
@@ -376,7 +376,7 @@ export default function Profile() {
                   onPress={async () => {
                     if (name.trim().length < 2) return setMessage('Informe seu nome.')
                     setBusy(true)
-                    const failure = await saveProfile({ name, phone })
+                    const failure = await saveProfile({ name, phone, email })
                     setBusy(false)
                     if (failure) return setMessage(failure)
                     close()

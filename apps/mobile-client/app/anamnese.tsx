@@ -1,5 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
+import { ScrollView, Text } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   extraStep,
   recordState,
@@ -7,7 +9,10 @@ import {
   type Level,
   type Step,
 } from '@luminix/contracts/anamnesis'
-import { fetchSpaceAnamnesis, useStore } from '../src/store'
+import { fetchSpaceAnamnesis, signedInWithSocial, useStore } from '../src/store'
+import { paletteFor } from '../src/theme'
+import { Button, ErrorText, type } from '../src/ui'
+import { ContactFields, type Contact } from '../src/ui/contact-fields'
 import { AnamnesisWizard, type WizardMode } from '../src/ui/anamnesis-wizard'
 import { Preparing } from '../src/ui/preparing'
 
@@ -60,7 +65,15 @@ function Form(props: {
   // Saving refreshes the account and would change the situation; keep the one it opened with.
   const [{ mode, level, own, slug, entering, alreadyOk }] = useState(props)
   const router = useRouter()
-  const { account, saveAnamnesis, enterSpace } = useStore()
+  const { account, saveAnamnesis, saveProfile, enterSpace } = useStore()
+  const insets = useSafeAreaInsets()
+  // New account from Google/Apple: she confirms how she wants to be called before the record.
+  const [confirming, setConfirming] = useState(() => mode === 'new' && signedInWithSocial())
+  const [contact, setContact] = useState<Contact>({
+    name: account?.name ?? '',
+    phone: account?.phone ?? '',
+    email: account?.email ?? '',
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(entering && alreadyOk)
@@ -99,6 +112,41 @@ function Form(props: {
           router.replace('/(tabs)')
         }}
       />
+    )
+
+  async function confirmContact() {
+    if (contact.name.trim().length < 2) return setError('Informe seu nome.')
+    setSaving(true)
+    const failure = await saveProfile(contact)
+    setSaving(false)
+    setError(failure ?? '')
+    if (!failure) setConfirming(false)
+  }
+
+  if (confirming)
+    return (
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          padding: 24,
+          paddingTop: insets.top + 32,
+          paddingBottom: insets.bottom + 32,
+          gap: 14,
+        }}
+      >
+        <Text style={type.h1}>Confira os seus dados</Text>
+        <Text style={type.body}>
+          É assim que os espaços vão ver você. Dá para mudar depois em Meus dados.
+        </Text>
+        <ContactFields value={contact} onChange={setContact} palette={paletteFor(null)} />
+        <ErrorText>{error}</ErrorText>
+        <Button
+          label={saving ? 'Salvando…' : 'Continuar'}
+          disabled={saving}
+          onPress={() => void confirmContact()}
+        />
+      </ScrollView>
     )
 
   return (

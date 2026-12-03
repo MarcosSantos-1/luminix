@@ -22,6 +22,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { changePassword, signOut, updateAccount, useClient } from '../../../../lib/client-app/store'
+import { ContactFields, readContact } from '../../../../components/client-app/contact-fields'
 import { toast } from '../../../../components/client-app/toast'
 import { Avatar, Lines, Sheet, SpaceLogo } from '../../../../components/client-app/ui'
 
@@ -101,10 +102,9 @@ export default function ProfilePage() {
 
   async function saveData(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const name = String(data.get('name') ?? '').trim()
-    if (name.length < 2) return setMessage('Informe seu nome.')
-    const failure = await updateAccount({ name, phone: String(data.get('phone') ?? '').trim() })
+    const contact = readContact(event.currentTarget)
+    if (contact.name.length < 2) return setMessage('Informe seu nome.')
+    const failure = await updateAccount(contact)
     if (failure) return setMessage(failure)
     close()
     toast.success('Dados salvos')
@@ -196,7 +196,7 @@ export default function ProfilePage() {
             <Row
               icon={<UserRound size={18} />}
               label="Meus dados"
-              hint="Nome e celular"
+              hint="Nome, celular e e-mail"
               onClick={() => setPanel('data')}
             />
             <Row
@@ -214,7 +214,7 @@ export default function ProfilePage() {
             <Row
               icon={<KeyRound size={18} />}
               label="Acesso e senha"
-              hint={account.email}
+              hint="Senha de entrada"
               onClick={() => setPanel('password')}
             />
           </ul>
@@ -267,19 +267,7 @@ export default function ProfilePage() {
       {panel === 'data' && (
         <Sheet title="Meus dados" onClose={close}>
           <form className="ca-form" onSubmit={saveData}>
-            <label>
-              Nome completo
-              <input name="name" defaultValue={account.name} autoComplete="name" />
-            </label>
-            <label>
-              Celular
-              <input name="phone" type="tel" defaultValue={account.phone} autoComplete="tel" />
-            </label>
-            <label>
-              E-mail
-              <input value={account.email} disabled readOnly />
-              <small>O e-mail é o seu acesso e não pode ser alterado aqui.</small>
-            </label>
+            <ContactFields name={account.name} phone={account.phone} email={account.email} />
             <p className="ca-error" role="alert">
               {message}
             </p>

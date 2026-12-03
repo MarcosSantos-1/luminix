@@ -126,46 +126,87 @@
 }
 .cv-choice {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
 }
+/* Cada opção é um botão de escolha única: ícone, texto e a bolinha que marca a escolhida. */
 .cv-choice button {
+  --tone: #6ee7a8;
   display: grid;
-  justify-items: start;
-  gap: 2px;
-  padding: 12px;
-  border: 1.5px solid #ffffff1f;
-  border-radius: 16px;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    'icon . mark'
+    'title title title'
+    'hint hint hint';
+  align-content: start;
+  align-items: center;
+  gap: 3px 12px;
+  padding: 14px;
+  border: 1.5px solid #ffffff33;
+  border-radius: 18px;
   color: var(--manager-text);
-  background: #ffffff08;
+  background: #ffffff12;
+  box-shadow: 0 6px 16px #00000026;
   text-align: left;
   cursor: pointer;
   transition:
     border-color 0.15s,
-    background 0.15s,
-    transform 0.15s;
+    background-color 0.15s,
+    transform 0.1s;
+}
+.cv-choice button[data-tone='part'] {
+  --tone: #93c5fd;
+}
+.cv-choice button[data-tone='later'] {
+  --tone: #ffd98a;
+}
+.cv-choice button:hover {
+  border-color: #ffffff66;
+  background: #ffffff1c;
+}
+.cv-choice button:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
 }
 .cv-choice button:active {
   transform: scale(0.98);
 }
-.cv-choice button > span {
-  font-size: 22px;
+.cv-choice-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-bottom: 6px;
+  border-radius: 13px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.cv-choice button strong {
+  grid-area: title;
+  font-size: 15px;
 }
 .cv-choice button small {
+  grid-area: hint;
   color: var(--manager-muted);
   font-size: 12.5px;
 }
-.cv-choice button[aria-checked='true'][data-tone='full'] {
-  border-color: #6ee7a8;
-  background: #6ee7a81c;
+.cv-choice-mark {
+  grid-area: mark;
+  justify-self: end;
+  align-self: start;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #ffffff80;
+  border-radius: 50%;
 }
-.cv-choice button[aria-checked='true'][data-tone='part'] {
-  border-color: #93c5fd;
-  background: #93c5fd1c;
+.cv-choice button[aria-checked='true'] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
 }
-.cv-choice button[aria-checked='true'][data-tone='later'] {
-  border-color: #ffd98a;
-  background: #ffd98a1c;
+.cv-choice button[aria-checked='true'] .cv-choice-mark {
+  border: 7px solid var(--tone);
+  background: #2a0a18;
 }
 .cv-methods {
   display: flex;
@@ -604,12 +645,15 @@
     grid-template-columns: 1fr;
   }
   .cv-choice button {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 10px;
+    grid-template-areas:
+      'icon title mark'
+      'icon hint mark';
   }
-  .cv-choice button > span {
-    grid-row: span 2;
+  .cv-choice-icon {
+    margin-bottom: 0;
+  }
+  .cv-choice-mark {
+    align-self: center;
   }
   .cv-foot .button.cv-next {
     flex: 1;

@@ -207,6 +207,49 @@ describe('área do cliente', () => {
     })
   })
 
+  it('leva ao espaço o que a cliente edita, sem desfazer o que a clínica mudou', async () => {
+    const stored = async () => {
+      await db.exec('RESET ROLE')
+      const row = (
+        await connection.query(
+          'SELECT display_name, contact_phone, contact_email FROM luminix.clinic_clients WHERE clinic_id = $1',
+          [clinicA],
+        )
+      ).rows[0]
+      await db.exec('SET ROLE luminix_api')
+      return row
+    }
+    const save = (name: string, email: string, phone: string) =>
+      call('cliente-1', 'PUT', '/client/me', { name, email, phone })
+
+    expect((await save('Cliente Editada', 'novo@example.com', '11977776666')).statusCode).toBe(200)
+    expect(await stored()).toEqual({
+      display_name: 'Cliente Editada',
+      contact_phone: '+5511977776666',
+      contact_email: 'novo@example.com',
+    })
+
+    // O nome corrigido pela clínica fica; o telefone, que ela não mexeu, acompanha.
+    await db.exec('RESET ROLE')
+    await connection.query(
+      "UPDATE luminix.clinic_clients SET display_name = 'Nome da clínica' WHERE clinic_id = $1",
+      [clinicA],
+    )
+    await db.exec('SET ROLE luminix_api')
+    await save('Cliente Um', 'um@example.com', '(11) 98888-7777')
+    expect(await stored()).toEqual({
+      display_name: 'Nome da clínica',
+      contact_phone: '+5511988887777',
+      contact_email: 'um@example.com',
+    })
+    await db.exec('RESET ROLE')
+    await connection.query(
+      "UPDATE luminix.clinic_clients SET display_name = 'Cliente Um' WHERE clinic_id = $1",
+      [clinicA],
+    )
+    await db.exec('SET ROLE luminix_api')
+  })
+
   it('mantém a ficha compartilhada quando a clínica salva a sua versão', async () => {
     const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
     const saved = await call(
