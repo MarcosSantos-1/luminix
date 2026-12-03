@@ -76,6 +76,7 @@ type Row = {
   link_opened_at?: string | null
   online_payment_status?: 'awaiting' | 'paid' | 'expired' | 'refunded' | 'partially_refunded' | null
   online_refund_status?: 'pending' | 'refunded' | 'failed' | null
+  online_no_show?: { refundCents: number; keptCents: number } | null
   online_payment_due_at?: string | null
   online_payment_kind?: 'full' | 'deposit' | 'package' | null
   requested_package?: string | null
@@ -174,6 +175,7 @@ function toView(row: Row): AppointmentView {
           dueAt: row.online_payment_due_at ?? null,
           kind: row.online_payment_kind ?? 'full',
           refundStatus: row.online_refund_status ?? null,
+          noShow: row.online_no_show ?? null,
         }
       : null,
     statusNote: row.status_note ?? null,

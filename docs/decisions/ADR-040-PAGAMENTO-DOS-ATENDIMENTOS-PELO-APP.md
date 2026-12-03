@@ -79,3 +79,7 @@ fala em devolução, quando o atendimento é cancelado ou a cliente falta (e no 
 A equipe não estorna atendimento concluído nem o sinal retido; exceções são feitas no painel da
 Stripe. Resta "Tentar de novo" quando a Stripe recusa um estorno automático, no mesmo valor da
 regra.
+
+Na mesma data: espaços novos passam a nascer com "ficar com o sinal só se faltar sem avisar"
+(cancelamento tardio 0%, falta 100% do sinal); os já cadastrados mantêm a regra que têm. "Não veio"
+em visita paga pelo app pede confirmação, mostrando quanto volta e quanto fica.

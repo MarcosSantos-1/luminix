@@ -1,4 +1,5 @@
 import { appointmentRentalDates } from '../operations/rental-calendar.js'
+import { noShowRefundSql } from '../payments/refunds.js'
 import { appointmentPackage, packageView } from '../catalog/package-money.js'
 import type { FastifyInstance } from 'fastify'
 import {
@@ -29,7 +30,8 @@ const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_
                     s.name AS service, ${appointmentRentalDates} AS rental_dates, s.price_type, p.display_name AS professional,
                     luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents,
                     ${appointmentPackage} AS package,
-                    a.online_payment_status, a.online_payment_due_at,
+                    a.online_payment_status, a.online_payment_due_at, a.online_payment_kind,
+                    ${noShowRefundSql} AS online_no_show,
                       (SELECT op.refund_status FROM luminix.online_payments op
                         WHERE op.clinic_id = a.clinic_id AND op.appointment_id = a.id
                           AND op.status IN ('paid', 'paid_late')
@@ -134,6 +136,8 @@ export async function insightsRoutes(
             ? {
                 status: String(row.online_payment_status),
                 refundStatus: row.online_refund_status ? String(row.online_refund_status) : null,
+                kind: row.online_payment_kind ? String(row.online_payment_kind) : 'full',
+                noShow: can.has('finance:manage') ? (row.online_no_show ?? null) : null,
                 dueAt: row.online_payment_due_at
                   ? new Date(String(row.online_payment_due_at)).toISOString()
                   : null,

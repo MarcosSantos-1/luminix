@@ -8,7 +8,7 @@ import {
 } from '../../shared/integrations/email/client-emails.js'
 import { appointmentLinkUrl, newLinkToken } from '../client/appointment-links.js'
 import { onlinePaymentsOf } from '../payments/online-checkout.js'
-import { settleRefunds, type RefundRow } from '../payments/refunds.js'
+import { noShowRefundSql, settleRefunds, type RefundRow } from '../payments/refunds.js'
 import { loadClinicContact, sendLater, type ClinicMail } from '../notifications/clinic-mail.js'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import type { AuthDependencies } from '../../shared/auth/staff-session.js'
@@ -1171,6 +1171,7 @@ export async function operationRoutes(
                         WHERE op.clinic_id = a.clinic_id AND op.appointment_id = a.id
                           AND op.status IN ('paid', 'paid_late')
                         ORDER BY op.created_at DESC LIMIT 1) AS online_refund_status,
+                      ${noShowRefundSql} AS online_no_show,
                       -- The latest answer wins: the link (ADR-038) or the client area (ADR-043).
                       CASE WHEN a.client_confirmed_at IS NOT NULL
                             AND a.client_confirmed_at > coalesce(link.answered_at, '-infinity')
@@ -1282,6 +1283,7 @@ export async function operationRoutes(
               price_cents: seesMoney ? row.price_cents : null,
               paid: isPaid(row),
               paid_cents: seesMoney ? toNumber(row.paid_cents) : null,
+              online_no_show: seesMoney ? row.online_no_show : null,
               client_phone: seesClients ? row.client_phone : null,
               client_notes: seesClients ? row.client_notes : null,
               client_photo_url: seesClients ? await clientPhotoUrl(photo_key) : null,

@@ -17,6 +17,20 @@ export type RefundRow = {
   refund_cents?: number | null
 }
 
+/**
+ * What marking the visit `a` as no-show would do with the money paid in the app: same math as
+ * claim_due_refunds. Null when nothing moves by itself (not paid there, package, already handled).
+ */
+export const noShowRefundSql = `(SELECT json_build_object(
+         'refundCents', op.amount_cents - least(op.amount_cents, op.deposit_cap_cents,
+           round(op.amount_cents * op.no_show_retention_percent / 100.0)::integer),
+         'keptCents', least(op.amount_cents, op.deposit_cap_cents,
+           round(op.amount_cents * op.no_show_retention_percent / 100.0)::integer))
+    FROM luminix.online_payments op
+   WHERE op.clinic_id = a.clinic_id AND op.appointment_id = a.id
+     AND op.status = 'paid' AND op.kind <> 'package' AND op.refund_status IS NULL
+   ORDER BY op.created_at DESC LIMIT 1)`
+
 export async function settleRefunds(
   database: SqlConnection,
   provider: OnlinePaymentsProvider,

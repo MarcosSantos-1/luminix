@@ -330,6 +330,8 @@ function emptyPayload(clinicName: string): OnboardingPayload {
     preferences: {
       cancellationHours: 4,
       specialCancellationHours: 24,
+      lateChangeRetentionPercent: 0,
+      noShowRetentionPercent: 100,
       acceptInApp: false,
       packagePaymentMode: 'clinic_only',
     },

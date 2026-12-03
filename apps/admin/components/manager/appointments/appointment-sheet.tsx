@@ -332,9 +332,9 @@ function SheetBody({
   onOpenClient?: (client: { id: string; name: string }) => void
   initialView?: 'pay'
 }) {
-  const [view, setView] = useState<'main' | 'move' | 'cancel' | 'pay' | 'checkin' | 'complete'>(
-    initialView ?? 'main',
-  )
+  const [view, setView] = useState<
+    'main' | 'move' | 'cancel' | 'noshow' | 'pay' | 'checkin' | 'complete'
+  >(initialView ?? 'main')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState<ClientDetail | null>(null)
@@ -431,6 +431,14 @@ function SheetBody({
         }),
       message,
     )
+
+  const markNoShow = () => void setStatus('no_show', `Falta registrada para ${item.client}.`)
+  // Paid in the app: the no-show moves money by itself, so it is confirmed first.
+  const refundsOnNoShow =
+    item.onlinePayment?.status === 'paid' &&
+    !item.onlinePayment.refundStatus &&
+    item.onlinePayment.kind !== 'package'
+  const noShowMoney = item.onlinePayment?.noShow
 
   function submitMove(confirmed: boolean) {
     if (
@@ -830,7 +838,7 @@ function SheetBody({
                   className="sh-miss"
                   variant="secondary"
                   isDisabled={busy}
-                  onPress={() => void setStatus('no_show', `Falta registrada para ${item.client}.`)}
+                  onPress={() => (refundsOnNoShow ? setView('noshow') : markNoShow())}
                 >
                   <UserX size={18} aria-hidden /> Não veio
                 </Button>
@@ -922,6 +930,36 @@ function SheetBody({
           <div className="apt-step-foot">
             <Button isDisabled={busy} onPress={() => submitMove(warnings.length > 0)}>
               {busy ? 'Salvando…' : warnings.length ? 'Remarcar mesmo assim' : 'Remarcar'}
+            </Button>
+          </div>
+        </section>
+      ) : null}
+
+      {view === 'noshow' ? (
+        <section className="apt-step">
+          {back}
+          <h3>{item.client} não veio?</h3>
+          <p>
+            {!noShowMoney
+              ? 'O pagamento feito pelo app será devolvido ou ficará com o espaço, conforme a sua regra.'
+              : noShowMoney.refundCents === 0
+                ? `Pela sua regra, ${money(noShowMoney.keptCents)} ficam com o espaço. Nada volta para a cliente.`
+                : noShowMoney.keptCents === 0
+                  ? `Pela sua regra, ${money(noShowMoney.refundCents)} voltam para a cliente. Nada fica com o espaço.`
+                  : `Pela sua regra, ${money(noShowMoney.keptCents)} ficam com o espaço e ${money(noShowMoney.refundCents)} voltam para a cliente.`}{' '}
+            Isso acontece na hora e não dá para desfazer pelo painel.
+          </p>
+          <div className="apt-step-foot">
+            <Button className="sh-move" variant="secondary" onPress={() => setView('main')}>
+              Voltar
+            </Button>
+            <Button
+              className="sh-cancel"
+              variant="secondary"
+              isDisabled={busy}
+              onPress={markNoShow}
+            >
+              <UserX size={16} aria-hidden /> {busy ? 'Salvando…' : 'Confirmar falta'}
             </Button>
           </div>
         </section>

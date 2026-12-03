@@ -98,6 +98,9 @@ function emptyPayload(name: string, email: string, ownerName: string): Payload {
       clientInstructions: '',
       cancellationHours: 4,
       specialCancellationHours: 24,
+      // New spaces keep the deposit only when the client misses without warning.
+      lateChangeRetentionPercent: 0,
+      noShowRetentionPercent: 100,
       acceptInApp: false,
       packagePaymentMode: 'clinic_only',
     },

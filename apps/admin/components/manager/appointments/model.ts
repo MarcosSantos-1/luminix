@@ -55,6 +55,8 @@ export type AppointmentView = {
     kind?: 'full' | 'deposit' | 'package'
     /** Refund of the app payment: pending, refunded or failed (retry with "Tentar de novo"). */
     refundStatus?: 'pending' | 'refunded' | 'failed' | 'retained' | 'partial' | null
+    /** What a no-show returns and keeps; null for whoever does not see money. */
+    noShow?: { refundCents: number; keptCents: number } | null
   } | null
 }
 

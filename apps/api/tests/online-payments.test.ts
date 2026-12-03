@@ -674,9 +674,10 @@ describe('pagamento do atendimento pelo app', () => {
     })
     expect(refunds.slice(before).some((item) => item.endsWith(':15000'))).toBe(true)
 
+    const missedDay = nextWeekday()
     const missed = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
       serviceId: priced,
-      localStartsAt: `${nextWeekday()}T10:00`,
+      localStartsAt: `${missedDay}T10:00`,
       paymentMethod: 'pix',
       payAmount: 'deposit',
     })
@@ -684,6 +685,16 @@ describe('pagamento do atendimento pelo app', () => {
     expect(missed.json().payment).toMatchObject({ kind: 'deposit', amountCents: 5000 })
     await hook({ id: 'evt_keep_deposit', session: `cs_test_${sessions}` })
     const missedId = missed.json().id
+    // The panel warns what a no-show would move before confirming it.
+    const agenda = await call(
+      'dona-online',
+      'GET',
+      `/clinics/${clinic}/agenda?from=${missedDay}T00:00:00.000Z&to=${missedDay}T23:59:59.999Z`,
+    )
+    expect(agenda.statusCode).toBe(200)
+    expect(
+      agenda.json().appointments.find((row: { id: string }) => row.id === missedId),
+    ).toMatchObject({ online_no_show: { refundCents: 0, keptCents: 5000 } })
     expect(
       (
         await call('dona-online', 'PUT', `/clinics/${clinic}/appointments/${missedId}/status`, {
