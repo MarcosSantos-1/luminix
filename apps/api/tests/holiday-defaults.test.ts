@@ -157,11 +157,17 @@ describe('feriados com resposta padrão', () => {
       ).statusCode,
     ).toBe(201)
 
-    // Never answered the holiday card: nothing changes.
+    // Never touched the holiday card (shown switched off): closed by default.
     await setPolicy(null)
     expect(
       (await call('holiday-a', 'PUT', clinicA, 'holiday-defaults', { holidays })).json(),
-    ).toEqual({ changed: 0 })
+    ).toEqual({ changed: 1 })
+    expect(await override(open)).toMatchObject({
+      is_available: false,
+      periods: [],
+      holiday_default: true,
+    })
+    expect(await override(booked)).toBeUndefined()
 
     await setPolicy({
       enabled: true,

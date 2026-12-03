@@ -3,7 +3,6 @@ import test from 'node:test'
 
 import { dayKey, slotsFor } from '../lib/client-app/format.ts'
 import {
-  searchDemoSpaces,
   searchTerm,
   slugFromQuery,
   summarizeSearchResult,
@@ -14,7 +13,6 @@ import { getPreviewClinic } from '../lib/preview-clinic.ts'
 test('código, endereço colado e slug viram o mesmo candidato de busca', () => {
   assert.equal(slugFromQuery('KW-4374'), 'kw-4374')
   assert.equal(slugFromQuery('https://luminix.beauty/c/espaco-vanessa?x=1'), 'espaco-vanessa')
-  assert.equal(slugFromQuery('DEMO-TATUAGEM'), 'demonstracao-tatuagem')
   // O endereço nasce do nome do espaço: o nome completo vira o mesmo candidato.
   assert.equal(slugFromQuery('Espaço Vanessa'), 'espaco-vanessa')
   assert.equal(slugFromQuery('Traço & Sombra'), 'traco-sombra')
@@ -70,15 +68,6 @@ test('resultado da busca pública vira resumo do seletor e descarta itens invál
     summarizeSearchResult({ slug: 'a-b', name: 'A', category: 'constructor' })?.category,
     null,
   )
-})
-
-test('busca local por nome cobre apenas demonstrações e ignora acentos', () => {
-  assert.deepEqual(
-    searchDemoSpaces('traco').map((space) => space.slug),
-    ['demonstracao-tatuagem'],
-  )
-  assert.deepEqual(searchDemoSpaces('t'), [])
-  assert.deepEqual(searchDemoSpaces('espaco-inexistente'), [])
 })
 
 test('resumo do espaço não carrega serviços nem contatos', () => {

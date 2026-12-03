@@ -1,6 +1,5 @@
 import { loadPublicClinic, searchPublicClinics } from '../../../lib/load-public-clinic'
 import {
-  searchDemoSpaces,
   searchTerm,
   slugFromQuery,
   summarizeSearchResult,
@@ -9,7 +8,7 @@ import {
 import type { SpaceSummary } from '../../../lib/client-app/types'
 
 // Space lookup for the client area: exact code or address first, then the public directory by
-// name (published and active spaces only, ADR-028), then the demos.
+// name (published and active spaces only, ADR-028). Demo spaces never show up here.
 // Public projection without cookies: the mobile app (and its web build) reads it cross-origin.
 export async function GET(request: Request) {
   const query = (new URL(request.url).searchParams.get('q') ?? '').slice(0, 120)
@@ -21,12 +20,12 @@ export async function GET(request: Request) {
     term ? searchPublicClinics(term).catch(() => []) : [],
   ])
   const found = new Map<string, SpaceSummary>()
-  if (exact) found.set(exact.slug, summarizeSpace(exact))
+  const exactSpace = exact ? summarizeSpace(exact) : null
+  if (exactSpace && !exactSpace.demo) found.set(exactSpace.slug, exactSpace)
   for (const item of byName) {
     const space = summarizeSearchResult(item)
     if (space && !found.has(space.slug)) found.set(space.slug, space)
   }
-  for (const space of searchDemoSpaces(query)) found.set(space.slug, space)
   return Response.json(
     { spaces: [...found.values()].slice(0, 12) },
     { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } },

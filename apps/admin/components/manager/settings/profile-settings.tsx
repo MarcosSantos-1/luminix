@@ -23,6 +23,7 @@ import {
 import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { useStaff } from '@/components/staff-provider'
+import { foundedYearProblem } from '@/lib/founded-year'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { useClinicApi, useClinicResource, type ClinicApi } from './clinic-api'
 import { SelectField } from '@/components/ui/fields'
@@ -88,12 +89,8 @@ function validate(form: ProfileForm) {
     errors.phone = 'Confira o telefone com DDD. Exemplo: (11) 98765-4321'
   if (form.whatsapp && !toE164Phone(form.whatsapp))
     errors.whatsapp = 'Confira o WhatsApp com DDD, ou deixe em branco.'
-  const year = Number(form.foundedYear)
-  if (
-    form.foundedYear &&
-    (!/^\d{4}$/.test(form.foundedYear) || year < 1800 || year > new Date().getFullYear())
-  )
-    errors.foundedYear = 'Use o ano com 4 números. Exemplo: 2015'
+  const yearProblem = foundedYearProblem(form.foundedYear)
+  if (yearProblem) errors.foundedYear = yearProblem
   const cep = form.postalCode.replace(/\D/g, '')
   if (cep && cep.length !== 8) errors.postalCode = 'O CEP tem 8 números. Exemplo: 01310-100'
   return errors

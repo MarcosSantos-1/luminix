@@ -505,20 +505,6 @@ export default function FindSpace() {
                 </Text>
               </View>
             ) : null}
-            {how === 'name' && !query ? (
-              <Press onPress={() => setName('demo')}>
-                <Text
-                  style={{
-                    fontFamily: fonts.bodySemi,
-                    fontSize: 14,
-                    color: palette.accent,
-                    paddingVertical: 6,
-                  }}
-                >
-                  Só quero conhecer: ver espaços de demonstração
-                </Text>
-              </Press>
-            ) : null}
           </>
         )}
       </Enter>

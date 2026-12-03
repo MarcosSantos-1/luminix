@@ -50,6 +50,7 @@ import {
   UserRound,
   Users,
   Venus,
+  X,
 } from 'lucide-react'
 import Image from 'next/image'
 import {
@@ -63,6 +64,7 @@ import {
 } from 'react'
 import { SpecialTreatments } from './special-treatments'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
+import { foundedYearProblem } from '@/lib/founded-year'
 import { useStaff } from '@/components/staff-provider'
 import { useClinic } from '@/components/clinic-workspace'
 import { uploadClinicMedia } from '@/lib/media-upload'
@@ -92,7 +94,7 @@ import {
   serviceFromCatalog,
   syncIntimateServiceAudiences,
   servicesInCategory,
-  evaluationInCategory,
+  evaluationItem,
   type Audience,
   type Payload,
   type Professional,
@@ -274,7 +276,10 @@ function groupIndexedServices<T extends { item: Service; position: number }>(inp
     list.push(entry)
     grouped.set(entry.item.category, list)
   }
-  const order: string[] = [...categories.filter((name) => grouped.has(name))]
+  // The evaluation opens the list, ahead of the areas.
+  const order: string[] = [evaluationItem.categoria, ...categories].filter((name) =>
+    grouped.has(name),
+  )
   for (const name of grouped.keys()) {
     if (!order.includes(name)) order.push(name)
   }
@@ -414,6 +419,13 @@ export function ClinicStep({
                 maxLength={4}
                 value={payload.clinic.foundedYear}
                 placeholder="AAAA"
+                field="foundedYear"
+                error={
+                  // Warns as soon as the four digits are in; shorter ones only on "continue".
+                  payload.clinic.foundedYear.length === 4
+                    ? foundedYearProblem(payload.clinic.foundedYear) || undefined
+                    : fieldErrors.foundedYear
+                }
                 onChange={(value) => change('foundedYear', value.replace(/\D/g, ''))}
               />
               <div className="ob2-tax-kind">
@@ -961,76 +973,82 @@ function ClinicLogoDropzone({
   )
 }
 
-const evaluationReasons: Record<string, string> = {
-  'Estética facial':
-    'Antes de limpezas profundas, peelings ou protocolos, a avaliação conhece a pele, o histórico e o objetivo da cliente.',
-  'Estética corporal':
-    'Mapeia objetivos, medidas e áreas antes de montar um protocolo de várias sessões.',
-  'Massagem e Massoterapia': 'Entende dores, histórico e preferências antes da primeira sessão.',
-  Biomedicina:
-    'Injetáveis e procedimentos avançados pedem avaliação de histórico, contraindicações e expectativas antes de qualquer aplicação.',
-  Quiropraxia: 'A anamnese e a avaliação funcional definem o plano antes de qualquer ajuste.',
-  Tatuagem:
-    'Conversa sobre ideia, tamanho, local e orçamento: dá para avaliar o que é possível antes de reservar a sessão.',
-  Piercing: 'Avalia anatomia, local e joia antes da perfuração.',
-}
-
 /**
- * The first-visit evaluation or consultation of an area. It is not a regular treatment: it stays
- * off the panel's service list and is how someone new books from the site.
+ * The space's first-visit evaluation. It is not a regular treatment: it stays off the panel's
+ * service list and is how someone new books from the site.
  */
 function EvaluationCard({
-  item,
-  selected,
-  onToggle,
+  payload,
+  setPayload,
 }: {
-  item: Parameters<typeof serviceFromCatalog>[0]
-  selected: boolean
-  onToggle: () => void
+  payload: Payload
+  setPayload: (value: Payload) => void
 }) {
-  const consultation = item.nome.startsWith('Consulta')
-  const price = Math.round(item.preco_sugerido_brl * 100)
+  const selected = payload.services.some((service) => service.name === evaluationItem.nome)
+  function toggle() {
+    // Replaces any per-area evaluation left in an older draft.
+    const removed = new Set(
+      payload.services.filter((service) => service.evaluation).map((service) => service.id),
+    )
+    const services = payload.services.filter((service) => !removed.has(service.id))
+    setPayload({
+      ...payload,
+      services: selected
+        ? services
+        : [serviceFromCatalog(evaluationItem, payload.clinic.defaultAudience), ...services],
+      professionals: payload.professionals.map((person) => ({
+        ...person,
+        serviceIds: person.serviceIds.filter((id) => !removed.has(id)),
+      })),
+    })
+  }
   return (
-    <section className={`ob2-eval${selected ? ' is-selected' : ''}`} aria-label={item.nome}>
+    <section className={`ob2-eval${selected ? ' is-selected' : ''}`} aria-label="Avaliação">
       <div className="ob2-eval-head">
         <span className="ob2-eval-icon" aria-hidden>
           <ClipboardCheck size={22} />
         </span>
         <div>
           <span className="ob2-eval-kicker">Primeira visita</span>
-          <h3>{item.nome}</h3>
-          <small>
-            {formatDuration(item.duracao_minutos)} ·{' '}
-            {price ? `sugestão ${formatMoney(price)}` : 'sugestão: sem custo'}
-          </small>
+          <h3>Quer oferecer Avaliação?</h3>
+          <small>{formatDuration(evaluationItem.duracao_minutos)} · sugestão: sem custo</small>
         </div>
       </div>
-      <p>{evaluationReasons[item.categoria] ?? item.descricao}</p>
+      <p>
+        Uma só para todo o espaço: você conhece a cliente e o objetivo antes de indicar o
+        atendimento.
+      </p>
       <ul className="ob2-eval-points">
         <li>
           Não é um tratamento: fica <strong>fora da lista de serviços</strong> do painel, mas
           continua na agenda.
         </li>
         <li>
-          No site, quem ainda não conhece o espaço escolhe entre agendar um tratamento direto ou{' '}
-          {consultation ? 'começar pela consulta' : 'começar pela avaliação'}.
+          No site, o agendamento começa pela avaliação, e a cliente pode escolher outro serviço se
+          preferir.
         </li>
-        <li>Duração e valor você ajusta na próxima etapa.</li>
+        <li>Duração e valor você ajusta aqui embaixo ou depois, no painel.</li>
       </ul>
       <Button
         className={`ob2-eval-toggle${selected ? ' is-selected' : ''}`}
         variant="ghost"
         aria-pressed={selected}
-        onPress={onToggle}
+        isDisabled={!selected && payload.services.length >= 80}
+        onPress={toggle}
       >
         {selected ? <Check size={17} aria-hidden /> : <Plus size={17} aria-hidden />}
-        {selected
-          ? `${consultation ? 'Consulta' : 'Avaliação'} oferecida no site`
-          : `Oferecer ${consultation ? 'consulta' : 'avaliação'}`}
+        {selected ? 'Avaliação oferecida no site' : 'Oferecer avaliação'}
       </Button>
     </section>
   )
 }
+
+const foldText = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim()
 
 export function CatalogStep({
   payload,
@@ -1048,6 +1066,7 @@ export function CatalogStep({
   const [area, setArea] = useState<string | null>(null)
   const custom = useOverlayState()
   const [customName, setCustomName] = useState('')
+  const [query, setQuery] = useState('')
   const selectedNames = new Set(payload.services.map((service) => service.name))
 
   function toggle(item: Parameters<typeof serviceFromCatalog>[0]) {
@@ -1102,9 +1121,17 @@ export function CatalogStep({
     custom.close()
   }
 
-  const evaluation = area ? evaluationInCategory(area) : undefined
-  // The evaluation has its own card on top; "Marcar todos" covers only the treatments.
-  const items = area ? servicesInCategory(area).filter((item) => !item.avaliacao) : []
+  const items = area ? servicesInCategory(area) : []
+  const term = foldText(query)
+  // The search looks across every area, so there is no need to know where a service lives.
+  const matches = term
+    ? categories
+        .map((category) => ({
+          category,
+          items: servicesInCategory(category).filter((item) => foldText(item.nome).includes(term)),
+        }))
+        .filter((group) => group.items.length)
+    : []
   const picked = selectedByCategory(payload.services)
   const room = Math.max(0, 80 - payload.services.length)
   const unmarked = items.filter((item) => !selectedNames.has(item.nome))
@@ -1121,6 +1148,19 @@ export function CatalogStep({
       services: [...payload.services, ...adding],
     })
   }
+  const serviceCard = (item: Parameters<typeof serviceFromCatalog>[0]) => {
+    const selected = selectedNames.has(item.nome)
+    return (
+      <ChoiceCard
+        selected={selected}
+        icon={selected ? <Check size={18} /> : <Plus size={18} />}
+        title={item.nome}
+        badge={catalogItemIsSensitive(item) ? 'Íntimo' : undefined}
+        detail={`${formatDuration(item.duracao_minutos)} · sugestão ${formatMoney(Math.round(item.preco_sugerido_brl * 100))}`}
+        onPress={() => toggle(item)}
+      />
+    )
+  }
   return (
     <div className="ob2-stack">
       <SectionIssue
@@ -1131,7 +1171,60 @@ export function CatalogStep({
       />
       <div className={picked.length ? 'ob2-catalog has-picked' : 'ob2-catalog'}>
         <div className="ob2-catalog-main">
-          {area ? (
+          <GlassField
+            label="Buscar serviço"
+            icon={<Search size={18} />}
+            value={query}
+            placeholder="Ex.: limpeza de pele, escova, massagem"
+            onChange={setQuery}
+            suffix={
+              query ? (
+                <Button
+                  className="ob2-search-clear"
+                  variant="ghost"
+                  isIconOnly
+                  aria-label="Limpar busca"
+                  onPress={() => setQuery('')}
+                >
+                  <X size={16} />
+                </Button>
+              ) : undefined
+            }
+          />
+          {term ? (
+            matches.length ? (
+              matches.map((group) => (
+                <section className="ob2-detail-section" key={group.category}>
+                  <h2 className="ob2-detail-category">{group.category}</h2>
+                  <div className="ob2-services">
+                    {group.items.map((item) => (
+                      <Fragment key={item.nome}>{serviceCard(item)}</Fragment>
+                    ))}
+                  </div>
+                </section>
+              ))
+            ) : (
+              <div className="ob2-search-empty">
+                <p className="ob2-copy">Nenhum serviço com esse nome.</p>
+                {area ? (
+                  <Button
+                    className="ob2-quiet"
+                    variant="ghost"
+                    isDisabled={payload.services.length >= 80}
+                    onPress={() => {
+                      setCustomName(query.trim())
+                      setQuery('')
+                      custom.open()
+                    }}
+                  >
+                    <Plus size={16} /> Criar em {area}
+                  </Button>
+                ) : (
+                  <p className="ob2-copy">Para criar o seu, limpe a busca e escolha uma área.</p>
+                )}
+              </div>
+            )
+          ) : area ? (
             <>
               <Card className="ob2-panel ob2-guide-card">
                 <Card.Content className="ob2-guide-body">
@@ -1164,34 +1257,17 @@ export function CatalogStep({
                   </Button>
                 </Card.Content>
               </Card>
-              {evaluation ? (
-                <EvaluationCard
-                  item={evaluation}
-                  selected={selectedNames.has(evaluation.nome)}
-                  onToggle={() => toggle(evaluation)}
-                />
-              ) : null}
               <div className="ob2-services">
-                {items.map((item, index) => {
-                  const selected = selectedNames.has(item.nome)
-                  return (
-                    <Fragment key={item.nome}>
-                      {index > 0 && item.grupo !== items[index - 1]?.grupo ? (
-                        <div className="ob2-catalog-divider">
-                          <Separator />
-                        </div>
-                      ) : null}
-                      <ChoiceCard
-                        selected={selected}
-                        icon={selected ? <Check size={18} /> : <Plus size={18} />}
-                        title={item.nome}
-                        badge={catalogItemIsSensitive(item) ? 'Íntimo' : undefined}
-                        detail={`${formatDuration(item.duracao_minutos)} · sugestão ${formatMoney(Math.round(item.preco_sugerido_brl * 100))}`}
-                        onPress={() => toggle(item)}
-                      />
-                    </Fragment>
-                  )
-                })}
+                {items.map((item, index) => (
+                  <Fragment key={item.nome}>
+                    {index > 0 && item.grupo !== items[index - 1]?.grupo ? (
+                      <div className="ob2-catalog-divider">
+                        <Separator />
+                      </div>
+                    ) : null}
+                    {serviceCard(item)}
+                  </Fragment>
+                ))}
                 <Button
                   className="ob2-choice ob2-add-service"
                   variant="ghost"
@@ -1270,7 +1346,7 @@ export function CatalogStep({
           ? 'Escolha pelo menos um serviço para a agenda nascer com horário.'
           : `${payload.services.length} serviço${payload.services.length === 1 ? '' : 's'} na agenda. Os preços ainda são sugestão.`}
       </p>
-      {area ? (
+      {area && !term ? (
         <>
           {error ? (
             <p className="ob2-error" role="alert">
@@ -1336,7 +1412,7 @@ export function ServicesStep({
   const service = index != null ? payload.services[index] : undefined
   const visibleServices = payload.services
     .map((item, position) => ({ item, position }))
-    .filter(({ item }) => item.name.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter(({ item }) => foldText(item.name).includes(foldText(query)))
 
   function updateAt(position: number, patch: Partial<Service>) {
     setPayload({
@@ -1401,6 +1477,7 @@ export function ServicesStep({
           placeholder="Nome do atendimento"
           onChange={setQuery}
         />
+        {query.trim() ? null : <EvaluationCard payload={payload} setPayload={setPayload} />}
         <SpecialTreatments payload={payload} setPayload={setPayload} />
         {payload.services.length === 0 ? (
           <p className="ob2-copy">Volte ao catálogo e escolha pelo menos um serviço.</p>

@@ -378,6 +378,26 @@
 }
 
 .ob2-categories,
+.ob2-catalog-main > .ob2-detail-section {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.ob2-search-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 0;
+  text-align: center;
+}
+
+.ob2 .button.ob2-search-clear {
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+}
+
 .ob2-services {
   display: grid;
   grid-template-columns: 1fr;

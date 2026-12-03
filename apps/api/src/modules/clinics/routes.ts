@@ -238,8 +238,8 @@ function validPayload(payload: OnboardingPayload): boolean {
     (!whatsapp || /^\+[1-9][0-9]{7,14}$/.test(whatsapp)) &&
     (!foundedYear ||
       (/^[0-9]{4}$/.test(foundedYear) &&
-        Number(foundedYear) >= 1800 &&
-        Number(foundedYear) <= 2200)) &&
+        Number(foundedYear) >= 1890 &&
+        Number(foundedYear) <= new Date().getFullYear())) &&
     (!payload.clinic.taxId || isValidBrazilianTaxId(taxKind, payload.clinic.taxId)) &&
     (!payload.clinic.state || /^[A-Z]{2}$/.test(payload.clinic.state)) &&
     (!payload.clinic.postalCode.trim() ||

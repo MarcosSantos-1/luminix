@@ -117,8 +117,11 @@ export function clinicSettingsRoutes(
         },
       },
     },
-    async (request, reply) =>
-      authorized(
+    async (request, reply) => {
+      const year = (request.body as { foundedYear?: string }).foundedYear
+      if (year && (Number(year) < 1890 || Number(year) > new Date().getFullYear()))
+        return reply.code(400).send({ error: 'Invalid founded year' })
+      return authorized(
         request,
         reply,
         'settings:manage',
@@ -131,7 +134,8 @@ export function clinicSettingsRoutes(
         },
         undefined,
         true,
-      ),
+      )
+    },
   )
 
   app.get<{ Params: { clinicId: string } }>(

@@ -35,7 +35,7 @@ export function showcaseFromPayload(
     code,
     name: payload.name.trim() || 'Seu espaço',
     theme: clinic.theme || 'rosa',
-    foundedYear: Number.isInteger(year) && year > 1900 ? year : null,
+    foundedYear: Number.isInteger(year) && year >= 1890 ? year : null,
     logoUrl: clinic.logoUrl ?? null,
     whatsapp: publication.contacts ? clinic.whatsapp || null : null,
     instagram: publication.contacts ? clinic.instagram || null : null,

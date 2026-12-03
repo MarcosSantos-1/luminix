@@ -32,6 +32,7 @@ import { ShowcaseReady, defaultPublication } from '@/components/onboarding/showc
 import type { FieldErrors } from '@/components/onboarding/ui'
 import { WelcomeStep } from '@/components/onboarding/welcome'
 import { useStaff } from '@/components/staff-provider'
+import { foundedYearProblem } from '@/lib/founded-year'
 import { holidayDefaultsBody } from '@/lib/holidays'
 import { isCompletePhone } from '@/lib/phone'
 import { pixKeyProblem } from '@/lib/pix-key'
@@ -426,6 +427,8 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
       if (!payload.clinic.spaceKind)
         fields.spaceKind = 'Escolha se é Studio, Clínica, Salão, SPA ou Espaço.'
       if (!payload.name.trim()) fields.name = 'Informe o nome do seu espaço.'
+      const yearProblem = foundedYearProblem(payload.clinic.foundedYear)
+      if (yearProblem) fields.foundedYear = yearProblem
       if (!payload.ownerName.trim())
         fields.ownerName = 'Informe o nome da pessoa responsável pela clínica.'
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email.trim()))
@@ -765,7 +768,11 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
   }
 
   if (!permissions.includes('onboarding:manage'))
-    return <AppStatus alert kind="forbidden">Você não tem acesso ao onboarding.</AppStatus>
+    return (
+      <AppStatus alert kind="forbidden">
+        Você não tem acesso ao onboarding.
+      </AppStatus>
+    )
   if (completed && canOpenDashboard) return <AppStatus />
   if (completed || (!preview && clinic.status === 'active')) {
     return (

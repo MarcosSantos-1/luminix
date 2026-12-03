@@ -398,11 +398,6 @@ export default function SpacesPage() {
                   ))}
                 </ul>
               )}
-              {how === 'name' && term.length < 3 && (
-                <button type="button" className="ca-link" onClick={() => setQuery('demo')}>
-                  Só quero conhecer: ver espaços de demonstração
-                </button>
-              )}
             </>
           )}
 

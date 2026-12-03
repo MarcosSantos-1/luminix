@@ -1,6 +1,6 @@
 import { clinicCategories, dominantClinicCategory } from '../clinic-categories.ts'
 import { clientAreaTheme, type PublicClinic } from '../public-clinic.ts'
-import { demoOptions, getPreviewClinic } from '../preview-clinic.ts'
+import { getPreviewClinic } from '../preview-clinic.ts'
 import { levelFromServices } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from './types.ts'
 
@@ -92,19 +92,6 @@ export function summarizeSearchResult(item: unknown): SpaceSummary | null {
   }
 }
 
-/** Demo spaces matching a name, category or code. Published spaces come from the API search. */
-export function searchDemoSpaces(query: string): SpaceSummary[] {
-  const term = fold(query)
-  if (term.length < 2) return []
-  return demoOptions
-    .map(({ slug }) => summarizeSpace(getPreviewClinic(slug)!))
-    .filter((space) =>
-      [space.name, space.category ?? '', space.code ?? '', space.slug].some((value) =>
-        fold(value).includes(term),
-      ),
-    )
-}
-
 /**
  * "KW-4374", a pasted site address or the full name → candidate slug, or null. Addresses are
  * generated from the space name, so "Espaço Vanessa" resolves to "espaco-vanessa". Partial names
@@ -117,8 +104,6 @@ export function slugFromQuery(query: string) {
     .toLowerCase()
     .replace(/^https?:\/\/[^/]+\/c\//, '')
     .replace(/[/?#].*$/, '')
-  const demo = demoOptions.find(({ slug }) => demoSpaceCode(slug).toLowerCase() === text)
-  if (demo) return demo.slug
   const slug = pasted
     ? text
     : fold(text)

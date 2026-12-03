@@ -198,6 +198,7 @@ describe('versioned core migration', () => {
       { name: '0086_public_packages_and_six_featured.sql' },
       { name: '0087_holiday_defaults.sql' },
       { name: '0088_marketing_brand_and_creatives.sql' },
+      { name: '0089_holiday_closed_by_default.sql' },
     ])
   })
 

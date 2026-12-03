@@ -1635,6 +1635,9 @@ button.sh-client-link:focus-visible {
 .sh-money .is-on {
   color: #a7f0c4;
 }
+.sh-money .is-void {
+  color: var(--manager-muted);
+}
 .sh-attention {
   display: flex;
   align-items: flex-start;

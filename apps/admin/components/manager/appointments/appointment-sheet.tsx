@@ -523,7 +523,14 @@ function SheetBody({
         {item.priceCents != null || item.package?.priceCents != null ? (
           <span className="sh-money">
             <strong>{paid.headline}</strong>
-            <em className={`is-${paid.tone}`}>{paid.label}</em>
+            {item.status === 'canceled' && paid.tone !== 'on' ? (
+              // Cancelado: não há o que cobrar, o aviso fica riscado.
+              <em className="is-void">
+                <s>{paid.label}</s>
+              </em>
+            ) : (
+              <em className={`is-${paid.tone}`}>{paid.label}</em>
+            )}
             {canRegisterPay && access.manage ? (
               <button type="button" className="sh-pay-link" onClick={() => setView('pay')}>
                 Registrar pagamento

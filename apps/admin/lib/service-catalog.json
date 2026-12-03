@@ -1,15 +1,6 @@
 [
   {
     "categoria": "Estética facial",
-    "nome": "Avaliação facial",
-    "descricao": "Avaliação inicial da pele, objetivos e cuidados realizados para orientar o atendimento.",
-    "duracao_minutos": 30,
-    "preco_sugerido_brl": 0,
-    "tipo_preco": "fixed",
-    "avaliacao": true
-  },
-  {
-    "categoria": "Estética facial",
     "nome": "Limpeza de pele profunda",
     "descricao": "Higienização, esfoliação, extração e máscara conforme avaliação da pele.",
     "duracao_minutos": 90,
@@ -140,15 +131,6 @@
     "descricao": "Sessão de criofrequência facial conforme avaliação profissional.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 220
-  },
-  {
-    "categoria": "Estética corporal",
-    "nome": "Avaliação corporal",
-    "descricao": "Avaliação inicial dos objetivos e áreas de atendimento para planejar os cuidados.",
-    "duracao_minutos": 30,
-    "preco_sugerido_brl": 0,
-    "tipo_preco": "fixed",
-    "avaliacao": true
   },
   {
     "categoria": "Estética corporal",
@@ -909,14 +891,6 @@
   },
   {
     "categoria": "Tatuagem",
-    "nome": "Consulta para tatuagem",
-    "descricao": "Conversa sobre ideia, tamanho, local, orçamento e agendamento.",
-    "duracao_minutos": 30,
-    "preco_sugerido_brl": 0,
-    "avaliacao": true
-  },
-  {
-    "categoria": "Tatuagem",
     "nome": "Tatuagem pequena",
     "descricao": "Sessão de tatuagem pequena; valor depende de desenho, técnica e local.",
     "duracao_minutos": 120,
@@ -977,14 +951,6 @@
     "descricao": "Sessão de remoção de micropigmentação, conforme área, pigmento e avaliação profissional.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 300
-  },
-  {
-    "categoria": "Piercing",
-    "nome": "Avaliação para piercing",
-    "descricao": "Escolha de joia, local e orientação sobre o procedimento.",
-    "duracao_minutos": 30,
-    "preco_sugerido_brl": 0,
-    "avaliacao": true
   },
   {
     "categoria": "Piercing",
@@ -1072,14 +1038,6 @@
   },
   {
     "categoria": "Quiropraxia",
-    "nome": "Avaliação quiroprática",
-    "descricao": "Anamnese, avaliação funcional e planejamento de atendimento.",
-    "duracao_minutos": 60,
-    "preco_sugerido_brl": 180,
-    "avaliacao": true
-  },
-  {
-    "categoria": "Quiropraxia",
     "nome": "Sessão de quiropraxia",
     "descricao": "Atendimento manual conforme avaliação individual.",
     "duracao_minutos": 60,
@@ -1136,14 +1094,6 @@
   },
   {
     "categoria": "Massagem e Massoterapia",
-    "nome": "Avaliação em massoterapia",
-    "descricao": "Conversa inicial sobre objetivos, histórico e preferências para orientar a sessão.",
-    "duracao_minutos": 30,
-    "preco_sugerido_brl": 80,
-    "avaliacao": true
-  },
-  {
-    "categoria": "Massagem e Massoterapia",
     "nome": "Shiatsu",
     "descricao": "Sessão de técnica manual com pressões conforme avaliação individual.",
     "duracao_minutos": 60,
@@ -1190,14 +1140,6 @@
     "descricao": "Massagem de relaxamento nos pés e tornozelos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 80
-  },
-  {
-    "categoria": "Biomedicina",
-    "nome": "Avaliação estética avançada",
-    "descricao": "Consulta para avaliar objetivos, histórico e possíveis procedimentos.",
-    "duracao_minutos": 60,
-    "preco_sugerido_brl": 150,
-    "avaliacao": true
   },
   {
     "categoria": "Biomedicina",

@@ -386,12 +386,31 @@ export function servicesInCategory(name: string) {
   return catalog.filter((item) => item.categoria === name)
 }
 
-/** The evaluation/consultation of an area, if it has one (always one at most). */
-export function evaluationInCategory(name: string) {
-  return catalog.find((item) => item.categoria === name && item.avaliacao)
+/**
+ * One first-visit evaluation for the whole space, whatever areas it works with. Offered in the
+ * "Detalhes" step; the manager sets duration and price there or later in the panel.
+ */
+export const evaluationItem: CatalogItem = {
+  categoria: 'Avaliação',
+  nome: 'Avaliação',
+  descricao: 'Primeira visita para conhecer a cliente, o objetivo e orientar o atendimento.',
+  duracao_minutos: 30,
+  preco_sugerido_brl: 0,
+  tipo_preco: 'fixed',
+  avaliacao: true,
 }
 
-const evaluationNames = new Set(catalog.filter((item) => item.avaliacao).map((item) => item.nome))
+// Drafts saved when each area had its own evaluation keep the mark.
+const evaluationNames = new Set([
+  evaluationItem.nome,
+  'Avaliação facial',
+  'Avaliação corporal',
+  'Consulta para tatuagem',
+  'Avaliação para piercing',
+  'Avaliação quiroprática',
+  'Avaliação em massoterapia',
+  'Avaliação estética avançada',
+])
 
 export function catalogNameIsEvaluation(name: string) {
   return evaluationNames.has(name)

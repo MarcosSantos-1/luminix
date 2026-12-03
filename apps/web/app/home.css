@@ -116,6 +116,19 @@
   background: linear-gradient(135deg, #a66bff, #7432f0);
 }
 
+/* Celular: o aviso de agendamento fica acima da foto, para não cobrir o rosto. */
+@media (max-width: 639px) {
+  .lp-hero-visual:has(.hm-toast-top) {
+    padding-top: 76px;
+  }
+
+  .hm-toast-top {
+    top: 0;
+    right: -6px;
+    max-width: 100%;
+  }
+}
+
 /* ───────────── A dor ───────────── */
 
 .hm-pain-grid {
