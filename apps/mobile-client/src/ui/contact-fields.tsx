@@ -1,4 +1,5 @@
 import { Text } from 'react-native'
+import { formatPhone } from '../format'
 import type { Palette } from '../theme'
 import { Field, type } from '.'
 
@@ -35,7 +36,9 @@ export function ContactFields({
       />
       <Field
         label="Celular (obrigatório)"
-        value={value.phone}
+        value={formatPhone(value.phone)}
+        placeholder="(11) 99999-9999"
+        maxLength={15}
         onChangeText={(phone) => onChange({ ...value, phone })}
         keyboardType="phone-pad"
         palette={palette}

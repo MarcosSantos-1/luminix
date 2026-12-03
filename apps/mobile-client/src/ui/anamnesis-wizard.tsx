@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { useEffect, useRef, useState } from 'react'
 import {
   Animated,
+  BackHandler,
   Easing,
   Image,
   KeyboardAvoidingView,
@@ -504,6 +505,7 @@ export function AnamnesisWizard({
   const [box, setBox] = useState({ view: 0, content: 0, offset: 0 })
   const more = box.content - box.view - box.offset > 24
   const progress = useRef(new Animated.Value(0)).current
+  const page = useRef<ScrollView>(null)
 
   const visible = flowSteps({
     level,
@@ -539,6 +541,22 @@ export function AnamnesisWizard({
       useNativeDriver: false,
     }).start()
   }, [index, total, progress])
+
+  // Each step starts at the top, not where the previous one was left.
+  useEffect(() => {
+    page.current?.scrollTo({ y: 0, animated: false })
+  }, [index])
+  // Android's back button goes one step back instead of leaving the record.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || index < 0) return
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      setDirection(-1)
+      setProblem('')
+      setIndex(index - 1)
+      return true
+    })
+    return () => listener.remove()
+  }, [index])
 
   function set(key: string, value: AnswerValue | undefined) {
     setProblem('')
@@ -632,10 +650,7 @@ export function AnamnesisWizard({
   }[mode]
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
       <View
         style={{
           paddingTop: insets.top + 12,
@@ -704,6 +719,7 @@ export function AnamnesisWizard({
       </View>
 
       <ScrollView
+        ref={page}
         bounces={false}
         overScrollMode="never"
         keyboardShouldPersistTaps="handled"
@@ -960,13 +976,13 @@ const styles = StyleSheet.create({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 7,
     minHeight: 58,
     borderRadius: radius.field,
     borderWidth: 1.5,
     borderColor: colors.line,
     backgroundColor: colors.card,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 8,
   },
   optionText: {
@@ -975,7 +991,7 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     color: colors.ink,
   },
-  emoji: { fontSize: 19, minWidth: 23, textAlign: 'center' },
+  emoji: { fontSize: 18, width: 25, textAlign: 'center' },
   mark: {
     width: 20,
     height: 20,

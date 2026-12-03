@@ -48,7 +48,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Luminix', {
       body: data.body || '',
       icon: '/brand/app-icon-192.png',
-      badge: '/brand/logo.png',
+      // Android draws only the shape of the badge: white mark on transparency.
+      badge: '/brand/push-badge.png',
       tag: data.tag,
       data: { url: data.url || '/' },
     }),

@@ -9,6 +9,7 @@ import {
   recordSummary,
   type ExtraQuestion,
 } from '@luminix/contracts/anamnesis'
+import { formatPhone } from '../src/format'
 import { fetchSpaceAnamnesis, useStore } from '../src/store'
 import { colors, fonts, shadow } from '../src/theme'
 import { Button, Icon, Press, type } from '../src/ui'
@@ -72,7 +73,7 @@ export default function RecordScreen() {
         <Avatar name={account.name} photo={anamnesis?.photo} size={72} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={type.strong}>{account.name}</Text>
-          {account.phone ? <Text style={type.small}>{account.phone}</Text> : null}
+          {account.phone ? <Text style={type.small}>{formatPhone(account.phone)}</Text> : null}
           {account.email ? (
             <Text style={type.small} numberOfLines={1}>
               {account.email}

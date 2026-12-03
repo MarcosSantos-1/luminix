@@ -1,9 +1,21 @@
+import { expiresAt, levelNames, recordState } from '@luminix/contracts/anamnesis'
+import Constants from 'expo-constants'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Linking, Modal, Pressable, Switch, Text, View } from 'react-native'
-import { useStore } from '../../src/store'
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Pressable,
+  Switch,
+  Text,
+  View,
+} from 'react-native'
+import { formatPhone } from '../../src/format'
+import { signedInWithSocial, useStore } from '../../src/store'
 import { brand, colors, fonts, shadow } from '../../src/theme'
-import { ContactFields } from '../../src/ui/contact-fields'
+import { contactProblem, ContactFields } from '../../src/ui/contact-fields'
 import { ConfirmSheet, useSignOut } from '../../src/ui/confirm'
 import {
   Button,
@@ -20,6 +32,7 @@ import {
 import { Avatar, TabPage, usePalette } from '../../src/ui/space'
 
 type Panel = 'data' | 'password' | 'help' | 'notify' | 'language' | 'about' | null
+type Row = { icon: IconName; label: string; hint: string; onPress: () => void }
 
 const faq = [
   [
@@ -57,79 +70,74 @@ export default function Profile() {
     setPanel(null)
     setMessage('')
   }
-  const answered = anamnesis?.answeredAt
-    ? new Date(anamnesis.answeredAt).toLocaleDateString('pt-BR')
-    : ''
-  const rows: { icon: IconName; label: string; hint: string; onPress: () => void }[] = [
+  // Accounts that only use Google/Apple have no password to change.
+  const social = signedInWithSocial()
+  const state = recordState(anamnesis, space.requiredLevel, space.rules)
+  const expiry = anamnesis ? expiresAt(anamnesis, space.rules) : null
+  const recordHint = !anamnesis
+    ? 'Ainda não preenchida'
+    : state !== 'ok'
+      ? 'Precisa atualizar'
+      : `${levelNames[anamnesis.level]}${expiry ? ` · vale até ${expiry.toLocaleDateString('pt-BR')}` : ''}`
+  const web = (process.env.EXPO_PUBLIC_WEB_URL ?? 'https://luminix.beauty').replace(/\/$/, '')
+  const openWeb = (path: string) =>
+    void Linking.openURL(web + path).catch(() => Alert.alert('Não foi possível abrir a página.'))
+
+  const row = (icon: IconName, label: string, hint: string, onPress: () => void): Row => ({
+    icon,
+    label,
+    hint,
+    onPress,
+  })
+  // Same groups as the profile on the site.
+  const sections = [
     {
-      icon: 'user',
-      label: 'Meus dados',
-      hint: 'Nome, celular e e-mail',
-      onPress: () => setPanel('data'),
+      title: 'Conta',
+      rows: [
+        row('user', 'Meus dados', 'Nome, celular e e-mail', () => setPanel('data')),
+        row('clipboard', 'Ficha de anamnese', recordHint, () => router.push('/ficha')),
+        row('credit-card', 'Pagamentos', 'Cartões salvos', () => router.push('/pagamentos')),
+        row('clock', 'Histórico', 'Atendimentos e pagamentos', () =>
+          router.push('/(tabs)/historico'),
+        ),
+        ...(social
+          ? []
+          : [row('lock', 'Acesso e senha', 'Senha de entrada', () => setPanel('password'))]),
+      ],
     },
     {
-      icon: 'clipboard',
-      label: 'Ficha de anamnese',
-      hint: `${space.shareAnamnesis ? 'Ficha da conta' : 'Ficha só deste espaço'}${answered ? ` · ${answered}` : ''}`,
-      onPress: () => router.push('/ficha'),
+      title: 'Preferências',
+      rows: [
+        row('bell', 'Notificações', 'Avisos que o espaço mandou', () =>
+          router.push('/notificacoes'),
+        ),
+        row(
+          'sliders',
+          'Preferências de avisos',
+          notify.reminders ? 'Lembretes ativos' : 'Lembretes desativados',
+          () => setPanel('notify'),
+        ),
+        row('shield', 'Permissões do app', 'Notificações, localização e câmera', () =>
+          router.push('/permissoes'),
+        ),
+        row('globe', 'Idioma', 'Português (Brasil)', () => setPanel('language')),
+      ],
     },
     {
-      icon: 'credit-card',
-      label: 'Pagamentos',
-      hint: 'Cartões salvos',
-      onPress: () => router.push('/pagamentos'),
-    },
-    {
-      icon: 'lock',
-      label: 'Acesso e senha',
-      hint: 'Senha de entrada',
-      onPress: () => setPanel('password'),
-    },
-    {
-      icon: 'bell',
-      label: 'Notificações',
-      hint: 'Avisos do espaço',
-      onPress: () => router.push('/notificacoes'),
-    },
-    {
-      icon: 'sliders',
-      label: 'Preferências de avisos',
-      hint: 'Lembretes e promoções',
-      onPress: () => setPanel('notify'),
-    },
-    {
-      icon: 'globe',
-      label: 'Idioma',
-      hint: 'Português (Brasil)',
-      onPress: () => setPanel('language'),
-    },
-    {
-      icon: 'info',
-      label: 'Sobre o Luminix',
-      hint: 'Área do cliente',
-      onPress: () => setPanel('about'),
-    },
-    {
-      icon: 'shield',
-      label: 'Permissões do app',
-      hint: 'Notificações, localização e câmera',
-      onPress: () => router.push('/permissoes'),
-    },
-    {
-      icon: 'help-circle',
-      label: 'Ajuda',
-      hint: 'Perguntas frequentes',
-      onPress: () => setPanel('help'),
+      title: 'Suporte',
+      rows: [
+        row('help-circle', 'Ajuda', 'Perguntas frequentes', () => setPanel('help')),
+        row('info', 'Sobre o Luminix', 'Versão, termos e privacidade', () => setPanel('about')),
+        ...(__DEV__
+          ? [
+              row('play-circle', 'Debug: rever onboarding', 'Abrir a apresentação', () =>
+                router.push('/boas-vindas?debug=1'),
+              ),
+            ]
+          : []),
+      ],
     },
   ]
-
-  if (__DEV__)
-    rows.push({
-      icon: 'play-circle',
-      label: 'Debug: rever onboarding',
-      hint: 'Abrir apresentação desde o início',
-      onPress: () => router.push('/boas-vindas?debug=1'),
-    })
 
   return (
     <TabPage title="Perfil" kicker="Sua conta Luminix">
@@ -151,7 +159,9 @@ export default function Profile() {
             <Text style={[type.h2, { color: '#fff' }]}>{account.name}</Text>
             <Text style={[type.small, { color: 'rgba(255,255,255,0.74)' }]}>{account.email}</Text>
             {account.phone ? (
-              <Text style={[type.small, { color: 'rgba(255,255,255,0.74)' }]}>{account.phone}</Text>
+              <Text style={[type.small, { color: 'rgba(255,255,255,0.74)' }]}>
+                {formatPhone(account.phone)}
+              </Text>
             ) : null}
           </View>
         </View>
@@ -259,46 +269,52 @@ export default function Profile() {
         </View>
       </Enter>
 
-      <Enter delay={180}>
-        <View
-          style={[{ borderRadius: 22, backgroundColor: colors.card, overflow: 'hidden' }, shadow]}
-        >
-          {rows.map((row, index) => (
-            <Press
-              key={row.label}
-              onPress={row.onPress}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 12,
-                padding: 14,
-                borderTopWidth: index ? 1 : 0,
-                borderTopColor: colors.line,
-              }}
-            >
-              <View
+      {sections.map((section, position) => (
+        <Enter key={section.title} delay={180 + position * 40} style={{ gap: 8 }}>
+          <Text style={[type.kicker, { color: palette.muted, marginLeft: 4 }]}>
+            {section.title}
+          </Text>
+          <View
+            style={[{ borderRadius: 22, backgroundColor: colors.card, overflow: 'hidden' }, shadow]}
+          >
+            {section.rows.map((item, index) => (
+              <Press
+                key={item.label}
+                onPress={item.onPress}
+                label={item.label}
                 style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 14,
-                  backgroundColor: palette.light,
+                  flexDirection: 'row',
                   alignItems: 'center',
-                  justifyContent: 'center',
+                  gap: 12,
+                  padding: 14,
+                  borderTopWidth: index ? 1 : 0,
+                  borderTopColor: colors.line,
                 }}
               >
-                <Icon name={row.icon} size={18} color={palette.deep} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={type.strong}>{row.label}</Text>
-                <Text style={[type.small, { color: palette.muted }]} numberOfLines={1}>
-                  {row.hint}
-                </Text>
-              </View>
-              <Icon name="chevron-right" size={18} color={palette.muted} />
-            </Press>
-          ))}
-        </View>
-      </Enter>
+                <View
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: 14,
+                    backgroundColor: palette.light,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name={item.icon} size={18} color={palette.deep} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={type.strong}>{item.label}</Text>
+                  <Text style={[type.small, { color: palette.muted }]} numberOfLines={1}>
+                    {item.hint}
+                  </Text>
+                </View>
+                <Icon name="chevron-right" size={18} color={palette.muted} />
+              </Press>
+            ))}
+          </View>
+        </Enter>
+      ))}
 
       <Enter delay={240}>
         <Press
@@ -337,156 +353,174 @@ export default function Profile() {
       </Enter>
 
       <Modal visible={panel !== null} transparent animationType="slide" onRequestClose={close}>
-        <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(15,15,20,0.5)', justifyContent: 'flex-end' }}
-          onPress={close}
-        >
+        {/* The keyboard does not cover the sheet's fields. */}
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <Pressable
-            onPress={() => {}}
-            style={{
-              backgroundColor: colors.bg,
-              borderTopLeftRadius: 30,
-              borderTopRightRadius: 30,
-              padding: 22,
-              paddingBottom: 36,
-              gap: 14,
-            }}
+            style={{ flex: 1, backgroundColor: 'rgba(15,15,20,0.5)', justifyContent: 'flex-end' }}
+            onPress={close}
           >
-            <View
+            <Pressable
+              onPress={() => {}}
               style={{
-                alignSelf: 'center',
-                width: 40,
-                height: 5,
-                borderRadius: 3,
-                backgroundColor: colors.line,
+                backgroundColor: colors.bg,
+                borderTopLeftRadius: 30,
+                borderTopRightRadius: 30,
+                padding: 22,
+                paddingBottom: 36,
+                gap: 14,
               }}
-            />
-            {panel === 'data' && (
-              <>
-                <Text style={type.h2}>Meus dados</Text>
-                <ContactFields
-                  value={{ name, phone, email }}
-                  onChange={(value) => {
-                    setName(value.name)
-                    setPhone(value.phone)
-                    setEmail(value.email)
-                  }}
-                  palette={palette}
-                />
-                <ErrorText>{message}</ErrorText>
-                <Button
-                  label={busy ? 'Salvando…' : 'Salvar'}
-                  palette={palette}
-                  disabled={busy}
-                  onPress={async () => {
-                    if (name.trim().length < 2) return setMessage('Informe seu nome.')
-                    setBusy(true)
-                    const failure = await saveProfile({ name, phone, email })
-                    setBusy(false)
-                    if (failure) return setMessage(failure)
-                    close()
-                  }}
-                />
-              </>
-            )}
-            {panel === 'password' && (
-              <>
-                <Text style={type.h2}>Acesso e senha</Text>
-                <Field
-                  label="Senha atual"
-                  value={current}
-                  onChangeText={setCurrent}
-                  secureTextEntry
-                  palette={palette}
-                />
-                <Field
-                  label="Nova senha"
-                  value={next}
-                  onChangeText={setNext}
-                  secureTextEntry
-                  hint="Pelo menos 8 caracteres."
-                  palette={palette}
-                />
-                <ErrorText>{message}</ErrorText>
-                <Button
-                  label={busy ? 'Alterando…' : 'Alterar senha'}
-                  palette={palette}
-                  disabled={busy}
-                  onPress={async () => {
-                    setBusy(true)
-                    const failure = await changePassword(current, next)
-                    setBusy(false)
-                    if (failure) return setMessage(failure)
-                    setCurrent('')
-                    setNext('')
-                    close()
-                  }}
-                />
-              </>
-            )}
-            {panel === 'notify' && (
-              <>
-                <Text style={type.h2}>Preferências de avisos</Text>
-                {(
-                  [
-                    ['reminders', 'Lembretes de horário'],
-                    ['promotions', 'Promoções do espaço'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <View
-                    key={key}
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
+            >
+              <View
+                style={{
+                  alignSelf: 'center',
+                  width: 40,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: colors.line,
+                }}
+              />
+              {panel === 'data' && (
+                <>
+                  <Text style={type.h2}>Meus dados</Text>
+                  <ContactFields
+                    value={{ name, phone, email }}
+                    onChange={(value) => {
+                      setName(value.name)
+                      setPhone(value.phone)
+                      setEmail(value.email)
                     }}
-                  >
-                    <Text style={type.body}>{label}</Text>
-                    <Switch
-                      accessibilityLabel={label}
-                      value={notify[key]}
-                      onValueChange={(value) => setNotify({ ...notify, [key]: value })}
-                    />
-                  </View>
-                ))}
-              </>
-            )}
-            {panel === 'language' && (
-              <>
-                <Text style={type.h2}>Idioma</Text>
-                <Text style={type.body}>Português (Brasil)</Text>
-                <Text style={type.small}>English e Español em breve</Text>
-              </>
-            )}
-            {panel === 'about' && (
-              <>
-                <Text style={type.h2}>Sobre o Luminix</Text>
-                <Text style={type.body}>
-                  Seus espaços de beleza e bem-estar, horários, histórico e avisos em uma conta só.
-                </Text>
-              </>
-            )}
-            {panel === 'help' && (
-              <>
-                <Text style={type.h2}>Ajuda</Text>
-                {faq.map(([question, answer]) => (
-                  <View
-                    key={question}
-                    style={{
-                      gap: 4,
-                      paddingTop: 12,
-                      borderTopWidth: 1,
-                      borderTopColor: colors.line,
+                    palette={palette}
+                  />
+                  <ErrorText>{message}</ErrorText>
+                  <Button
+                    label={busy ? 'Salvando…' : 'Salvar'}
+                    palette={palette}
+                    disabled={busy}
+                    onPress={async () => {
+                      const invalid = contactProblem({ name, phone, email })
+                      if (invalid) return setMessage(invalid)
+                      setBusy(true)
+                      const failure = await saveProfile({ name, phone, email })
+                      setBusy(false)
+                      if (failure) return setMessage(failure)
+                      close()
                     }}
-                  >
-                    <Text style={type.strong}>{question}</Text>
-                    <Text style={[type.small, { color: palette.muted }]}>{answer}</Text>
-                  </View>
-                ))}
-              </>
-            )}
+                  />
+                </>
+              )}
+              {panel === 'password' && (
+                <>
+                  <Text style={type.h2}>Acesso e senha</Text>
+                  <Field
+                    label="Senha atual"
+                    value={current}
+                    onChangeText={setCurrent}
+                    secureTextEntry
+                    palette={palette}
+                  />
+                  <Field
+                    label="Nova senha"
+                    value={next}
+                    onChangeText={setNext}
+                    secureTextEntry
+                    hint="Pelo menos 8 caracteres."
+                    palette={palette}
+                  />
+                  <ErrorText>{message}</ErrorText>
+                  <Button
+                    label={busy ? 'Alterando…' : 'Alterar senha'}
+                    palette={palette}
+                    disabled={busy}
+                    onPress={async () => {
+                      setBusy(true)
+                      const failure = await changePassword(current, next)
+                      setBusy(false)
+                      if (failure) return setMessage(failure)
+                      setCurrent('')
+                      setNext('')
+                      close()
+                    }}
+                  />
+                </>
+              )}
+              {panel === 'notify' && (
+                <>
+                  <Text style={type.h2}>Preferências de avisos</Text>
+                  {(
+                    [
+                      ['reminders', 'Lembretes de horário'],
+                      ['promotions', 'Promoções do espaço'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <View
+                      key={key}
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={type.body}>{label}</Text>
+                      <Switch
+                        accessibilityLabel={label}
+                        value={notify[key]}
+                        onValueChange={(value) => setNotify({ ...notify, [key]: value })}
+                      />
+                    </View>
+                  ))}
+                </>
+              )}
+              {panel === 'language' && (
+                <>
+                  <Text style={type.h2}>Idioma</Text>
+                  <Text style={type.body}>Português (Brasil)</Text>
+                  <Text style={type.small}>English e Español em breve</Text>
+                </>
+              )}
+              {panel === 'about' && (
+                <>
+                  <Text style={type.h2}>Sobre o Luminix</Text>
+                  <Text style={type.body}>
+                    Seus espaços de beleza e bem-estar, horários, histórico e avisos em uma conta
+                    só.
+                  </Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    Versão {Constants.expoConfig?.version ?? '—'}
+                  </Text>
+                  <Button
+                    label="Termos de uso"
+                    variant="ghost"
+                    onPress={() => openWeb('/termos')}
+                  />
+                  <Button
+                    label="Política de privacidade"
+                    variant="ghost"
+                    onPress={() => openWeb('/privacidade')}
+                  />
+                </>
+              )}
+              {panel === 'help' && (
+                <>
+                  <Text style={type.h2}>Ajuda</Text>
+                  {faq.map(([question, answer]) => (
+                    <View
+                      key={question}
+                      style={{
+                        gap: 4,
+                        paddingTop: 12,
+                        borderTopWidth: 1,
+                        borderTopColor: colors.line,
+                      }}
+                    >
+                      <Text style={type.strong}>{question}</Text>
+                      <Text style={[type.small, { color: palette.muted }]}>{answer}</Text>
+                    </View>
+                  ))}
+                </>
+              )}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </TabPage>
   )

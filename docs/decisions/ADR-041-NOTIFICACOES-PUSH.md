@@ -39,3 +39,14 @@ dar ao Expo as credenciais de envio:
    "Google Service Account" → "Push Notifications (FCM V1)" → enviar o JSON.
 3. Testar: instalar o build, entrar, aceitar notificações; marcar/cancelar um horário pelo admin.
    Envio manual de teste: <https://expo.dev/notifications> com o token do log.
+
+## Revisão 2026-12-03 — ícone no Android
+
+- App: `expo-notifications` usa `assets/brand/notification-icon.png` (silhueta branca do "L") e o
+  rosa da marca. Só vale a partir de um build nativo novo.
+- Web push (site e admin): `badge` passou a usar a mesma silhueta (`/brand/push-badge.png`).
+
+## App: mapa do espaço
+
+O app mostra o mesmo mapa do Google (embed sem chave) do site, em `react-native-webview`
+(`src/ui/space-map.tsx`), com Mapa/Satélite; tocar abre o Google Maps.

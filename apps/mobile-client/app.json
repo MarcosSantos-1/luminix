@@ -42,7 +42,13 @@
           "photosPermission": "O Luminix acessa suas fotos para você escolher a foto da sua ficha."
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/notification-icon.png",
+          "color": "#e0115f"
+        }
+      ],
       "expo-apple-authentication",
       [
         "expo-splash-screen",
