@@ -2152,3 +2152,7 @@
   color: var(--muted);
   font-size: 13px;
 }
+.ca-record dl,
+.ca-record dd {
+  margin: 0;
+}
