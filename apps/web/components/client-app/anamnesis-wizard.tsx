@@ -396,6 +396,12 @@ export function AnamnesisWizard({
     })
   }
 
+  /** "Nada mudou" still stops at what was never answered (como descobriu, a new question). */
+  function confirmUnchanged() {
+    const pending = visible.findIndex((item) => !stepComplete(item, answers, photo))
+    go(pending < 0 ? total : pending)
+  }
+
   async function next() {
     if (preview) return
     if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
@@ -502,7 +508,9 @@ export function AnamnesisWizard({
             <ul className="aw-promises">
               <li>Uma pergunta por vez, sem textos longos.</li>
               <li>Só {who} verá as respostas.</li>
-              {level > 1 && <li>De tempos em tempos pedimos para confirmar.</li>}
+              {level > 1 && mode !== 'renew' && (
+                <li>De tempos em tempos pedimos para confirmar.</li>
+              )}
             </ul>
           </div>
         )}
@@ -571,7 +579,7 @@ export function AnamnesisWizard({
               <ArrowRight size={18} aria-hidden />
             </button>
             {mode === 'renew' && (
-              <button type="button" className="ca-button ghost" onClick={() => go(total)}>
+              <button type="button" className="ca-button ghost" onClick={confirmUnchanged}>
                 Nada mudou, confirmar
               </button>
             )}

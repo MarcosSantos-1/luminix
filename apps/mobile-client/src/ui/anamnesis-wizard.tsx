@@ -565,6 +565,11 @@ export function AnamnesisWizard({
       discoveryOnly,
     })
   }
+  /** "Nada mudou" still stops at what was never answered (como descobriu, a new question). */
+  function confirmUnchanged() {
+    const pending = visible.findIndex((item) => !stepComplete(item, answers, photo))
+    go(pending < 0 ? total : pending)
+  }
   async function next() {
     if (preview) return
     if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
@@ -744,7 +749,9 @@ export function AnamnesisWizard({
                 space
                   ? `Só ${space.name} verá as respostas.`
                   : 'Só os espaços que você permitir verão as respostas.',
-                ...(level > 1 ? ['De tempos em tempos pedimos para confirmar.'] : []),
+                ...(level > 1 && mode !== 'renew'
+                  ? ['De tempos em tempos pedimos para confirmar.']
+                  : []),
               ].map((line) => (
                 <View key={line} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                   <View
@@ -922,7 +929,7 @@ export function AnamnesisWizard({
               onPress={() => go(0)}
             />
             {mode === 'renew' && (
-              <Button label="Nada mudou, confirmar" variant="ghost" onPress={() => go(total)} />
+              <Button label="Nada mudou, confirmar" variant="ghost" onPress={confirmUnchanged} />
             )}
           </>
         ) : atConsent ? (
