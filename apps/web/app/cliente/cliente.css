@@ -2403,6 +2403,8 @@ html:has(body .ca) body {
   transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .aw-stage {
+  /* Fixed rows: the intro has no progress bar and the footer must not take the stretching one. */
+  grid-row: 3;
   animation: aw-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .aw-stage[data-direction='-1'] {
@@ -2655,6 +2657,7 @@ html:has(body .ca) body {
   margin-top: 6px;
 }
 .aw-actions {
+  grid-row: 4;
   display: grid;
   gap: 10px;
   position: sticky;
