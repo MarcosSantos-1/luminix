@@ -296,8 +296,56 @@ export async function workspaceRoutes(
               text: 'Coloque no ar para as clientes verem serviços, preços e horários.',
               action: { label: 'Colocar no ar', target: 'configuracoes', tab: 'vitrine' },
             })
+          // Home visits on, but nothing a client can book at home (0098).
+          const home = (
+            await connection.query(
+              `SELECT p.home_service,
+                      EXISTS (SELECT 1 FROM luminix.services s WHERE s.clinic_id = p.clinic_id
+                               AND s.status = 'active' AND s.home_available) AS has_services,
+                      cardinality(luminix.home_service_ids(p.clinic_id)) AS offered
+                 FROM luminix.clinic_profiles p WHERE p.clinic_id = $1`,
+              [tenant.clinicId],
+            )
+          ).rows[0]
+          if (home?.home_service === true && toNumber(home.offered) === 0)
+            notices.push(
+              home.has_services === true
+                ? {
+                    id: 'home-no-team',
+                    tone: 'warning',
+                    title: 'Ninguém da equipe vai até a casa da cliente',
+                    text: 'O atendimento em domicílio está ligado, mas as clientes ainda não veem a opção. Marque em Equipe quem atende em domicílio.',
+                    action: { label: 'Abrir Equipe', target: 'configuracoes', tab: 'equipe' },
+                  }
+                : {
+                    id: 'home-no-services',
+                    tone: 'warning',
+                    title: 'Nenhum serviço é feito em domicílio',
+                    text: 'O atendimento em domicílio está ligado, mas as clientes ainda não veem a opção. Marque em Serviços quais podem ser feitos na casa da cliente.',
+                    action: { label: 'Abrir Serviços', target: 'servicos' },
+                  },
+            )
         }
         if (can.has('agenda:manage')) {
+          // Home visits the client asked for, still waiting for the space (0096).
+          const approvals = toNumber(
+            (
+              await connection.query(
+                `SELECT count(*) AS total FROM luminix.appointments
+                  WHERE clinic_id = $1 AND status = 'scheduled' AND at_home
+                    AND booking_source = 'client' AND starts_at > now()`,
+                [tenant.clinicId],
+              )
+            ).rows[0]?.total,
+          )
+          if (approvals)
+            notices.push({
+              id: `home-approvals-${today}-${approvals}`,
+              tone: 'warning',
+              title: `${approvals} ${approvals === 1 ? 'pedido em domicílio aguarda' : 'pedidos em domicílio aguardam'} sua aprovação`,
+              text: 'Abra o atendimento, confira o endereço e a distância e aprove ou recuse.',
+              action: { label: 'Ver', target: 'agenda' },
+            })
           const open = toNumber(
             (
               await connection.query(

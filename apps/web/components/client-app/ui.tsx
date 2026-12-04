@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { CalendarClock, MapPin, ShieldCheck, X } from 'lucide-react'
+import { CalendarClock, House, MapPin, ShieldCheck, X } from 'lucide-react'
 import { effectivePrice, formatMoney, initials } from '../../lib/client-app/format'
 import type { Appointment, BookingPolicy, SpaceSummary } from '../../lib/client-app/types'
 import type { PublicService } from '../../lib/public-clinic'
@@ -135,8 +135,16 @@ export function StatusBadge({ appointment }: { appointment: Appointment }) {
         Confirme sua presença
       </span>
     )
+  // Home visit (0096): waits for the space to approve before it counts.
+  if (appointment.atHome && status === 'requested')
+    return (
+      <span className="ca-badge" data-status="requested">
+        🏠 Pendente aprovação
+      </span>
+    )
   return (
     <span className="ca-badge" data-status={status}>
+      {appointment.atHome && status === 'confirmed' ? '🏠 ' : ''}
       {statusText[status]}
     </span>
   )
@@ -288,9 +296,14 @@ export function ServiceFlags({
 }) {
   const deposit = depositOf(service, policy)
   const special = service.bookingMode === 'manual_release'
-  if (!deposit && !special) return null
+  if (!deposit && !special && !service.homeAvailable) return null
   return (
     <span className="ca-flags">
+      {service.homeAvailable ? (
+        <span className="ca-flag" data-kind="home" title="Também pode ser feito na sua casa">
+          <House size={12} aria-hidden /> Atende em casa
+        </span>
+      ) : null}
       {special ? (
         <span className="ca-flag" data-kind="special" title="Só nos dias em que essa agenda abre">
           <CalendarClock size={12} aria-hidden /> Agenda especial

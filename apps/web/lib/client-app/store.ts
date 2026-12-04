@@ -935,6 +935,20 @@ export async function loadOpenDays(slug: string, serviceId: string): Promise<Ope
   }
 }
 
+export type AddressMatch = { label: string; lat: number; lng: number }
+
+/** Address search for a home visit (Google, through the API). Null when it is unavailable. */
+export async function searchAddress(query: string): Promise<AddressMatch[] | null> {
+  try {
+    const result = await api<{ results: AddressMatch[] }>(
+      `/client/address-search?q=${encodeURIComponent(query)}`,
+    )
+    return result.results
+  } catch {
+    return null
+  }
+}
+
 export async function book(
   slug: string,
   input: { serviceId: string; professionalId: string | null; start: string },
@@ -945,6 +959,8 @@ export async function book(
   packageId: string | null = null,
   /** Home visit: where to go. */
   homeAddress: string | null = null,
+  /** The point picked in the address search (0098). */
+  homePoint: { lat: number; lng: number } | null = null,
 ): Promise<{
   error: string | null
   status?: 'confirmed' | 'scheduled'
@@ -967,6 +983,7 @@ export async function book(
         localStartsAt: input.start,
         paymentMethod: method,
         ...(homeAddress ? { homeAddress } : {}),
+        ...(homeAddress && homePoint ? { homeLat: homePoint.lat, homeLng: homePoint.lng } : {}),
         // This app shows the space's Pix code when the service asks for a deposit.
         ...(packageId ? { packageId } : method === 'local' ? { deposit: 'pix' } : { payAmount }),
       },

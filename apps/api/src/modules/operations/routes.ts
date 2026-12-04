@@ -21,6 +21,8 @@ import { isoDate, isPaid, rolePermissions, toNumber } from '../../shared/tenant/
 import type { TenantContext } from '../../shared/tenant/tenant-context.js'
 import { clientPhotoUrl, publicMediaUrl } from '../clinics/media-storage.js'
 import { isValidBrazilianTaxId } from '../clinics/tax-id.js'
+import { formatClinicGeocodeAddress } from '../auth/geocode.js'
+import { distanceMeters, geocodeAddress } from '../../shared/integrations/maps.js'
 import { missingKeys } from '../client/routes.js'
 import {
   confirmCancellationsSchema,
@@ -1561,6 +1563,60 @@ export async function operationRoutes(
             request.body.voucherId,
           ])
         return reply.code(201).send({ appointment: result.rows[0], warnings })
+      }),
+  )
+
+  // Home visit (0098): where it is, the map point and how far from the space (straight line).
+  app.get<{ Params: { clinicId: string; appointmentId: string } }>(
+    '/clinics/:clinicId/appointments/:appointmentId/home',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: {
+            ...clinicParams.properties,
+            appointmentId: { type: 'string', pattern: uuid },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'client:read', async (connection, tenant) => {
+        const row = (
+          await connection.query(
+            `SELECT a.home_address, a.home_lat, a.home_lng, l.address_line, l.address_number,
+                    l.district, l.city, l.state, l.postal_code
+               FROM luminix.appointments a
+               LEFT JOIN luminix.locations l ON l.clinic_id = a.clinic_id AND l.is_primary
+              WHERE a.clinic_id = $1 AND a.id = $2 AND a.at_home`,
+            [tenant.clinicId, request.params.appointmentId],
+          )
+        ).rows[0]
+        if (!row) return reply.code(404).send({ error: 'Not a home visit' })
+        const address = String(row.home_address)
+        const point =
+          row.home_lat != null && row.home_lng != null
+            ? { lat: Number(row.home_lat), lng: Number(row.home_lng) }
+            : await geocodeAddress(address)
+        const originText = row.address_line
+          ? formatClinicGeocodeAddress({
+              line: String(row.address_line),
+              number: row.address_number ? String(row.address_number) : undefined,
+              district: row.district ? String(row.district) : undefined,
+              city: row.city ? String(row.city) : undefined,
+              state: row.state ? String(row.state) : undefined,
+              postalCode: row.postal_code ? String(row.postal_code) : undefined,
+            })
+          : null
+        const origin = originText ? await geocodeAddress(originText) : null
+        return {
+          address,
+          point,
+          origin,
+          distanceMeters: point && origin ? distanceMeters(origin, point) : null,
+        }
       }),
   )
 

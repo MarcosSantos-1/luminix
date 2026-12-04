@@ -1,10 +1,15 @@
 'use client'
 
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
+import {
+  AddressSearch,
+  placeText,
+  type HomePlace,
+} from '../../../../components/client-app/address-search'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -123,7 +128,10 @@ export default function BookingPage() {
   const [openDays, setOpenDays] = useState<{ key: string; data: OpenDays | null } | null>(null)
   const [time, setTime] = useState<string | null>(null)
   const [homeChoice, setHomeChoice] = useState(false)
-  const [address, setAddress] = useState('')
+  // Home visit (0098): the address picked in the Google search, with its map point.
+  const [place, setPlace] = useState<HomePlace | null>(null)
+  const [placeError, setPlaceError] = useState('')
+  const placeInput = useRef<HTMLInputElement>(null)
   const [method, setMethod] = useState<Payment['method']>('local')
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
   const [query, setQuery] = useState('')
@@ -463,7 +471,7 @@ export default function BookingPage() {
       : view === 'pro'
         ? agenda !== null
         : view === 'time'
-          ? Boolean(start) && (!atHome || Boolean(moving) || address.trim().length >= 8)
+          ? Boolean(start)
           : true
   const reachable = (stage: Stage) =>
     stage === 'service'
@@ -499,6 +507,11 @@ export default function BookingPage() {
 
   async function confirm() {
     if (!start || !space) return
+    if (atHome && !moving && !place) {
+      setAt('time')
+      setPlaceError('Informe seu endereço e escolha uma opção da lista para continuar.')
+      return
+    }
     setBusy(true)
     if (moving) {
       const failure = await reschedule(space.summary.slug, moving.id, start)
@@ -518,7 +531,8 @@ export default function BookingPage() {
       payInApp ? payMethod : 'local',
       payAmount,
       pack?.id ?? null,
-      atHome ? address.trim() : null,
+      atHome && place ? placeText(place) : null,
+      atHome && place ? { lat: place.match.lat, lng: place.match.lng } : null,
     )
     setBusy(false)
     if (result.error) {
@@ -845,19 +859,15 @@ export default function BookingPage() {
                 ))}
               </div>
               {homeChoice && (
-                <div className="ca-form">
-                  <label className="ca-field">
-                    <House size={18} aria-hidden />
-                    <input
-                      value={address}
-                      maxLength={240}
-                      autoComplete="street-address"
-                      aria-label="Endereço para o atendimento"
-                      placeholder="Rua, número, bairro e complemento"
-                      onChange={(event) => setAddress(event.target.value)}
-                    />
-                  </label>
-                </div>
+                <AddressSearch
+                  ref={placeInput}
+                  value={place}
+                  error={placeError}
+                  onChange={(value) => {
+                    setPlace(value)
+                    if (value) setPlaceError('')
+                  }}
+                />
               )}
             </>
           )}
@@ -1175,7 +1185,7 @@ export default function BookingPage() {
             {atHome && (
               <div>
                 <dt>Onde</dt>
-                <dd>Em casa · {moving ? moving.homeAddress : address.trim()}</dd>
+                <dd>Em casa · {moving ? moving.homeAddress : place ? placeText(place) : ''}</dd>
               </div>
             )}
             {homeFee > 0 && (
@@ -1274,7 +1284,15 @@ export default function BookingPage() {
             type="button"
             className="ca-button"
             disabled={!ready}
-            onClick={() => setAt(flow[position + 1] ?? 'review')}
+            onClick={() => {
+              if (view === 'time' && atHome && !moving && !place) {
+                setPlaceError('Informe seu endereço e escolha uma opção da lista para continuar.')
+                placeInput.current?.focus()
+                placeInput.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                return
+              }
+              setAt(flow[position + 1] ?? 'review')
+            }}
           >
             Continuar <ArrowRight size={18} aria-hidden />
           </button>

@@ -551,3 +551,116 @@
 .ca .ca-main:has(.ca-sheet-wrap, .ca-confirm) .ca-held {
   display: none;
 }
+
+/* Domicílio: onde a cliente quer ser atendida (0098). Destacado e afastado dos demais. */
+.ca .ca-home-place {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 22px;
+  padding: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--accent) 7%, #fff);
+  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.ca .ca-home-place[data-error] {
+  border-color: #d14343;
+  background: #fff4f4;
+}
+.ca .ca-home-place > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ca .ca-home-place > header > div {
+  display: grid;
+  gap: 2px;
+}
+.ca .ca-home-place > header strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.ca .ca-home-place > header small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ca .ca-home-place-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: #fff;
+  background: var(--accent);
+}
+.ca .ca-home-search .ca-spin {
+  position: absolute;
+  right: 16px;
+  color: var(--accent);
+}
+.ca .ca-home-results {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ca .ca-home-results button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.ca .ca-home-results button:hover,
+.ca .ca-home-results button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 9%, #fff);
+}
+.ca .ca-home-results svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.ca .ca-home-picked {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.ca .ca-home-picked svg {
+  flex: none;
+  margin-top: 2px;
+  color: #1d8a4c;
+}
+.ca .ca-home-map {
+  width: 100%;
+  height: 180px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--line);
+}
+.ca .ca-home-hint,
+.ca .ca-home-error {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.ca .ca-home-error {
+  color: #b42318;
+  font-weight: 600;
+}

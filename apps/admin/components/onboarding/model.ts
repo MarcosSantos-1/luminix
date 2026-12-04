@@ -44,6 +44,8 @@ export type Service = {
   sensitive: boolean
   /** Evaluation/consultation before a treatment (see CatalogItem.avaliacao). */
   evaluation?: boolean
+  /** Also done at the client's home, when the space goes out (0098). */
+  homeAvailable?: boolean
   resourceName: string
   depositRequired?: boolean
   /** inherit: clinic percent. percent / fixed: this service's own sinal. */

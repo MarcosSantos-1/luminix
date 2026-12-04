@@ -7,7 +7,7 @@ const reads = [
   new RegExp(`^clients/${id}$`, 'i'),
   new RegExp(`^clients/${id}/photo$`, 'i'),
   new RegExp(`^catalog/services/${id}/supplies$`, 'i'),
-  new RegExp(`^appointments/${id}/supplies$`, 'i'),
+  new RegExp(`^appointments/${id}/(supplies|home)$`, 'i'),
   /^catalog\/extras$/,
   new RegExp(`^clients/${id}/(packages|vouchers)$`, 'i'),
   /^marketing\/(posts|brand|creatives)$/,

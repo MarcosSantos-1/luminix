@@ -3255,6 +3255,10 @@ html:has(body .ca) body {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--deep);
 }
+.ca-flag[data-kind='home'] {
+  background: #e6f6ec;
+  color: #1d6b3c;
+}
 .ca-flag-note {
   display: flex;
   align-items: flex-start;

@@ -9,6 +9,7 @@ import { localDateTime, zonedLocalToUtc } from '../operations/routes.js'
 import { pixCopyPaste, type PixKeyType } from '../../shared/pix.js'
 import { connectReady, createConnectProvider } from '../payments/stripe-connect.js'
 import { refundDue } from '../payments/refunds.js'
+import { searchAddresses } from '../../shared/integrations/maps.js'
 import {
   createOnlinePaymentsProvider,
   PixUnavailableError,
@@ -349,6 +350,38 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       connection.release(discard)
     }
   }
+
+  const addressSearches = new Map<string, { count: number; until: number }>()
+  app.get<{ Querystring: { q: string } }>(
+    '/client/address-search',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['q'],
+          properties: { q: { type: 'string', minLength: 4, maxLength: 200 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identityId = await authenticate(request, reply)
+      if (!identityId) return
+      const now = Date.now()
+      for (const [key, value] of addressSearches)
+        if (value.until <= now) addressSearches.delete(key)
+      const current = addressSearches.get(identityId)
+      if ((current?.count ?? 0) >= 30 || (!current && addressSearches.size >= 10_000))
+        return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
+      addressSearches.set(identityId, {
+        count: (current?.count ?? 0) + 1,
+        until: current?.until ?? now + 60_000,
+      })
+      const results = await searchAddresses(request.query.q.trim())
+      if (results === null) return reply.code(503).send({ error: 'Address search unavailable' })
+      return { results }
+    },
+  )
 
   app.get('/client/me', async (request, reply) =>
     asClient(request, reply, null, async (connection) => {
@@ -1615,6 +1648,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       /** First session of this package (ADR-044); paid in the app or at the space. */
       packageId?: string
       homeAddress?: string
+      /** The point picked in the address search (0098). */
+      homeLat?: number
+      homeLng?: number
     }
   }>(
     '/client/spaces/:slug/appointments',
@@ -1636,7 +1672,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             packageId: { type: 'string', pattern: uuid },
             // Home visit (0095): the address makes it one.
             homeAddress: { type: 'string', minLength: 8, maxLength: 240 },
+            homeLat: { type: 'number', minimum: -90, maximum: 90 },
+            homeLng: { type: 'number', minimum: -180, maximum: 180 },
           },
+          dependencies: { homeLat: ['homeAddress', 'homeLng'], homeLng: ['homeLat'] },
         },
       },
     },
@@ -1801,6 +1840,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               scope!.clientId,
               id,
               homeAddress,
+            ])
+          if (homeAddress !== undefined && request.body.homeLat !== undefined)
+            await connection.query('SELECT luminix.client_set_home_point($1, $2, $3, $4, $5)', [
+              scope!.clinicId,
+              scope!.clientId,
+              id,
+              request.body.homeLat,
+              request.body.homeLng,
             ])
           if (packageId)
             await connection.query('SELECT luminix.client_request_package($1, $2, $3, $4)', [

@@ -248,6 +248,20 @@ class ApiError extends Error {
   }
 }
 
+export type AddressMatch = { label: string; lat: number; lng: number }
+
+/** Address search for a home visit (Google, through the API). Null when it is unavailable. */
+export async function searchAddress(query: string): Promise<AddressMatch[] | null> {
+  try {
+    const result = await api<{ results: AddressMatch[] }>(
+      `/client/address-search?q=${encodeURIComponent(query)}`,
+    )
+    return result.results
+  } catch {
+    return null
+  }
+}
+
 async function api<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const user = clientAuth().currentUser
   if (!user) throw new ApiError(401, 'Authentication required')
@@ -600,6 +614,8 @@ type Store = {
     packageId?: string
     payAmount?: 'deposit' | 'full'
     homeAddress?: string
+    /** The point picked in the address search (0098). */
+    homePoint?: { lat: number; lng: number }
   }) => Promise<{
     error: string | null
     status?: 'confirmed' | 'scheduled'
@@ -1045,7 +1061,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return null
         }
       },
-      async book({ serviceId, professionalId, start, method, packageId, payAmount, homeAddress }) {
+      async book({
+        serviceId,
+        professionalId,
+        start,
+        method,
+        packageId,
+        payAmount,
+        homeAddress,
+        homePoint,
+      }) {
         if (!slug) return { error: 'Escolha um espaço.' }
         try {
           const result = await api<{
@@ -1060,6 +1085,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               localStartsAt: start,
               paymentMethod: method,
               ...(homeAddress ? { homeAddress } : {}),
+              ...(homeAddress && homePoint
+                ? { homeLat: homePoint.lat, homeLng: homePoint.lng }
+                : {}),
               ...(packageId
                 ? { packageId }
                 : method === 'local'

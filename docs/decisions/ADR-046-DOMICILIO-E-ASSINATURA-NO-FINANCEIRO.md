@@ -17,7 +17,16 @@ Estado: implementado (2026-12-04). Migrations 0094 e 0095.
   pessoa que atende, só quem tem `professionals.home_visits` (Equipe → "Também atende em
   domicílio") recebe pedidos em casa; com uma pessoa só, vale a configuração do espaço.
 - A mesma configuração aparece em Serviços e, compacta, em Configurações → Rotina (mesma rota).
-- Ainda sem aviso push para a cliente quando o espaço aprova; ela vê o status na agenda dela.
+- 0097: push para a cliente quando o espaço aprova; cancelamento pelo painel tem origem `clinic`
+  e o motivo aparece para a cliente.
+- 0098: a cliente busca o endereço (API `/client/address-search`: Places API (New) se ativa no
+  Google Cloud, senão Geocoding) e escolhe na lista; o ponto fica em `home_lat/home_lng`. O
+  painel mostra mapa embutido (sem chave), rota e distância em linha reta até o endereço
+  principal do espaço (`GET .../appointments/:id/home`, geocodificado no servidor com cache).
+  A página pública só oferece "Na minha casa" para serviços que alguém que vai até a cliente
+  faz (`home_service_ids`); sem ninguém, o painel mostra um aviso. O onboarding marca serviços
+  (Detalhes) e pessoas (Equipe) e `apply_onboarding_home` grava ao concluir.
+- Distância é em linha reta, não por ruas (Distance Matrix teria custo por consulta).
 - `public_clinic_projection` virou um complemento sobre `public_clinic_projection_base`: uma
   mudança futura na projeção deve alterar a base.
 

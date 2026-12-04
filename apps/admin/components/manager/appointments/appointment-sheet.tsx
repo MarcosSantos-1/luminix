@@ -28,6 +28,7 @@ import type { Answers } from '@luminix/contracts/anamnesis'
 import { ClientAvatar } from '../client-photo'
 import { AnamnesisAlerts } from '../clients/anamnesis'
 import { ConfirmationLink } from './confirmation-link'
+import { HomeVisitCard } from './home-visit-card'
 import { DateInputField, SelectField, TextAreaField, TimeInputField } from '@/components/ui/fields'
 import { formatBrPhone } from '@/lib/phone'
 import { appointmentStatus, dateBr, money } from '../business/format'
@@ -433,6 +434,8 @@ function SheetBody({
       message,
     )
 
+  // Home request still waiting: only the place and Aprovar/Recusar (0096).
+  const homePending = awaitingHomeApproval(item)
   const markNoShow = () => void setStatus('no_show', `Falta registrada para ${item.client}.`)
   // Paid in the app: the no-show moves money by itself, so it is confirmed first.
   const refundsOnNoShow =
@@ -561,50 +564,18 @@ function SheetBody({
         </p>
       ) : null}
       {item.atHome ? (
-        <p className="sh-note">
-          <strong>Atendimento em domicílio.</strong>{' '}
-          {item.homeAddress ? (
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.homeAddress)}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {item.homeAddress}
-            </a>
-          ) : (
-            'Endereço visível para quem tem acesso às clientes.'
-          )}
-          {item.homeFeeCents
-            ? ` · Deslocamento ${(item.homeFeeCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}${item.priceType === 'quote' && !item.priceAgreed ? ' (some ao valor final)' : ' (já no valor)'}`
-            : ''}
-        </p>
-      ) : null}
-      {view === 'main' && access.manage && awaitingHomeApproval(item) ? (
-        <div className="sh-approval" role="group" aria-label="Pedido em domicílio">
-          <p>
-            <strong>Pedido em domicílio aguardando sua aprovação.</strong> Confira o endereço e o
-            deslocamento antes de aprovar.
-          </p>
-          <div>
-            <Button
-              size="sm"
-              isDisabled={busy}
-              onPress={() =>
-                void setStatus('confirmed', `Atendimento em casa de ${item.client} aprovado.`)
-              }
-            >
-              <Check size={16} aria-hidden /> Aprovar
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={busy}
-              onPress={() => setView('cancel')}
-            >
-              Recusar
-            </Button>
-          </div>
-        </div>
+        <HomeVisitCard
+          api={api}
+          item={item}
+          pending={homePending}
+          busy={busy}
+          onApprove={
+            view === 'main' && access.manage
+              ? () => void setStatus('confirmed', `Atendimento em casa de ${item.client} aprovado.`)
+              : undefined
+          }
+          onDecline={view === 'main' && access.manage ? () => setView('cancel') : undefined}
+        />
       ) : null}
       {attention.length || birthday ? (
         <p className="sh-attention">
@@ -847,7 +818,7 @@ function SheetBody({
         </section>
       ) : null}
 
-      {view === 'main' && (open || item.link) ? (
+      {view === 'main' && !homePending && (open || item.link) ? (
         <ConfirmationLink
           item={item}
           api={api}
@@ -857,7 +828,7 @@ function SheetBody({
         />
       ) : null}
 
-      {view === 'main' && access.manage ? (
+      {view === 'main' && access.manage && !homePending ? (
         <section className="sh-actions" aria-label="Ações do atendimento">
           {open ? (
             <>
@@ -1015,12 +986,19 @@ function SheetBody({
       {view === 'cancel' ? (
         <section className="apt-step">
           {back}
-          <h3>Cancelar este atendimento?</h3>
-          <p>
-            O horário de {clock(item.startsAt)} fica livre e o atendimento continua no histórico
-            como cancelado. Se a cliente só não apareceu, use “Não veio”; se quer outro dia, use
-            “Remarcar”.
-          </p>
+          <h3>{homePending ? 'Recusar o pedido em domicílio?' : 'Cancelar este atendimento?'}</h3>
+          {homePending ? (
+            <p>
+              O horário de {clock(item.startsAt)} fica livre e a cliente recebe o aviso com o seu
+              recado. Se puder em outro horário, diga no recado.
+            </p>
+          ) : (
+            <p>
+              O horário de {clock(item.startsAt)} fica livre e o atendimento continua no histórico
+              como cancelado. Se a cliente só não apareceu, use “Não veio”; se quer outro dia, use
+              “Remarcar”.
+            </p>
+          )}
           <TextAreaField
             label="Motivo"
             description="A cliente vê este recado no app e no aviso do cancelamento."
@@ -1040,7 +1018,13 @@ function SheetBody({
               variant="secondary"
               isDisabled={busy || !cancelNote.trim()}
               onPress={() =>
-                void setStatus('canceled', `Atendimento de ${item.client} cancelado.`, cancelNote)
+                void setStatus(
+                  'canceled',
+                  homePending
+                    ? `Pedido em domicílio de ${item.client} recusado.`
+                    : `Atendimento de ${item.client} cancelado.`,
+                  cancelNote,
+                )
               }
             >
               {busy ? 'Cancelando…' : 'Cancelar atendimento'}

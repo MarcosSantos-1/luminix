@@ -1201,6 +1201,8 @@ export async function clinicRoutes(
             audienceChosen: { type: 'boolean' },
             sensitive: { type: 'boolean' },
             evaluation: { type: 'boolean' },
+            // Also done at the client's home (0098), when the space goes out.
+            homeAvailable: { type: 'boolean' },
             resourceName: { type: 'string', maxLength: 160 },
             cancellationHours: {
               anyOf: [{ type: 'integer', minimum: 0, maximum: 168 }, { type: 'null' }],
@@ -1578,6 +1580,10 @@ export async function clinicRoutes(
               [tenant.clinicId, request.body.version],
             )
           ).rows[0]
+          // What the setup marked for home visits: services and who goes (0098).
+          await connection.query('SELECT luminix.apply_onboarding_home($1::uuid)', [
+            tenant.clinicId,
+          ])
           const publication = request.body.publication
           if (publication && !row.replayed) {
             await connection.query(

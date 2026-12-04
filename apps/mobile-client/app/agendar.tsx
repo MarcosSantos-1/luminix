@@ -7,6 +7,7 @@ import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
 import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
 import { colors, fonts, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, Rings, type, type IconName } from '../src/ui'
+import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-search'
 import {
   Avatar,
   PackageCard,
@@ -122,7 +123,10 @@ export default function Book() {
   const [chosenDay, setDay] = useState(() => dayKey(new Date()))
   const [time, setTime] = useState<string | null>(null)
   const [homeChoice, setHomeChoice] = useState(false)
-  const [address, setAddress] = useState('')
+  // Home visit (0098): the address picked in the Google search, with its map point.
+  const [place, setPlace] = useState<HomePlace | null>(null)
+  const [placeError, setPlaceError] = useState('')
+  const placeInput = useRef<TextInput>(null)
   const homeService = useHomeService()
   const [selectedMethod, setMethod] = useState<PaymentMethod>('local')
   const [result, setResult] = useState<{ key: string; data: Availability | null } | null>(null)
@@ -287,7 +291,7 @@ export default function Book() {
       : view === 'pro'
         ? agenda !== null
         : view === 'time'
-          ? Boolean(start) && (!atHome || Boolean(moving) || address.trim().length >= 8)
+          ? Boolean(start)
           : true
   const who = moving?.professionalName ?? team.find((item) => item.id === agenda)?.name ?? null
 
@@ -368,6 +372,11 @@ export default function Book() {
 
   async function confirm() {
     if (!start) return
+    if (atHome && !moving && !place) {
+      setAt('time')
+      setPlaceError('Informe seu endereço e escolha uma opção da lista para continuar.')
+      return
+    }
     setBusy(true)
     setError('')
     if (moving) {
@@ -387,7 +396,8 @@ export default function Book() {
       method,
       payAmount,
       packageId: pack?.id,
-      homeAddress: atHome ? address.trim() : undefined,
+      homeAddress: atHome && place ? placeText(place) : undefined,
+      homePoint: atHome && place ? { lat: place.match.lat, lng: place.match.lng } : undefined,
     })
     setBusy(false)
     if (answer.error) {
@@ -777,22 +787,14 @@ export default function Book() {
                   })}
                 </View>
                 {homeChoice && (
-                  <TextInput
-                    accessibilityLabel="Endereço para o atendimento"
-                    placeholder="Rua, número, bairro e complemento"
-                    autoComplete="street-address"
-                    maxLength={240}
-                    value={address}
-                    onChangeText={setAddress}
-                    style={{
-                      minHeight: 52,
-                      paddingHorizontal: 14,
-                      borderRadius: 16,
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.line,
-                      color: colors.ink,
-                      fontFamily: fonts.body,
+                  <AddressSearch
+                    ref={placeInput}
+                    value={place}
+                    palette={palette}
+                    error={placeError}
+                    onChange={(value) => {
+                      setPlace(value)
+                      if (value) setPlaceError('')
                     }}
                   />
                 )}
@@ -997,7 +999,12 @@ export default function Book() {
                     : []),
                 ['Quando', `${dateLabel(start)} às ${time}`],
                 ...(atHome
-                  ? [['Onde', `Em casa · ${moving ? moving.homeAddress : address.trim()}`]]
+                  ? [
+                      [
+                        'Onde',
+                        `Em casa · ${moving ? moving.homeAddress : place ? placeText(place) : ''}`,
+                      ],
+                    ]
                   : []),
                 ...(homeFee > 0
                   ? [
@@ -1101,7 +1108,14 @@ export default function Book() {
               icon="arrow-right"
               palette={palette}
               disabled={!canContinue}
-              onPress={() => setAt(flow[position + 1] ?? 'review')}
+              onPress={() => {
+                if (view === 'time' && atHome && !moving && !place) {
+                  setPlaceError('Informe seu endereço e escolha uma opção da lista para continuar.')
+                  placeInput.current?.focus()
+                  return
+                }
+                setAt(flow[position + 1] ?? 'review')
+              }}
             />
           </View>
         </View>

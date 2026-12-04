@@ -251,6 +251,12 @@ function AppointmentCard({
       ) : (
         <small className={`ag-card-note is-${visitBadge(item).tone}`}>
           {visitBadge(item).label}
+          {item.atHome ? (
+            <span className="apt-home" role="img" aria-label="Em domicílio" title="Em domicílio">
+              {' '}
+              🏠
+            </span>
+          ) : null}
           {item.paid ? ' · Pago' : item.deposit?.status === 'confirmed' ? ' · Sinal pago' : ''}
         </small>
       )}

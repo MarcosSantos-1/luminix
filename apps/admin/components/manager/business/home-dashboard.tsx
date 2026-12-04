@@ -151,6 +151,11 @@ function AppointmentRow({
         <span className="apt-status">
           {badge.verified ? <BadgeCheck size={13} aria-hidden /> : null}
           {badge.label}
+          {item.atHome ? (
+            <span className="apt-home" role="img" aria-label="Em domicílio" title="Em domicílio">
+              🏠
+            </span>
+          ) : null}
         </span>
         {pay ? <span className="apt-pay">{pay}</span> : null}
       </span>

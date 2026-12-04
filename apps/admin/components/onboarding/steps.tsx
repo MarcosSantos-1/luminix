@@ -1479,6 +1479,12 @@ export function ServicesStep({
         />
         {query.trim() ? null : <EvaluationCard payload={payload} setPayload={setPayload} />}
         <SpecialTreatments payload={payload} setPayload={setPayload} />
+        {payload.clinic.homeService && payload.services.length ? (
+          <p className="ob2-home-hint">
+            <House size={16} aria-hidden /> Você atende em domicílio: toque em “Fazer também em
+            domicílio?” nos serviços que podem ser feitos na casa da cliente.
+          </p>
+        ) : null}
         {payload.services.length === 0 ? (
           <p className="ob2-copy">Volte ao catálogo e escolha pelo menos um serviço.</p>
         ) : visibleServices.length === 0 ? (
@@ -1519,6 +1525,21 @@ export function ServicesStep({
                             {formatDuration(item.durationMinutes)}
                           </p>
                           <b>{priceLabel(item)}</b>
+                          {payload.clinic.homeService ? (
+                            <button
+                              type="button"
+                              className="ob2-home-toggle"
+                              aria-pressed={item.homeAvailable === true}
+                              onClick={() =>
+                                updateAt(position, { homeAvailable: item.homeAvailable !== true })
+                              }
+                            >
+                              <House size={15} aria-hidden />
+                              {item.homeAvailable
+                                ? 'Também em domicílio'
+                                : 'Fazer também em domicílio?'}
+                            </button>
+                          ) : null}
                           <Button
                             className="ob2-quiet"
                             variant="ghost"
@@ -2084,6 +2105,21 @@ export function TeamStep({
             onChange={(commissionBps) => patchDraft({ commissionBps })}
           />
         </div>
+        {payload.clinic.homeService ? (
+          <div className="ob2-pro-section">
+            <Checkbox
+              isSelected={draft.homeVisit === true}
+              onChange={(homeVisit) => patchDraft({ homeVisit })}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>Atende em domicílio (vai até a casa da cliente)</Label>
+              </Checkbox.Content>
+            </Checkbox>
+          </div>
+        ) : null}
         <div className="ob2-pro-section">
           <p className="ob2-dialog-section">
             Público atendido

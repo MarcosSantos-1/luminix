@@ -14,6 +14,7 @@ import {
   PackageCard,
   TabPage,
   usePackages,
+  useHomeService,
   usePalette,
   useServices,
 } from '../../src/ui/space'
@@ -25,6 +26,8 @@ const fold = (text: string) =>
     .toLowerCase()
 
 export default function Services() {
+  // Services also done at the client's home (0095/0098).
+  const homeService = useHomeService()
   const router = useRouter()
   const services = useServices()
   const palette = usePalette()
@@ -353,6 +356,11 @@ export default function Services() {
                 {durationLabel(service.durationMinutes)}
                 {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
               </Text>
+              {homeService?.serviceIds.includes(service.id) && (
+                <Text style={[type.small, { color: '#1d6b3c', fontFamily: fonts.bodyBold }]}>
+                  🏠 Atende em casa
+                </Text>
+              )}
               {service.bookingMode === 'manual_release' && (
                 <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
                   Agenda especial

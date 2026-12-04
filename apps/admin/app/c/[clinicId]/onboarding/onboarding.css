@@ -5939,3 +5939,43 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Domicílio no onboarding (0098) */
+.ob2-home-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #ffffff2b;
+  border-radius: 14px;
+  background: #ffffff12;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.ob2-home-hint svg {
+  flex: none;
+  margin-top: 3px;
+}
+.ob2-home-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  width: fit-content;
+  padding: 6px 12px;
+  border: 1px dashed #ffffff59;
+  border-radius: 99px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ob2-home-toggle[aria-pressed='true'] {
+  border-style: solid;
+  border-color: #7fe0a8;
+  color: #d9ffe8;
+  background: #2f9e5c33;
+}

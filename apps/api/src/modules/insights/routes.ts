@@ -20,7 +20,7 @@ import {
 const zone = 'America/Sao_Paulo'
 
 const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_cents, a.promotion_id, a.price_agreed_at,
-                    a.booking_source, a.checked_in_at, a.status_note, a.notes, a.override_reasons, a.previous_starts_at, c.id AS client_id,
+                    a.booking_source, a.checked_in_at, a.status_note, a.at_home, a.home_address, a.home_fee_cents, a.notes, a.override_reasons, a.previous_starts_at, c.id AS client_id,
                     a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
                     c.display_name AS client, c.contact_phone AS phone, c.notes AS client_notes,
                     (SELECT m.small_object_key FROM luminix.media_assets m
@@ -129,6 +129,10 @@ export async function insightsRoutes(
           paid: isPaid(row),
           paidCents: can.has('finance:manage') ? toNumber(row.paid_cents) : null,
           bookingSource: String(row.booking_source),
+          // Home visit (0095/0096): the address is personal data, like the phone.
+          atHome: row.at_home === true,
+          homeAddress: seesClients && row.home_address ? String(row.home_address) : null,
+          homeFeeCents: can.has('finance:manage') ? toNumber(row.home_fee_cents) : null,
           statusNote: row.status_note ? String(row.status_note) : null,
           checkedInAt: row.checked_in_at ? new Date(String(row.checked_in_at)).toISOString() : null,
           // Paid in the app (ADR-040): awaiting holds the slot until the due time.

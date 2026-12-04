@@ -4145,21 +4145,106 @@ button.sh-client-link:focus-visible {
   }
 }
 
-/* Pedido em domicílio aguardando aprovação (0096) */
-.sh-approval {
+/* Atendimento em domicílio na ficha: mapa, distância e aprovação (0096/0098) */
+.sh-home {
   display: grid;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--space-highlight, #ffb5d3);
-  border-radius: 14px;
-  background: #ffffff0d;
+  padding: 14px;
+  border: 1px solid var(--manager-border);
+  border-radius: 16px;
+  background: #ffffff0b;
 }
-.sh-approval p {
+.sh-home.is-pending {
+  border-color: #f5c451;
+  background: #f5c4511a;
+}
+.sh-home header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sh-home header > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sh-home header strong {
+  font-size: 14.5px;
+}
+.sh-home header span {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.sh-home-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
+.sh-home.is-pending .sh-home-icon {
+  color: #3b2a00;
+  background: #f5c451;
+}
+.sh-home-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
 }
-.sh-approval > div {
+.sh-home-facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sh-home-facts small {
+  opacity: 0.7;
+}
+.sh-home-map {
+  width: 100%;
+  height: 190px;
+  border: 0;
+  border-radius: 12px;
+  background: #0003;
+}
+.sh-home-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.sh-home-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--manager-border);
+  border-radius: 999px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sh-home-decide {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+.sh-home-decide p {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sh-home-decide > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.apt-home {
+  margin-left: 4px;
+  font-size: 13px;
+  line-height: 1;
 }

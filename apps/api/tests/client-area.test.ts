@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { buildApp } from '../src/app.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 
@@ -918,6 +918,12 @@ describe('área do cliente', () => {
   })
 
   it('agenda em domicílio: só nos dias liberados, com endereço e taxa no valor', async () => {
+    // No calls to Google from the tests.
+    const mapsKey = process.env.GOOGLE_MAPS_API_KEY
+    delete process.env.GOOGLE_MAPS_API_KEY
+    onTestFinished(() => {
+      if (mapsKey) process.env.GOOGLE_MAPS_API_KEY = mapsKey
+    })
     const start = new Date(Date.parse(`${nextWeekday()}T12:00:00Z`) + 21 * 86_400_000)
     const date = start.toISOString().slice(0, 10)
     const weekday = start.getUTCDay()
@@ -926,6 +932,8 @@ describe('área do cliente', () => {
       localStartsAt: `${date}T10:00`,
       paymentMethod: 'local',
       homeAddress: 'Rua das Flores, 120, Centro',
+      homeLat: -23.5614,
+      homeLng: -46.6559,
     }
     const book = () => call('cliente-4', 'POST', `/client/spaces/${slugA}/appointments`, body)
     // Not offered until the space turns it on and marks the service.
@@ -943,13 +951,17 @@ describe('área do cliente', () => {
     await connection.query('UPDATE luminix.services SET home_available = true WHERE id = $1', [
       solo,
     ])
-    const projection = (
-      await connection.query('SELECT luminix.public_clinic_projection($1, true) AS clinic', [
-        clinicA,
-      ])
-    ).rows[0].clinic as { homeService: unknown }
     await db.exec('SET ROLE luminix_api')
-    expect(projection.homeService).toEqual({ feeCents: 2500, days: [weekday], serviceIds: [solo] })
+    const homeOffer = async () => {
+      await db.exec('RESET ROLE')
+      const clinic = (
+        await connection.query('SELECT luminix.public_clinic_projection($1, true) AS clinic', [
+          clinicA,
+        ])
+      ).rows[0].clinic as { homeService: unknown }
+      await db.exec('SET ROLE luminix_api')
+      return clinic.homeService
+    }
     // A team of several: only who goes to the client's home takes it (0096).
     const team = Number(
       (
@@ -970,12 +982,17 @@ describe('área do cliente', () => {
       ).json()
       expect(nobody.slots[ana]).toBeUndefined()
       expect((await book()).statusCode).toBe(409)
+      // Nobody goes: the client is not even offered "Na minha casa", and the panel warns (0098).
+      expect(await homeOffer()).toBeNull()
+      const warned = (await call('owner-a', 'GET', `/clinics/${clinicA}/notices`)).json()
+      expect(warned.notices.map((item: { id: string }) => item.id)).toContain('home-no-team')
     }
     await db.exec('RESET ROLE')
     await connection.query('UPDATE luminix.professionals SET home_visits = true WHERE id = $1', [
       ana,
     ])
     await db.exec('SET ROLE luminix_api')
+    expect(await homeOffer()).toEqual({ feeCents: 2500, days: [weekday], serviceIds: [solo] })
     // Another weekday has no home times.
     const other = new Date(start.getTime() + 7 * 86_400_000 + (weekday === 5 ? -1 : 1) * 86_400_000)
       .toISOString()
@@ -1001,6 +1018,24 @@ describe('área do cliente', () => {
       priceCents: 10500,
       priceType: 'fixed',
     })
+    // The panel: home fields on the day list, the map point and the approval notice (0098).
+    const home = await call('owner-a', 'GET', `/clinics/${clinicA}/appointments/${visit.id}/home`)
+    expect(home.statusCode).toBe(200)
+    expect(home.json()).toMatchObject({
+      address: body.homeAddress,
+      point: { lat: -23.5614, lng: -46.6559 },
+    })
+    const pending = (await call('owner-a', 'GET', `/clinics/${clinicA}/notices`)).json()
+    expect(
+      pending.notices.some((item: { id: string }) => item.id.startsWith('home-approvals-')),
+    ).toBe(true)
+    // Without Google Maps configured the address search says so instead of failing.
+    const search = await call(
+      'cliente-4',
+      'GET',
+      '/client/address-search?q=Rua%20das%20Flores%20120',
+    )
+    expect(search.statusCode).toBe(503)
     // Moving it keeps it on the days the space goes out.
     const moved = await call(
       'cliente-4',
