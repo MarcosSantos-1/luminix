@@ -11,6 +11,7 @@ import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-sear
 import {
   Avatar,
   PackageCard,
+  bookable,
   money,
   usePalette,
   usePackages,
@@ -116,7 +117,7 @@ export default function Book() {
   const palette = usePalette()
   const params = useLocalSearchParams<{ servico?: string; remarcar?: string; pack?: string }>()
   const { space, appointments, availability, book, reschedule } = useStore()
-  const services = useServices()
+  const services = useServices(true)
   const moving = appointments?.find((item) => item.id === params.remarcar) ?? null
   const [serviceId, setServiceId] = useState<string | null>(params.servico ?? null)
   const [professional, setProfessional] = useState<string | null>(null)
@@ -145,7 +146,7 @@ export default function Book() {
   const pack = packages?.packages.find((item) => item.id === packId)
   const chosen = moving?.serviceId ?? pack?.items[0]?.serviceId ?? serviceId
   const allServices = services ?? []
-  const bookableServices = allServices
+  const bookableServices = bookable(allServices)
   const fold = (value: string) =>
     value
       .normalize('NFD')

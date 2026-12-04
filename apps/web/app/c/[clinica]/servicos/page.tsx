@@ -6,6 +6,7 @@ import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
 import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
 import {
+  bookableServices,
   clinicServicePhotos,
   clinicTheme,
   groupServices,
@@ -29,7 +30,7 @@ export default async function ServiceCatalog({
   const theme = previewThemeOverride(clinica, (await searchParams).tema)
   const themeQuery = theme ? `?tema=${theme}` : ''
   if (!clinic) notFound()
-  const groups = groupServices(clinic.services)
+  const groups = groupServices(bookableServices(clinic.services))
   const photos = clinicServicePhotos(clinic)
   return (
     <main

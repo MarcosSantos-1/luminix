@@ -146,14 +146,15 @@ export function groupServices(services: PublicService[]) {
 
 /**
  * Services a client can pick now (client area: home, Serviços and Agendar). Paused services never
- * reach the public projection; a special-agenda service (manual release) only shows while it has
+ * reach the public projection; a special-agenda service (manual release, or one needing a machine
+ * released by date) only shows while it has
  * an open date from today on.
  */
 export function bookableServices(services: PublicService[], today = localToday()) {
   return services.filter(
     (service) =>
       (service as { status?: string }).status !== 'archived' &&
-      (service.bookingMode !== 'manual_release' ||
+      ((service.bookingMode !== 'manual_release' && !Array.isArray(service.rentalDates)) ||
         (service.rentalDates ?? []).some((date) => date >= today)),
   )
 }

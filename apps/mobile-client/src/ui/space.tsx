@@ -18,8 +18,29 @@ import { Enter, Icon, Press, type, type IconName, useTopBounce } from './index'
 import avatarFemale from '../../assets/brand/avatar-f.png'
 import avatarMale from '../../assets/brand/avatar-m.png'
 
-/** Services of the active space, from the public projection. `null` while loading. */
-export function useServices() {
+/** Today on the device, as YYYY-MM-DD. */
+function localToday() {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/**
+ * Services a client can pick now. A special-agenda service (manual release, or one that needs a
+ * machine released by date) only shows while it has an open date from today on.
+ */
+export function bookable(services: Service[], today = localToday()) {
+  return services.filter((service) => {
+    const special = service.bookingMode === 'manual_release' || Array.isArray(service.rentalDates)
+    return !special || (service.rentalDates ?? []).some((date) => date >= today)
+  })
+}
+
+/**
+ * Services of the active space, from the public projection. `null` while loading. Only what can
+ * be booked now, unless `all` (needed to reschedule something already booked).
+ */
+export function useServices(all = false) {
   const { space } = useStore()
   const slug = space?.summary.slug ?? null
   const [result, setResult] = useState<{ slug: string; services: Service[] } | null>(null)
@@ -33,7 +54,8 @@ export function useServices() {
       active = false
     }
   }, [slug])
-  return result && result.slug === slug ? result.services : null
+  if (!result || result.slug !== slug) return null
+  return all ? result.services : bookable(result.services)
 }
 
 /** The space's home visit offer, or null. */
