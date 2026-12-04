@@ -1143,6 +1143,7 @@ function ServiceEditor({
           {service.priceType !== 'quote' ? (
             <MoneyField
               label={service.priceType === 'from' ? 'Valor inicial' : 'Valor'}
+              description="Quem já agendou paga o valor combinado no agendamento. Um valor novo vale só para os próximos agendamentos."
               value={price}
               error={showErrors ? errors.price : undefined}
               onChange={setPrice}

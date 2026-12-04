@@ -261,7 +261,12 @@ describe('primeiros passos', () => {
       published: false,
       clients: 1,
       appointments: 1,
+      completed: false,
     })
     expect((await call('holiday-b', 'GET', clinicA, 'first-steps')).statusCode).toBe(403)
+    // Finished once, finished on every device (0100); only the space marks it.
+    expect((await call('holiday-b', 'POST', clinicA, 'first-steps/done', {})).statusCode).toBe(403)
+    expect((await call('holiday-a', 'POST', clinicA, 'first-steps/done', {})).statusCode).toBe(200)
+    expect((await call('holiday-a', 'GET', clinicA, 'first-steps')).json().completed).toBe(true)
   })
 })

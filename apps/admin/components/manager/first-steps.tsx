@@ -47,6 +47,8 @@ type Item = {
   done: boolean
   action: string
   run: () => void
+  /** Nice to have: it does not hold back "Tudo pronto". */
+  optional?: boolean
 }
 
 /**
@@ -130,6 +132,24 @@ export function FirstSteps({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
+
+  // All the required steps done here: the space is finished for good, on every device (0100).
+  useEffect(() => {
+    if (!api?.ready || !data || data.completed) return
+    const finished =
+      data.services > 0 &&
+      data.hours &&
+      data.published &&
+      data.clients > 0 &&
+      data.appointments > 0 &&
+      push === 'on' &&
+      local.installed
+    if (!finished) return
+    void api
+      .post('first-steps/done', {})
+      .then(() => setData((current) => (current ? { ...current, completed: true } : current)))
+      .catch(() => undefined)
+  }, [api, data, push, local.installed])
 
   if (!data || local.hidden) return null
 
@@ -228,8 +248,11 @@ export function FirstSteps({
       id: 'link',
       icon: Send,
       label: 'Mandar o link para as clientes',
-      detail: local.link ? 'Link enviado' : 'No WhatsApp, no status e na bio do Instagram',
+      detail: local.link
+        ? 'Link enviado'
+        : 'Opcional · no WhatsApp, no status e na bio do Instagram',
       done: local.link,
+      optional: true,
       action: local.link ? 'Mandar de novo' : 'Copiar link',
       run: () => void shareLink(),
     },
@@ -277,11 +300,20 @@ export function FirstSteps({
       run: onInstall,
     },
   ]
-  const done = items.filter((item) => item.done).length
-  const complete = done === items.length
-  const next = items.find((item) => !item.done)
+  // Finished once (on any device), finished for good. Only what this device still lacks to be
+  // on the home screen stays open; sending the link is optional.
+  const sticky = data.completed === true
+  const shown = sticky
+    ? items.map((item) => (item.id === 'install' || item.optional ? item : { ...item, done: true }))
+    : items
+  const required = shown.filter((item) => !item.optional)
+  const done = required.filter((item) => item.done).length
+  const complete = sticky || done === required.length
+  const next = sticky
+    ? shown.find((item) => item.id === 'install' && !item.done)
+    : (required.find((item) => !item.done) ?? shown.find((item) => !item.done))
 
-  const percent = Math.round((done / items.length) * 100)
+  const percent = complete ? 100 : Math.round((done / required.length) * 100)
   const close = () => setOpen(false)
   const runAndClose = (run: () => void) => () => {
     run()
@@ -304,7 +336,7 @@ export function FirstSteps({
               <h2 id="fs-title">
                 {complete
                   ? 'Tudo pronto! Seu espaço está no ar.'
-                  : `${done} de ${items.length} feitos`}
+                  : `${done} de ${required.length} feitos`}
               </h2>
             </div>
             <Button
@@ -322,13 +354,13 @@ export function FirstSteps({
             role="progressbar"
             aria-label="Primeiros passos feitos"
             aria-valuemin={0}
-            aria-valuemax={items.length}
-            aria-valuenow={done}
+            aria-valuemax={required.length}
+            aria-valuenow={complete ? required.length : done}
           >
-            <span style={{ transform: `scaleX(${done / items.length})` }} />
+            <span style={{ transform: `scaleX(${complete ? 1 : done / required.length})` }} />
           </div>
           <ol className="fs-list" id="fs-list">
-            {items.map(({ id, icon: Icon, label, detail, done: ok, action, run }) => (
+            {shown.map(({ id, icon: Icon, label, detail, done: ok, action, run }) => (
               <li
                 key={id}
                 data-done={ok ? '' : undefined}
@@ -344,13 +376,15 @@ export function FirstSteps({
                   </strong>
                   <small>{detail}</small>
                 </span>
-                <Button
-                  size="sm"
-                  variant={next?.id === id ? 'primary' : 'ghost'}
-                  onPress={id === 'link' ? run : runAndClose(run)}
-                >
-                  {action}
-                </Button>
+                {sticky && ok && id !== 'link' ? null : (
+                  <Button
+                    size="sm"
+                    variant={next?.id === id ? 'primary' : 'ghost'}
+                    onPress={id === 'link' ? run : runAndClose(run)}
+                  >
+                    {action}
+                  </Button>
+                )}
               </li>
             ))}
           </ol>
@@ -410,16 +444,22 @@ export function FirstSteps({
         aria-label={
           complete
             ? 'Primeiros passos: tudo pronto'
-            : `Primeiros passos: ${done} de ${items.length} feitos${next ? `. Próximo: ${next.label}` : ''}`
+            : `Primeiros passos: ${done} de ${required.length} feitos${next ? `. Próximo: ${next.label}` : ''}`
         }
         onClick={() => setOpen(!open)}
       >
         <span className="fs-ring" style={{ ['--fs-progress' as string]: `${percent * 3.6}deg` }}>
-          <span>{complete ? <Check size={16} strokeWidth={3} /> : `${done}/${items.length}`}</span>
+          <span>
+            {complete ? <Check size={16} strokeWidth={3} /> : `${done}/${required.length}`}
+          </span>
         </span>
         <span className="fs-fab-copy">
           <strong>{complete ? 'Tudo pronto!' : 'Primeiros passos'}</strong>
-          {next ? <small>Próximo: {next.label}</small> : <small>Seu espaço está no ar</small>}
+          {next && !complete ? (
+            <small>Próximo: {next.label}</small>
+          ) : (
+            <small>Seu espaço está no ar</small>
+          )}
         </span>
       </button>
       <QuickModal

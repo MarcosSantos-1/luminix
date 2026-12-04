@@ -9,6 +9,8 @@ export type FirstStepsData = {
   published: boolean
   clients: number
   appointments: number
+  /** Finished once on any device (0100): stays "Tudo pronto" everywhere. */
+  completed?: boolean
 }
 
 /** Anything that may tick an item fires this so the checklist reads again. */

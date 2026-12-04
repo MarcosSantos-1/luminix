@@ -40,6 +40,7 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
     /^push\/subscription$/,
   ],
   POST: [
+    /^first-steps\/done$/,
     /^marketing\/plan$/,
     /^push\/unsubscribe$/,
     new RegExp(`^catalog/services/${id}/status$`, 'i'),

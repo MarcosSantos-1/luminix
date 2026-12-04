@@ -209,6 +209,7 @@ describe('versioned core migration', () => {
       { name: '0097_home_approval_push_and_cancel_reason.sql' },
       { name: '0098_home_location_and_offer.sql' },
       { name: '0099_home_time_proposal.sql' },
+      { name: '0100_first_steps_done.sql' },
     ])
   })
 

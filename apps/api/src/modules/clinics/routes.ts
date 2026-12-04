@@ -1697,7 +1697,9 @@ export async function clinicRoutes(
                  WHERE c.id = $1) AS published,
                (SELECT count(*)::int FROM luminix.clinic_clients WHERE clinic_id = $1) AS clients,
                (SELECT count(*)::int FROM luminix.appointments
-                 WHERE clinic_id = $1 AND status <> 'canceled') AS appointments`,
+                 WHERE clinic_id = $1 AND status <> 'canceled') AS appointments,
+               (SELECT first_steps_done_at IS NOT NULL FROM luminix.clinics
+                 WHERE id = $1) AS completed`,
             [tenant.clinicId],
           )
         ).rows[0]
@@ -1707,7 +1709,19 @@ export async function clinicRoutes(
           published: row?.published === true,
           clients: Number(row?.clients ?? 0),
           appointments: Number(row?.appointments ?? 0),
+          // Finished once (0100): stays finished on every device.
+          completed: row?.completed === true,
         }
+      }),
+  )
+
+  app.post<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/first-steps/done',
+    { schema: { params } },
+    async (request, reply) =>
+      authorized(request, reply, 'settings:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.mark_first_steps_done($1::uuid)', [tenant.clinicId])
+        return { completed: true }
       }),
   )
 }

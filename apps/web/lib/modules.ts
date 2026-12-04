@@ -11,7 +11,7 @@ export const modules: { name: string; soon?: boolean }[] = [
   { name: 'Financeiro' },
   { name: 'Equipe e comissões' },
   { name: 'Estoque' },
-  { name: 'Antes e depois' },
+  { name: 'Atendimento em domicílio' },
   { name: 'Relatórios' },
   { name: 'Calendário de campanhas' },
   { name: 'WhatsApp com IA', soon: true },

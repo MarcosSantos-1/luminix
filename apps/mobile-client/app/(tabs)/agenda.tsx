@@ -419,7 +419,14 @@ export default function Agenda() {
                 ...(open.packageName
                   ? [['Pacote', open.packageName]]
                   : visitPrice(open)
-                    ? [['Valor', visitPrice(open)!]]
+                    ? [
+                        [
+                          open.priceType === 'fixed' || open.priceAgreed
+                            ? 'Valor combinado'
+                            : 'Valor',
+                          visitPrice(open)!,
+                        ],
+                      ]
                     : []),
               ].map(([label, value]) => (
                 <View

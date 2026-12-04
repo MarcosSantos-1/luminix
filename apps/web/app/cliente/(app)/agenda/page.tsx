@@ -20,6 +20,7 @@ import {
   visitLength,
   formatMoney,
   timeLabel,
+  visitPrice,
 } from '../../../../lib/client-app/format'
 import type { Appointment } from '../../../../lib/client-app/types'
 import {
@@ -353,6 +354,14 @@ export default function AgendaPage() {
                 <div>
                   <dt>Com</dt>
                   <dd>{open.professionalName}</dd>
+                </div>
+              )}
+              {visitPrice(open) && !open.packageName && displayStatus(open) !== 'cancelled' && (
+                <div>
+                  <dt>
+                    {open.priceType === 'fixed' || open.priceAgreed ? 'Valor combinado' : 'Valor'}
+                  </dt>
+                  <dd>{visitPrice(open)}</dd>
                 </div>
               )}
               {displayStatus(open) === 'cancelled' && open.cancelReason && (
