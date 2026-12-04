@@ -11,7 +11,10 @@
       "supportsTablet": true,
       "bundleIdentifier": "app.luminix.client",
       "usesAppleSignIn": true,
-      "googleServicesFile": "./GoogleService-Info.plist"
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "app.luminix.client",
