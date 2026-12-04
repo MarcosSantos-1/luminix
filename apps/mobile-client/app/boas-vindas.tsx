@@ -99,7 +99,7 @@ export default function Welcome() {
                   first
                     ? [
                         styles.portrait,
-                        { top: insets.top + 60, height: Math.max(260, height * 0.69) },
+                        { top: insets.top + 28, height: Math.max(260, height * 0.69) },
                       ]
                     : styles.hero
                 }
@@ -180,7 +180,7 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  hero: { position: 'absolute', top: 0, width: '100%', height: '100%' },
+  hero: { position: 'absolute', top: -32, width: '100%', height: '100%' },
   portrait: { position: 'absolute', width: '100%' },
   header: {
     flexGrow: 1,
