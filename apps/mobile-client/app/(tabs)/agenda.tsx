@@ -405,6 +405,9 @@ export default function Agenda() {
                 ['Duração', durationLabel(open.durationMinutes)],
                 ...(open.atHome ? [['Onde', `Em casa · ${open.homeAddress}`]] : []),
                 ...(open.professionalName ? [['Com', open.professionalName]] : []),
+                ...(displayStatus(open) === 'cancelled' && open.cancelReason
+                  ? [[open.canceledBySpace ? 'Recado do espaço' : 'Motivo', open.cancelReason]]
+                  : []),
                 ...(open.packageName
                   ? [['Pacote', open.packageName]]
                   : visitPrice(open)

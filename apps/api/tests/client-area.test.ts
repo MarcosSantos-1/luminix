@@ -1009,5 +1009,33 @@ describe('área do cliente', () => {
       { localStartsAt: `${other}T10:00` },
     )
     expect(moved.statusCode).toBe(409)
+    // The space approves: the client gets a push (0097).
+    const outbox = async () => {
+      await db.exec('RESET ROLE')
+      const rows = (
+        await connection.query(
+          `SELECT title, body FROM luminix.push_outbox
+            WHERE audience = 'client' AND clinic_id = $1 ORDER BY id`,
+          [clinicA],
+        )
+      ).rows as { title: string; body: string }[]
+      await db.exec('SET ROLE luminix_api')
+      return rows
+    }
+    const status = `/clinics/${clinicA}/appointments/${visit.id}/status`
+    expect((await call('owner-a', 'PUT', status, { status: 'confirmed' })).statusCode).toBe(200)
+    expect((await outbox()).map((row) => row.title)).toContain('Atendimento em casa aprovado 🏠')
+    // Canceled in the panel: the space's note reaches the client.
+    const note = 'Imprevisto na agenda, podemos remarcar'
+    expect((await call('owner-a', 'PUT', status, { status: 'canceled', note })).statusCode).toBe(
+      200,
+    )
+    const after = (await call('cliente-4', 'GET', `/client/spaces/${slugA}/appointments`)).json()
+    expect(after.appointments.find((item: { id: string }) => item.id === visit.id)).toMatchObject({
+      status: 'canceled',
+      canceledBySpace: true,
+      cancelReason: note,
+    })
+    expect((await outbox()).some((row) => row.body.endsWith(note))).toBe(true)
   })
 })

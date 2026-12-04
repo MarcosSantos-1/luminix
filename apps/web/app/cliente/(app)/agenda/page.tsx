@@ -354,6 +354,12 @@ export default function AgendaPage() {
                   <dd>{open.professionalName}</dd>
                 </div>
               )}
+              {displayStatus(open) === 'cancelled' && open.cancelReason && (
+                <div>
+                  <dt>{open.canceledBySpace ? 'Recado do espaço' : 'Motivo'}</dt>
+                  <dd>{open.cancelReason}</dd>
+                </div>
+              )}
             </dl>
             {open.deposit ? (
               <DepositPix

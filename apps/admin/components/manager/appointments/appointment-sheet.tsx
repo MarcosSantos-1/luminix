@@ -1023,10 +1023,11 @@ function SheetBody({
           </p>
           <TextAreaField
             label="Motivo"
+            description="A cliente vê este recado no app e no aviso do cancelamento."
             isRequired
             rows={2}
             maxLength={300}
-            placeholder="Ex.: pediu para cancelar por mensagem"
+            placeholder="Ex.: imprevisto na agenda, podemos remarcar para outro dia"
             value={cancelNote}
             onChange={setCancelNote}
           />

@@ -824,7 +824,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               : null,
             rentalDates: row.rental_dates,
             // The space canceled it because its agenda changed (ADR-035).
-            canceledBySpace: row.cancellation_origin === 'schedule_change',
+            // The space canceled it: its agenda changed or someone canceled it in the panel (0097).
+            canceledBySpace:
+              row.cancellation_origin === 'schedule_change' || row.cancellation_origin === 'clinic',
             deposit: depositView(row, pix),
             cancelReason: row.cancel_reason ?? null,
             canceledAt: row.canceled_at ?? null,
