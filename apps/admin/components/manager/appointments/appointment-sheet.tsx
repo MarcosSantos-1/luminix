@@ -40,6 +40,7 @@ import {
   clock,
   confirmationText,
   dayLabel,
+  awaitingHomeApproval,
   isOpen,
   needsAgreedPrice,
   presenceConfirmed,
@@ -577,6 +578,33 @@ function SheetBody({
             ? ` · Deslocamento ${(item.homeFeeCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}${item.priceType === 'quote' && !item.priceAgreed ? ' (some ao valor final)' : ' (já no valor)'}`
             : ''}
         </p>
+      ) : null}
+      {view === 'main' && access.manage && awaitingHomeApproval(item) ? (
+        <div className="sh-approval" role="group" aria-label="Pedido em domicílio">
+          <p>
+            <strong>Pedido em domicílio aguardando sua aprovação.</strong> Confira o endereço e o
+            deslocamento antes de aprovar.
+          </p>
+          <div>
+            <Button
+              size="sm"
+              isDisabled={busy}
+              onPress={() =>
+                void setStatus('confirmed', `Atendimento em casa de ${item.client} aprovado.`)
+              }
+            >
+              <Check size={16} aria-hidden /> Aprovar
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={busy}
+              onPress={() => setView('cancel')}
+            >
+              Recusar
+            </Button>
+          </div>
+        </div>
       ) : null}
       {attention.length || birthday ? (
         <p className="sh-attention">

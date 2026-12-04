@@ -12,6 +12,12 @@ Estado: implementado (2026-12-04). Migrations 0094 e 0095.
 - O endereço fica no atendimento e, no painel, segue a mesma permissão do telefone.
 - Fora do escopo: tempo de deslocamento na agenda, área de cobertura, agendamento em casa feito
   pela equipe e pacotes em casa.
+- 0096: todo pedido em casa entra como `scheduled` ("Aguardando aprovação" no painel, com
+  Aprovar/Recusar na ficha), mesmo em serviço de confirmação imediata. Em equipe com mais de uma
+  pessoa que atende, só quem tem `professionals.home_visits` (Equipe → "Também atende em
+  domicílio") recebe pedidos em casa; com uma pessoa só, vale a configuração do espaço.
+- A mesma configuração aparece em Serviços e, compacta, em Configurações → Rotina (mesma rota).
+- Ainda sem aviso push para a cliente quando o espaço aprova; ela vê o status na agenda dela.
 - `public_clinic_projection` virou um complemento sobre `public_clinic_projection_base`: uma
   mudança futura na projeção deve alterar a base.
 

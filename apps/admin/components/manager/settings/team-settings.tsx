@@ -55,6 +55,8 @@ export type Professional = {
   membershipId: string | null
   staffKind?: StaffKind
   attends?: boolean
+  /** Goes to the client's home when the space offers it (0096). */
+  homeVisits?: boolean
   commissionBps?: number | null
   photoAssetId: string
   photoUrl: string | null
@@ -64,6 +66,8 @@ export type Professional = {
 }
 type TeamResponse = {
   selfMembershipId: string
+  /** The space offers home visits (Rotina / Serviços). */
+  homeService?: boolean
   clinicHours: Day[]
   services: { id: string; name: string; category: string; sensitive: boolean; audience: Audience }[]
   professionals: Professional[]
@@ -335,6 +339,11 @@ function ProfessionalEditor({
   const protectedAccess =
     isSelf || linked?.role === 'owner' || (linked?.role === 'manager' && !isOwner)
   const attends = person.staffKind !== 'reception' && (person.attends ?? true)
+  // Only with home visits on and more than one person attending: alone, the space's setting is hers.
+  const showHome =
+    data.homeService === true &&
+    attends &&
+    data.professionals.filter((item) => item.attends !== false && item.id !== person.id).length > 0
   const emailError =
     invite && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? 'Informe um e-mail válido.' : ''
   const linkOptions = members.filter((item) => !item.professionalId && item.status === 'active')
@@ -392,6 +401,7 @@ function ProfessionalEditor({
           name,
           staffKind: person.staffKind ?? 'team',
           attends,
+          ...(showHome ? { homeVisits: person.homeVisits === true } : {}),
           ...(attends ? { commissionBps: person.commissionBps ?? null } : {}),
           ...(linked &&
           initial.membershipId === linked.id &&
@@ -674,6 +684,16 @@ function ProfessionalEditor({
             disabled={person.staffKind === 'reception'}
             onChange={(enabled) => set({ attends: enabled })}
           />
+          {showHome ? (
+            <label className="team-home-check">
+              <input
+                type="checkbox"
+                checked={person.homeVisits === true}
+                onChange={(event) => set({ homeVisits: event.target.checked })}
+              />
+              <span>Também atende em domicílio (vai até a casa da cliente)</span>
+            </label>
+          ) : null}
           {attends ? (
             <CommissionField
               value={person.commissionBps ?? null}

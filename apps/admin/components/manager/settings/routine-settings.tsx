@@ -10,6 +10,9 @@ import {
   type WeeklyRow,
 } from '../appointments/schedule-modal'
 import '../appointments/appointments.css'
+import type { HomeService } from '../business/catalog-model'
+import { HomeServiceCard } from '../business/home-service-card'
+import { ToastNotice } from '@/components/ui/toast-notice'
 import { useClinicApi } from './clinic-api'
 import { LoadError, SettingsCard, SettingsSkeleton } from './settings-kit'
 
@@ -33,6 +36,10 @@ export function RoutineSettings({
   const [data, setData] = useState<Agenda | null>(null)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  // Same setting as Serviços → Atendimento em domicílio (it reads the catalog too).
+  const [home, setHome] = useState<{ value: HomeService; services: number } | null>(null)
+  const [homeReload, setHomeReload] = useState(0)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     if (!api.ready) return
@@ -53,6 +60,27 @@ export function RoutineSettings({
       active = false
     }
   }, [api, reload])
+
+  useEffect(() => {
+    if (!api.ready) return
+    let active = true
+    void api
+      .get<{ homeService?: HomeService; services: { homeAvailable?: boolean; status: string }[] }>(
+        'catalog',
+      )
+      .then((body) => {
+        if (!active || !body.homeService) return
+        setHome({
+          value: body.homeService,
+          services: body.services.filter((item) => item.status === 'active' && item.homeAvailable)
+            .length,
+        })
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [api, homeReload])
 
   if (error && !data) return <LoadError message={error} onRetry={() => setReload((v) => v + 1)} />
   if (!data) return <SettingsSkeleton cards={1} />
@@ -78,6 +106,25 @@ export function RoutineSettings({
           onSaved={() => setReload((value) => value + 1)}
         />
       </SettingsCard>
+      <ToastNotice message={notice} onShown={() => setNotice('')} />
+      {home ? (
+        <HomeServiceCard
+          key={JSON.stringify(home.value)}
+          compact
+          api={api}
+          value={home.value}
+          services={home.services}
+          teamNote={
+            data.professionals.length > 1
+              ? 'Na Equipe, marque quem vai até a casa da cliente.'
+              : undefined
+          }
+          onSaved={(message) => {
+            setNotice(message)
+            setHomeReload((value) => value + 1)
+          }}
+        />
+      ) : null}
       <SettingsCard
         icon={<CalendarRange size={20} />}
         title="Semanas diferentes, feriados e férias"

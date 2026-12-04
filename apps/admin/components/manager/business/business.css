@@ -4797,3 +4797,31 @@
     width: 100%;
   }
 }
+
+/* Configurações → Rotina: atendimento em domicílio compacto */
+.home-compact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.home-compact-row > .home-days-compact {
+  flex: 1 1 320px;
+}
+.home-compact-row > :last-child {
+  flex: 0 1 180px;
+}
+.home-days-compact > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.home-days-compact button {
+  min-width: 48px;
+  min-height: 38px;
+  padding: 0 10px;
+}
+.home-compact-note {
+  color: var(--manager-muted, #ffffffa6);
+  font-size: 12.5px;
+}

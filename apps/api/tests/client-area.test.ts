@@ -950,6 +950,32 @@ describe('área do cliente', () => {
     ).rows[0].clinic as { homeService: unknown }
     await db.exec('SET ROLE luminix_api')
     expect(projection.homeService).toEqual({ feeCents: 2500, days: [weekday], serviceIds: [solo] })
+    // A team of several: only who goes to the client's home takes it (0096).
+    const team = Number(
+      (
+        await connection.query(
+          `SELECT count(*) AS n FROM luminix.professionals
+            WHERE clinic_id = $1 AND status = 'active' AND attends`,
+          [clinicA],
+        )
+      ).rows[0].n,
+    )
+    if (team > 1) {
+      const nobody = (
+        await call(
+          'cliente-4',
+          'GET',
+          `/client/spaces/${slugA}/availability?serviceId=${solo}&date=${date}&home=1`,
+        )
+      ).json()
+      expect(nobody.slots[ana]).toBeUndefined()
+      expect((await book()).statusCode).toBe(409)
+    }
+    await db.exec('RESET ROLE')
+    await connection.query('UPDATE luminix.professionals SET home_visits = true WHERE id = $1', [
+      ana,
+    ])
+    await db.exec('SET ROLE luminix_api')
     // Another weekday has no home times.
     const other = new Date(start.getTime() + 7 * 86_400_000 + (weekday === 5 ? -1 : 1) * 86_400_000)
       .toISOString()
@@ -964,6 +990,8 @@ describe('área do cliente', () => {
     expect(closed.slots[ana]).toEqual([])
     const booked = await book()
     expect(booked.statusCode).toBe(201)
+    // At home it always waits for the space to approve (0096).
+    expect(booked.json().status).toBe('scheduled')
     const mine = (await call('cliente-4', 'GET', `/client/spaces/${slugA}/appointments`)).json()
     const visit = mine.appointments.find((item: { id: string }) => item.id === booked.json().id)
     expect(visit).toMatchObject({

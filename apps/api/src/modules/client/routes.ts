@@ -894,9 +894,16 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   }
 
   /** Professionals who can do the service for this person, with their photos. */
-  async function professionalsFor(connection: SqlConnection, scope: Scope, serviceId: string) {
+  async function professionalsFor(
+    connection: SqlConnection,
+    scope: Scope,
+    serviceId: string,
+    /** Home visit (0096): with more than one person attending, only who goes to the client. */
+    atHome = false,
+  ) {
     const { rows } = await connection.query(
       `SELECT p.id, p.display_name, p.role_name, p.gender, p.audience, ps.audience AS link_audience,
+              p.home_visits,
               photo.large_object_key AS photo_key,
               EXISTS (SELECT 1 FROM luminix.professional_services x
                        WHERE x.clinic_id = $1 AND x.service_id = $2) AS service_has_links,
@@ -919,6 +926,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       .filter(
         (row) =>
           (!row.service_has_links || row.linked) &&
+          (!atHome || rows.length <= 1 || row.home_visits === true) &&
           serves(row.audience as string | null) &&
           serves(row.link_audience as string | null),
       )
@@ -1397,10 +1405,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         ? await packageVisitMinutes(connection, scope, query.packageId)
         : null
     const durationMinutes = Number(comboMinutes ?? moving?.duration ?? service.duration_minutes)
-    const professionals = await professionalsFor(connection, scope, String(service.id))
     const home = await homeOffer(connection, scope, String(service.id), query.ignore ?? null)
     // A home visit only on the days the space goes out (also when moving one).
     const atHome = query.home === '1' || home?.booked === true
+    const professionals = await professionalsFor(connection, scope, String(service.id), atHome)
     const homeClosed = atHome && !home?.days.includes(weekdayOf(query.date))
     const { slots, ends, lastDate } = await freeSlots(
       connection,
@@ -1421,7 +1429,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       date: query.date,
       lastDate,
       durationMinutes,
-      bookingMode: service.booking_mode,
+      // At home the space always approves first (0096).
+      bookingMode: atHome ? 'request' : service.booking_mode,
       // 0 or 1 professional: the agenda is chosen for the client, no picker.
       choose: professionals.length > 1,
       inAppPayments,
@@ -1731,7 +1740,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             ? await packageVisitMinutes(connection, scope!, packageId)
             : null
           const visitMinutes = Number(comboMinutes ?? service.duration_minutes)
-          const professionals = await professionalsFor(connection, scope!, String(service.id))
+          const professionals = await professionalsFor(
+            connection,
+            scope!,
+            String(service.id),
+            homeAddress !== undefined,
+          )
+          if (homeAddress !== undefined && !professionals.length)
+            return reply.code(409).send({ error: 'Home service unavailable' })
           const date = request.body.localStartsAt.slice(0, 10)
           const time = request.body.localStartsAt.slice(11)
           // Without a choice (or with one professional) the first free agenda takes the booking.
@@ -1863,7 +1879,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           }
           return reply.code(201).send({
             id,
-            status: service.booking_mode === 'instant' ? 'confirmed' : 'scheduled',
+            status:
+              service.booking_mode === 'instant' && homeAddress === undefined
+                ? 'confirmed'
+                : 'scheduled',
             deposit: null,
           })
         },

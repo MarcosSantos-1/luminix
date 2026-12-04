@@ -45,6 +45,7 @@ const writable = [
   'account',
   'access-levels',
   'client-app',
+  'home-service',
 ] as const
 
 export async function GET(

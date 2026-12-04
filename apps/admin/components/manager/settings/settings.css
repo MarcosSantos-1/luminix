@@ -2003,3 +2003,19 @@
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 8px;
 }
+
+/* Equipe: domicílio (discreto) */
+.team-home-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 4px;
+  color: var(--manager-muted, #ffffffa6);
+  font-size: 13px;
+  cursor: pointer;
+}
+.team-home-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--space-accent, #ec287a);
+}

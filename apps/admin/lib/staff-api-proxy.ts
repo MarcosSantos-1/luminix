@@ -168,6 +168,7 @@ export async function staffApiWrite(
     | `/clinics/${string}/staff`
     | `/clinics/${string}/staff/${string}`
     | `/clinics/${string}/access-levels`
+    | `/clinics/${string}/home-service`
     | `/clinics/${string}/team/${string}`
     | `/clinics/${string}/team/${string}/archive`
     | `/clinics/${string}/library/folders`

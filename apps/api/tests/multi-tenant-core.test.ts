@@ -205,6 +205,7 @@ describe('versioned core migration', () => {
       { name: '0093_client_saved_cards.sql' },
       { name: '0094_luminix_subscription_bill.sql' },
       { name: '0095_home_service.sql' },
+      { name: '0096_home_visit_approval_and_team.sql' },
     ])
   })
 

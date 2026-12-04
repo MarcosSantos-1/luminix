@@ -66,7 +66,8 @@ export async function teamRoutes(
         const [people, links, days, services, hours] = await Promise.all([
           connection.query(
             `SELECT p.id, p.display_name, p.role_name, p.gender, p.audience, p.membership_id,
-                    p.photo_asset_id, p.staff_kind, p.attends, p.commission_bps, photo.large_object_key AS photo_key
+                    p.photo_asset_id, p.staff_kind, p.attends, p.home_visits, p.commission_bps,
+                    photo.large_object_key AS photo_key
                FROM luminix.professionals p
                LEFT JOIN luminix.media_assets photo ON photo.clinic_id = p.clinic_id
                  AND photo.id = p.photo_asset_id AND photo.status = 'ready'
@@ -104,8 +105,14 @@ export async function teamRoutes(
             (row?.periods ?? []) as Period[],
           )
         })
+        const home = await connection.query(
+          'SELECT home_service FROM luminix.clinic_profiles WHERE clinic_id = $1',
+          [tenant.clinicId],
+        )
         return {
           selfMembershipId: tenant.membershipId,
+          // The space goes to the client's home (0095): each person says if she goes (0096).
+          homeService: home.rows[0]?.home_service === true,
           clinicHours,
           services: services.rows.map((service) => ({
             id: String(service.id),
@@ -122,6 +129,7 @@ export async function teamRoutes(
               name: String(person.display_name),
               staffKind: person.staff_kind,
               attends: person.attends === true,
+              homeVisits: person.home_visits === true,
               commissionBps: person.commission_bps == null ? null : Number(person.commission_bps),
               role: person.role_name ? String(person.role_name) : '',
               gender: person.gender ?? 'female',
@@ -177,6 +185,8 @@ export async function teamRoutes(
             confirmCancellations: confirmCancellationsSchema,
             staffKind: { type: 'string', enum: ['team', 'manager', 'reception', 'other'] },
             attends: { type: 'boolean' },
+            // Goes to the client's home (0096); kept as is when not sent.
+            homeVisits: { type: 'boolean' },
             commissionBps: {
               anyOf: [{ type: 'integer', minimum: 1, maximum: 10000 }, { type: 'null' }],
             },
@@ -227,7 +237,7 @@ export async function teamRoutes(
     async (request, reply) =>
       withCancellationMail(mail, reply, (outbox) =>
         authorized(request, reply, 'professional:manage', async (connection, tenant) => {
-          const { confirmCancellations, accessRole, ...professional } = request.body
+          const { confirmCancellations, accessRole, homeVisits, ...professional } = request.body
           if (accessRole)
             await connection.query('SELECT luminix.update_staff_member($1, $2, $3, NULL, NULL)', [
               tenant.clinicId,
@@ -241,6 +251,12 @@ export async function teamRoutes(
               JSON.stringify({ ...professional, id: request.params.professionalId }),
             ])
           ).rows[0]?.id
+          if (typeof homeVisits === 'boolean')
+            await connection.query('SELECT luminix.set_professional_home($1::uuid, $2::uuid, $3)', [
+              tenant.clinicId,
+              id,
+              homeVisits,
+            ])
           // Her new week can leave clients out (ADR-035): listed first, canceled on confirm.
           const result = await settleScheduleImpact(connection, tenant.clinicId, before, {
             confirm: confirmCancellations === true,

@@ -162,7 +162,7 @@ export function isQuote(item: Pick<AppointmentView, 'priceCents' | 'priceType'>)
 export function visitBadge(
   item: Pick<
     AppointmentView,
-    'status' | 'checkedInAt' | 'bookingSource' | 'deposit' | 'link' | 'onlinePayment'
+    'status' | 'checkedInAt' | 'bookingSource' | 'deposit' | 'link' | 'onlinePayment' | 'atHome'
   >,
 ): { tone: 'pending' | 'ok' | 'done' | 'bad'; label: string; key: string } {
   if (item.status === 'canceled') return { tone: 'bad', label: 'Cancelado', key: 'canceled' }
@@ -177,6 +177,8 @@ export function visitBadge(
   if (item.checkedInAt) return { tone: 'ok', label: 'Chegou', key: 'here' }
   if (item.link?.answer === 'reschedule' && isOpen(item.status))
     return { tone: 'pending', label: 'Quer remarcar', key: 'reschedule' }
+  if (awaitingHomeApproval(item))
+    return { tone: 'pending', label: 'Aguardando aprovação', key: 'approval' }
   if (presenceConfirmed(item)) return { tone: 'ok', label: 'Confirmado', key: 'confirmed' }
   return { tone: 'pending', label: 'Agendado', key: 'scheduled' }
 }
@@ -195,6 +197,13 @@ export function presenceConfirmed(
   return Boolean(
     item.bookingSource && item.bookingSource !== 'manager' && item.bookingSource !== 'import',
   )
+}
+
+/** A home visit the client asked for: it waits until the space approves it (0096). */
+export function awaitingHomeApproval(
+  item: Pick<AppointmentView, 'status' | 'bookingSource' | 'atHome'>,
+) {
+  return item.atHome === true && item.status === 'scheduled' && item.bookingSource === 'client'
 }
 
 export function isOpen(status: string) {
