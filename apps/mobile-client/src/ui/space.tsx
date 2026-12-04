@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Image, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { loadSpace, type Service } from '../api'
+import { loadSpace, type Service, type HomeService } from '../api'
 import { initials } from '../format'
 import {
   displayStatus,
@@ -34,6 +34,24 @@ export function useServices() {
     }
   }, [slug])
   return result && result.slug === slug ? result.services : null
+}
+
+/** The space's home visit offer, or null. */
+export function useHomeService() {
+  const { space } = useStore()
+  const slug = space?.summary.slug ?? null
+  const [result, setResult] = useState<{ slug: string; data: HomeService | null } | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void loadSpace(slug).then((found) => {
+      if (active) setResult({ slug, data: found?.clinic.homeService ?? null })
+    })
+    return () => {
+      active = false
+    }
+  }, [slug])
+  return result && result.slug === slug ? result.data : null
 }
 
 export function usePackages() {

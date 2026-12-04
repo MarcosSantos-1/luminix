@@ -916,4 +916,70 @@ describe('área do cliente', () => {
       await app.close()
     }
   })
+
+  it('agenda em domicílio: só nos dias liberados, com endereço e taxa no valor', async () => {
+    const start = new Date(Date.parse(`${nextWeekday()}T12:00:00Z`) + 21 * 86_400_000)
+    const date = start.toISOString().slice(0, 10)
+    const weekday = start.getUTCDay()
+    const body = {
+      serviceId: solo,
+      localStartsAt: `${date}T10:00`,
+      paymentMethod: 'local',
+      homeAddress: 'Rua das Flores, 120, Centro',
+    }
+    const book = () => call('cliente-4', 'POST', `/client/spaces/${slugA}/appointments`, body)
+    // Not offered until the space turns it on and marks the service.
+    expect((await book()).statusCode).toBe(409)
+    expect(
+      (
+        await call('owner-a', 'PUT', `/clinics/${clinicA}/home-service`, {
+          enabled: true,
+          feeCents: 2500,
+          days: [weekday],
+        })
+      ).statusCode,
+    ).toBe(200)
+    await db.exec('RESET ROLE')
+    await connection.query('UPDATE luminix.services SET home_available = true WHERE id = $1', [
+      solo,
+    ])
+    const projection = (
+      await connection.query('SELECT luminix.public_clinic_projection($1, true) AS clinic', [
+        clinicA,
+      ])
+    ).rows[0].clinic as { homeService: unknown }
+    await db.exec('SET ROLE luminix_api')
+    expect(projection.homeService).toEqual({ feeCents: 2500, days: [weekday], serviceIds: [solo] })
+    // Another weekday has no home times.
+    const other = new Date(start.getTime() + 7 * 86_400_000 + (weekday === 5 ? -1 : 1) * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const closed = (
+      await call(
+        'cliente-4',
+        'GET',
+        `/client/spaces/${slugA}/availability?serviceId=${solo}&date=${other}&home=1`,
+      )
+    ).json()
+    expect(closed.slots[ana]).toEqual([])
+    const booked = await book()
+    expect(booked.statusCode).toBe(201)
+    const mine = (await call('cliente-4', 'GET', `/client/spaces/${slugA}/appointments`)).json()
+    const visit = mine.appointments.find((item: { id: string }) => item.id === booked.json().id)
+    expect(visit).toMatchObject({
+      atHome: true,
+      homeAddress: body.homeAddress,
+      homeFeeCents: 2500,
+      priceCents: 10500,
+      priceType: 'fixed',
+    })
+    // Moving it keeps it on the days the space goes out.
+    const moved = await call(
+      'cliente-4',
+      'POST',
+      `/client/spaces/${slugA}/appointments/${visit.id}/reschedule`,
+      { localStartsAt: `${other}T10:00` },
+    )
+    expect(moved.statusCode).toBe(409)
+  })
 })

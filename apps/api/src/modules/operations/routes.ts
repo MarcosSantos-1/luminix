@@ -1228,7 +1228,7 @@ export async function operationRoutes(
             `SELECT a.id, a.starts_at, a.ends_at, a.status, a.booking_source, a.checked_in_at,
                       a.status_note, a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
                       a.override_reasons, a.notes, a.previous_starts_at, a.price_cents,
-                      a.price_agreed_at,
+                      a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents,
                       c.id AS client_id, c.display_name AS client_name,
                       c.contact_phone AS client_phone, c.notes AS client_notes,
                       (SELECT m.small_object_key FROM luminix.media_assets m
@@ -1366,6 +1366,9 @@ export async function operationRoutes(
               online_no_show: seesMoney ? row.online_no_show : null,
               client_phone: seesClients ? row.client_phone : null,
               client_notes: seesClients ? row.client_notes : null,
+              // The client's home address is personal data, like the phone.
+              home_address: seesClients ? row.home_address : null,
+              home_fee_cents: seesMoney ? row.home_fee_cents : null,
               client_photo_url: seesClients ? await clientPhotoUrl(photo_key) : null,
               client_photo_large_url: seesClients
                 ? await clientPhotoUrl(largeKey(photo_key))

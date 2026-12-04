@@ -148,6 +148,11 @@ function ServiceSheet({
               {servicePrice(service)}
             </strong>
           </div>
+          {service.homeAvailable ? (
+            <small className="clinic-sheet-note">
+              Também atendemos na sua casa. Escolha ao agendar.
+            </small>
+          ) : null}
           {service.bookingMode === 'manual_release' ? (
             <small className="clinic-sheet-note">Disponibilidade sob consulta com a equipe.</small>
           ) : null}

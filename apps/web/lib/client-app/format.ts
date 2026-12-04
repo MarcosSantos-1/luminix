@@ -16,6 +16,21 @@ export function priceLabel(service: PublicService) {
   return service.priceType === 'from' ? `A partir de ${value}` : value
 }
 
+/** What a booked visit costs, honest about prices the space has not set yet. */
+export function visitPrice(item: {
+  priceCents: number
+  priceType?: 'fixed' | 'from' | 'quote'
+  priceAgreed?: boolean
+  packageName?: string | null
+}) {
+  const open = !item.priceAgreed && !item.packageName
+  if (open && item.priceType === 'quote') return 'Sob consulta'
+  if (item.priceCents <= 0) return null
+  return open && item.priceType === 'from'
+    ? `A partir de ${formatMoney(item.priceCents)}`
+    : formatMoney(item.priceCents)
+}
+
 export function durationLabel(minutes: number) {
   if (minutes < 60) return `${minutes} min`
   const rest = minutes % 60

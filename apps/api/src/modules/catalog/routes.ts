@@ -31,21 +31,22 @@ export async function catalogRoutes(
     { schema: { params: clinicRefParams } },
     async (request, reply) =>
       authorized(request, reply, 'agenda:read', async (connection, tenant) => {
-        const [services, promotions, links, usage, today, permissions, team] = await Promise.all([
-          connection.query(
-            `SELECT s.id, s.name, coalesce(s.category, 'Cuidados') AS category, s.description,
+        const [services, promotions, links, usage, today, permissions, team, home] =
+          await Promise.all([
+            connection.query(
+              `SELECT s.id, s.name, coalesce(s.category, 'Cuidados') AS category, s.description,
                     s.price_cents, s.price_type, s.duration_minutes, s.booking_mode, s.audience,
-                    s.is_sensitive, s.is_evaluation, s.status, promo.promotion_id, promo.percent, promo.ends_on,
+                    s.is_sensitive, s.is_evaluation, s.home_available, s.status, promo.promotion_id, promo.percent, promo.ends_on,
                     promo.price_cents AS promo_price_cents
                FROM luminix.services s
                LEFT JOIN LATERAL luminix.service_promotion(s.clinic_id, s.id, luminix.clinic_today())
                  promo ON true
               WHERE s.clinic_id = $1
               ORDER BY s.status, s.category, s.name, s.id LIMIT 200`,
-            [tenant.clinicId],
-          ),
-          connection.query(
-            `SELECT p.id, p.name, p.kind, p.percent, p.starts_on, p.ends_on, p.status, p.show_on_site,
+              [tenant.clinicId],
+            ),
+            connection.query(
+              `SELECT p.id, p.name, p.kind, p.percent, p.starts_on, p.ends_on, p.status, p.show_on_site,
                     coalesce(array_agg(ps.service_id) FILTER (WHERE ps.service_id IS NOT NULL), '{}') AS service_ids,
                     coalesce(jsonb_object_agg(ps.service_id, ps.price_cents)
                       FILTER (WHERE ps.price_cents IS NOT NULL), '{}'::jsonb) AS prices
@@ -53,42 +54,53 @@ export async function catalogRoutes(
                LEFT JOIN luminix.promotion_services ps ON ps.clinic_id = p.clinic_id AND ps.promotion_id = p.id
               WHERE p.clinic_id = $1 AND p.status <> 'archived'
               GROUP BY p.id ORDER BY p.created_at DESC LIMIT 50`,
-            [tenant.clinicId],
-          ),
-          connection.query(
-            `SELECT ps.service_id, count(*) AS professionals,
+              [tenant.clinicId],
+            ),
+            connection.query(
+              `SELECT ps.service_id, count(*) AS professionals,
                     array_agg(ps.professional_id ORDER BY lower(p.display_name)) AS professional_ids
                FROM luminix.professional_services ps
                JOIN luminix.professionals p ON p.clinic_id = ps.clinic_id AND p.id = ps.professional_id
                 AND p.status = 'active' AND p.attends
               WHERE ps.clinic_id = $1 GROUP BY ps.service_id`,
-            [tenant.clinicId],
-          ),
-          connection.query(
-            `SELECT service_id, count(*) AS bookings FROM luminix.appointments
+              [tenant.clinicId],
+            ),
+            connection.query(
+              `SELECT service_id, count(*) AS bookings FROM luminix.appointments
               WHERE clinic_id = $1 AND starts_at > now() - interval '90 days'
                 AND status IN ('scheduled', 'confirmed', 'completed')
               GROUP BY service_id`,
-            [tenant.clinicId],
-          ),
-          connection.query('SELECT luminix.clinic_today() AS today'),
-          rolePermissions(connection, tenant),
-          // Who can be chosen in "Quem faz" (Novo serviço).
-          connection.query(
-            `SELECT p.id, p.display_name, p.gender, photo.small_object_key AS photo_key
+              [tenant.clinicId],
+            ),
+            connection.query('SELECT luminix.clinic_today() AS today'),
+            rolePermissions(connection, tenant),
+            // Who can be chosen in "Quem faz" (Novo serviço).
+            connection.query(
+              `SELECT p.id, p.display_name, p.gender, photo.small_object_key AS photo_key
                FROM luminix.professionals p
                LEFT JOIN luminix.media_assets photo ON photo.clinic_id = p.clinic_id
                  AND photo.id = p.photo_asset_id AND photo.status = 'ready'
               WHERE p.clinic_id = $1 AND p.status = 'active' AND p.attends
               ORDER BY lower(p.display_name) LIMIT 100`,
-            [tenant.clinicId],
-          ),
-        ])
+              [tenant.clinicId],
+            ),
+            connection.query(
+              'SELECT home_service, home_fee_cents, home_days FROM luminix.clinic_profiles WHERE clinic_id = $1',
+              [tenant.clinicId],
+            ),
+          ])
         const count = (rows: Record<string, unknown>[], id: string, field: string) =>
           Number(rows.find((row) => String(row.service_id) === id)?.[field] ?? 0)
         return {
           today: isoDate(today.rows[0]?.today),
           canManage: permissions.has('service:manage'),
+          // Home visits (0095): on/off, travel fee and weekdays.
+          homeService: {
+            enabled: home.rows[0]?.home_service === true,
+            feeCents: Number(home.rows[0]?.home_fee_cents ?? 0),
+            days: ((home.rows[0]?.home_days ?? []) as unknown[]).map(Number),
+            canManage: permissions.has('settings:manage'),
+          },
           team: team.rows.map((row) => {
             let photoUrl: string | null = null
             try {
@@ -118,6 +130,7 @@ export async function catalogRoutes(
               audience: row.audience,
               sensitive: row.is_sensitive === true,
               evaluation: row.is_evaluation === true,
+              homeAvailable: row.home_available === true,
               status: row.status,
               professionals: count(links.rows, id, 'professionals'),
               professionalIds: (
@@ -183,6 +196,8 @@ export async function catalogRoutes(
             sensitive: { type: 'boolean' },
             // Who does it (replaces the list when sent).
             professionalIds: { type: 'array', maxItems: 100, uniqueItems: true, items: uuidSchema },
+            // Also done at the client's home (kept as is when not sent).
+            homeAvailable: { type: 'boolean' },
           },
         },
       },
@@ -193,17 +208,70 @@ export async function catalogRoutes(
         reply,
         'service:manage',
         async (connection, tenant) => {
-          const { professionalIds, ...body } = request.body as Record<string, unknown>
+          const { professionalIds, homeAvailable, ...body } = request.body as Record<
+            string,
+            unknown
+          >
           await connection.query('SELECT luminix.save_service($1::uuid, $2::jsonb)', [
             tenant.clinicId,
             JSON.stringify({ ...body, id: request.params.serviceId }),
           ])
+          if (typeof homeAvailable === 'boolean')
+            await connection.query('SELECT luminix.set_service_home($1::uuid, $2::uuid, $3)', [
+              tenant.clinicId,
+              request.params.serviceId,
+              homeAvailable,
+            ])
           if (Array.isArray(professionalIds))
             await connection.query(
               'SELECT luminix.set_service_professionals($1::uuid, $2::uuid, $3::uuid[])',
               [tenant.clinicId, request.params.serviceId, professionalIds],
             )
           return { id: request.params.serviceId }
+        },
+        undefined,
+        true,
+      ),
+  )
+
+  app.put<{
+    Params: { clinicId: string }
+    Body: { enabled: boolean; feeCents: number; days: number[] }
+  }>(
+    '/clinics/:clinicId/home-service',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enabled', 'feeCents', 'days'],
+          properties: {
+            enabled: { type: 'boolean' },
+            feeCents: { type: 'integer', minimum: 0, maximum: 1000000 },
+            days: {
+              type: 'array',
+              maxItems: 7,
+              uniqueItems: true,
+              items: { type: 'integer', minimum: 0, maximum: 6 },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'settings:manage',
+        async (connection, tenant) => {
+          await connection.query('SELECT luminix.save_home_service($1::uuid, $2, $3, $4)', [
+            tenant.clinicId,
+            request.body.enabled,
+            request.body.feeCents,
+            request.body.days,
+          ])
+          return { saved: true }
         },
         undefined,
         true,

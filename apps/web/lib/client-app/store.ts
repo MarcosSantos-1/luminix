@@ -74,6 +74,11 @@ type ApiAppointment = {
   status: 'scheduled' | 'confirmed' | 'completed' | 'canceled' | 'no_show'
   source: Appointment['source']
   priceCents: number | null
+  priceType?: Appointment['priceType']
+  priceAgreed?: boolean
+  atHome?: boolean
+  homeAddress?: string | null
+  homeFeeCents?: number
   previousStartsAt: string | null
   rescheduledAt: string | null
   updatedAt: string
@@ -196,6 +201,8 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 const messages: Record<string, string> = {
   'Service unavailable':
     'Este serviço está sem disponibilidade nessa data. Consulte os dias de locação.',
+  'Home service unavailable':
+    'O atendimento em casa não está disponível nesse dia. Escolha outro ou marque no espaço.',
   'Slot taken': 'Esse horário acabou de ser ocupado. Escolha outro.',
   'Booking paused':
     'O agendamento online deste espaço está pausado no momento. Fale direto com o espaço para marcar.',
@@ -303,6 +310,11 @@ function toAppointment(row: ApiAppointment): Appointment {
         ? toLocal(row.endsAt).slice(11, 16)
         : null,
     priceCents: row.priceCents ?? 0,
+    priceType: row.priceType,
+    priceAgreed: row.priceAgreed,
+    atHome: row.atHome,
+    homeAddress: row.homeAddress,
+    homeFeeCents: row.homeFeeCents,
     status: statusMap[row.status],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -370,7 +382,10 @@ function paymentsOf(appointments: Appointment[]): Payment[] {
         {
           id: `pay-${item.id}`,
           appointmentId: item.id,
-          label: item.serviceName,
+          label:
+            item.priceType === 'from' && !item.priceAgreed
+              ? `${item.serviceName} (a partir de)`
+              : item.serviceName,
           amountCents: item.priceCents,
           method,
           status: item.paid || online === 'paid' ? 'paid' : 'pending',
@@ -891,6 +906,8 @@ export async function loadAvailability(
   ignore?: string,
   /** A combo visit lasts what the package says (ADR-044). */
   packageId?: string,
+  /** Home visit: only the days the space goes out. */
+  atHome?: boolean,
 ): Promise<Availability | null> {
   try {
     const query = new URLSearchParams({
@@ -898,6 +915,7 @@ export async function loadAvailability(
       date,
       ...(ignore ? { ignore } : {}),
       ...(packageId ? { packageId } : {}),
+      ...(atHome ? { home: '1' } : {}),
     })
     return await api<Availability>(
       `/client/spaces/${encodeURIComponent(slug)}/availability?${query}`,
@@ -925,6 +943,8 @@ export async function book(
   payAmount: 'full' | 'deposit' = 'full',
   /** First session of this package (ADR-044). */
   packageId: string | null = null,
+  /** Home visit: where to go. */
+  homeAddress: string | null = null,
 ): Promise<{
   error: string | null
   status?: 'confirmed' | 'scheduled'
@@ -946,6 +966,7 @@ export async function book(
         ...(input.professionalId ? { professionalId: input.professionalId } : {}),
         localStartsAt: input.start,
         paymentMethod: method,
+        ...(homeAddress ? { homeAddress } : {}),
         // This app shows the space's Pix code when the service asks for a deposit.
         ...(packageId ? { packageId } : method === 'local' ? { deposit: 'pix' } : { payAmount }),
       },

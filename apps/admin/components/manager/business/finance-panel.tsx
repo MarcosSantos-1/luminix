@@ -74,6 +74,8 @@ type Bill = {
   entryId: string | null
   paidCents: number | null
   paidOn: string | null
+  /** The Luminix subscription: mandatory, settled like the others but never edited. */
+  locked?: boolean
 }
 type PackageDue = {
   clientPackageId: string
@@ -244,7 +246,9 @@ export function FinancePanel({
 
   // First visit: with no bill and no expense yet, offer the guided setup once per browser.
   const data = finance.data
-  const empty = Boolean(data && !(data.bills ?? []).length && !data.totals.expenseCents)
+  const empty = Boolean(
+    data && !(data.bills ?? []).some((bill) => !bill.locked) && !data.totals.expenseCents,
+  )
   const [checkedSetup, setCheckedSetup] = useState(false)
   if (empty && !checkedSetup) {
     setCheckedSetup(true)
@@ -634,14 +638,18 @@ export function FinancePanel({
                       <span className="fin-bill-emoji" aria-hidden>
                         {billEmoji(bill.name, bill.category)}
                       </span>
-                      <button
-                        type="button"
-                        className="fin-bill-edit"
-                        aria-label={`Editar ${bill.name}`}
-                        onClick={() => setEditBill(bill)}
-                      >
-                        <Pencil size={14} />
-                      </button>
+                      {bill.locked ? (
+                        <span className="fin-bill-locked">Obrigatória</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="fin-bill-edit"
+                          aria-label={`Editar ${bill.name}`}
+                          onClick={() => setEditBill(bill)}
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
                     </div>
                     <strong className="fin-bill-name">{bill.name}</strong>
                     <span className="fin-bill-amount">
@@ -910,7 +918,7 @@ export function FinancePanel({
         <BillWizard
           api={api}
           existing={bills}
-          firstTime={!bills.length || reviewing}
+          firstTime={!bills.some((bill) => !bill.locked) || reviewing}
           onClose={(message) => {
             setSetup(false)
             setReviewing(false)

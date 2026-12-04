@@ -445,9 +445,17 @@ describe('inventory and marketing', () => {
     // Paid once per month.
     expect((await call('owner-a', 'POST', `${base}/entries`, entry)).statusCode).toBe(409)
     const finance = (await call('owner-a', 'GET', base)).json()
+    // The Luminix subscription is there from the start, before the clinic's own bills.
     expect(finance.bills).toEqual([
+      expect.objectContaining({ name: 'Assinatura Luminix', locked: true, amountCents: 9990 }),
       expect.objectContaining({ id: bill, amountCents: 150000, dueDay: 10, paidCents: 152000 }),
     ])
+    const system = finance.bills[0].id as string
+    // It can be neither edited nor archived.
+    expect(
+      (await call('owner-a', 'PUT', `${base}/bills/${system}`, { ...body, status: 'archived' }))
+        .statusCode,
+    ).toBe(400)
     expect(finance.totals.expenseFixedCents).toBe(152000)
     expect(finance.expenseCategories).toContainEqual({
       category: 'Aluguel',
@@ -455,7 +463,9 @@ describe('inventory and marketing', () => {
       fixedCents: 152000,
     })
     expect(finance.trend).toHaveLength(6)
-    expect((await call('owner-b', 'GET', `/clinics/${c('b').id}/finance`)).json().bills).toEqual([])
+    expect((await call('owner-b', 'GET', `/clinics/${c('b').id}/finance`)).json().bills).toEqual([
+      expect.objectContaining({ name: 'Assinatura Luminix' }),
+    ])
   })
 
   it('tracks stock with movements and never goes below zero', async () => {
@@ -1124,5 +1134,26 @@ describe('atendimento pendente no início', () => {
       ).toBe(200)
     }
     expect((await call('owner-b', 'GET', root + '/dashboard')).json().overdue?.id).not.toBe(visit)
+  })
+})
+
+describe('home visits', () => {
+  it('lets the space turn them on, per service, isolated by clinic', async () => {
+    const base = `/clinics/${c('a').id}`
+    const settings = { enabled: true, feeCents: 2500, days: [1, 3] }
+    expect((await call('reception-a', 'PUT', `${base}/home-service`, settings)).statusCode).toBe(
+      403,
+    )
+    expect((await call('owner-b', 'PUT', `${base}/home-service`, settings)).statusCode).toBe(403)
+    // On without any day makes no sense.
+    expect(
+      (await call('owner-a', 'PUT', `${base}/home-service`, { ...settings, days: [] })).statusCode,
+    ).toBe(400)
+    expect((await call('owner-a', 'PUT', `${base}/home-service`, settings)).statusCode).toBe(200)
+    const catalog = (await call('owner-a', 'GET', `${base}/catalog`)).json()
+    expect(catalog.homeService).toEqual({ ...settings, canManage: true })
+    expect(
+      (await call('owner-b', 'GET', `/clinics/${c('b').id}/catalog`)).json().homeService,
+    ).toEqual(expect.objectContaining({ enabled: false }))
   })
 })

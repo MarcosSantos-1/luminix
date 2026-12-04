@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { paymentReceipt, useClient } from '../../../../lib/client-app/store'
 import { toast } from '../../../../components/client-app/toast'
-import { dateLabel, formatMoney, timeLabel } from '../../../../lib/client-app/format'
+import { dateLabel, formatMoney, timeLabel, visitPrice } from '../../../../lib/client-app/format'
 import { Empty, PageHeader, StatusBadge, displayStatus } from '../../../../components/client-app/ui'
 
 const methodIcon = { pix: QrCode, card: CreditCard, local: Store }
@@ -262,7 +262,7 @@ export default function HistoryPage() {
                       </small>
                     </span>
                     <span className="ca-list-end">
-                      {item.priceCents > 0 && <b>{formatMoney(item.priceCents)}</b>}
+                      {visitPrice(item) && <b>{visitPrice(item)}</b>}
                       <StatusBadge appointment={item} />
                     </span>
                   </Link>

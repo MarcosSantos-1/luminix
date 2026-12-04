@@ -346,7 +346,7 @@ export default function AgendaPage() {
               </div>
               <div>
                 <dt>Onde</dt>
-                <dd>{space.summary.name}</dd>
+                <dd>{open.atHome ? `Em casa · ${open.homeAddress}` : space.summary.name}</dd>
               </div>
               {open.professionalName && (
                 <div>

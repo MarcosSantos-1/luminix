@@ -696,6 +696,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                        AND l.answer = 'confirmed')) AS presence_confirmed,
                   CASE WHEN a.cancellation_origin IS NOT NULL THEN a.status_note END AS cancel_reason,
                   s.id AS service_id, s.name AS service_name, s.category AS service_category,
+                  s.price_type, a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents,
                   p.id AS professional_id, p.display_name AS professional_name,
                   luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents,
                   coalesce(cp.name, sp.name) AS package_name,
@@ -794,6 +795,12 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             status: row.status,
             source: row.booking_source,
             priceCents: row.price_cents,
+            // "A partir de" / "Sob consulta": the amount is not final until the space sets it.
+            priceType: row.price_type,
+            priceAgreed: row.price_agreed_at != null,
+            atHome: row.at_home === true,
+            homeAddress: row.home_address ?? null,
+            homeFeeCents: Number(row.home_fee_cents ?? 0),
             listPriceCents: row.list_price_cents,
             previousStartsAt: row.previous_starts_at,
             rescheduledAt: row.rescheduled_at,
@@ -1332,10 +1339,38 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     return { today, lastDate: last, days }
   }
 
+  const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay()
+
+  /** Home visit of a service (0095), or null; `booked`: the visit being moved is at home. */
+  async function homeOffer(
+    connection: SqlConnection,
+    scope: Scope,
+    serviceId: string,
+    appointmentId: string | null,
+  ) {
+    const row = (
+      await connection.query(
+        `SELECT p.home_fee_cents, p.home_days,
+                EXISTS (SELECT 1 FROM luminix.appointments a WHERE a.clinic_id = p.clinic_id
+                  AND a.id = $3::uuid AND a.clinic_client_id = $4 AND a.at_home) AS booked
+           FROM luminix.clinic_profiles p
+           JOIN luminix.services s ON s.clinic_id = p.clinic_id AND s.id = $2
+          WHERE p.clinic_id = $1 AND p.home_service AND s.home_available`,
+        [scope.clinicId, serviceId, appointmentId, scope.clientId],
+      )
+    ).rows[0]
+    if (!row) return null
+    return {
+      feeCents: Number(row.home_fee_cents),
+      days: ((row.home_days ?? []) as unknown[]).map(Number),
+      booked: row.booked === true,
+    }
+  }
+
   async function availability(
     connection: SqlConnection,
     scope: Scope,
-    query: { serviceId: string; date: string; ignore?: string; packageId?: string },
+    query: { serviceId: string; date: string; ignore?: string; packageId?: string; home?: '1' },
     reply: FastifyReply,
   ) {
     const service = await serviceFor(connection, scope, query.serviceId)
@@ -1363,6 +1398,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         : null
     const durationMinutes = Number(comboMinutes ?? moving?.duration ?? service.duration_minutes)
     const professionals = await professionalsFor(connection, scope, String(service.id))
+    const home = await homeOffer(connection, scope, String(service.id), query.ignore ?? null)
+    // A home visit only on the days the space goes out (also when moving one).
+    const atHome = query.home === '1' || home?.booked === true
+    const homeClosed = atHome && !home?.days.includes(weekdayOf(query.date))
     const { slots, ends, lastDate } = await freeSlots(
       connection,
       scope,
@@ -1389,7 +1428,11 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       // Service with a deposit (ADR-042): paid in the app or by the space's own Pix.
       deposit: moving ? null : await depositOffer(connection, scope, String(service.id)),
       professionals,
-      slots,
+      slots: homeClosed
+        ? Object.fromEntries(Object.keys(slots).map((key) => [key, [] as string[]]))
+        : slots,
+      // Service also done at the client's home: fee and weekdays.
+      home,
       // Combo times that pause over the break: when each one ends.
       ends,
     }
@@ -1468,7 +1511,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         openDays(connection, scope, request.query, reply),
       ),
   )
-  app.get<{ Params: { slug: string }; Querystring: { serviceId: string; date: string } }>(
+  app.get<{
+    Params: { slug: string }
+    Querystring: { serviceId: string; date: string; home?: '1' }
+  }>(
     '/client/public/:slug/availability',
     {
       schema: {
@@ -1480,6 +1526,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           properties: {
             serviceId: { type: 'string', pattern: uuid },
             date: { type: 'string', pattern: ymd },
+            home: { type: 'string', enum: ['1'] },
           },
         },
       },
@@ -1511,7 +1558,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
 
   app.get<{
     Params: { slug: string }
-    Querystring: { serviceId: string; date: string; ignore?: string; packageId?: string }
+    Querystring: {
+      serviceId: string
+      date: string
+      ignore?: string
+      packageId?: string
+      home?: '1'
+    }
   }>(
     '/client/spaces/:slug/availability',
     {
@@ -1526,6 +1579,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             date: { type: 'string', pattern: ymd },
             ignore: { type: 'string', pattern: uuid },
             packageId: { type: 'string', pattern: uuid },
+            home: { type: 'string', enum: ['1'] },
           },
         },
       },
@@ -1549,6 +1603,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       payAmount?: 'full' | 'deposit'
       /** First session of this package (ADR-044); paid in the app or at the space. */
       packageId?: string
+      homeAddress?: string
     }
   }>(
     '/client/spaces/:slug/appointments',
@@ -1568,6 +1623,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             deposit: { type: 'string', enum: ['pix'] },
             payAmount: { type: 'string', enum: ['full', 'deposit'] },
             packageId: { type: 'string', pattern: uuid },
+            // Home visit (0095): the address makes it one.
+            homeAddress: { type: 'string', minLength: 8, maxLength: 240 },
           },
         },
       },
@@ -1661,6 +1718,15 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           // paid only at the clinic (no in-app charge of an amount that is not known yet).
           if (request.body.paymentMethod !== 'local' && service.price_type !== 'fixed')
             return reply.code(400).send({ error: 'Pay at the clinic' })
+          const homeAddress = request.body.homeAddress?.trim()
+          if (homeAddress !== undefined) {
+            // Packages are sold and done at the space.
+            const home = packageId
+              ? null
+              : await homeOffer(connection, scope!, String(service.id), null)
+            if (!home?.days.includes(weekdayOf(request.body.localStartsAt.slice(0, 10))))
+              return reply.code(409).send({ error: 'Home service unavailable' })
+          }
           const comboMinutes = packageId
             ? await packageVisitMinutes(connection, scope!, packageId)
             : null
@@ -1710,6 +1776,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               ],
             )
           ).rows[0]?.id
+          // Before any hold: the travel fee is part of what is charged.
+          if (homeAddress !== undefined)
+            await connection.query('SELECT luminix.client_set_home_visit($1, $2, $3, $4)', [
+              scope!.clinicId,
+              scope!.clientId,
+              id,
+              homeAddress,
+            ])
           if (packageId)
             await connection.query('SELECT luminix.client_request_package($1, $2, $3, $4)', [
               scope!.clinicId,
@@ -2065,6 +2139,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         ).rows[0]
         if (!current) return reply.code(404).send({ error: 'Appointment not found' })
         const date = request.body.localStartsAt.slice(0, 10)
+        const home = await homeOffer(
+          connection,
+          scope!,
+          String(current.service_id),
+          request.params.appointmentId,
+        )
+        if (home?.booked && !home.days.includes(weekdayOf(date)))
+          return reply.code(409).send({ error: 'Slot taken' })
         const agenda = current.professional_id ? String(current.professional_id) : ''
         // A combo keeps its work time and may pause over the break again (not the old length).
         const comboMinutes = await appointmentComboMinutes(

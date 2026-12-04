@@ -17,6 +17,9 @@ export type SpaceSummary = {
   demo: boolean
 }
 
+/** Home visits (0095): travel fee, weekdays and which services go. */
+export type HomeService = { feeCents: number; days: number[]; serviceIds: string[] }
+
 export type Service = {
   id: string
   name: string
@@ -49,9 +52,14 @@ export async function searchSpaces(query: string, signal?: AbortSignal) {
 }
 
 export async function loadSpace(slug: string) {
-  return get<{ summary: SpaceSummary; clinic: { services: Service[]; whatsapp?: string | null } }>(
-    `/api/espacos/${encodeURIComponent(slug)}`,
-  )
+  return get<{
+    summary: SpaceSummary
+    clinic: {
+      services: Service[]
+      whatsapp?: string | null
+      homeService?: HomeService | null
+    }
+  }>(`/api/espacos/${encodeURIComponent(slug)}`)
 }
 
 /** Space codes look like KW-4374: two letters, a hyphen, four digits. */
@@ -75,6 +83,21 @@ export function priceLabel(service: Service) {
   if (service.priceType === 'quote') return 'Sob consulta'
   const value = formatMoney(service.promoPriceCents ?? service.priceCents)
   return service.priceType === 'from' ? `A partir de ${value}` : value
+}
+
+/** What a booked visit costs, honest about prices the space has not set yet. */
+export function visitPrice(item: {
+  priceCents: number
+  priceType?: 'fixed' | 'from' | 'quote'
+  priceAgreed?: boolean
+  packageName?: string | null
+}) {
+  const open = !item.priceAgreed && !item.packageName
+  if (open && item.priceType === 'quote') return 'Sob consulta'
+  if (item.priceCents <= 0) return null
+  return open && item.priceType === 'from'
+    ? `A partir de ${formatMoney(item.priceCents)}`
+    : formatMoney(item.priceCents)
 }
 
 export function durationLabel(minutes: number) {

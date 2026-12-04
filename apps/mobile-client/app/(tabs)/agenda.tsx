@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, Text, View } from 'react-native'
-import { durationLabel } from '../../src/api'
+import { durationLabel, visitPrice } from '../../src/api'
 import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '../../src/format'
 import { displayStatus, useStore, type Appointment } from '../../src/store'
 import { colors, fonts, radius, shadow } from '../../src/theme'
@@ -300,9 +300,9 @@ export default function Agenda() {
                     {durationLabel(item.durationMinutes)}
                     {item.professionalName ? ` · com ${item.professionalName}` : ''}
                   </Text>
-                  {item.priceCents > 0 && (
+                  {visitPrice(item) && (
                     <Text style={[type.small, { color: dark ? '#fff' : colors.ink }]}>
-                      {money(item.priceCents)}
+                      {visitPrice(item)}
                     </Text>
                   )}
                   <StatusBadge appointment={item} />
@@ -403,11 +403,12 @@ export default function Agenda() {
               {[
                 ['Quando', `${dateLabel(open.start)} às ${open.start.slice(11, 16)}`],
                 ['Duração', durationLabel(open.durationMinutes)],
+                ...(open.atHome ? [['Onde', `Em casa · ${open.homeAddress}`]] : []),
                 ...(open.professionalName ? [['Com', open.professionalName]] : []),
                 ...(open.packageName
                   ? [['Pacote', open.packageName]]
-                  : open.priceCents
-                    ? [['Valor', money(open.priceCents)]]
+                  : visitPrice(open)
+                    ? [['Valor', visitPrice(open)!]]
                     : []),
               ].map(([label, value]) => (
                 <View

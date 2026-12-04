@@ -39,6 +39,10 @@ export type AppointmentView = {
   accountPhoto?: boolean
   /** "A combinar"/"a partir de": the clinic already set the final amount of this visit. */
   priceAgreed?: boolean
+  /** Home visit (0095): where to go and the travel fee. */
+  atHome?: boolean
+  homeAddress?: string | null
+  homeFeeCents?: number | null
   /** Session of a client package (price 0 on the visit; the money lives in the package). */
   package?: AppointmentPackage | null
   /** The client booked this as the first session of a package not sold yet (ADR-044). */

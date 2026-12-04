@@ -229,7 +229,8 @@ export default function Home() {
             <Text style={[type.h2, { color: '#fff', fontSize: 23 }]}>{service.name}</Text>
             {service.promoPriceCents != null && (
               <Text style={[type.body, { color: light }]}>
-                De {money(service.priceCents)} por {money(service.promoPriceCents)}
+                {service.priceType === 'from' ? 'A partir de: de' : 'De'}{' '}
+                {money(service.priceCents)} por {money(service.promoPriceCents)}
               </Text>
             )}
           </View>

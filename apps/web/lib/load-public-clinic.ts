@@ -71,7 +71,14 @@ async function fetchPublicClinic(slug: string): Promise<PublicClinic> {
   }
   if (data.clinic?.slug !== slug || !Array.isArray(data.clinic.services))
     throw new Error('Invalid public clinic')
-  return data.clinic
+  const home = data.clinic.homeService
+  if (!home) return data.clinic
+  return {
+    ...data.clinic,
+    services: data.clinic.services.map((service) =>
+      home.serviceIds.includes(service.id) ? { ...service, homeAvailable: true } : service,
+    ),
+  }
 }
 
 export const loadPublicClinic = cache(async (slug: string): Promise<PublicClinic | null> => {

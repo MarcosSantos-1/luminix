@@ -559,6 +559,25 @@ function SheetBody({
           <CalendarX2 size={15} aria-hidden /> Cancelado: {item.statusNote}
         </p>
       ) : null}
+      {item.atHome ? (
+        <p className="sh-note">
+          <strong>Atendimento em domicílio.</strong>{' '}
+          {item.homeAddress ? (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.homeAddress)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {item.homeAddress}
+            </a>
+          ) : (
+            'Endereço visível para quem tem acesso às clientes.'
+          )}
+          {item.homeFeeCents
+            ? ` · Deslocamento ${(item.homeFeeCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}${item.priceType === 'quote' && !item.priceAgreed ? ' (some ao valor final)' : ' (já no valor)'}`
+            : ''}
+        </p>
+      ) : null}
       {attention.length || birthday ? (
         <p className="sh-attention">
           <AlertTriangle size={16} aria-hidden />

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
+import { visitPrice } from '../../src/api'
 import { dateLabel } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, radius, shadow } from '../../src/theme'
@@ -153,7 +154,7 @@ export default function History() {
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  {item.priceCents > 0 && <Text style={type.strong}>{money(item.priceCents)}</Text>}
+                  {visitPrice(item) && <Text style={type.strong}>{visitPrice(item)}</Text>}
                   <StatusBadge appointment={item} />
                 </View>
               </Press>

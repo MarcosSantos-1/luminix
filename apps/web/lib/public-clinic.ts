@@ -6,6 +6,8 @@ export type PublicService = {
   description: string | null
   priceCents: number
   priceType: 'fixed' | 'from' | 'quote'
+  /** Also done at the client's home (from the space's homeService). */
+  homeAvailable?: boolean
   rentalDates?: string[] | null
   durationMinutes: number
   bookingMode: string
@@ -72,6 +74,8 @@ export type PublicClinic = {
   } | null
   hours: { weekday: number; available: boolean; periods: { start: string; end: string }[] }[]
   services: PublicService[]
+  /** Home visits (0095): travel fee, weekdays and which services go; null when not offered. */
+  homeService?: { feeCents: number; days: number[]; serviceIds: string[] } | null
 }
 
 // External links are never rendered verbatim from onboarding strings.

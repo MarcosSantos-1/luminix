@@ -89,6 +89,7 @@ const fold = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 
 /** The emoji of a bill: its template, else its category, else a pin. */
 export function billEmoji(name: string, category: string) {
+  if (name === 'Assinatura Luminix') return '💻'
   return (
     billTemplates.find((template) => fold(template.name) === fold(name))?.emoji ??
     categoryEmoji[category] ??

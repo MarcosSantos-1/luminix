@@ -86,6 +86,12 @@ export type Appointment = {
   start: string
   durationMinutes: number
   priceCents: number
+  priceType?: 'fixed' | 'from' | 'quote'
+  /** The space already set the final amount of an "a partir de"/"sob consulta" visit. */
+  priceAgreed?: boolean
+  atHome?: boolean
+  homeAddress?: string | null
+  homeFeeCents?: number
   status: AppointmentStatus
   presenceConfirmed: boolean
   source: 'client' | 'manager' | 'import'
@@ -205,6 +211,11 @@ type ApiAppointment = {
   presenceConfirmed?: boolean
   source: Appointment['source']
   priceCents: number | null
+  priceType?: Appointment['priceType']
+  priceAgreed?: boolean
+  atHome?: boolean
+  homeAddress?: string | null
+  homeFeeCents?: number
   previousStartsAt: string | null
   rescheduledAt: string | null
   updatedAt: string
@@ -310,6 +321,8 @@ export function fetchPackages(slug: string) {
 const messages: Record<string, string> = {
   'Service unavailable':
     'Este serviço está sem disponibilidade nessa data. Consulte os dias de locação.',
+  'Home service unavailable':
+    'O atendimento em casa não está disponível nesse dia. Escolha outro ou marque no espaço.',
   'Slot taken': 'Esse horário acabou de ser ocupado. Escolha outro.',
   'Booking paused':
     'O agendamento online deste espaço está pausado no momento. Fale direto com o espaço para marcar.',
@@ -370,6 +383,11 @@ function toAppointment(row: ApiAppointment): Appointment {
     start: `${row.start.date}T${row.start.clock}`,
     durationMinutes: Math.round((Date.parse(row.endsAt) - Date.parse(row.startsAt)) / 60_000),
     priceCents: row.priceCents ?? 0,
+    priceType: row.priceType,
+    priceAgreed: row.priceAgreed,
+    atHome: row.atHome,
+    homeAddress: row.homeAddress,
+    homeFeeCents: row.homeFeeCents,
     status: statusMap[row.status],
     source: row.source,
     presenceConfirmed: row.presenceConfirmed ?? row.source === 'client',
@@ -438,7 +456,10 @@ export function paymentsOf(appointments: Appointment[]): Payment[] {
         {
           id: `pay-${item.id}`,
           appointmentId: item.id,
-          label: item.serviceName,
+          label:
+            item.priceType === 'from' && !item.priceAgreed
+              ? `${item.serviceName} (a partir de)`
+              : item.serviceName,
           amountCents: item.priceCents,
           method,
           status: item.paid || online === 'paid' ? 'paid' : 'pending',
@@ -568,6 +589,8 @@ type Store = {
     date: string,
     ignore?: string,
     packageId?: string,
+    /** Home visit: only the days the space goes out. */
+    atHome?: boolean,
   ) => Promise<Availability | null>
   book: (input: {
     serviceId: string
@@ -576,6 +599,7 @@ type Store = {
     method: PaymentMethod
     packageId?: string
     payAmount?: 'deposit' | 'full'
+    homeAddress?: string
   }) => Promise<{
     error: string | null
     status?: 'confirmed' | 'scheduled'
@@ -1004,7 +1028,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
         setRefreshing(false)
       },
-      async availability(serviceId, date, ignore, packageId) {
+      async availability(serviceId, date, ignore, packageId, atHome) {
         if (!slug) return null
         try {
           const query = new URLSearchParams({
@@ -1012,6 +1036,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             date,
             ...(ignore ? { ignore } : {}),
             ...(packageId ? { packageId } : {}),
+            ...(atHome ? { home: '1' } : {}),
           })
           return await api<Availability>(
             `/client/spaces/${encodeURIComponent(slug)}/availability?${query}`,
@@ -1020,7 +1045,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return null
         }
       },
-      async book({ serviceId, professionalId, start, method, packageId, payAmount }) {
+      async book({ serviceId, professionalId, start, method, packageId, payAmount, homeAddress }) {
         if (!slug) return { error: 'Escolha um espaço.' }
         try {
           const result = await api<{
@@ -1034,6 +1059,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(professionalId ? { professionalId } : {}),
               localStartsAt: start,
               paymentMethod: method,
+              ...(homeAddress ? { homeAddress } : {}),
               ...(packageId
                 ? { packageId }
                 : method === 'local'

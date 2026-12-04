@@ -56,6 +56,12 @@ export type Appointment = {
   /** "HH:MM" when a combo pauses at the break and ends later than its work time. */
   endsAt?: string | null
   priceCents: number
+  priceType?: 'fixed' | 'from' | 'quote'
+  /** The space already set the final amount of an "a partir de"/"sob consulta" visit. */
+  priceAgreed?: boolean
+  atHome?: boolean
+  homeAddress?: string | null
+  homeFeeCents?: number
   status: AppointmentStatus
   createdAt: string
   updatedAt: string

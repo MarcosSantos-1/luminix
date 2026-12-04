@@ -7,7 +7,15 @@ import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
 import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
 import { colors, fonts, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, Rings, type, type IconName } from '../src/ui'
-import { Avatar, PackageCard, money, usePalette, usePackages, useServices } from '../src/ui/space'
+import {
+  Avatar,
+  PackageCard,
+  money,
+  usePalette,
+  usePackages,
+  useServices,
+  useHomeService,
+} from '../src/ui/space'
 
 /** "" = no preference: the space gives the time to the first professional free. */
 const ANY = ''
@@ -113,6 +121,9 @@ export default function Book() {
   const [professional, setProfessional] = useState<string | null>(null)
   const [chosenDay, setDay] = useState(() => dayKey(new Date()))
   const [time, setTime] = useState<string | null>(null)
+  const [homeChoice, setHomeChoice] = useState(false)
+  const [address, setAddress] = useState('')
+  const homeService = useHomeService()
   const [selectedMethod, setMethod] = useState<PaymentMethod>('local')
   const [result, setResult] = useState<{ key: string; data: Availability | null } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -175,16 +186,25 @@ export default function Book() {
   const opening =
     calendar && calendar.slug === slug && calendar.serviceId === chosen ? calendar.days : null
   const rental = moving?.rentalDates ?? service?.rentalDates
-  const dates = (
+  const allDates = (
     opening ? opening.filter((value) => !rental || rental.includes(value)) : rental
   )?.filter((value) => value >= dayKey(new Date()))
+  // Home visit (0095): only for a single service the space also does at the client's home.
+  const homeOffer =
+    !pack && !moving && chosen && homeService?.serviceIds.includes(chosen) ? homeService : null
+  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
+  const goesOut = (value: string) =>
+    !atHome || !homeService || homeService.days.includes(new Date(`${value}T12:00:00`).getDay())
+  const dates = allDates?.filter(goesOut)
   const day = dates?.length && !dates.includes(chosenDay) ? dates[0] : chosenDay
-  const key = chosen ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}` : null
+  const key = chosen
+    ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}|${atHome}`
+    : null
 
   useEffect(() => {
     if (!chosen || !key) return
     let active = true
-    void availability(chosen, day, moving?.id, pack?.id).then((data) => {
+    void availability(chosen, day, moving?.id, pack?.id, atHome).then((data) => {
       if (active) setResult({ key, data })
     })
     return () => {
@@ -217,8 +237,12 @@ export default function Book() {
     (service &&
       service.priceType !== 'quote' &&
       (service.promoPriceCents ?? service.priceCents) > 0)
-  const price = pack?.priceCents ?? service?.promoPriceCents ?? service?.priceCents ?? 0
+  // The travel fee joins the amount of a home visit.
+  const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
+  const price = pack?.priceCents ?? (service?.promoPriceCents ?? service?.priceCents ?? 0) + homeFee
   const start = time ? `${day}T${time}` : null
+  // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
+  const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
   const rule = !pack && !moving ? current?.deposit : null
   const deposit = Math.min(
@@ -227,7 +251,7 @@ export default function Book() {
   )
   const payInApp = pack
     ? Boolean(packages?.payment.app)
-    : Boolean(priced && current?.inAppPayments && !moving)
+    : Boolean(priced && !variable && current?.inAppPayments && !moving)
   const allowLocal = pack ? Boolean(packages?.payment.clinic) : !rule?.online
   const method = !payInApp
     ? 'local'
@@ -263,11 +287,11 @@ export default function Book() {
       : view === 'pro'
         ? agenda !== null
         : view === 'time'
-          ? Boolean(start)
+          ? Boolean(start) && (!atHome || Boolean(moving) || address.trim().length >= 8)
           : true
   const who = moving?.professionalName ?? team.find((item) => item.id === agenda)?.name ?? null
 
-  const noDates = Boolean(chosen && service && dates && dates.length === 0)
+  const noDates = Boolean(chosen && service && allDates && allDates.length === 0)
   const failedDates = Boolean(
     chosen && calendarError === `${slug}|${chosen}` && !opening && !noDates,
   )
@@ -363,6 +387,7 @@ export default function Book() {
       method,
       payAmount,
       packageId: pack?.id,
+      homeAddress: atHome ? address.trim() : undefined,
     })
     setBusy(false)
     if (answer.error) {
@@ -592,6 +617,7 @@ export default function Book() {
                   onPress={() => {
                     setPackId(null)
                     setServiceId(item.id)
+                    setHomeChoice(false)
                     setAt('time')
                     setProfessional(null)
                     setTime(null)
@@ -715,6 +741,63 @@ export default function Book() {
         {view === 'time' && chosen && agenda !== null && (
           <Enter key="time" style={{ gap: 12 }}>
             <StepTitle index={number('time')}>Dia e horário</StepTitle>
+            {homeOffer && (
+              <View style={{ gap: 10 }}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {[false, true].map((home) => {
+                    const active = homeChoice === home
+                    return (
+                      <Press
+                        key={String(home)}
+                        selected={active}
+                        onPress={() => {
+                          setHomeChoice(home)
+                          setTime(null)
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: 14,
+                          gap: 2,
+                          borderRadius: 18,
+                          backgroundColor: colors.card,
+                          borderWidth: active ? 2 : 1.5,
+                          borderColor: active ? palette.deep : colors.line,
+                        }}
+                      >
+                        <Text style={type.strong}>{home ? 'Na minha casa' : 'No espaço'}</Text>
+                        <Text style={[type.small, { color: palette.muted }]}>
+                          {!home
+                            ? space.summary.name
+                            : homeOffer.feeCents
+                              ? `Deslocamento ${money(homeOffer.feeCents)}`
+                              : 'Sem taxa de deslocamento'}
+                        </Text>
+                      </Press>
+                    )
+                  })}
+                </View>
+                {homeChoice && (
+                  <TextInput
+                    accessibilityLabel="Endereço para o atendimento"
+                    placeholder="Rua, número, bairro e complemento"
+                    autoComplete="street-address"
+                    maxLength={240}
+                    value={address}
+                    onChangeText={setAddress}
+                    style={{
+                      minHeight: 52,
+                      paddingHorizontal: 14,
+                      borderRadius: 16,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                      fontFamily: fonts.body,
+                    }}
+                  />
+                )}
+              </View>
+            )}
             {current?.bookingMode === 'manual_release' && (
               <Text style={[type.body, { color: '#87570b' }]}>
                 Agenda especial: escolha uma das datas liberadas pelo espaço.
@@ -750,6 +833,7 @@ export default function Book() {
             >
               {(dates ? dates.map((value) => new Date(value + 'T12:00:00')) : days)
                 .filter((date) => !current?.lastDate || dayKey(date) <= current.lastDate)
+                .filter((date) => goesOut(dayKey(date)))
                 .map((date) => {
                   const value = dayKey(date)
                   const active = value === day
@@ -912,11 +996,35 @@ export default function Book() {
                     ? [['Com', 'Primeira profissional livre']]
                     : []),
                 ['Quando', `${dateLabel(start)} às ${time}`],
-                ...(priced && !moving ? [['Valor', money(price)]] : []),
+                ...(atHome
+                  ? [['Onde', `Em casa · ${moving ? moving.homeAddress : address.trim()}`]]
+                  : []),
+                ...(homeFee > 0
+                  ? [
+                      [
+                        'Deslocamento',
+                        `${money(homeFee)}${service?.priceType === 'quote' ? ' + serviço' : ' (já no valor)'}`,
+                      ],
+                    ]
+                  : []),
+                ...((priced || variable) && !moving
+                  ? [
+                      [
+                        'Valor',
+                        variable && service
+                          ? priceLabel(
+                              service.priceType === 'from'
+                                ? { ...service, priceCents: price, promoPriceCents: null }
+                                : service,
+                            )
+                          : money(price),
+                      ],
+                    ]
+                  : []),
                 ...(rule && (payAmount === 'deposit' || method === 'local')
                   ? [['Sinal', money(deposit)]]
                   : []),
-                ...(priced && !moving
+                ...((priced || variable) && !moving
                   ? [
                       [
                         'Pagamento',
@@ -943,6 +1051,11 @@ export default function Book() {
                 </View>
               ))}
             </View>
+            {variable && !moving && (
+              <Text style={[type.small, { color: palette.muted }]}>
+                O valor final é definido pelo espaço no atendimento.
+              </Text>
+            )}
           </Enter>
         )}
 

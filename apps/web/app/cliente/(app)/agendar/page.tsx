@@ -28,6 +28,7 @@ import {
   Users,
   Wallet,
   X,
+  House,
 } from 'lucide-react'
 import {
   book,
@@ -121,6 +122,8 @@ export default function BookingPage() {
   const [month, setMonth] = useState<string | null>(null)
   const [openDays, setOpenDays] = useState<{ key: string; data: OpenDays | null } | null>(null)
   const [time, setTime] = useState<string | null>(null)
+  const [homeChoice, setHomeChoice] = useState(false)
+  const [address, setAddress] = useState('')
   const [method, setMethod] = useState<Payment['method']>('local')
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
   const [query, setQuery] = useState('')
@@ -210,23 +213,35 @@ export default function BookingPage() {
   const dates = (moving?.rentalDates ?? service?.rentalDates)?.filter(
     (value) => value >= dayKey(new Date()),
   )
+  // Home visit (0095): only for a single service the space also does at the client's home.
+  const homeOffer =
+    !pack && !moving && chosenId && clinic?.homeService?.serviceIds.includes(chosenId)
+      ? clinic.homeService
+      : null
+  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
+  const homeDays = atHome ? (clinic?.homeService?.days ?? null) : null
   // Days the calendar offers: the service's own dates (rental agenda) or the days the space
   // opens inside its booking window.
   const openKey = slug && chosenId ? `${slug}|${chosenId}` : null
   const openData = openDays && openDays.key === openKey ? openDays.data : undefined
   // [] while they load; if they cannot be loaded, the next 60 days (each day says if it is full).
-  const offered: string[] =
+  const open: string[] =
     dates ??
     (openData === undefined
       ? []
       : (openData?.days ??
         Array.from({ length: 60 }, (_, index) => dayKey(addDays(new Date(), index)))))
+  const offered = homeDays
+    ? open.filter((value) => homeDays.includes(new Date(`${value}T12:00:00`).getDay()))
+    : open
   const picked = chosenDay && offered.includes(chosenDay) ? chosenDay : null
   // Before a pick, the first open day still tells who works and how it is paid.
   const day = picked ?? offered[0] ?? dayKey(new Date())
   const visitPack = moving ? null : (pack?.id ?? null)
   const key =
-    slug && chosenId ? `${slug}|${chosenId}|${day}|${moving?.id ?? ''}|${visitPack ?? ''}` : null
+    slug && chosenId
+      ? `${slug}|${chosenId}|${day}|${moving?.id ?? ''}|${visitPack ?? ''}|${atHome}`
+      : null
 
   useEffect(() => {
     if (!slug || !chosenId || !openKey) return
@@ -242,13 +257,15 @@ export default function BookingPage() {
   useEffect(() => {
     if (!slug || !chosenId || !key) return
     let active = true
-    void loadAvailability(slug, chosenId, day, moving?.id, visitPack ?? undefined).then((data) => {
-      if (active) setAvailability({ key, data })
-    })
+    void loadAvailability(slug, chosenId, day, moving?.id, visitPack ?? undefined, atHome).then(
+      (data) => {
+        if (active) setAvailability({ key, data })
+      },
+    )
     return () => {
       active = false
     }
-  }, [slug, chosenId, day, moving?.id, key, visitPack])
+  }, [slug, chosenId, day, moving?.id, key, visitPack, atHome])
 
   if (!space || !params) return null
 
@@ -379,8 +396,12 @@ export default function BookingPage() {
   const priced =
     Boolean(pack) ||
     Boolean(service && service.priceType !== 'quote' && effectivePrice(service) > 0)
+  // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
+  const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // A package is paid as a whole: its price, not the session's.
-  const price = pack ? pack.priceCents : service && priced ? effectivePrice(service) : 0
+  // The travel fee joins the amount of a home visit.
+  const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
+  const price = pack ? pack.priceCents : service && priced ? effectivePrice(service) + homeFee : 0
   const packApp = Boolean(pack && packages?.payment.app)
   const packClinic = Boolean(pack && (packages?.payment.clinic ?? true))
   const start = picked && time ? `${picked}T${time}` : null
@@ -388,7 +409,10 @@ export default function BookingPage() {
   const depositRule = !moving && priced && !pack ? (current?.deposit ?? null) : null
   const depositCents =
     service && depositRule
-      ? depositOf(service, null, { percent: depositRule.percent, cents: depositRule.cents })
+      ? depositOf({ ...service, priceCents: price, promoPriceCents: null }, null, {
+          percent: depositRule.percent,
+          cents: depositRule.cents,
+        })
       : null
   const depositOnline = Boolean(depositRule?.online)
   const depositPix = Boolean(depositRule && !depositRule.online && depositRule.pix)
@@ -396,7 +420,9 @@ export default function BookingPage() {
   const payAmount: 'deposit' | 'full' =
     depositOnline && (depositCents ?? 0) >= MIN_ONLINE && amount === 'deposit' ? 'deposit' : 'full'
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
-  const payInApp = pack ? packApp : Boolean(priced && current?.inAppPayments && !moving)
+  const payInApp = pack
+    ? packApp
+    : Boolean(priced && !variable && current?.inAppPayments && !moving)
   // A service with a deposit in the app (or a package only paid in the app) cannot be left for
   // the day: Pix or card now.
   const payMethod: Payment['method'] =
@@ -437,7 +463,7 @@ export default function BookingPage() {
       : view === 'pro'
         ? agenda !== null
         : view === 'time'
-          ? Boolean(start)
+          ? Boolean(start) && (!atHome || Boolean(moving) || address.trim().length >= 8)
           : true
   const reachable = (stage: Stage) =>
     stage === 'service'
@@ -451,6 +477,7 @@ export default function BookingPage() {
   function pickService(id: string) {
     setPackChoice(null)
     setServiceId(id)
+    setHomeChoice(false)
     setProfessional(null)
     setDay(null)
     setMonth(null)
@@ -491,6 +518,7 @@ export default function BookingPage() {
       payInApp ? payMethod : 'local',
       payAmount,
       pack?.id ?? null,
+      atHome ? address.trim() : null,
     )
     setBusy(false)
     if (result.error) {
@@ -785,6 +813,54 @@ export default function BookingPage() {
               {picked ? 'Escolha um horário livre.' : 'Só aparecem os dias em que o espaço atende.'}
             </p>
           </header>
+          {homeOffer && (
+            <>
+              <div className="ca-amounts" role="radiogroup" aria-label="Onde será o atendimento">
+                {[false, true].map((home) => (
+                  <button
+                    key={String(home)}
+                    type="button"
+                    role="radio"
+                    aria-checked={homeChoice === home}
+                    onClick={() => {
+                      setHomeChoice(home)
+                      setDay(null)
+                      setMonth(null)
+                      setTime(null)
+                    }}
+                  >
+                    <i className="ca-radio" aria-hidden />
+                    {home ? <House size={20} aria-hidden /> : <Store size={20} aria-hidden />}
+                    <span>
+                      <strong>{home ? 'Na minha casa' : 'No espaço'}</strong>
+                      <small>
+                        {!home
+                          ? space.summary.name
+                          : homeOffer.feeCents
+                            ? `Deslocamento ${formatMoney(homeOffer.feeCents)}`
+                            : 'Sem taxa de deslocamento'}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {homeChoice && (
+                <div className="ca-form">
+                  <label className="ca-field">
+                    <House size={18} aria-hidden />
+                    <input
+                      value={address}
+                      maxLength={240}
+                      autoComplete="street-address"
+                      aria-label="Endereço para o atendimento"
+                      placeholder="Rua, número, bairro e complemento"
+                      onChange={(event) => setAddress(event.target.value)}
+                    />
+                  </label>
+                </div>
+              )}
+            </>
+          )}
           {current && !current.choose && team[0] && !moving && (
             <p className="ca-with">
               <Avatar name={team[0].name} photo={team[0].photoUrl} size={30} /> Com{' '}
@@ -1096,16 +1172,41 @@ export default function BookingPage() {
                 {time && endOf(time) ? ` · até ${endOf(time)}, com pausa no intervalo` : ''}
               </dd>
             </div>
-            {priced && !moving && (
+            {atHome && (
+              <div>
+                <dt>Onde</dt>
+                <dd>Em casa · {moving ? moving.homeAddress : address.trim()}</dd>
+              </div>
+            )}
+            {homeFee > 0 && (
+              <div>
+                <dt>Deslocamento</dt>
+                <dd>
+                  {formatMoney(homeFee)}
+                  {service?.priceType === 'quote' ? ' + serviço' : ' (já no valor)'}
+                </dd>
+              </div>
+            )}
+            {(priced || variable) && !moving && (
               <div>
                 <dt>Valor</dt>
                 <dd>
-                  {formatMoney(price)}
+                  {variable && service
+                    ? priceLabel(
+                        service.priceType === 'from'
+                          ? {
+                              ...service,
+                              priceCents: effectivePrice(service) + homeFee,
+                              promoPriceCents: null,
+                            }
+                          : service,
+                      )
+                    : formatMoney(price)}
                   {pack ? ` · ${pack.sessions} sessões` : ''}
                 </dd>
               </div>
             )}
-            {priced && !moving && (
+            {(priced || variable) && !moving && (
               <div>
                 <dt>Pagamento</dt>
                 <dd>
@@ -1130,6 +1231,9 @@ export default function BookingPage() {
               </div>
             )}
           </dl>
+          {!moving && variable && (
+            <p className="ca-note">O valor final é definido pelo espaço no atendimento.</p>
+          )}
           {!moving && !pack && payInApp && payMethod !== 'local' && (
             <p className="ca-note">{depositRefundNote(space?.policy?.retention, true)}</p>
           )}

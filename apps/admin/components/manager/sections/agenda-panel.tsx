@@ -85,6 +85,9 @@ type Row = {
   account_photo?: boolean
   package?: AppointmentPackage | null
   price_agreed_at?: string | null
+  at_home?: boolean
+  home_address?: string | null
+  home_fee_cents?: number | null
   deposit_cents?: number | null
   deposit_status?: AppointmentDeposit['status'] | null
   deposit_due_at?: string | null
@@ -154,7 +157,12 @@ function toView(row: Row): AppointmentView {
     notes: row.notes,
     warnings: row.override_reasons ?? [],
     rentalDates: row.rental_dates,
-    service: row.combo_name ? `🎁 ${row.combo_name}` : row.service_name,
+    service:
+      (row.combo_name ? `🎁 ${row.combo_name}` : row.service_name) +
+      (row.at_home ? ' · em casa' : ''),
+    atHome: row.at_home === true,
+    homeAddress: row.home_address ?? null,
+    homeFeeCents: row.home_fee_cents ?? null,
     professional: row.professional_name,
     priceCents: row.price_cents == null ? null : Number(row.price_cents),
     priceType: row.price_type,

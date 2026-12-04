@@ -3055,6 +3055,14 @@
   background: #ffffff14;
   font-size: 26px;
 }
+.fin-bill-locked {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
 .fin-bill-edit {
   display: grid;
   place-items: center;

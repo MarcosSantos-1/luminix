@@ -71,6 +71,7 @@ import {
   type TeamMember,
 } from './catalog-model'
 import { EquipmentTab, type Equipment } from './equipment-tab'
+import { HomeServiceCard } from './home-service-card'
 import { money, moneyInput, parseMoney, dateBr } from './format'
 import { PackagesTab, type CatalogPackage } from './packages-tab'
 import { downloadPriceSheet, openPricePdf } from './price-table'
@@ -569,6 +570,16 @@ export function ServicesPanel({
             </p>
           ) : null}
 
+          {data.homeService ? (
+            <HomeServiceCard
+              key={JSON.stringify(data.homeService)}
+              api={api}
+              value={data.homeService}
+              services={active.filter((service) => service.homeAvailable).length}
+              onSaved={changed}
+            />
+          ) : null}
+
           {visible.length ? (
             groups.map((group) => (
               <section key={group.name || 'all'} className="svc-group">
@@ -609,6 +620,7 @@ export function ServicesPanel({
           isNew={!data.services.some((service) => service.id === editing.id)}
           categories={categories}
           team={data.team ?? []}
+          homeEnabled={data.homeService?.enabled === true}
           onClose={(message) => {
             setEditing(null)
             if (message) changed(message)
@@ -746,6 +758,7 @@ function ServiceEditor({
   isNew,
   categories,
   team,
+  homeEnabled,
   onClose,
 }: {
   api: ClinicApi
@@ -754,6 +767,7 @@ function ServiceEditor({
   categories: string[]
   /** Active professionals. With one, she does every service (no question). */
   team: TeamMember[]
+  homeEnabled: boolean
   onClose: (message?: string) => void
 }) {
   const [service, setService] = useState(initial)
@@ -883,6 +897,7 @@ function ServiceEditor({
         bookingMode: service.bookingMode,
         audience: service.audience,
         sensitive: service.sensitive,
+        homeAvailable: service.homeAvailable === true,
         // Solo spaces link the only professional; with a team, the ones chosen in "Quem faz".
         ...(team.length ? { professionalIds: solo ? [team[0].id] : who } : {}),
       })
@@ -1134,7 +1149,7 @@ function ServiceEditor({
             />
           ) : (
             <p className="settings-muted">
-              O site mostra “Sob consulta” e a cliente fala com você.
+              A cliente vê “Sob consulta”, agenda normalmente e você define o valor no atendimento.
             </p>
           )}
           <div className="svc-durations" role="radiogroup" aria-label="Duração">
@@ -1203,6 +1218,14 @@ function ServiceEditor({
             isSelected={service.sensitive}
             onChange={(sensitive) => set({ sensitive })}
           />
+          {homeEnabled ? (
+            <ToggleRow
+              title="Também faço em domicílio"
+              description="A cliente pode escolher ser atendida em casa, com a taxa de deslocamento."
+              isSelected={service.homeAvailable === true}
+              onChange={(homeAvailable) => set({ homeAvailable })}
+            />
+          ) : null}
         </div>
       ) : null}
 

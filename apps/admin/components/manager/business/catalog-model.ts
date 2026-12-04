@@ -4,7 +4,16 @@ import { dateBr, money } from './format'
 export type PriceType = 'fixed' | 'from' | 'quote'
 export type BookingMode = 'instant' | 'request' | 'manual_release'
 export type Audience = 'all' | 'women' | 'men'
+export type HomeService = {
+  enabled: boolean
+  feeCents: number
+  /** Weekdays (0 = Sunday) the space goes out. */
+  days: number[]
+  canManage: boolean
+}
 export type Service = {
+  /** Also done at the client's home. */
+  homeAvailable?: boolean
   id: string
   name: string
   category: string
@@ -56,6 +65,7 @@ export type Catalog = {
   /** The active professionals, for "Quem faz". */
   team?: TeamMember[]
   services: Service[]
+  homeService?: HomeService
   promotions: Promotion[]
 }
 export const bookingModes: { id: BookingMode; label: string; hint: string }[] = [

@@ -203,6 +203,8 @@ describe('versioned core migration', () => {
       { name: '0091_refund_only_retries.sql' },
       { name: '0092_anamnesis_space_rules.sql' },
       { name: '0093_client_saved_cards.sql' },
+      { name: '0094_luminix_subscription_bill.sql' },
+      { name: '0095_home_service.sql' },
     ])
   })
 
