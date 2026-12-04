@@ -2,13 +2,17 @@ import { Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold } from '@expo-g
 import { Outfit_600SemiBold, Outfit_700Bold } from '@expo-google-fonts/outfit'
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router/stack'
+import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { listenToPushTaps } from '../src/push'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { preloadOnboardingImages } from '../src/onboarding-images'
 import { StoreProvider } from '../src/store'
 import { colors } from '../src/theme'
 import { StartupLoading } from '../src/ui/loading'
+
+void SplashScreen.preventAutoHideAsync().catch(() => {})
 
 export default function RootLayout() {
   useEffect(() => listenToPushTaps(), [])
@@ -19,8 +23,33 @@ export default function RootLayout() {
     Figtree_600SemiBold,
     Figtree_700Bold,
   })
-  // Hold the first frame until type is ready: no flash of system fonts.
-  if (!loaded && !fontError) return <StartupLoading />
+  const [startupShown, setStartupShown] = useState(false)
+  const [imagesReady, setImagesReady] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const finish = () => {
+      if (active) setImagesReady(true)
+    }
+    // The local sources remain available to the carousel if decoding falls behind.
+    const timeout = setTimeout(finish, 4000)
+    void preloadOnboardingImages().then(() => {
+      clearTimeout(timeout)
+      finish()
+    })
+    return () => {
+      active = false
+      clearTimeout(timeout)
+    }
+  }, [])
+
+  const showStartup = useCallback(() => {
+    SplashScreen.hide()
+    setStartupShown(true)
+  }, [])
+
+  if (!startupShown || (!loaded && !fontError) || !imagesReady)
+    return <StartupLoading onLayout={showStartup} />
   return (
     <SafeAreaProvider>
       <StoreProvider>

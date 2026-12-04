@@ -1,13 +1,12 @@
+import { Image as OnboardingImage } from 'expo-image'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useRef, useState } from 'react'
 import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import step1 from '../assets/brand/onboarding/step1.png'
-import step2 from '../assets/brand/onboarding/step2.png'
-import step3 from '../assets/brand/onboarding/step3.png'
 import logoPink from '../assets/brand/logo-word-pink.png'
 import logoWhite from '../assets/brand/logo-word.png'
+import { onboardingImage } from '../src/onboarding-images'
 import { useStore } from '../src/store'
 import { brand, colors, fonts, palettes, radius } from '../src/theme'
 import { Icon, Press, Rings, type } from '../src/ui'
@@ -16,19 +15,16 @@ const neon = '#f50072'
 
 const slides = [
   {
-    image: step1,
     title: 'Marque em segundos, sem trocar mensagens.',
     body: 'Escolha o serviço, o dia e o horário. O espaço confirma e você recebe o aviso.',
     background: '#fbd8e6',
   },
   {
-    image: step2,
     title: 'Salão, clínica e estúdio em uma conta só.',
     body: 'Encontre o espaço pelo nome ou pelo código e alterne entre eles com um toque.',
     background: '#310c29',
   },
   {
-    image: step3,
     title: 'Lembretes, histórico e promoções do seu espaço.',
     body: 'Acompanhe o que já fez, o que vem pela frente e as condições especiais.',
     background: '#092c26',
@@ -91,10 +87,10 @@ export default function Welcome() {
               importantForAccessibility={index === position ? 'auto' : 'no-hide-descendants'}
             >
               {first && <Rings color={brand.pink} />}
-              <Image
-                source={slide.image}
+              <OnboardingImage
+                source={onboardingImage(position)}
                 accessible={false}
-                resizeMode={first ? 'contain' : 'cover'}
+                contentFit={first ? 'contain' : 'cover'}
                 style={
                   first
                     ? [

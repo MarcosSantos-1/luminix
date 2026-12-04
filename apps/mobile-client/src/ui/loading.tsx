@@ -12,12 +12,12 @@ export function LoadingStatus({ label }: { label: string }) {
   )
 }
 
-export function StartupLoading() {
+export function StartupLoading({ onLayout }: { onLayout?: () => void }) {
   const { width, height } = useWindowDimensions()
   const band = Math.hypot(width, height) / 30
 
   return (
-    <View style={styles.startup} accessibilityLabel="Preparando o Luminix">
+    <View style={styles.startup} onLayout={onLayout} accessibilityLabel="Preparando o Luminix">
       <StatusBar style="light" />
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.rings]}>
         {Array.from({ length: 8 }, (_, index) => {
@@ -39,11 +39,6 @@ export function StartupLoading() {
         })}
       </View>
       <Image source={logoWord} style={styles.splash} resizeMode="contain" accessible={false} />
-      <ActivityIndicator
-        style={styles.startupStatus}
-        color="#fff"
-        accessibilityLabel="Carregando"
-      />
     </View>
   )
 }
@@ -59,7 +54,6 @@ const styles = StyleSheet.create({
   rings: { alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', borderColor: 'rgba(255, 151, 192, 0.19)' },
   splash: { width: 180, height: 60 },
-  startupStatus: { position: 'absolute', top: '50%', marginTop: 54 },
   status: {
     alignSelf: 'center',
     flexDirection: 'row',
