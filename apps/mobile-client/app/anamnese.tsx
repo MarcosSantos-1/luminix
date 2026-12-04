@@ -1,6 +1,7 @@
+import { LoadingStatus } from '../src/ui/loading'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { View } from 'react-native'
 import { recordState, type Level } from '@luminix/contracts/anamnesis'
 import { fetchSpaceAnamnesis, useStore, type SpaceAnamnesis } from '../src/store'
 import { colors } from '../src/theme'
@@ -109,7 +110,7 @@ function Form(props: {
   if (!account || settings === undefined)
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
-        <ActivityIndicator color={colors.ink} />
+        <LoadingStatus label="Carregando sua ficha…" />
       </View>
     )
 

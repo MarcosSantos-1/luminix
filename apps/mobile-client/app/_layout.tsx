@@ -4,15 +4,15 @@ import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router/stack'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
-import { View } from 'react-native'
 import { listenToPushTaps } from '../src/push'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { StoreProvider } from '../src/store'
-import { colors, palettes } from '../src/theme'
+import { colors } from '../src/theme'
+import { StartupLoading } from '../src/ui/loading'
 
 export default function RootLayout() {
   useEffect(() => listenToPushTaps(), [])
-  const [loaded] = useFonts({
+  const [loaded, fontError] = useFonts({
     Outfit_600SemiBold,
     Outfit_700Bold,
     Figtree_500Medium,
@@ -20,7 +20,7 @@ export default function RootLayout() {
     Figtree_700Bold,
   })
   // Hold the first frame until type is ready: no flash of system fonts.
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: palettes.luminix.deep }} />
+  if (!loaded && !fontError) return <StartupLoading />
   return (
     <SafeAreaProvider>
       <StoreProvider>

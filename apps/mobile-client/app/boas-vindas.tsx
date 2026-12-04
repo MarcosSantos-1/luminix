@@ -1,40 +1,37 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
 import { useRef, useState } from 'react'
-import {
-  Animated,
-  Text,
-  View,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ScrollView,
-} from 'react-native'
+import { Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import step1 from '../../../assets/brand/ilustrations/client-onboarding/step1.png'
+import step2 from '../../../assets/brand/ilustrations/client-onboarding/step2.png'
+import step3 from '../../../assets/brand/ilustrations/client-onboarding/step3.png'
+import logoPink from '../assets/brand/logo-word-pink.png'
+import logoWhite from '../assets/brand/logo-word.png'
 import { useStore } from '../src/store'
-import { fonts, palettes, radius } from '../src/theme'
-import { Button, Enter, Icon, Press, Rings, type, type IconName } from '../src/ui'
+import { brand, colors, fonts, palettes, radius } from '../src/theme'
+import { Icon, Press, Rings, type } from '../src/ui'
 
-const slides: { icon: IconName; kicker: string; title: string; body: string; tone: string }[] = [
+const neon = '#f50072'
+
+const slides = [
   {
-    icon: 'calendar',
-    kicker: 'Seus horários',
+    image: step1,
     title: 'Marque em segundos, sem trocar mensagens.',
     body: 'Escolha o serviço, o dia e o horário. O espaço confirma e você recebe o aviso.',
-    tone: palettes.luminix.deep,
+    background: '#fbd8e6',
   },
   {
-    icon: 'map-pin',
-    kicker: 'Seus espaços',
+    image: step2,
     title: 'Salão, clínica e estúdio em uma conta só.',
     body: 'Encontre o espaço pelo nome ou pelo código e alterne entre eles com um toque.',
-    tone: palettes.violeta.deep,
+    background: '#310c29',
   },
   {
-    icon: 'bell',
-    kicker: 'Tudo em dia',
+    image: step3,
     title: 'Lembretes, histórico e promoções do seu espaço.',
     body: 'Acompanhe o que já fez, o que vem pela frente e as condições especiais.',
-    tone: palettes.esmeralda.deep,
+    background: '#092c26',
   },
 ]
 
@@ -44,13 +41,13 @@ export default function Welcome() {
   const { finishIntro } = useStore()
   const { width } = useWindowDimensions()
   const insets = useSafeAreaInsets()
-  const scroll = useRef(new Animated.Value(0)).current
   const pager = useRef<ScrollView>(null)
   const [index, setIndex] = useState(0)
-  const last = index === slides.length - 1
+  const [height, setHeight] = useState(0)
+  const preview = __DEV__ && debug === '1'
 
   function leave(to: '/cadastro' | '/entrar') {
-    if (__DEV__ && debug === '1') {
+    if (preview) {
       router.back()
       return
     }
@@ -58,192 +55,190 @@ export default function Welcome() {
     router.replace(to)
   }
 
-  // The background eases from one slide's tone to the next while the finger drags.
-  const backgroundColor = scroll.interpolate({
-    inputRange: slides.map((_, position) => position * width),
-    outputRange: slides.map((slide) => slide.tone),
-  })
-
   return (
-    <Animated.View style={{ flex: 1, backgroundColor }}>
-      <Rings />
-      <View
-        style={{
-          paddingTop: insets.top + 14,
-          paddingHorizontal: 24,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <Text
-          style={{ fontFamily: fonts.display, fontSize: 22, color: '#fff', letterSpacing: -0.6 }}
-        >
-          Luminix
-        </Text>
-        <Press onPress={() => leave('/entrar')} label="Pular apresentação">
-          <Text
-            style={{
-              fontFamily: fonts.bodySemi,
-              fontSize: 14,
-              color: 'rgba(255,255,255,0.78)',
-              padding: 8,
-            }}
-          >
-            {__DEV__ && debug === '1' ? 'Fechar' : 'Pular'}
-          </Text>
-        </Press>
-      </View>
-
-      <Animated.ScrollView
+    <View style={{ flex: 1, backgroundColor: slides[index].background }}>
+      <StatusBar style={index === 0 ? 'dark' : 'light'} />
+      <ScrollView
         ref={pager}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         bounces={false}
-        // A bounded pager: pages stretch to its height instead of growing the screen.
-        style={{ flex: 1, minHeight: 0 }}
-        contentContainerStyle={{ height: '100%' }}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scroll } } }], {
-          useNativeDriver: false,
-          // Also covers the button's programmatic scroll, which ends without a momentum event.
-          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-            setIndex(Math.round(event.nativeEvent.contentOffset.x / width)),
-        })}
+        onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
+        onScroll={(event) =>
+          setIndex(
+            Math.max(
+              0,
+              Math.min(slides.length - 1, Math.round(event.nativeEvent.contentOffset.x / width)),
+            ),
+          )
+        }
         scrollEventThrottle={16}
       >
-        {slides.map((item, position) => {
-          const range = [(position - 1) * width, position * width, (position + 1) * width]
-          // Icon and text travel at different speeds: a light parallax between pages.
-          const iconShift = scroll.interpolate({
-            inputRange: range,
-            outputRange: [width * 0.5, 0, -width * 0.5],
-          })
-          const textShift = scroll.interpolate({
-            inputRange: range,
-            outputRange: [width * 0.18, 0, -width * 0.18],
-          })
-          const opacity = scroll.interpolate({ inputRange: range, outputRange: [0, 1, 0] })
+        {slides.map((slide, position) => {
+          const first = position === 0
+          const last = position === slides.length - 1
+          const label = last ? (preview ? 'Concluir prévia' : 'Criar minha conta') : 'Continuar'
           return (
-            <View
-              key={item.kicker}
-              style={{
-                width,
-                justifyContent: 'flex-end',
-                padding: 24,
-                paddingBottom: 30,
-              }}
+            <ScrollView
+              key={slide.title}
+              style={{ width, backgroundColor: slide.background }}
+              contentContainerStyle={{ flexGrow: 1 }}
+              contentInsetAdjustmentBehavior="never"
+              showsVerticalScrollIndicator={false}
+              aria-hidden={index !== position}
+              accessibilityElementsHidden={index !== position}
+              importantForAccessibility={index === position ? 'auto' : 'no-hide-descendants'}
             >
-              <Animated.View
-                style={{
-                  width: 132,
-                  height: 132,
-                  borderRadius: 44,
-                  backgroundColor: 'rgba(255,255,255,0.12)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: 44,
-                  transform: [{ translateX: iconShift }, { rotate: '-8deg' }],
-                }}
+              {first && <Rings color={brand.pink} />}
+              <Image
+                source={slide.image}
+                accessible={false}
+                resizeMode={first ? 'contain' : 'cover'}
+                style={
+                  first
+                    ? [
+                        styles.portrait,
+                        { top: insets.top + 60, height: Math.max(260, height * 0.69) },
+                      ]
+                    : styles.hero
+                }
+              />
+              <View
+                style={[
+                  styles.header,
+                  {
+                    paddingTop: insets.top + 8,
+                    minHeight: Math.max(insets.top + 155, height * 0.5),
+                  },
+                ]}
               >
-                <View
-                  style={{
-                    width: 84,
-                    height: 84,
-                    borderRadius: 30,
-                    backgroundColor: '#fff',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transform: [{ rotate: '8deg' }],
-                  }}
+                <Image
+                  source={first ? logoPink : logoWhite}
+                  style={styles.logo}
+                  resizeMode="contain"
+                  accessibilityLabel="Luminix"
+                />
+                <Press
+                  onPress={() => leave('/entrar')}
+                  label={preview ? 'Fechar prévia' : 'Pular apresentação'}
+                  style={styles.skip}
                 >
-                  <Icon name={item.icon} size={36} color={item.tone} />
+                  <Text style={styles.skipText}>{preview ? 'Fechar' : 'Pular'}</Text>
+                  <Icon name="chevron-right" size={16} color={brand.berry} />
+                </Press>
+              </View>
+
+              <View style={[styles.sheet, { paddingBottom: Math.max(16, insets.bottom + 8) }]}>
+                <View style={styles.handle} />
+                <View
+                  style={styles.indicators}
+                  accessible
+                  accessibilityLabel={`Página ${position + 1} de ${slides.length}`}
+                >
+                  {slides.map((page, step) => (
+                    <View
+                      key={page.title}
+                      style={[
+                        styles.indicator,
+                        step === position && { width: 27, backgroundColor: neon },
+                      ]}
+                    />
+                  ))}
                 </View>
-              </Animated.View>
-              <Animated.View
-                style={{
-                  opacity,
-                  transform: [{ translateX: textShift }],
-                  gap: 12,
-                  padding: 22,
-                  borderRadius: 28,
-                  backgroundColor: 'rgba(255,255,255,0.13)',
-                }}
-              >
-                <Text style={[type.kicker, { color: 'rgba(255,255,255,0.7)' }]}>{item.kicker}</Text>
-                <Text style={[type.h1, { color: '#fff', fontSize: 34, lineHeight: 38 }]}>
-                  {item.title}
+                <Text accessibilityRole="header" style={[type.h1, styles.title]}>
+                  {slide.title}
                 </Text>
-                <Text style={[type.body, { color: 'rgba(255,255,255,0.76)' }]}>{item.body}</Text>
-              </Animated.View>
-            </View>
+                <Text style={[type.body, styles.body]}>{slide.body}</Text>
+
+                <Press
+                  label={label}
+                  style={styles.continue}
+                  onPress={() =>
+                    last
+                      ? leave('/cadastro')
+                      : pager.current?.scrollTo({ x: (position + 1) * width, animated: true })
+                  }
+                >
+                  <Text style={type.strong}>{label}</Text>
+                  <View style={styles.arrow}>
+                    <Icon name="arrow-right" size={22} color={neon} />
+                  </View>
+                </Press>
+                <Press onPress={() => leave('/entrar')} style={styles.signIn}>
+                  <Text style={[type.small, { color: brand.berry, fontFamily: fonts.bodyBold }]}>
+                    {preview ? 'Voltar ao perfil' : 'Já tenho conta'}
+                  </Text>
+                </Press>
+              </View>
+            </ScrollView>
           )
         })}
-      </Animated.ScrollView>
-
-      <Enter
-        delay={250}
-        style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 22, gap: 18 }}
-      >
-        <View
-          style={{ flexDirection: 'row', gap: 7 }}
-          accessibilityLabel={`Página ${index + 1} de ${slides.length}`}
-        >
-          {slides.map((slide, position) => {
-            const range = [(position - 1) * width, position * width, (position + 1) * width]
-            return (
-              <Animated.View
-                key={slide.kicker}
-                style={{
-                  height: 7,
-                  borderRadius: radius.pill,
-                  backgroundColor: '#fff',
-                  width: scroll.interpolate({
-                    inputRange: range,
-                    outputRange: [7, 26, 7],
-                    extrapolate: 'clamp',
-                  }),
-                  opacity: scroll.interpolate({
-                    inputRange: range,
-                    outputRange: [0.35, 1, 0.35],
-                    extrapolate: 'clamp',
-                  }),
-                }}
-              />
-            )
-          })}
-        </View>
-        <Button
-          label={
-            last
-              ? __DEV__ && debug === '1'
-                ? 'Concluir prévia'
-                : 'Criar minha conta'
-              : 'Continuar'
-          }
-          variant="light"
-          icon="arrow-right"
-          palette={palettes.luminix}
-          onPress={() =>
-            last
-              ? leave('/cadastro')
-              : pager.current?.scrollTo({ x: (index + 1) * width, animated: true })
-          }
-        />
-        <Press onPress={() => leave('/entrar')}>
-          <Text
-            style={{
-              textAlign: 'center',
-              fontFamily: fonts.bodySemi,
-              fontSize: 14.5,
-              color: 'rgba(255,255,255,0.85)',
-              paddingVertical: 4,
-            }}
-          >
-            {__DEV__ && debug === '1' ? 'Voltar ao perfil' : 'Já tenho conta'}
-          </Text>
-        </Press>
-      </Enter>
-    </Animated.View>
+      </ScrollView>
+    </View>
   )
 }
+
+const styles = StyleSheet.create({
+  hero: { position: 'absolute', top: 0, width: '100%', height: '100%' },
+  portrait: { position: 'absolute', width: '100%' },
+  header: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  logo: { width: 105, height: 44 },
+  skip: {
+    backgroundColor: '#fff',
+    minHeight: 44,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.pill,
+  },
+  skipText: { color: brand.berry, fontFamily: fonts.bodyBold, fontSize: 14 },
+  sheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    gap: 12,
+  },
+  handle: {
+    width: 34,
+    height: 4,
+    borderRadius: radius.pill,
+    alignSelf: 'center',
+    backgroundColor: colors.line,
+  },
+  indicators: { flexDirection: 'row', gap: 6, alignSelf: 'center', marginVertical: 5 },
+  indicator: { width: 14, height: 4, borderRadius: radius.pill, backgroundColor: '#ffc3de' },
+  title: { fontSize: 30, lineHeight: 34 },
+  body: { color: palettes.luminix.muted },
+  continue: {
+    marginTop: 6,
+    minHeight: 54,
+    paddingVertical: 6,
+    paddingLeft: 18,
+    paddingRight: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: radius.pill,
+    backgroundColor: '#fff1f7',
+  },
+  arrow: {
+    width: 38,
+    height: 38,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+  },
+  signIn: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
+})

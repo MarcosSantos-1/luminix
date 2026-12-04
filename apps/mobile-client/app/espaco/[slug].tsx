@@ -1,15 +1,8 @@
+import { LoadingStatus } from '../../src/ui/loading'
 import { levelNames, missingSteps, recordState, type Level } from '@luminix/contracts/anamnesis'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import {
-  ActivityIndicator,
-  Linking,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native'
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { loadSpace, type SpaceSummary } from '../../src/api'
 import { useStore } from '../../src/store'
@@ -80,7 +73,7 @@ export default function SpaceConfirm() {
           backgroundColor: colors.bg,
         }}
       >
-        <ActivityIndicator color={colors.ink} />
+        <LoadingStatus label="Carregando o espaço…" />
       </View>
     )
 

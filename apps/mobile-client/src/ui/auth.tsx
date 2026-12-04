@@ -1,14 +1,15 @@
 import { Link, useRouter } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import logoMark from '../../assets/brand/logo-mark.png'
 import logoWord from '../../assets/brand/logo-word.png'
 import { availableProviders, socialSignIn } from '../social-auth'
 import { useStore } from '../store'
 import { brand, colors, fonts, palettes, radius } from '../theme'
 import { Button, Enter, Field, Icon, Press, Rings, type } from './index'
+import { LoadingStatus } from './loading'
 
 export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
   const router = useRouter()
@@ -77,6 +78,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
       style={{ flex: 1, backgroundColor: brand.wineDeep }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <StatusBar style="light" />
       <ScrollView
         overScrollMode="never"
         contentContainerStyle={{ flexGrow: 1 }}
@@ -95,19 +97,12 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
         >
           <Glow />
           <Rings color={brand.pinkSoft} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Image
-              source={logoMark}
-              style={{ width: 38, height: 38 }}
-              accessibilityIgnoresInvertColors
-            />
-            <Image
-              source={logoWord}
-              style={{ width: 118, height: 40, marginLeft: -12 }}
-              resizeMode="contain"
-              accessibilityLabel="Luminix"
-            />
-          </View>
+          <Image
+            source={logoWord}
+            style={{ width: 118, height: 40 }}
+            resizeMode="contain"
+            accessibilityLabel="Luminix"
+          />
           <Enter>
             <Text style={[type.h1, { color: '#fff', fontSize: 34, lineHeight: 39 }]}>
               {signingUp ? 'Crie sua conta em ' : 'Que bom ver você '}
@@ -174,6 +169,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
               </Press>
             ) : null}
           </View>
+          {busy && <LoadingStatus label={signingUp ? 'Criando sua conta…' : 'Entrando…'} />}
           {providers.length > 0 && !emailForm ? (
             <>
               {providers.map((provider) => (

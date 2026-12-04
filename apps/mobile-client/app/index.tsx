@@ -1,9 +1,9 @@
 import { Redirect } from 'expo-router'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useStore } from '../src/store'
 import { Button } from '../src/ui'
 import { useSignOut } from '../src/ui/confirm'
-import { palettes } from '../src/theme'
+import { StartupLoading } from '../src/ui/loading'
 
 /** Single place that decides where a person lands, from what the account already has. */
 export default function Gate() {
@@ -18,19 +18,7 @@ export default function Gate() {
         <Button label="Sair" variant="ghost" onPress={leave} />
       </View>
     )
-  if (!ready)
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: palettes.luminix.deep,
-        }}
-      >
-        <ActivityIndicator color="#ffffff" />
-      </View>
-    )
+  if (!ready) return <StartupLoading />
   if (!account) return <Redirect href={seenIntro ? '/entrar' : '/boas-vindas'} />
   if (!account.anamnesis) return <Redirect href="/anamnese" />
   return <Redirect href="/espacos" />

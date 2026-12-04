@@ -1,6 +1,7 @@
+import { LoadingStatus } from '../src/ui/loading'
 import { useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, AppState, Linking, ScrollView, Text, View } from 'react-native'
+import { AppState, Linking, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { addCard, fetchCards, friendly, removeCard, useStore, type Cards } from '../src/store'
 import { colors, shadow } from '../src/theme'
@@ -92,7 +93,7 @@ export default function PaymentsScreen() {
         <Text style={type.h2}>Pagamentos</Text>
       </View>
 
-      {!data && !error ? <ActivityIndicator color={colors.ink} /> : null}
+      {!data && !error ? <LoadingStatus label="Carregando formas de pagamento…" /> : null}
       {data && !data.available ? (
         <View style={card}>
           <Text style={type.strong}>Pagamento no próprio espaço</Text>

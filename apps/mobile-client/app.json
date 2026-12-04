@@ -17,8 +17,8 @@
       "package": "app.luminix.client",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/brand/adaptive-icon.png",
-        "backgroundColor": "#3b0a20"
+        "foregroundImage": "./assets/brand/icon.png",
+        "backgroundColor": "#c1084c"
       }
     },
     "web": {
