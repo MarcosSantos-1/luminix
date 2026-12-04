@@ -135,6 +135,13 @@ export function StatusBadge({ appointment }: { appointment: Appointment }) {
         Confirme sua presença
       </span>
     )
+  // Home visit (0099): the space suggested another time; she answers in the visit.
+  if (appointment.proposedStart && (status === 'requested' || status === 'confirmed'))
+    return (
+      <span className="ca-badge" data-status="requested">
+        🏠 Novo horário sugerido
+      </span>
+    )
   // Home visit (0096): waits for the space to approve before it counts.
   if (appointment.atHome && status === 'requested')
     return (

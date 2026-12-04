@@ -456,11 +456,13 @@ function SheetBody({
     }
     void run(
       () =>
-        api.put(`appointments/${item.id}/reschedule`, {
+        api.put(`appointments/${item.id}/${item.atHome ? 'home-proposal' : 'reschedule'}`, {
           localStartsAt: `${move.date}T${move.time}`,
           confirmedWarnings: confirmed ? warnings.map((warning) => warning.code) : [],
         }),
-      `${item.client} remarcada para ${dateBr(move.date)} às ${move.time}.`,
+      item.atHome
+        ? `Sugestão enviada: ${dateBr(move.date)} às ${move.time}. ${item.client} aceita ou recusa no app.`
+        : `${item.client} remarcada para ${dateBr(move.date)} às ${move.time}.`,
     )
   }
 
@@ -575,6 +577,7 @@ function SheetBody({
               : undefined
           }
           onDecline={view === 'main' && access.manage ? () => setView('cancel') : undefined}
+          onPropose={view === 'main' && access.manage ? () => setView('move') : undefined}
         />
       ) : null}
       {attention.length || birthday ? (
@@ -850,7 +853,8 @@ function SheetBody({
               )}
               <div className="sh-row">
                 <Button className="sh-move" variant="secondary" onPress={() => setView('move')}>
-                  <CalendarClock size={18} aria-hidden /> Remarcar
+                  <CalendarClock size={18} aria-hidden />{' '}
+                  {item.atHome ? 'Sugerir outro horário' : 'Remarcar'}
                 </Button>
                 <Button
                   className="sh-miss"
@@ -898,7 +902,13 @@ function SheetBody({
       {view === 'move' ? (
         <section className="apt-step">
           {back}
-          <h3>Para quando?</h3>
+          <h3>{item.atHome ? 'Sugerir outro horário' : 'Para quando?'}</h3>
+          {item.atHome ? (
+            <p>
+              {item.client} recebe a sugestão no app e aceita ou recusa. Se aceitar, o atendimento
+              passa para o novo horário já aprovado; se recusar, continua como está.
+            </p>
+          ) : null}
           <div className="apt-step-fields">
             {item.rentalDates ? (
               <SelectField
@@ -947,7 +957,15 @@ function SheetBody({
           ) : null}
           <div className="apt-step-foot">
             <Button isDisabled={busy} onPress={() => submitMove(warnings.length > 0)}>
-              {busy ? 'Salvando…' : warnings.length ? 'Remarcar mesmo assim' : 'Remarcar'}
+              {busy
+                ? 'Salvando…'
+                : item.atHome
+                  ? warnings.length
+                    ? 'Sugerir mesmo assim'
+                    : 'Enviar sugestão'
+                  : warnings.length
+                    ? 'Remarcar mesmo assim'
+                    : 'Remarcar'}
             </Button>
           </div>
         </section>
@@ -1011,7 +1029,8 @@ function SheetBody({
           />
           <div className="apt-step-foot">
             <Button className="sh-move" variant="secondary" onPress={() => setView('move')}>
-              <CalendarClock size={16} aria-hidden /> Remarcar
+              <CalendarClock size={16} aria-hidden />{' '}
+              {item.atHome ? 'Sugerir outro horário' : 'Remarcar'}
             </Button>
             <Button
               className="sh-cancel"

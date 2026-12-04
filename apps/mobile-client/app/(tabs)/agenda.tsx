@@ -11,7 +11,15 @@ import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/u
 export default function Agenda() {
   const router = useRouter()
   const palette = usePalette()
-  const { space, appointments, policy, cancel, confirmPresence, appointmentAction } = useStore()
+  const {
+    space,
+    appointments,
+    policy,
+    cancel,
+    confirmPresence,
+    appointmentAction,
+    answerHomeProposal,
+  } = useStore()
   const today = useMemo(() => new Date(), [])
   const [selected, setSelected] = useState(() => dayKey(today))
   const [open, setOpen] = useState<Appointment | null>(null)
@@ -465,6 +473,49 @@ export default function Agenda() {
                   }}
                 />
               )}
+              {open.proposedStart && displayStatus(open) !== 'cancelled' ? (
+                <View
+                  style={{ gap: 10, padding: 14, borderRadius: 18, backgroundColor: '#fff4dc' }}
+                >
+                  <Text style={[type.body, { color: '#6b4806' }]}>
+                    🏠 O espaço sugeriu outro horário:{' '}
+                    <Text style={{ fontFamily: fonts.bodyBold }}>
+                      {dateLabel(open.proposedStart)} às {open.proposedStart.slice(11, 16)}
+                    </Text>
+                    . Se aceitar, seu atendimento passa para esse horário, já aprovado.
+                  </Text>
+                  <Button
+                    label="Aceitar novo horário"
+                    palette={palette}
+                    disabled={busy}
+                    onPress={async () => {
+                      setBusy(true)
+                      const failure = await answerHomeProposal(open.id, true)
+                      setBusy(false)
+                      if (failure) return setError(failure)
+                      closeOpen()
+                    }}
+                  />
+                  <Button
+                    label="Recusar"
+                    variant="ghost"
+                    disabled={busy}
+                    onPress={async () => {
+                      setBusy(true)
+                      const failure = await answerHomeProposal(open.id, false)
+                      setBusy(false)
+                      if (failure) return setError(failure)
+                      closeOpen()
+                    }}
+                  />
+                </View>
+              ) : null}
+              {open.atHome && displayStatus(open) === 'requested' ? (
+                <Text style={[type.small, { color: palette.muted }]}>
+                  Aguardando o espaço aprovar. O pagamento é feito só depois da aprovação, no dia do
+                  atendimento.
+                </Text>
+              ) : null}
               {canChange ? (
                 <>
                   {!open.presenceConfirmed &&

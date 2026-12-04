@@ -20,7 +20,7 @@ import {
 const zone = 'America/Sao_Paulo'
 
 const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_cents, a.promotion_id, a.price_agreed_at,
-                    a.booking_source, a.checked_in_at, a.status_note, a.at_home, a.home_address, a.home_fee_cents, a.notes, a.override_reasons, a.previous_starts_at, c.id AS client_id,
+                    a.booking_source, a.checked_in_at, a.status_note, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at, a.notes, a.override_reasons, a.previous_starts_at, c.id AS client_id,
                     a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
                     c.display_name AS client, c.contact_phone AS phone, c.notes AS client_notes,
                     (SELECT m.small_object_key FROM luminix.media_assets m
@@ -131,6 +131,10 @@ export async function insightsRoutes(
           bookingSource: String(row.booking_source),
           // Home visit (0095/0096): the address is personal data, like the phone.
           atHome: row.at_home === true,
+          // Another time the space suggested, waiting for the client (0099).
+          proposedStartsAt: row.proposed_starts_at
+            ? new Date(String(row.proposed_starts_at)).toISOString()
+            : null,
           homeAddress: seesClients && row.home_address ? String(row.home_address) : null,
           homeFeeCents: can.has('finance:manage') ? toNumber(row.home_fee_cents) : null,
           statusNote: row.status_note ? String(row.status_note) : null,

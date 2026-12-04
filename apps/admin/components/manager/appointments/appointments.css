@@ -4248,3 +4248,34 @@ button.sh-client-link:focus-visible {
   font-size: 13px;
   line-height: 1;
 }
+
+/* Atendimento em domicílio em azul, para a equipe distinguir de longe (0099) */
+.ag-card.is-home {
+  border-color: #4f8ff7;
+  border-left-color: #2f6fe4;
+  background: linear-gradient(120deg, #2f6fe438, #2f6fe41a);
+}
+.ag-card.is-home .ag-card-note {
+  color: #cfe0ff;
+}
+.apt-row.is-home {
+  box-shadow: inset 4px 0 0 #2f6fe4;
+  background: linear-gradient(90deg, #2f6fe42b, transparent 70%);
+}
+.apt-row.is-home .apt-status {
+  color: #cfe0ff;
+}
+.sh-home:not(.is-pending) {
+  border-color: #4f8ff7;
+  background: #2f6fe41f;
+}
+.sh-home:not(.is-pending) .sh-home-icon {
+  background: #2f6fe4;
+}
+.sh-home-proposal {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff14;
+  font-size: 13.5px;
+}

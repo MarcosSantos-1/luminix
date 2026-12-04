@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { Check, ExternalLink, House, Navigation, X } from 'lucide-react'
+import { CalendarClock, Check, ExternalLink, House, Navigation, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ClinicApi } from '../settings/clinic-api'
 import type { AppointmentView } from './model'
@@ -30,6 +30,7 @@ export function HomeVisitCard({
   busy,
   onApprove,
   onDecline,
+  onPropose,
 }: {
   api: ClinicApi
   item: AppointmentView
@@ -38,6 +39,8 @@ export function HomeVisitCard({
   busy: boolean
   onApprove?: () => void
   onDecline?: () => void
+  /** Suggest another day/time (0099). */
+  onPropose?: () => void
 }) {
   const [info, setInfo] = useState<HomeInfo | null>(null)
   const [failed, setFailed] = useState(false)
@@ -119,6 +122,21 @@ export function HomeVisitCard({
           </div>
         </>
       ) : null}
+      {item.proposedStartsAt ? (
+        <p className="sh-home-proposal">
+          <CalendarClock size={14} aria-hidden /> Você sugeriu{' '}
+          <strong>
+            {new Date(item.proposedStartsAt).toLocaleString('pt-BR', {
+              day: '2-digit',
+              month: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              timeZone: 'America/Sao_Paulo',
+            })}
+          </strong>
+          . Aguardando a resposta da cliente.
+        </p>
+      ) : null}
       {pending && onApprove && onDecline ? (
         <div className="sh-home-decide">
           <p>Você (ou a profissional) atende neste endereço e horário?</p>
@@ -126,6 +144,11 @@ export function HomeVisitCard({
             <Button size="sm" isDisabled={busy} onPress={onApprove}>
               <Check size={16} aria-hidden /> Aprovar
             </Button>
+            {onPropose ? (
+              <Button size="sm" variant="secondary" isDisabled={busy} onPress={onPropose}>
+                <CalendarClock size={16} aria-hidden /> Sugerir outro horário
+              </Button>
+            ) : null}
             <Button size="sm" variant="secondary" isDisabled={busy} onPress={onDecline}>
               <X size={16} aria-hidden /> Recusar
             </Button>

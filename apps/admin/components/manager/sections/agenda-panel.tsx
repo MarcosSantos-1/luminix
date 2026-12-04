@@ -88,6 +88,7 @@ type Row = {
   at_home?: boolean
   home_address?: string | null
   home_fee_cents?: number | null
+  proposed_starts_at?: string | null
   deposit_cents?: number | null
   deposit_status?: AppointmentDeposit['status'] | null
   deposit_due_at?: string | null
@@ -163,6 +164,7 @@ function toView(row: Row): AppointmentView {
     atHome: row.at_home === true,
     homeAddress: row.home_address ?? null,
     homeFeeCents: row.home_fee_cents ?? null,
+    proposedStartsAt: row.proposed_starts_at ?? null,
     professional: row.professional_name,
     priceCents: row.price_cents == null ? null : Number(row.price_cents),
     priceType: row.price_type,
@@ -222,7 +224,7 @@ function AppointmentCard({
   return (
     <button
       type="button"
-      className={`ag-card is-${ghost ? 'moved' : item.status}`}
+      className={`ag-card is-${ghost ? 'moved' : item.status}${item.atHome ? ' is-home' : ''}`}
       onClick={() => onOpen(item)}
       aria-label={`${item.client}, ${item.service}, ${clock(item.startsAt, timezone)}, ${ghost ? 'remarcado' : visitBadge(item).label}`}
     >

@@ -1005,6 +1005,24 @@ describe('área do cliente', () => {
       )
     ).json()
     expect(closed.slots[ana]).toEqual([])
+    // Nothing is charged before the space approves (0099).
+    expect(
+      (
+        await call('cliente-4', 'POST', `/client/spaces/${slugA}/appointments`, {
+          ...body,
+          paymentMethod: 'pix',
+          payAmount: 'full',
+        })
+      ).json().error,
+    ).toBe('Pay after approval')
+    const offer = (
+      await call(
+        'cliente-4',
+        'GET',
+        `/client/spaces/${slugA}/availability?serviceId=${solo}&date=${date}&home=1`,
+      )
+    ).json()
+    expect(offer).toMatchObject({ inAppPayments: false, deposit: null, bookingMode: 'request' })
     const booked = await book()
     expect(booked.statusCode).toBe(201)
     // At home it always waits for the space to approve (0096).
@@ -1060,6 +1078,69 @@ describe('área do cliente', () => {
     const status = `/clinics/${clinicA}/appointments/${visit.id}/status`
     expect((await call('owner-a', 'PUT', status, { status: 'confirmed' })).statusCode).toBe(200)
     expect((await outbox()).map((row) => row.title)).toContain('Atendimento em casa aprovado 🏠')
+    // The space suggests another time; nothing changes until the client answers (0099).
+    const propose = (confirmedWarnings: string[] = []) =>
+      call('owner-a', 'PUT', `/clinics/${clinicA}/appointments/${visit.id}/home-proposal`, {
+        localStartsAt: `${date}T11:00`,
+        confirmedWarnings,
+      })
+    let proposed = await propose()
+    if (proposed.statusCode === 409)
+      proposed = await propose(
+        (proposed.json().warnings as { code: string }[]).map((warning) => warning.code),
+      )
+    expect(proposed.statusCode).toBe(200)
+    const answer = (accept: boolean) =>
+      call('cliente-4', 'POST', `/client/spaces/${slugA}/appointments/${visit.id}/home-proposal`, {
+        accept,
+      })
+    const listed = async () =>
+      (await call('cliente-4', 'GET', `/client/spaces/${slugA}/appointments`))
+        .json()
+        .appointments.find((item: { id: string }) => item.id === visit.id)
+    expect(await listed()).toMatchObject({
+      proposedStart: { date, clock: '11:00' },
+      start: { date, clock: '10:00' },
+      status: 'confirmed',
+    })
+    expect((await outbox()).map((row) => row.title)).toContain('O espaço sugeriu outro horário 🏠')
+    // Declined: stays as it was.
+    expect((await answer(false)).statusCode).toBe(200)
+    expect(await listed()).toMatchObject({ proposedStart: null, start: { date, clock: '10:00' } })
+    expect((await answer(true)).statusCode).toBe(409)
+    // Suggested again and accepted: the new time, approved.
+    proposed = await propose()
+    if (proposed.statusCode === 409)
+      proposed = await propose(
+        (proposed.json().warnings as { code: string }[]).map((warning) => warning.code),
+      )
+    expect((await answer(true)).statusCode).toBe(200)
+    expect(await listed()).toMatchObject({
+      proposedStart: null,
+      start: { date, clock: '11:00' },
+      status: 'confirmed',
+    })
+    // The client moves it herself: back to waiting for the space.
+    await db.exec('RESET ROLE')
+    await connection.query('SELECT set_config($1, $2, false)', [
+      'luminix.identity_id',
+      (
+        await connection.query(
+          `SELECT p.identity_id FROM luminix.appointments a
+             JOIN luminix.clinic_clients cc ON cc.clinic_id = a.clinic_id AND cc.id = a.clinic_client_id
+             JOIN luminix.client_profiles p ON p.id = cc.client_profile_id WHERE a.id = $1`,
+          [visit.id],
+        )
+      ).rows[0].identity_id,
+    ])
+    await connection.query(
+      "UPDATE luminix.appointments SET starts_at = starts_at + interval '30 minutes', ends_at = ends_at + interval '30 minutes' WHERE id = $1",
+      [visit.id],
+    )
+    await connection.query("SELECT set_config('luminix.identity_id', '', false)")
+    await db.exec('SET ROLE luminix_api')
+    expect(await listed()).toMatchObject({ status: 'scheduled' })
+    await call('owner-a', 'PUT', status, { status: 'confirmed' })
     // Canceled in the panel: the space's note reaches the client.
     const note = 'Imprevisto na agenda, podemos remarcar'
     expect((await call('owner-a', 'PUT', status, { status: 'canceled', note })).statusCode).toBe(

@@ -27,6 +27,12 @@ Estado: implementado (2026-12-04). Migrations 0094 e 0095.
   faz (`home_service_ids`); sem ninguém, o painel mostra um aviso. O onboarding marca serviços
   (Detalhes) e pessoas (Equipe) e `apply_onboarding_home` grava ao concluir.
 - Distância é em linha reta, não por ruas (Distance Matrix teria custo por consulta).
+- 0099: pedido em casa não abre sinal nem pagamento pelo app (paga no dia, depois de aprovado;
+  gatilho `home_visit_without_holds` garante). Pagar pelo app depois da aprovação fica pendente:
+  o fluxo atual cancela o atendimento quando o pagamento expira. Mudança de horário pelo espaço
+  em domicílio é sugestão (`proposed_starts_at`): a cliente aceita (novo horário, aprovado) ou
+  recusa (fica como estava). Remarcação pela própria cliente volta a `scheduled`. Domicílio em
+  azul na agenda e no dia.
 - `public_clinic_projection` virou um complemento sobre `public_clinic_projection_base`: uma
   mudança futura na projeção deve alterar a base.
 

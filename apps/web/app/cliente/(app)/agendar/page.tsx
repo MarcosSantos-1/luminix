@@ -520,7 +520,8 @@ export default function BookingPage() {
       toast.success('Horário remarcado')
       return setDone({
         start,
-        confirmed: moving.status === 'confirmed',
+        // Moving a home visit sends it back to the space for approval (0099).
+        confirmed: moving.status === 'confirmed' && !moving.atHome,
         who: moving.professionalName,
       })
     }
@@ -1224,7 +1225,9 @@ export default function BookingPage() {
                     ? `${methods.find((item) => item.value === payMethod)?.label}${payAmount === 'deposit' ? ' · só o sinal' : ''}`
                     : depositPix
                       ? 'Sinal por Pix'
-                      : 'No espaço, no dia'}
+                      : atHome
+                        ? 'No dia, depois que o espaço aprovar'
+                        : 'No espaço, no dia'}
                 </dd>
               </div>
             )}

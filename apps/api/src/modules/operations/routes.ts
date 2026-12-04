@@ -1230,7 +1230,7 @@ export async function operationRoutes(
             `SELECT a.id, a.starts_at, a.ends_at, a.status, a.booking_source, a.checked_in_at,
                       a.status_note, a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
                       a.override_reasons, a.notes, a.previous_starts_at, a.price_cents,
-                      a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents,
+                      a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at,
                       c.id AS client_id, c.display_name AS client_name,
                       c.contact_phone AS client_phone, c.notes AS client_notes,
                       (SELECT m.small_object_key FROM luminix.media_assets m
@@ -2064,6 +2064,92 @@ export async function operationRoutes(
         await agreePrice(connection, tenant.clinicId, id, request.body.agreedPriceCents)
         await recordVisitPayment(connection, tenant.clinicId, id, request.body.payment)
         return { completed: true, consumed }
+      }),
+  )
+
+  // Home visit (0099): suggests another day/time; the client accepts or declines in the app.
+  // Same warnings as moving it, but nothing changes until she accepts.
+  app.put<{
+    Params: { clinicId: string; appointmentId: string }
+    Body: { localStartsAt: string; confirmedWarnings?: WarningCode[] }
+  }>(
+    '/clinics/:clinicId/appointments/:appointmentId/home-proposal',
+    {
+      bodyLimit: 2048,
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: {
+            ...clinicParams.properties,
+            appointmentId: { type: 'string', pattern: uuid },
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['localStartsAt'],
+          properties: {
+            localStartsAt: { type: 'string', pattern: localStartPattern },
+            confirmedWarnings: confirmedWarningsSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
+        const current = (
+          await connection.query(
+            `SELECT a.professional_id, a.status, coalesce(cp.duration_minutes, s.duration_minutes) AS duration_minutes, a.service_id
+               FROM luminix.appointments a
+               JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+               LEFT JOIN luminix.client_packages cp ON cp.clinic_id = a.clinic_id
+                 AND cp.id = a.client_package_id AND cp.kind = 'combo'
+              WHERE a.clinic_id = $1 AND a.id = $2`,
+            [tenant.clinicId, request.params.appointmentId],
+          )
+        ).rows[0]
+        if (!current) return reply.code(404).send({ error: 'Appointment not found' })
+        if (!activeAppointmentStatuses.includes(String(current.status)))
+          return reply.code(409).send({ error: 'Appointment is closed' })
+        const timezone = String(
+          (
+            await connection.query(
+              'SELECT timezone FROM luminix.clinic_settings WHERE clinic_id = $1',
+              [tenant.clinicId],
+            )
+          ).rows[0]?.timezone ?? 'America/Sao_Paulo',
+        )
+        const startsAt = zonedLocalToUtc(request.body.localStartsAt, timezone)
+        if (Number.isNaN(startsAt.getTime()))
+          return reply.code(400).send({ error: 'Invalid local appointment time' })
+        const endsAt = new Date(startsAt.getTime() + Number(current.duration_minutes) * 60000)
+        const warnings = await bookingWarnings(
+          connection,
+          tenant.clinicId,
+          {
+            startsAt,
+            endsAt,
+            timezone,
+            professionalId: current.professional_id ? String(current.professional_id) : null,
+            serviceId: String(current.service_id),
+          },
+          request.params.appointmentId,
+        )
+        const confirmed = new Set(request.body.confirmedWarnings ?? [])
+        if (warnings.some((warning) => !confirmed.has(warning.code)))
+          return reply.code(409).send({ error: 'Appointment requires confirmation', warnings })
+        await connection.query(
+          'SELECT luminix.propose_home_time($1::uuid, $2::uuid, $3::timestamptz, $4::timestamptz)',
+          [
+            tenant.clinicId,
+            request.params.appointmentId,
+            startsAt.toISOString(),
+            endsAt.toISOString(),
+          ],
+        )
+        return { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), warnings }
       }),
   )
 

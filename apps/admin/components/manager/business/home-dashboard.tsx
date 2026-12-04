@@ -107,7 +107,7 @@ function AppointmentRow({
   return (
     <button
       type="button"
-      className={`apt-row is-${item.status}${highlighted ? ' apt-row-highlighted' : ''}`}
+      className={`apt-row is-${item.status}${item.atHome ? ' is-home' : ''}${highlighted ? ' apt-row-highlighted' : ''}`}
       onClick={() => onOpen(item)}
       aria-label={`${item.client}, ${item.service}, ${clock(item.startsAt)}${needsAttention(item) ? ', tem observações' : ''}. Abrir opções`}
     >

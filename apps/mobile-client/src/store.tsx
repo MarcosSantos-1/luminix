@@ -91,6 +91,8 @@ export type Appointment = {
   priceAgreed?: boolean
   atHome?: boolean
   homeAddress?: string | null
+  /** Another time the space suggested for this home visit (0099), "2026-12-10T14:00". */
+  proposedStart?: string | null
   homeFeeCents?: number
   status: AppointmentStatus
   presenceConfirmed: boolean
@@ -215,6 +217,8 @@ type ApiAppointment = {
   priceAgreed?: boolean
   atHome?: boolean
   homeAddress?: string | null
+  /** Another time the space suggested for this home visit (0099), "2026-12-10T14:00". */
+  proposedStart?: { date: string; clock: string } | null
   homeFeeCents?: number
   previousStartsAt: string | null
   rescheduledAt: string | null
@@ -347,6 +351,8 @@ const messages: Record<string, string> = {
   'Record required': 'Complete a ficha que este espaço pede antes de agendar.',
   'Record expired': 'Sua ficha venceu. Confirme seus dados para agendar de novo.',
   'Payment unavailable': 'Este espaço recebe o pagamento no dia do atendimento.',
+  'Pay after approval': 'Atendimento em casa é pago só depois que o espaço aprovar.',
+  'Proposal closed': 'Essa sugestão de horário não vale mais. Abra a agenda de novo.',
   'Pix unavailable': 'Este espaço ainda não recebe Pix pelo app. Escolha cartão ou pague no local.',
   'Pay at the clinic':
     'Para horários tão próximos, o pagamento é feito no espaço. Escolha "pagar no local".',
@@ -401,6 +407,9 @@ function toAppointment(row: ApiAppointment): Appointment {
     priceAgreed: row.priceAgreed,
     atHome: row.atHome,
     homeAddress: row.homeAddress,
+    proposedStart: row.proposedStart
+      ? `${row.proposedStart.date}T${row.proposedStart.clock}`
+      : null,
     homeFeeCents: row.homeFeeCents,
     status: statusMap[row.status],
     source: row.source,
@@ -624,6 +633,8 @@ type Store = {
   }>
   reschedule: (id: string, start: string) => Promise<string | null>
   confirmPresence: (id: string) => Promise<string | null>
+  /** Home visit (0099): accepts or declines the time the space suggested. */
+  answerHomeProposal: (id: string, accept: boolean) => Promise<string | null>
   cancel: (id: string) => Promise<string | null>
   notify: { reminders: boolean; promotions: boolean }
   setNotify: (value: { reminders: boolean; promotions: boolean }) => void
@@ -1128,6 +1139,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             { method: action === 'receipt' ? 'GET' : 'POST' },
           )
           if (result.url) await Linking.openURL(result.url)
+          await loadAppointments(slug)
+          return null
+        } catch (error) {
+          return friendly(error)
+        }
+      },
+      async answerHomeProposal(id, accept) {
+        if (!slug) return 'Escolha um espaço.'
+        try {
+          await api(`/client/spaces/${encodeURIComponent(slug)}/appointments/${id}/home-proposal`, {
+            method: 'POST',
+            body: { accept },
+          })
           await loadAppointments(slug)
           return null
         } catch (error) {

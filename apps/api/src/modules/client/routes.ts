@@ -244,6 +244,9 @@ function sqlFailure(error: unknown) {
   if (message.includes('Deposit unavailable')) return { status: 409, error: 'Deposit unavailable' }
   if (message.includes('Appointment closed')) return { status: 409, error: 'Appointment closed' }
   if (message.includes('Package unavailable')) return { status: 409, error: 'Package unavailable' }
+  if (message.includes('Proposal not found') || message.includes('Proposal expired'))
+    return { status: 409, error: 'Proposal closed' }
+  if (message.includes('Pay after approval')) return { status: 409, error: 'Pay after approval' }
   if (code === '42501') return { status: 403, error: 'Access denied' }
   if (code === '22023' || code === '23514' || code === '22P02')
     return { status: 400, error: 'Invalid request' }
@@ -729,7 +732,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                        AND l.answer = 'confirmed')) AS presence_confirmed,
                   CASE WHEN a.cancellation_origin IS NOT NULL THEN a.status_note END AS cancel_reason,
                   s.id AS service_id, s.name AS service_name, s.category AS service_category,
-                  s.price_type, a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents,
+                  s.price_type, a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at,
                   p.id AS professional_id, p.display_name AS professional_name,
                   luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents,
                   coalesce(cp.name, sp.name) AS package_name,
@@ -833,6 +836,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             priceAgreed: row.price_agreed_at != null,
             atHome: row.at_home === true,
             homeAddress: row.home_address ?? null,
+            // The space suggested another time for a home visit (0099): answer in the app.
+            proposedStart: row.proposed_starts_at
+              ? localDateTime(new Date(String(row.proposed_starts_at)), timezone)
+              : null,
             homeFeeCents: Number(row.home_fee_cents ?? 0),
             listPriceCents: row.list_price_cents,
             previousStartsAt: row.previous_starts_at,
@@ -1468,9 +1475,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       bookingMode: atHome ? 'request' : service.booking_mode,
       // 0 or 1 professional: the agenda is chosen for the client, no picker.
       choose: professionals.length > 1,
-      inAppPayments,
+      // At home nothing is charged before the space approves (0099).
+      inAppPayments: inAppPayments && !atHome,
       // Service with a deposit (ADR-042): paid in the app or by the space's own Pix.
-      deposit: moving ? null : await depositOffer(connection, scope, String(service.id)),
+      deposit: moving || atHome ? null : await depositOffer(connection, scope, String(service.id)),
       professionals,
       slots: homeClosed
         ? Object.fromEntries(Object.keys(slots).map((key) => [key, [] as string[]]))
@@ -1681,6 +1689,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     },
     async (request, reply) => {
       const online = request.body.paymentMethod !== 'local'
+      // At home nothing is charged before the space approves (0099): paid at the visit.
+      if (online && request.body.homeAddress !== undefined)
+        return reply.code(409).send({ error: 'Pay after approval' })
       const packageId = request.body.packageId ?? null
       const onlineDeposit = online && request.body.payAmount === 'deposit'
       if ((!online || packageId) && request.body.payAmount === 'deposit')
@@ -1741,6 +1752,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           // A package is paid as a whole (at the space or in the app): no deposit for it.
           const needsDeposit =
             !packageId &&
+            request.body.homeAddress === undefined &&
             (
               await connection.query('SELECT luminix.service_requires_deposit($1, $2) AS needed', [
                 scope!.clinicId,
@@ -2147,6 +2159,33 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           scope!.clinicId,
           scope!.clientId,
           request.params.appointmentId,
+        ])
+        return { ok: true }
+      }),
+  )
+
+  // Home visit (0099): the client accepts the time the space suggested (it becomes the visit,
+  // approved) or declines it (the request waits for the space at the original time).
+  app.post<{ Params: { slug: string; appointmentId: string }; Body: { accept: boolean } }>(
+    '/client/spaces/:slug/appointments/:appointmentId/home-proposal',
+    {
+      schema: {
+        params: appointmentParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['accept'],
+          properties: { accept: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection, scope) => {
+        await connection.query('SELECT luminix.client_answer_home_proposal($1, $2, $3, $4)', [
+          scope!.clinicId,
+          scope!.clientId,
+          request.params.appointmentId,
+          request.body.accept,
         ])
         return { ok: true }
       }),

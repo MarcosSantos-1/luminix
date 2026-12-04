@@ -61,6 +61,8 @@ export type Appointment = {
   priceAgreed?: boolean
   atHome?: boolean
   homeAddress?: string | null
+  /** Another time the space suggested for this home visit (0099), "2026-12-10T14:00". */
+  proposedStart?: string | null
   homeFeeCents?: number
   status: AppointmentStatus
   createdAt: string

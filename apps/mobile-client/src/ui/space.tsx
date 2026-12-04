@@ -250,10 +250,12 @@ export function StatusBadge({ appointment }: { appointment: Appointment }) {
       }}
     >
       <Text style={{ fontFamily: fonts.bodyBold, fontSize: 11.5, color: color.fg }}>
-        {/* Home visit (0096): waits for the space to approve before it counts. */}
-        {appointment.atHome && status === 'requested'
-          ? '🏠 Pendente aprovação'
-          : `${appointment.atHome && status === 'confirmed' ? '🏠 ' : ''}${statusText[status]}`}
+        {/* Home visit: a suggested time (0099), or waiting for the space to approve (0096). */}
+        {appointment.proposedStart && (status === 'requested' || status === 'confirmed')
+          ? '🏠 Novo horário sugerido'
+          : appointment.atHome && status === 'requested'
+            ? '🏠 Pendente aprovação'
+            : `${appointment.atHome && status === 'confirmed' ? '🏠 ' : ''}${statusText[status]}`}
       </Text>
     </View>
   )

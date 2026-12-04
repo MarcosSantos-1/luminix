@@ -21,7 +21,10 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
     new RegExp(`^catalog/services/${id}$`, 'i'),
     new RegExp(`^catalog/promotions/${id}$`, 'i'),
     new RegExp(`^inventory/items/${id}$`, 'i'),
-    new RegExp(`^appointments/${id}/(status|reschedule|check-in|complete|charge)$`, 'i'),
+    new RegExp(
+      `^appointments/${id}/(status|reschedule|home-proposal|check-in|complete|charge)$`,
+      'i',
+    ),
     new RegExp(`^catalog/services/${id}/supplies$`, 'i'),
     new RegExp(`^clients/${id}$`, 'i'),
     new RegExp(`^clients/${id}/(status|photo)$`, 'i'),

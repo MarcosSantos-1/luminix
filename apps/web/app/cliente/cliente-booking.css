@@ -552,6 +552,16 @@
   display: none;
 }
 
+/* Domicílio: sugestão de horário do espaço (0099) */
+.ca .ca-home-proposal {
+  display: grid;
+}
+.ca .ca-home-proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Domicílio: onde a cliente quer ser atendida (0098). Destacado e afastado dos demais. */
 .ca .ca-home-place {
   display: grid;

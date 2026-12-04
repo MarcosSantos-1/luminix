@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BellRing, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Rows3 } from 'lucide-react'
 import {
+  answerHomeProposal,
   cancelAppointment,
   confirmPresence,
   refreshSpace,
@@ -361,6 +362,55 @@ export default function AgendaPage() {
                 </div>
               )}
             </dl>
+            {open.proposedStart && displayStatus(open) !== 'cancelled' ? (
+              <div className="ca-pay-due ca-home-proposal">
+                <p>
+                  🏠 O espaço sugeriu outro horário:{' '}
+                  <strong>
+                    {dateLabel(open.proposedStart)} às {timeLabel(open.proposedStart)}
+                  </strong>
+                  . Se aceitar, seu atendimento passa para esse horário, já aprovado.
+                </p>
+                <div className="ca-home-proposal-actions">
+                  <button
+                    type="button"
+                    className="ca-button"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true)
+                      const failure = await answerHomeProposal(space.summary.slug, open.id, true)
+                      setBusy(false)
+                      if (failure) return toast.error('Não foi possível aceitar', failure)
+                      toast.success('Novo horário confirmado')
+                      setOpen(null)
+                    }}
+                  >
+                    Aceitar
+                  </button>
+                  <button
+                    type="button"
+                    className="ca-button ghost"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true)
+                      const failure = await answerHomeProposal(space.summary.slug, open.id, false)
+                      setBusy(false)
+                      if (failure) return toast.error('Não foi possível recusar', failure)
+                      toast.success('Sugestão recusada', 'Seu horário original continua.')
+                      setOpen(null)
+                    }}
+                  >
+                    Recusar
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {open.atHome && displayStatus(open) === 'requested' ? (
+              <p className="ca-pay-done">
+                Aguardando o espaço aprovar. O pagamento é feito só depois da aprovação, no dia do
+                atendimento.
+              </p>
+            ) : null}
             {open.deposit ? (
               <DepositPix
                 slug={space.summary.slug}

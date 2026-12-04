@@ -41,6 +41,8 @@ export type AppointmentView = {
   priceAgreed?: boolean
   /** Home visit (0095): where to go and the travel fee. */
   atHome?: boolean
+  /** Another time the space suggested for a home visit, waiting for the client (0099). */
+  proposedStartsAt?: string | null
   homeAddress?: string | null
   homeFeeCents?: number | null
   /** Session of a client package (price 0 on the visit; the money lives in the package). */

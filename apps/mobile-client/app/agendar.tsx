@@ -1037,7 +1037,9 @@ export default function Book() {
                         'Pagamento',
                         payInApp
                           ? (methods.find((item) => item.value === method)?.label ?? 'No espaço')
-                          : 'No espaço, no dia',
+                          : atHome
+                            ? 'No dia, depois que o espaço aprovar'
+                            : 'No espaço, no dia',
                       ],
                     ]
                   : []),
