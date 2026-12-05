@@ -150,9 +150,16 @@ const sections: LegalSection[] = [
           instantânea de todos os registros e backups.
         </p>
         <p>
-          O calendário detalhado de retenção, o ciclo de descarte de mídia e as rotinas de exclusão
-          ainda estão sendo definidos para o lançamento. Solicitações serão avaliadas com indicação
-          do alcance e das retenções justificadas.
+          A cliente pode excluir a própria conta no aplicativo ou na área do cliente, em “Excluir
+          conta”. Horários futuros são cancelados, e valores pagos pelo app seguem a regra de
+          cancelamento do estabelecimento. São apagados o cadastro, o contato, a foto, as fichas de
+          saúde, o endereço de atendimento em casa, os cartões salvos e os avisos.
+        </p>
+        <p>
+          O estabelecimento conserva o histórico de atendimentos e valores sem o nome da pessoa,
+          para cumprir obrigações fiscais e exercer direitos. Fotos da cliente na biblioteca do
+          estabelecimento vão para a lixeira; o prazo de descarte definitivo desses arquivos, assim
+          como o calendário de retenção e de backups, ainda está sendo definido para o lançamento.
         </p>
         <p>
           A proteção inclui autenticação, permissões por estabelecimento, restrições de acesso ao

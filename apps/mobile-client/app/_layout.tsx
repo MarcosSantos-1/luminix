@@ -76,6 +76,8 @@ export default function RootLayout() {
           <Stack.Screen name="anamnese" />
           <Stack.Screen name="ficha" />
           <Stack.Screen name="pagamentos" />
+          <Stack.Screen name="conta" />
+          <Stack.Screen name="excluir-conta" />
         </Stack>
       </StoreProvider>
     </SafeAreaProvider>

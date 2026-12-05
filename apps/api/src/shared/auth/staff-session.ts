@@ -21,7 +21,9 @@ export type AuthDependencies = {
   mailer?: Mailer
   /** Public origin of the admin (https://app.luminix.beauty): link return and e-mail logo. */
   adminOrigin?: string
-  verifyToken(token: string): Promise<{ uid: string }>
+  verifyToken(token: string): Promise<{ uid: string; auth_time?: number }>
+  /** Removes the sign-in account (client account deletion). Absent: deletion is unavailable. */
+  deleteSignInAccount?(uid: string): Promise<void>
   database: SqlConnection
   tenantPool?: TenantPool
 }

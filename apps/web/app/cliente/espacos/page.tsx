@@ -6,17 +6,15 @@ import {
   ArrowLeft,
   ArrowRight,
   Bell,
-  ClipboardCheck,
+  ChevronRight,
   ExternalLink,
-  FilePlus2,
   Hash,
-  LogOut,
   MapPin,
   Plus,
   Search,
   Trash2,
 } from 'lucide-react'
-import { levelNames, missingSteps, recordState } from '@luminix/contracts/anamnesis'
+import { recordState } from '@luminix/contracts/anamnesis'
 import {
   chosenSpace,
   linkSpace,
@@ -24,7 +22,6 @@ import {
   refreshSpace,
   rememberChosenSpace,
   setActiveSpace,
-  signOut,
   takePendingSpace,
   unlinkSpace,
   useClient,
@@ -33,7 +30,9 @@ import { firstName } from '../../../lib/client-app/format'
 import type { SpaceSummary } from '../../../lib/client-app/types'
 import { fetchSpace, searchSpaces } from '../../../components/client-app/use-clinic'
 import { Splash } from '../../../components/client-app/shell'
+import { canChooseRecord, RecordShare } from '../../../components/client-app/record-share'
 import {
+  Avatar,
   Empty,
   Lines,
   Preparing,
@@ -128,6 +127,11 @@ export default function SpacesPage() {
         else router.push(`/cliente/anamnese?espaco=${found.summary.slug}&entrar=1`)
         return
       }
+      // A saved health record is only shared after the person chooses.
+      if (canChooseRecord(current)) {
+        setPreview(found.summary)
+        return setView('share')
+      }
       const failure = await linkSpace(found.summary, true)
       if (failure) return setProblem(failure)
       router.push(`/cliente/anamnese?espaco=${found.summary.slug}&entrar=1`)
@@ -193,8 +197,6 @@ export default function SpacesPage() {
     router.push(`/cliente/anamnese?espaco=${preview.slug}&entrar=1`)
   }
 
-  const needed = preview?.anamnesisLevel ?? 1
-  const toFill = missingSteps(needed, accountRecord.answers, accountRecord.photo).length
   const themed = (current === 'confirm' || current === 'share') && preview
 
   return (
@@ -219,8 +221,14 @@ export default function SpacesPage() {
               <ArrowLeft size={18} aria-hidden />
             </button>
           )}
-          <button type="button" className="ca-signout-pill" onClick={signOut}>
-            <LogOut size={16} aria-hidden /> Sair
+          <button
+            type="button"
+            className="ca-account-pill"
+            aria-label="Meu perfil"
+            onClick={() => router.push('/cliente/conta')}
+          >
+            <Avatar name={account.name} photo={account.anamnesis.photo} size={36} />
+            <ChevronRight size={16} aria-hidden />
           </button>
         </header>
 
@@ -450,30 +458,13 @@ export default function SpacesPage() {
           )}
 
           {current === 'share' && preview && (
-            <>
-              <h1>Sua ficha para {preview.name}</h1>
-              <p className="ca-lead">
-                Este espaço pede a <strong>{levelNames[needed].toLowerCase()}</strong>. Escolha como
-                quer responder.
-              </p>
-              <div className="ca-choice-cards">
-                <button type="button" disabled={busy} onClick={() => void link(true)}>
-                  <ClipboardCheck size={22} aria-hidden />
-                  <strong>Usar a ficha da minha conta</strong>
-                  <small>
-                    {toFill
-                      ? `Foto e dados já preenchidos. Faltam ${toFill} ${toFill === 1 ? 'etapa' : 'etapas'}.`
-                      : 'Tudo pronto: nada para preencher.'}
-                  </small>
-                </button>
-                <button type="button" disabled={busy} onClick={() => void link(false)}>
-                  <FilePlus2 size={22} aria-hidden />
-                  <strong>Preencher uma ficha só para este espaço</strong>
-                  <small>Seus dados salvos não são compartilhados com ele.</small>
-                </button>
-              </div>
-              <p className="ca-note">A equipe só vê a ficha do espaço que você escolheu.</p>
-            </>
+            <RecordShare
+              key={preview.slug}
+              space={preview}
+              account={account}
+              busy={busy}
+              onJoin={(share) => void link(share)}
+            />
           )}
 
           <p className="ca-error" role="alert">

@@ -4,8 +4,8 @@ import { Modal, Pressable, Text, View } from 'react-native'
 import { durationLabel, visitPrice } from '../../src/api'
 import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '../../src/format'
 import { displayStatus, useStore, type Appointment } from '../../src/store'
-import { colors, fonts, radius, shadow } from '../../src/theme'
-import { Button, Enter, Icon, Press, Rings, type } from '../../src/ui'
+import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
+import { Button, Enter, Icon, Press, Lines, type } from '../../src/ui'
 import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/ui/space'
 
 export default function Agenda() {
@@ -105,7 +105,7 @@ export default function Agenda() {
             width: 46,
             height: 46,
             borderRadius: 16,
-            backgroundColor: palette.deep,
+            ...deepFill(palette),
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -160,7 +160,7 @@ export default function Agenda() {
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 13,
-              backgroundColor: palette.deep,
+              ...deepFill(palette),
             }}
           >
             <Icon name={calendarView === 'week' ? 'calendar' : 'menu'} size={18} color="#fff" />
@@ -282,7 +282,7 @@ export default function Agenda() {
                     backgroundColor: dark ? palette.deep : colors.card,
                   }}
                 >
-                  {dark && <Rings />}
+                  {dark && <Lines />}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
                     <Text
                       style={[

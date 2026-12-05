@@ -2,7 +2,12 @@ import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/goo
 import * as Apple from 'expo-apple-authentication'
 import Constants from 'expo-constants'
 import * as Crypto from 'expo-crypto'
-import { GoogleAuthProvider, OAuthProvider, signInWithCredential } from 'firebase/auth'
+import {
+  GoogleAuthProvider,
+  OAuthProvider,
+  reauthenticateWithCredential,
+  signInWithCredential,
+} from 'firebase/auth'
 import { Platform } from 'react-native'
 import { clientAuth } from './firebase'
 
@@ -18,7 +23,8 @@ export async function availableProviders() {
   return providers
 }
 
-export async function socialSignIn(provider: 'google' | 'apple') {
+/** The provider's own sign-in screen; null when the person closes it. */
+async function credentialFrom(provider: 'google' | 'apple') {
   if (provider === 'apple') {
     const rawNonce = Crypto.randomUUID()
     const nonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce)
@@ -30,14 +36,10 @@ export async function socialSignIn(provider: 'google' | 'apple') {
       ],
     })
     if (!result.identityToken) throw new Error('A Apple não concluiu o login.')
-    await signInWithCredential(
-      clientAuth(),
-      new OAuthProvider('apple.com').credential({
-        idToken: result.identityToken,
-        rawNonce,
-      }),
-    )
-    return true
+    return new OAuthProvider('apple.com').credential({
+      idToken: result.identityToken,
+      rawNonce,
+    })
   }
   GoogleSignin.configure({
     webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
@@ -45,8 +47,24 @@ export async function socialSignIn(provider: 'google' | 'apple') {
   })
   if (Platform.OS === 'android') await GoogleSignin.hasPlayServices()
   const result = await GoogleSignin.signIn()
-  if (!isSuccessResponse(result)) return false
+  if (!isSuccessResponse(result)) return null
   if (!result.data.idToken) throw new Error('O Google não concluiu o login.')
-  await signInWithCredential(clientAuth(), GoogleAuthProvider.credential(result.data.idToken))
+  return GoogleAuthProvider.credential(result.data.idToken)
+}
+
+export async function socialSignIn(provider: 'google' | 'apple') {
+  const credential = await credentialFrom(provider)
+  if (!credential) return false
+  await signInWithCredential(clientAuth(), credential)
+  return true
+}
+
+/** Confirms it is the same person again; another account is refused (user-mismatch). */
+export async function socialReauthenticate(provider: 'google' | 'apple') {
+  const user = clientAuth().currentUser
+  if (!user) return false
+  const credential = await credentialFrom(provider)
+  if (!credential) return false
+  await reauthenticateWithCredential(user, credential)
   return true
 }

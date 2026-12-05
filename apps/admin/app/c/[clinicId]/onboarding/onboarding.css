@@ -43,7 +43,7 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: var(--space-deep, #780033)
+  background: var(--space-deep, #a8105a)
     var(--space-background, url('/brand/background-desktop.webp')) center / cover no-repeat;
 }
 
@@ -5606,7 +5606,7 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   .ob2 .ob2-pay-help {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    background-color: color-mix(in srgb, var(--space-deep, #780033) 90%, #fff 10%);
+    background-color: color-mix(in srgb, var(--space-deep, #a8105a) 90%, #fff 10%);
   }
 }
 

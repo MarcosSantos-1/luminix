@@ -1,5 +1,5 @@
 export const spaceThemes = [
-  { id: 'rosa', label: 'Padrão', dark: '#780033', light: '#ed85ad' },
+  { id: 'rosa', label: 'Padrão', dark: '#a8105a', light: '#ff7ab0' },
   { id: 'grafite', label: 'Grafite', dark: '#080a0d', light: '#6d7785' },
   { id: 'violeta', label: 'Violeta', dark: '#210a45', light: '#a58be4' },
   { id: 'dourado', label: 'Dourado', dark: '#30200b', light: '#cda858' },
@@ -15,7 +15,7 @@ const themeStorageKey = 'luminix.spaceTheme'
 const themeMapStorageKey = 'luminix.spaceThemes'
 
 const loadingBackgrounds: Record<SpaceTheme, string> = {
-  rosa: 'radial-gradient(circle at 88% 5%, #ff6c9e 0, transparent 34%), linear-gradient(135deg, #530025 0%, #bd004a 46%, #f22970 100%)',
+  rosa: 'radial-gradient(circle at 88% 5%, #ff6c9e 0, transparent 34%), linear-gradient(135deg, #9c0f55 0%, #d81b67 46%, #ff4d92 100%)',
   grafite:
     'radial-gradient(circle at 88% 5%, rgb(109 119 133 / 45%) 0, transparent 36%), linear-gradient(135deg, #080a0d 0%, #1a1f26 52%, #2c3440 100%)',
   violeta:

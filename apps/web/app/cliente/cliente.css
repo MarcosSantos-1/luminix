@@ -30,10 +30,10 @@ html:has(body .ca) body {
 }
 .ca[data-theme='rosa'],
 .ca [data-theme='rosa'] {
-  --deep: #780033;
-  --accent: #b31b58;
-  --light: #fbeaf1;
-  --muted: #745d69;
+  --deep: #a8105a;
+  --accent: #d6246e;
+  --light: #fde8f2;
+  --muted: #7d5868;
 }
 .ca[data-theme='grafite'],
 .ca [data-theme='grafite'] {

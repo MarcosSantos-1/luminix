@@ -2,10 +2,18 @@ import { recordState } from '@luminix/contracts/anamnesis'
 import { Redirect } from 'expo-router'
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect, useRef } from 'react'
-import { Animated, Text, View } from 'react-native'
+import { Animated, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useStore } from '../../src/store'
-import { colors, fonts, paletteFor, shadow } from '../../src/theme'
+import {
+  accentFill,
+  deepFill,
+  colors,
+  fonts,
+  paletteFor,
+  shadow,
+  type Palette,
+} from '../../src/theme'
 import { Icon, Press, type IconName } from '../../src/ui'
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
@@ -26,7 +34,7 @@ function TabItem({
   name: string
   focused: boolean
   onPress: () => void
-  tint: { deep: string; light: string }
+  tint: Palette
 }) {
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current
   useEffect(() => {
@@ -50,13 +58,10 @@ function TabItem({
           gap: 7,
           overflow: 'hidden',
           paddingHorizontal: 13,
-          backgroundColor: progress.interpolate({
-            inputRange: [0, 1],
-            outputRange: ['rgba(255,255,255,0)', tint.light],
-          }),
         }}
       >
-        <Icon name={icon} size={20} color={focused ? tint.deep : '#a2a2ae'} />
+        <Animated.View style={[StyleSheet.absoluteFill, accentFill(tint), { opacity: progress }]} />
+        <Icon name={icon} size={20} color={focused ? '#fff' : '#a2a2ae'} />
         <Animated.View
           style={{
             maxWidth: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 90] }),
@@ -65,7 +70,7 @@ function TabItem({
         >
           <Text
             numberOfLines={1}
-            style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: tint.deep }}
+            style={{ fontFamily: fonts.bodyBold, fontSize: 13, color: '#fff' }}
           >
             {label}
           </Text>
@@ -132,7 +137,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
                   borderRadius: 26,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: palette.deep,
+                  ...deepFill(palette),
                   borderWidth: 4,
                   borderColor: palette.light,
                 }}

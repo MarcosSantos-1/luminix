@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { registerPushDevice, useStore } from '../src/store'
-import { colors, fonts, palettes, radius, shadow } from '../src/theme'
+import { deepFill, colors, fonts, palettes, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, type, type IconName } from '../src/ui'
 
 type Status = 'idle' | 'granted' | 'denied'
@@ -128,7 +128,7 @@ export default function Permissions() {
                     paddingHorizontal: 14,
                     paddingVertical: 10,
                     borderRadius: radius.pill,
-                    backgroundColor: palette.deep,
+                    ...deepFill(palette),
                   }}
                 >
                   <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13.5, color: '#fff' }}>

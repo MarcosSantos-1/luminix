@@ -13,6 +13,7 @@ let solo: string
 let pair: string
 let ana: string
 let bia: string
+const deletedSignIns: string[] = []
 
 // Tiny valid JPEG data URL, enough for the record photo.
 const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=='
@@ -39,7 +40,13 @@ function makeApp() {
     {
       database: connection,
       tenantPool: { connect: async () => ({ ...connection, release: () => {} }) },
-      verifyToken: async (token) => ({ uid: token }),
+      verifyToken: async (token) => ({
+        uid: token,
+        auth_time: token.startsWith('stale') ? 0 : Date.now() / 1000,
+      }),
+      deleteSignInAccount: async (uid) => {
+        deletedSignIns.push(uid)
+      },
     },
   )
 }
@@ -1153,5 +1160,69 @@ describe('área do cliente', () => {
       cancelReason: note,
     })
     expect((await outbox()).some((row) => row.body.endsWith(note))).toBe(true)
+  })
+
+  it('excluir a conta cancela o que vem, apaga os dados e preserva o histórico do espaço', async () => {
+    const user = 'cliente-excluir'
+    await call(user, 'PUT', '/client/me', { name: 'Vai Embora', phone: '(11) 97777-6666' })
+    await call(user, 'PUT', '/client/me/anamnesis', anamnesis)
+    await call(user, 'POST', '/client/spaces', { slug: slugA, shareAnamnesis: true })
+    await db.exec('RESET ROLE')
+    const record = (
+      await connection.query(
+        `SELECT id FROM luminix.clinic_clients WHERE clinic_id = $1 AND display_name = 'Vai Embora'`,
+        [clinicA],
+      )
+    ).rows[0].id as string
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinicA])
+    await connection.query(
+      `INSERT INTO luminix.appointments
+         (clinic_id, clinic_client_id, service_id, professional_id, starts_at, ends_at, status,
+          at_home, home_address, booking_source)
+       VALUES ($1, $2, $3, $4, now() + interval '20 days', now() + interval '20 days 1 hour',
+               'confirmed', true, 'Rua das Flores, 100', 'client')`,
+      [clinicA, record, solo, ana],
+    )
+    await db.exec('SET ROLE luminix_api')
+
+    const preview = (await call(user, 'GET', '/client/me/deletion')).json()
+    expect(preview.appointments).toEqual([expect.objectContaining({ service: 'Escova' })])
+    expect(preview.staffSpaces).toEqual([])
+
+    const stale = await call('stale-session', 'DELETE', '/client/me', { confirm: true })
+    expect(stale.statusCode).toBe(403)
+
+    const gone = await call(user, 'DELETE', '/client/me', { confirm: true })
+    expect(gone.json()).toEqual({ ok: true, signInKept: false })
+    expect(deletedSignIns).toContain(user)
+
+    await db.exec('RESET ROLE')
+    const left = (
+      await connection.query('SELECT * FROM luminix.clinic_clients WHERE id = $1', [record])
+    ).rows[0]
+    expect(left).toMatchObject({
+      display_name: 'Conta excluída',
+      client_profile_id: null,
+      contact_phone: null,
+      client_anamnesis: null,
+      sex: null,
+      status: 'archived',
+    })
+    const visit = (
+      await connection.query(
+        'SELECT status, home_address FROM luminix.appointments WHERE clinic_client_id = $1',
+        [record],
+      )
+    ).rows[0]
+    expect(visit).toEqual({ status: 'canceled', home_address: 'Endereço removido' })
+    await db.exec('SET ROLE luminix_api')
+    expect((await call(user, 'GET', '/client/me')).json()).toEqual({ profile: null, spaces: [] })
+  })
+
+  it('quem também administra um espaço mantém o acesso ao excluir a conta de cliente', async () => {
+    await call('owner-a', 'PUT', '/client/me', { name: 'Dona Cliente' })
+    const gone = await call('owner-a', 'DELETE', '/client/me', { confirm: true })
+    expect(gone.json()).toEqual({ ok: true, signInKept: true })
+    expect(deletedSignIns).not.toContain('owner-a')
   })
 })

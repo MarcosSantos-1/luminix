@@ -1,5 +1,5 @@
 import { LoadingStatus } from '../../src/ui/loading'
-import { levelNames, missingSteps, recordState, type Level } from '@luminix/contracts/anamnesis'
+import { recordState } from '@luminix/contracts/anamnesis'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -9,6 +9,7 @@ import { useStore } from '../../src/store'
 import { colors, fonts, paletteFor, radius } from '../../src/theme'
 import { Button, Enter, Icon, Press, SpaceLogo, type } from '../../src/ui'
 import { Preparing } from '../../src/ui/preparing'
+import { RecordShare } from '../../src/ui/record-share'
 import { mapsUrl, SpaceMap } from '../../src/ui/space-map'
 
 const mapQueryOf = (space: SpaceSummary) => `${space.name} ${space.mapQuery ?? ''}`
@@ -99,10 +100,6 @@ export default function SpaceConfirm() {
 
   const palette = paletteFor(space.theme)
   const known = account?.spaces.some((item) => item.summary.slug === space.slug)
-  const needed = (space.anamnesisLevel ?? 1) as Level
-  const toFill = account?.anamnesis
-    ? missingSteps(needed, account.anamnesis.answers, account.anamnesis.photo).length
-    : 0
   const location = [space.address, space.city].filter(Boolean).join(' · ')
 
   return (
@@ -207,89 +204,15 @@ export default function SpaceConfirm() {
         </Enter>
       </ScrollView>
       {choosing && account && (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
-          <ScrollView
-            contentContainerStyle={{
-              padding: 22,
-              paddingTop: Platform.OS === 'ios' ? 22 : insets.top + 16,
-              paddingBottom: insets.bottom + 24,
-              gap: 16,
-            }}
-          >
-            <Press
-              onPress={() => setChoosing(false)}
-              label="Voltar"
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 15,
-                backgroundColor: colors.card,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="arrow-left" size={19} color={colors.ink} />
-            </Press>
-            <Enter style={{ gap: 14 }}>
-              <Text style={type.h1}>Sua ficha para {space.name}</Text>
-              <Text style={[type.body, { color: palette.muted }]}>
-                Este espaço pede a {levelNames[needed].toLowerCase()}. Escolha como quer responder.
-              </Text>
-              {[
-                {
-                  share: true,
-                  icon: 'clipboard' as const,
-                  title: 'Usar a ficha da minha conta',
-                  body: toFill
-                    ? `Foto e dados já preenchidos. Faltam ${toFill} ${toFill === 1 ? 'etapa' : 'etapas'}.`
-                    : 'Tudo pronto: nada para preencher.',
-                },
-                {
-                  share: false,
-                  icon: 'file-plus' as const,
-                  title: 'Preencher uma ficha só para este espaço',
-                  body: 'Seus dados salvos não são compartilhados com ele.',
-                },
-              ].map((option) => (
-                <Press
-                  key={option.title}
-                  onPress={() => void join(option.share)}
-                  disabled={busy}
-                  label={option.title}
-                  style={{
-                    padding: 18,
-                    gap: 6,
-                    borderRadius: 22,
-                    backgroundColor: colors.card,
-                    borderWidth: 1.5,
-                    borderColor: colors.line,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 46,
-                      height: 46,
-                      borderRadius: 16,
-                      backgroundColor: palette.light,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginBottom: 4,
-                    }}
-                  >
-                    <Icon name={option.icon} size={21} color={palette.deep} />
-                  </View>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.ink }}>
-                    {option.title}
-                  </Text>
-                  <Text style={[type.small, { color: palette.muted }]}>{option.body}</Text>
-                </Press>
-              ))}
-              {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
-              <Text style={[type.small, { color: palette.muted }]}>
-                A equipe só vê a ficha do espaço que você escolheu.
-              </Text>
-            </Enter>
-          </ScrollView>
+        <View style={StyleSheet.absoluteFill}>
+          <RecordShare
+            space={space}
+            account={account}
+            busy={busy}
+            error={error}
+            onBack={() => setChoosing(false)}
+            onJoin={(share) => void join(share)}
+          />
         </View>
       )}
       {entering && <Preparing space={space} onDone={() => finish.current()} />}

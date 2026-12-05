@@ -5,7 +5,7 @@ import { visitPrice } from '../../src/api'
 import { dateLabel } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { colors, fonts, radius, shadow } from '../../src/theme'
-import { Enter, Icon, Press, Rings, type, type IconName } from '../../src/ui'
+import { Enter, Icon, Press, Lines, type, type IconName } from '../../src/ui'
 import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/ui/space'
 
 const methodIcon: Record<string, IconName> = { pix: 'zap', card: 'credit-card', local: 'home' }
@@ -53,7 +53,7 @@ export default function History() {
               shadow,
             ]}
           >
-            {index === 0 && <Rings />}
+            {index === 0 && <Lines />}
             <Text
               style={[
                 type.small,

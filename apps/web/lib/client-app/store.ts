@@ -11,6 +11,7 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -210,6 +211,10 @@ const messages: Record<string, string> = {
   'Cancellation closed': 'O prazo para cancelar pelo app já passou. Fale com o espaço.',
   'Rescheduling closed': 'O prazo para remarcar pelo app já passou. Fale com o espaço.',
   'Too many requests': 'Muitas tentativas seguidas. Aguarde um minuto.',
+  'Recent sign-in required': 'Confirme sua identidade de novo e tente outra vez.',
+  'Account deletion incomplete':
+    'Seus dados foram apagados, mas o acesso ainda não. Tente excluir de novo.',
+  'Account deletion unavailable': 'A exclusão está indisponível agora. Tente mais tarde.',
   'Space not linked': 'Este espaço não está mais na sua conta.',
   'Record required': 'Complete a ficha que este espaço pede antes de agendar.',
   'Record expired': 'Sua ficha venceu. Confirme seus dados para agendar de novo.',
@@ -789,6 +794,76 @@ export async function changePassword(current: string, next: string): Promise<str
   } catch (error) {
     return firebaseMessage(error)
   }
+}
+
+/** What deleting the account would do (GET /client/me/deletion). */
+export type DeletionPreview = {
+  appointments: {
+    space: string
+    service: string
+    startsAt: string
+    paidCents: number | null
+    refundCents: number | null
+    manualDepositCents: number | null
+  }[]
+  packages: { space: string; name: string }[]
+  /** Spaces this person manages: that access stays. */
+  staffSpaces: string[]
+}
+
+export async function loadDeletionPreview() {
+  try {
+    return await api<DeletionPreview>('/client/me/deletion')
+  } catch {
+    return null
+  }
+}
+
+/** How the signed-in person proves it is them before deleting the account. */
+export function confirmationMethod(): 'password' | 'google' | 'apple' {
+  const providers = clientAuth().currentUser?.providerData.map((item) => item.providerId) ?? []
+  if (providers.includes('password')) return 'password'
+  return providers.includes('apple.com') ? 'apple' : 'google'
+}
+
+/** Returns an error, '' when the person closed the provider's window, or null once deleted. */
+export async function deleteAccount(password: string): Promise<string | null> {
+  const user = clientAuth().currentUser
+  if (!user) return 'Sessão encerrada. Entre de novo.'
+  const method = confirmationMethod()
+  try {
+    if (method === 'password')
+      await reauthenticateWithCredential(
+        user,
+        EmailAuthProvider.credential(user.email ?? '', password),
+      )
+    else
+      await reauthenticateWithPopup(
+        user,
+        method === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com'),
+      )
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? ''
+    if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(code)) return ''
+    if (code.includes('user-mismatch')) return 'Use a mesma conta com que você entrou.'
+    if (code.includes('popup-blocked'))
+      return 'O navegador bloqueou a janela. Libere pop-ups para este site e tente de novo.'
+    return method === 'password' ? 'Senha incorreta.' : firebaseMessage(error)
+  }
+  try {
+    // The new token carries the time of the confirmation above.
+    await user.getIdToken(true)
+    await api('/client/me', { method: 'DELETE', body: { confirm: true } })
+  } catch (error) {
+    return friendly(error)
+  }
+  try {
+    localStorage.removeItem(prefsKey(state.user?.email ?? ''))
+    sessionStorage.clear()
+  } catch {
+    // Only conveniences live there.
+  }
+  return null
 }
 
 /** Links (or reopens) a space on the server and makes it the active one. */

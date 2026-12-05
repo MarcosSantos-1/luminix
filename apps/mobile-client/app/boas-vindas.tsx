@@ -9,7 +9,7 @@ import logoWhite from '../assets/brand/logo-word.png'
 import { onboardingImage } from '../src/onboarding-images'
 import { useStore } from '../src/store'
 import { brand, colors, fonts, palettes, radius } from '../src/theme'
-import { Icon, Press, Rings, type } from '../src/ui'
+import { Icon, Press, Lines, type } from '../src/ui'
 
 const neon = '#f50072'
 
@@ -86,7 +86,7 @@ export default function Welcome() {
               accessibilityElementsHidden={index !== position}
               importantForAccessibility={index === position ? 'auto' : 'no-hide-descendants'}
             >
-              {first && <Rings color={brand.pink} />}
+              {first && <Lines color={brand.pink} />}
               <OnboardingImage
                 source={onboardingImage(position)}
                 accessible={false}

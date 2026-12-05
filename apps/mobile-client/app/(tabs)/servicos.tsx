@@ -6,7 +6,7 @@ import type { SpacePackage } from '../../src/store'
 import { useStore } from '../../src/store'
 import { durationLabel, priceLabel } from '../../src/api'
 import { serviceArt } from '../../src/service-art'
-import { colors, fonts, radius, shadow } from '../../src/theme'
+import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Icon, Press, type } from '../../src/ui'
 import {
   money,
@@ -115,7 +115,7 @@ export default function Services() {
             width: 52,
             height: 52,
             borderRadius: 16,
-            backgroundColor: palette.deep,
+            ...deepFill(palette),
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -276,7 +276,7 @@ export default function Services() {
             <Press
               onPress={() => setFilters(false)}
               style={{
-                backgroundColor: palette.deep,
+                ...deepFill(palette),
                 borderRadius: 16,
                 padding: 16,
                 alignItems: 'center',
@@ -389,7 +389,7 @@ export default function Services() {
                   width: 30,
                   height: 30,
                   borderRadius: 15,
-                  backgroundColor: palette.deep,
+                  ...deepFill(palette),
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
@@ -427,9 +427,7 @@ export default function Services() {
                   <Icon name="x" size={24} color={colors.ink} />
                 </Press>
               </View>
-              <View
-                style={{ padding: 20, borderRadius: 22, backgroundColor: palette.deep, gap: 5 }}
-              >
+              <View style={{ padding: 20, borderRadius: 22, ...deepFill(palette), gap: 5 }}>
                 <Text style={{ color: '#fff', fontFamily: fonts.bodySemi }}>
                   {detail?.pack ? 'Pacote de serviços' : detail?.service?.category}
                 </Text>
@@ -514,7 +512,7 @@ export default function Services() {
                 style={{
                   padding: 17,
                   borderRadius: 18,
-                  backgroundColor: palette.deep,
+                  ...deepFill(palette),
                   alignItems: 'center',
                 }}
               >

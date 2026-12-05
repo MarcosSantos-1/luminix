@@ -14,6 +14,7 @@ import {
   signOut as firebaseSignOut,
   updatePassword,
 } from 'firebase/auth'
+import { socialReauthenticate } from './social-auth'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -295,6 +296,30 @@ export function fetchSpaceAnamnesis(slug: string) {
   return api<SpaceAnamnesis>(`/client/spaces/${encodeURIComponent(slug)}/anamnesis-settings`)
 }
 
+/** What deleting the account would do (GET /client/me/deletion). */
+export type DeletionPreview = {
+  appointments: {
+    space: string
+    service: string
+    startsAt: string
+    paidCents: number | null
+    refundCents: number | null
+    manualDepositCents: number | null
+  }[]
+  packages: { space: string; name: string }[]
+  /** Spaces this person manages: that access stays. */
+  staffSpaces: string[]
+}
+
+export const fetchDeletionPreview = () => api<DeletionPreview>('/client/me/deletion')
+
+/** How the signed-in person proves it is them before deleting the account. */
+export function confirmationMethod(): 'password' | 'google' | 'apple' {
+  const providers = clientAuth().currentUser?.providerData.map((item) => item.providerId) ?? []
+  if (providers.includes('password')) return 'password'
+  return providers.includes('apple.com') ? 'apple' : 'google'
+}
+
 export type Cards = {
   /** False when the space does not take payments in the app. */
   available: boolean
@@ -337,6 +362,10 @@ export function fetchPackages(slug: string) {
 }
 
 const messages: Record<string, string> = {
+  'Recent sign-in required': 'Confirme sua identidade de novo e tente outra vez.',
+  'Account deletion incomplete':
+    'Seus dados foram apagados, mas o acesso ainda não. Tente excluir de novo.',
+  'Account deletion unavailable': 'A exclusão está indisponível agora. Tente mais tarde.',
   'Service unavailable':
     'Este serviço está sem disponibilidade nessa data. Consulte os dias de locação.',
   'Home service unavailable':
@@ -591,6 +620,8 @@ type Store = {
   resetPassword: (email: string) => Promise<string | null>
   changePassword: (current: string, next: string) => Promise<string | null>
   signOut: () => void
+  /** Returns an error, '' when the person gave up at the provider, or null once deleted. */
+  deleteAccount: (password: string) => Promise<string | null>
   saveProfile: (input: { name: string; phone: string; email: string }) => Promise<string | null>
   saveDiscovery: (slug: string, source: string) => Promise<string | null>
   saveAnamnesis: (
@@ -970,6 +1001,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       signOut: () => {
         patchLocal({ activeSlug: null, read: [], hidden: [], notify: undefined })
         void forgetPushDevice().finally(() => firebaseSignOut(clientAuth()))
+      },
+      async deleteAccount(password) {
+        const signed = clientAuth().currentUser
+        if (!signed) return 'Sessão encerrada. Entre de novo.'
+        const method = confirmationMethod()
+        try {
+          if (method === 'password') {
+            await reauthenticateWithCredential(
+              signed,
+              EmailAuthProvider.credential(signed.email ?? '', password),
+            )
+          } else if (!(await socialReauthenticate(method))) return ''
+        } catch (error) {
+          const code = (error as { code?: string })?.code ?? ''
+          if (code.includes('user-mismatch')) return 'Use a mesma conta com que você entrou.'
+          return method === 'password' ? 'Senha incorreta.' : firebaseMessage(error)
+        }
+        try {
+          // The new token carries the time of the confirmation above.
+          await signed.getIdToken(true)
+          await api('/client/me', { method: 'DELETE', body: { confirm: true } })
+          return null
+        } catch (error) {
+          return friendly(error)
+        }
       },
       async saveProfile({ name, phone, email }) {
         const digits = phone.replace(/\D/g, '')

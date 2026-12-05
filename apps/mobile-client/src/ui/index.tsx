@@ -1,4 +1,5 @@
 import { Feather } from '@expo/vector-icons'
+import { Image as SvgImage } from 'expo-image'
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import {
@@ -17,7 +18,7 @@ import {
   type ViewStyle,
 } from 'react-native'
 import type { SpaceSummary } from '../api'
-import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
+import { colors, deepFill, fonts, paletteFor, radius, type Palette } from '../theme'
 
 export type IconName = ComponentProps<typeof Feather>['name']
 export const Icon = Feather
@@ -149,8 +150,7 @@ export function Button({
   icon?: IconName
   disabled?: boolean
 }) {
-  const background =
-    variant === 'solid' ? palette.deep : variant === 'light' ? '#ffffff' : 'transparent'
+  const background = variant === 'light' ? '#ffffff' : 'transparent'
   const color = variant === 'solid' ? '#ffffff' : variant === 'light' ? palette.deep : colors.ink
   return (
     <Press
@@ -159,7 +159,7 @@ export function Button({
       disabled={disabled}
       style={[
         styles.button,
-        { backgroundColor: background },
+        variant === 'solid' ? deepFill(palette) : { backgroundColor: background },
         variant === 'ghost' && { borderWidth: 1.5, borderColor: colors.line },
       ]}
     >
@@ -203,26 +203,46 @@ export function Field({
   )
 }
 
-/** Asymmetric ring work for the dark blocks. Decorative only. */
-export function Rings({ color = '#ffffff' }: { color?: string }) {
+/** The same nine curves the site draws (`Lines` in the web client area), as an SVG image. */
+function linesImage(color: string) {
+  const paths = Array.from(
+    { length: 9 },
+    (_, index) =>
+      `<path d="M${150 + index * 9} 230 C ${210 + index * 14} ${120 - index * 6}, ${300 - index * 8} ${150 + index * 5}, 420 ${-10 + index * 17}"/>`,
+  ).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" width="800" height="440" fill="none" stroke="${color}" stroke-width="0.8">${paths}</svg>`
+  return { uri: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` }
+}
+
+/** Flowing lines over a dark block. Decorative only. */
+export function Lines({ color = '#ffffff', opacity = 0.26 }: { color?: string; opacity?: number }) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {[260, 340, 420, 500, 580].map((size, index) => (
-        <View
-          key={size}
-          style={{
-            position: 'absolute',
-            right: -size * 0.42,
-            top: -size * 0.3 + index * 6,
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            borderWidth: 1,
-            borderColor: color,
-            opacity: 0.13 - index * 0.015,
-          }}
-        />
-      ))}
+      <SvgImage
+        source={linesImage(color)}
+        contentFit="cover"
+        contentPosition="right"
+        style={{ flex: 1, opacity }}
+      />
+    </View>
+  )
+}
+
+/** Page background: the site's soft color glows and faint lines at the top. */
+export function Backdrop({ palette }: { palette: Palette }) {
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          experimental_backgroundImage: `radial-gradient(circle at 100% 0%, ${palette.accent}33 0%, ${palette.accent}00 48%), radial-gradient(circle at 0% 42%, ${palette.accent}1f 0%, ${palette.accent}00 46%), radial-gradient(circle at 90% 100%, ${palette.accent}24 0%, ${palette.accent}00 45%)`,
+        },
+      ]}
+    >
+      <View style={{ height: 240 }}>
+        <Lines color={palette.accent} opacity={0.22} />
+      </View>
     </View>
   )
 }

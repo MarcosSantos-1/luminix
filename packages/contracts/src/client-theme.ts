@@ -8,10 +8,10 @@ export const clientThemes = [
   {
     id: 'rosa',
     label: 'Rosa',
-    deep: '#780033',
-    accent: '#b31b58',
-    light: '#fbeaf1',
-    muted: '#745d69',
+    deep: '#a8105a',
+    accent: '#d6246e',
+    light: '#fde8f2',
+    muted: '#7d5868',
   },
   {
     id: 'grafite',

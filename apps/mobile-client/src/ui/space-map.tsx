@@ -1,7 +1,7 @@
 import { createElement, useState } from 'react'
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import { WebView } from 'react-native-webview'
-import { colors, fonts, paletteFor, shadow } from '../theme'
+import { deepFill, colors, fonts, paletteFor, shadow } from '../theme'
 import { Icon } from '.'
 
 export const mapsUrl = (query: string) =>
@@ -83,7 +83,7 @@ export function SpaceMap({
             onPress={() => setView(item.id)}
             accessibilityRole="button"
             accessibilityState={{ selected: view === item.id }}
-            style={[styles.option, view === item.id && { backgroundColor: palette.deep }]}
+            style={[styles.option, view === item.id && { ...deepFill(palette) }]}
           >
             <Text style={[styles.label, view === item.id && { color: '#fff' }]}>{item.label}</Text>
           </Pressable>

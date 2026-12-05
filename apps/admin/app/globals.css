@@ -42,7 +42,7 @@ body {
 /* Match the canvas behind fixed Glass backgrounds and suppress pull-to-refresh/bounce. */
 html:has(.ob2, .manager-shell),
 body:has(.ob2, .manager-shell) {
-  background-color: var(--space-deep, #780033);
+  background-color: var(--space-deep, #a8105a);
   overscroll-behavior-y: none;
 }
 
@@ -145,7 +145,7 @@ input:-webkit-autofill:focus {
 .landing {
   background:
     radial-gradient(circle at 88% 5%, #ff6c9e 0, transparent 34%),
-    linear-gradient(135deg, #530025 0%, #bd004a 46%, #f22970 100%);
+    linear-gradient(135deg, #9c0f55 0%, #d81b67 46%, #ff4d92 100%);
   color: #fff;
 }
 .landing:after,
@@ -1693,7 +1693,7 @@ p {
   align-content: center;
   gap: 24px;
   padding: 32px 20px;
-  background: linear-gradient(135deg, #530025 0%, #bd004a 46%, #f22970 100%);
+  background: linear-gradient(135deg, #9c0f55 0%, #d81b67 46%, #ff4d92 100%);
   color: #fff;
 }
 .auth-home {
@@ -1818,11 +1818,11 @@ p {
   align-content: center;
   gap: 16px;
   padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
-  background-color: #530025;
+  background-color: #9c0f55;
   background-image: var(
     --loading-bg,
     radial-gradient(circle at 88% 5%, #ff6c9e 0, transparent 34%),
-    linear-gradient(135deg, #530025 0%, #bd004a 46%, #f22970 100%)
+    linear-gradient(135deg, #9c0f55 0%, #d81b67 46%, #ff4d92 100%)
   );
   background-repeat: no-repeat;
   background-size: cover;
@@ -1848,11 +1848,11 @@ body:has(.app-status.is-loading) {
   overscroll-behavior: none;
   height: 100%;
   min-height: 100lvh;
-  background-color: #530025;
+  background-color: #9c0f55;
   background-image: var(
     --loading-bg,
     radial-gradient(circle at 88% 5%, #ff6c9e 0, transparent 34%),
-    linear-gradient(135deg, #530025 0%, #bd004a 46%, #f22970 100%)
+    linear-gradient(135deg, #9c0f55 0%, #d81b67 46%, #ff4d92 100%)
   );
   background-repeat: no-repeat;
   background-size: cover;

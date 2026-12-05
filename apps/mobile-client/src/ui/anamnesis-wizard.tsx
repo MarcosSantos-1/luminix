@@ -33,7 +33,7 @@ import {
   type Question,
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../api'
-import { colors, fonts, paletteFor, radius, type Palette } from '../theme'
+import { deepFill, colors, fonts, paletteFor, radius, type Palette } from '../theme'
 import { ContactFields, contactProblem, type Contact } from './contact-fields'
 import { Button, ErrorText, Icon, Press, SpaceLogo, type } from './index'
 
@@ -315,7 +315,7 @@ function QuestionField({
                 >
                   {item.emoji ? <Text style={styles.emoji}>{item.emoji}</Text> : null}
                   <Text style={[type.strong, { flex: 1 }]}>{item.label}</Text>
-                  <View style={[styles.switch, on && { backgroundColor: palette.deep }]}>
+                  <View style={[styles.switch, on && { ...deepFill(palette) }]}>
                     <View style={[styles.knob, on && { transform: [{ translateX: 18 }] }]} />
                   </View>
                 </Press>
@@ -710,7 +710,7 @@ export function AnamnesisWizard({
             <Animated.View
               style={{
                 height: 5,
-                backgroundColor: palette.deep,
+                ...deepFill(palette),
                 width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
               }}
             />
@@ -749,7 +749,7 @@ export function AnamnesisWizard({
                   width: 68,
                   height: 68,
                   borderRadius: 24,
-                  backgroundColor: palette.deep,
+                  ...deepFill(palette),
                   alignItems: 'center',
                   justifyContent: 'center',
                   marginTop: 20,
@@ -832,7 +832,7 @@ export function AnamnesisWizard({
                     <View style={{ flexDirection: 'row', gap: 10 }}>
                       <Press
                         onPress={() => void pick('camera')}
-                        style={[styles.chip, { backgroundColor: palette.deep }]}
+                        style={[styles.chip, { ...deepFill(palette) }]}
                       >
                         <Icon name="camera" size={17} color="#fff" />
                         <Text style={[styles.chipText, { color: '#fff' }]}>Tirar foto</Text>
@@ -881,12 +881,7 @@ export function AnamnesisWizard({
                   consent && { borderColor: palette.deep, borderWidth: 2 },
                 ]}
               >
-                <View
-                  style={[
-                    styles.check,
-                    consent && { backgroundColor: palette.deep, borderWidth: 0 },
-                  ]}
-                >
+                <View style={[styles.check, consent && { ...deepFill(palette), borderWidth: 0 }]}>
                   {consent && <Icon name="check" size={15} color="#fff" />}
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
@@ -926,7 +921,7 @@ export function AnamnesisWizard({
               paddingHorizontal: 14,
               paddingVertical: 7,
               borderRadius: radius.pill,
-              backgroundColor: palette.deep,
+              ...deepFill(palette),
             }}
           >
             <Icon name="chevrons-down" size={15} color="#fff" />

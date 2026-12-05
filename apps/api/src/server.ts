@@ -7,7 +7,10 @@ import { readConfig } from './shared/config/env.js'
 import { createLoggerOptions } from './shared/config/logger.js'
 import { createDatabasePool } from './shared/database/pool.js'
 import { assertRuntimeDatabaseSecurity } from './shared/database/runtime-security.js'
-import { verifyFirebaseIdToken } from './shared/integrations/firebase/admin.js'
+import {
+  getFirebaseAdminAuth,
+  verifyFirebaseIdToken,
+} from './shared/integrations/firebase/admin.js'
 import { createFirebaseStaffDirectory } from './shared/integrations/firebase/staff-directory.js'
 import { createResendMailer } from './shared/integrations/email/mailer.js'
 
@@ -34,6 +37,9 @@ const app = await buildApp(
     database,
     tenantPool: database,
     verifyToken: verifyFirebaseIdToken,
+    deleteSignInAccount: async (uid) => {
+      await getFirebaseAdminAuth().deleteUser(uid)
+    },
     staffDirectory: createFirebaseStaffDirectory(),
     mailer: createResendMailer(),
     adminOrigin: process.env.ADMIN_APP_ORIGIN,

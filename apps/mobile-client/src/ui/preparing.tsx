@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native'
 import type { SpaceSummary } from '../api'
-import { paletteFor, radius } from '../theme'
-import { Rings, SpaceLogo, type } from './index'
+import { deepFill, paletteFor, radius } from '../theme'
+import { Lines, SpaceLogo, type } from './index'
 
 /** Covers the screen while the space area is assembled, then calls `onDone`. */
 export function Preparing({ space, onDone }: { space: SpaceSummary; onDone: () => void }) {
@@ -46,7 +46,7 @@ export function Preparing({ space, onDone }: { space: SpaceSummary; onDone: () =
       style={[
         StyleSheet.absoluteFill,
         {
-          backgroundColor: palette.deep,
+          ...deepFill(palette),
           alignItems: 'center',
           justifyContent: 'center',
           gap: 16,
@@ -54,7 +54,7 @@ export function Preparing({ space, onDone }: { space: SpaceSummary; onDone: () =
         },
       ]}
     >
-      <Rings />
+      <Lines />
       <Animated.View
         style={{
           transform: [

@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
 import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
 import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
-import { colors, fonts, radius, shadow } from '../src/theme'
-import { Button, Enter, Icon, Press, Rings, type, type IconName } from '../src/ui'
+import { deepFill, colors, fonts, radius, shadow } from '../src/theme'
+import { Button, Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
 import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-search'
 import {
   Avatar,
@@ -46,7 +46,7 @@ function StepTitle({ index, children }: { index: number; children: string }) {
           width: 26,
           height: 26,
           borderRadius: 13,
-          backgroundColor: palette.deep,
+          ...deepFill(palette),
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -91,7 +91,7 @@ function Done({
           width: 92,
           height: 92,
           borderRadius: 46,
-          backgroundColor: palette.deep,
+          ...deepFill(palette),
           alignItems: 'center',
           justifyContent: 'center',
           transform: [{ scale: pop }],
@@ -481,7 +481,7 @@ export default function Book() {
               style={{
                 height: 5,
                 width: `${((position + 1) / flow.length) * 100}%`,
-                backgroundColor: palette.deep,
+                ...deepFill(palette),
               }}
             />
           </View>
@@ -1139,13 +1139,13 @@ export default function Book() {
               padding: 10,
               paddingLeft: 18,
               borderRadius: 24,
-              backgroundColor: palette.deep,
+              ...deepFill(palette),
               overflow: 'hidden',
             },
             shadow,
           ]}
         >
-          <Rings />
+          <Lines />
           <View style={{ flex: 1 }}>
             <Text style={[type.small, { color: 'rgba(255,255,255,0.75)' }]}>
               {dateLabel(start)}

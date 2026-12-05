@@ -8,7 +8,7 @@ import logoWord from '../../assets/brand/logo-word.png'
 import { availableProviders, socialSignIn } from '../social-auth'
 import { useStore } from '../store'
 import { brand, colors, fonts, palettes, radius } from '../theme'
-import { Button, Enter, Field, Icon, Press, Rings, type } from './index'
+import { Button, Enter, Field, Icon, Press, Lines, type } from './index'
 import { LoadingStatus } from './loading'
 
 export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
@@ -96,7 +96,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
           }}
         >
           <Glow />
-          <Rings color={brand.pinkSoft} />
+          <Lines color={brand.pinkSoft} />
           <Image
             source={logoWord}
             style={{ width: 118, height: 40 }}

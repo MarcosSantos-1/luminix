@@ -16,12 +16,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, loadSpace, priceLabel, type Service } from '../../src/api'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
-import { colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
+import { deepFill, colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
 import {
   Enter,
   Icon,
   Press,
-  Rings,
+  Lines,
   SpaceLogo,
   type,
   type IconName,
@@ -74,7 +74,7 @@ function Slider({ slides }: { slides: Slide[] }) {
               backgroundColor: background[slide.tone],
             }}
           >
-            {slide.tone !== 'light' && <Rings />}
+            {slide.tone !== 'light' && <Lines />}
             {slide.node}
           </Press>
         ))}
@@ -93,7 +93,7 @@ function Slider({ slides }: { slides: Slide[] }) {
                 style={{
                   height: 7,
                   borderRadius: radius.pill,
-                  backgroundColor: palette.deep,
+                  ...deepFill(palette),
                   width: scroll.interpolate({
                     inputRange: range,
                     outputRange: [7, 22, 7],
@@ -281,7 +281,7 @@ export default function Home() {
                     paddingHorizontal: 14,
                     paddingVertical: 10,
                     borderRadius: radius.pill,
-                    backgroundColor: palette.deep,
+                    ...deepFill(palette),
                   }}
                 >
                   <Icon name="map-pin" size={15} color="#fff" />
@@ -319,7 +319,7 @@ export default function Home() {
     >
       <View
         style={{
-          backgroundColor: palette.deep,
+          ...deepFill(palette),
           paddingTop: insets.top + 14,
           paddingHorizontal: 20,
           paddingBottom: 26,
@@ -329,7 +329,7 @@ export default function Home() {
           gap: 6,
         }}
       >
-        <Rings />
+        <Lines />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 22 }}>
           <Press
             onPress={() => router.push('/espacos')}

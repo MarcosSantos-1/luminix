@@ -920,30 +920,6 @@
   font-weight: 600;
   letter-spacing: 0;
 }
-.ca-signout-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 14px;
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--edge), var(--shadow-sm);
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 650;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    box-shadow 0.25s;
-}
-.ca-signout-pill:hover {
-  background: linear-gradient(180deg, #fff1f0, #fde4e2);
-  color: #b3261e;
-  box-shadow:
-    var(--edge),
-    0 8px 18px rgba(179, 38, 30, 0.16);
-}
 .ca-space-cards {
   display: grid;
   gap: 14px;
@@ -2155,4 +2131,218 @@
 .ca-record dl,
 .ca-record dd {
   margin: 0;
+}
+
+/* ── Record question when adding a space (ADR-047) ─────────── */
+.ca-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 5px 10px 5px 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--edge), var(--shadow-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+.ca-share {
+  display: grid;
+  gap: 14px;
+}
+.ca-share-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 26px 24px 28px;
+  border-radius: 30px 30px 12px 44px;
+  background: var(--deep);
+  color: #fff;
+}
+.ca-share-hero .ca-logo {
+  background: #fff;
+  color: var(--deep);
+  margin-bottom: 8px;
+}
+.ca-share-hero small {
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.ca-share-hero h1 {
+  color: #fff;
+  font-size: 30px;
+  line-height: 1.12;
+}
+.ca-share-hero p {
+  opacity: 0.84;
+}
+.ca-share-contact {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.ca-share-contact h2,
+.ca-share-title {
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.ca-share-title {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.ca-share-contact ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ca-share-contact li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--deep);
+}
+.ca-share-contact li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.ca-share-contact p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ca-share-options {
+  display: grid;
+  gap: 10px;
+}
+.ca-share-options button,
+.ca-share-single {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+.ca-share-options button {
+  cursor: pointer;
+}
+.ca-share-options button[aria-checked='true'],
+.ca-share-single {
+  border-color: var(--accent);
+  background: var(--light);
+}
+.ca-share-single {
+  border-color: transparent;
+}
+.ca-share-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 17px;
+  background: var(--light);
+  color: var(--deep);
+}
+.ca-share-options button[aria-checked='true'] .ca-share-icon,
+.ca-share-single .ca-share-icon {
+  background: var(--deep);
+  color: #fff;
+}
+.ca-share-text {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.ca-share-text strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 17px;
+}
+.ca-share-text small {
+  color: var(--muted);
+}
+.ca-share-radio {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--card);
+  color: #fff;
+}
+.ca-share-options button[aria-checked='true'] .ca-share-radio {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* ── Own profile and account deletion (ADR-047) ────────────── */
+.ca-delete-link {
+  justify-self: center;
+  padding: 10px;
+  background: none;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ca-delete-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.ca-delete-card h2 {
+  font-size: 17px;
+}
+.ca-delete-card ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.ca-delete-card li strong {
+  display: block;
+  color: var(--danger);
+  font-size: 13px;
+}
+.ca-delete-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ca-form .ca-delete-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ca-delete-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--danger);
 }

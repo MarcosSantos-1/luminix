@@ -1,4 +1,4 @@
-import { ConfirmSheet, useSignOut } from '../src/ui/confirm'
+import { ConfirmSheet } from '../src/ui/confirm'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native'
@@ -6,10 +6,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { recordState } from '@luminix/contracts/anamnesis'
 import { isCompleteSpaceCode, maskSpaceCode, searchSpaces, type SpaceSummary } from '../src/api'
 import { Preparing } from '../src/ui/preparing'
+import { Avatar } from '../src/ui/space'
 import { firstName } from '../src/format'
 import { useStore } from '../src/store'
-import { colors, fonts, paletteFor, palettes, radius, shadow } from '../src/theme'
-import { Enter, Field, Icon, Press, Rings, SpaceLogo, type, type IconName } from '../src/ui'
+import { deepFill, colors, fonts, paletteFor, palettes, radius, shadow } from '../src/theme'
+import {
+  Backdrop,
+  Enter,
+  Field,
+  Icon,
+  Press,
+  Lines,
+  SpaceLogo,
+  type,
+  type IconName,
+} from '../src/ui'
 
 /** One window at a time: your spaces → how to find → search. Confirmation is its own screen. */
 type View_ = 'list' | 'how' | 'search'
@@ -61,14 +72,14 @@ function SpaceCard({
           minHeight: single ? 320 : 220,
           padding: single ? 30 : 22,
           borderRadius: single ? 36 : 30,
-          backgroundColor: theme.deep,
+          ...deepFill(theme),
           gap: 12,
           justifyContent: 'flex-end',
           alignItems: 'flex-start',
           overflow: 'hidden',
         }}
       >
-        <Rings />
+        <Lines />
         <SpaceLogo space={space} size={single ? 84 : 60} inverted />
         <Text style={[type.h2, { color: '#fff', fontSize: single ? 30 : 22 }]}>{space.name}</Text>
         {!!details && <Text style={[type.small, { color: '#fff' }]}>{details}</Text>}
@@ -193,8 +204,6 @@ export default function FindSpace() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { account, space: active, unreadBySpace, leaveSpace, enterSpace } = useStore()
-  const [signingOut, setSigningOut] = useState(false)
-  const leave = useSignOut()
   const linked = [...(account?.spaces ?? [])].sort(
     (a, b) =>
       Number(b.summary.slug === active?.summary.slug) -
@@ -264,250 +273,257 @@ export default function FindSpace() {
   const canGoBack = view !== 'list' ? view === 'search' || linked.length > 0 : Boolean(active)
 
   return (
-    <ScrollView
-      bounces={false}
-      overScrollMode="never"
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: 24,
-        paddingTop: insets.top + 18,
-        paddingBottom: insets.bottom + 30,
-        gap: 18,
-      }}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        {canGoBack ? (
-          <Press
-            onPress={back}
-            label="Voltar"
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 15,
-              backgroundColor: colors.card,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Icon name="arrow-left" size={19} color={colors.ink} />
-          </Press>
-        ) : (
-          <Text
-            style={{
-              fontFamily: fonts.display,
-              fontSize: 22,
-              letterSpacing: -0.6,
-              color: colors.ink,
-            }}
-          >
-            Luminix
-          </Text>
-        )}
-        <Press onPress={() => setSigningOut(true)} label="Sair da conta">
-          <Text
-            style={{ fontFamily: fonts.bodySemi, fontSize: 14, color: palette.muted, padding: 8 }}
-          >
-            Sair
-          </Text>
-        </Press>
-      </View>
-
-      <ConfirmSheet
-        visible={removing !== null}
-        emoji="🏷️"
-        title={`Remover ${removing?.name ?? 'espaço'}?`}
-        body="O espaço mantém seu cadastro e histórico. Você pode adicioná-lo de novo quando quiser."
-        confirmLabel="Remover da lista"
-        busy={leaving}
-        error={removeError}
-        onConfirm={async () => {
-          if (!removing) return
-          setLeaving(true)
-          const failure = await leaveSpace(removing.slug)
-          setLeaving(false)
-          if (failure) return setRemoveError(failure)
-          setRemoving(null)
-          setView(null)
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop palette={palette} />
+      <ScrollView
+        bounces={false}
+        overScrollMode="never"
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          padding: 24,
+          paddingTop: insets.top + 18,
+          paddingBottom: insets.bottom + 30,
+          gap: 18,
         }}
-        onCancel={() => setRemoving(null)}
-      />
-      <ConfirmSheet
-        visible={signingOut}
-        emoji="👋"
-        title="Sair da conta?"
-        body="Seus espaços, ficha e agendamentos continuam salvos."
-        confirmLabel="Sair"
-        tone="brand"
-        onConfirm={() => {
-          setSigningOut(false)
-          // Let the sheet close first: otherwise the lifted finger lands on the screen below.
-          setTimeout(leave, 280)
-        }}
-        onCancel={() => setSigningOut(false)}
-      />
-      <Enter key={view} style={{ gap: 18 }}>
-        {view === 'list' && (
-          <>
-            <Text style={type.h1}>Olá, {firstName(account?.name ?? '')}</Text>
-            <Text style={[type.body, { color: palette.muted }]}>
-              {linked.length === 1 ? 'Seu espaço' : 'Escolha um espaço'}
-            </Text>
-            {linked.map((item) => (
-              <SpaceCard
-                key={item.summary.slug}
-                space={item.summary}
-                single={linked.length === 1}
-                unread={unreadBySpace[item.summary.slug]}
-                onPress={() => open(item.summary.slug)}
-                onRemove={() => {
-                  setRemoving(item.summary)
-                  setRemoveError('')
-                }}
-              />
-            ))}
+      >
+        <View
+          style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+        >
+          {canGoBack ? (
             <Press
-              onPress={() => setView('how')}
-              label="Acessar outro espaço"
+              onPress={back}
+              label="Voltar"
               style={{
-                flexDirection: 'row',
+                width: 42,
+                height: 42,
+                borderRadius: 15,
+                backgroundColor: colors.card,
                 alignItems: 'center',
-                gap: 14,
-                padding: 14,
-                borderRadius: 22,
-                borderWidth: 1.5,
-                borderStyle: 'dashed',
-                borderColor: palette.accent,
+                justifyContent: 'center',
               }}
             >
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 16,
-                  backgroundColor: palette.deep,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Icon name="plus" size={22} color="#fff" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={type.strong}>Acessar outro espaço</Text>
-                <Text style={[type.small, { color: palette.muted }]}>Pelo código ou pelo nome</Text>
-              </View>
+              <Icon name="arrow-left" size={19} color={colors.ink} />
             </Press>
-          </>
-        )}
-
-        {view === 'how' && (
-          <>
-            <Text style={type.h1}>
-              {linked.length
-                ? 'Como quer encontrar?'
-                : `${firstName(account?.name ?? '')}, qual é o seu espaço?`}
-            </Text>
-            <Text style={[type.body, { color: palette.muted }]}>
-              O espaço passou um código? É o caminho mais rápido.
-            </Text>
-            <ChoiceCard
-              icon="hash"
-              title="Tenho um código"
-              body="Duas letras e quatro números, como KW-4374"
-              onPress={() => {
-                setHow('code')
-                setCode('')
-                setView('search')
+          ) : (
+            <Text
+              style={{
+                fontFamily: fonts.display,
+                fontSize: 22,
+                letterSpacing: -0.6,
+                color: colors.ink,
               }}
-            />
-            <ChoiceCard
-              icon="search"
-              title="Buscar pelo nome"
-              body="Do jeito que aparece no site do espaço"
-              onPress={() => {
-                setHow('name')
-                setName('')
-                setView('search')
-              }}
-            />
-          </>
-        )}
-
-        {view === 'search' && (
-          <>
-            <Text style={type.h1}>
-              {how === 'code' ? 'Digite o código' : 'Qual é o nome do espaço?'}
+            >
+              Luminix
             </Text>
-            {how === 'code' ? (
-              <Field
-                label="Código do espaço"
-                value={code}
-                onChangeText={(text) => setCode(maskSpaceCode(text))}
-                placeholder="AA-0000"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                autoFocus
-                maxLength={7}
+          )}
+          <Press
+            onPress={() => router.push('/conta')}
+            label="Meu perfil"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 5,
+              paddingRight: 10,
+              borderRadius: 99,
+              backgroundColor: colors.card,
+            }}
+          >
+            <Avatar name={account?.name ?? ''} photo={account?.anamnesis?.photo} size={36} />
+            <Icon name="chevron-right" size={16} color={palette.muted} />
+          </Press>
+        </View>
+
+        <ConfirmSheet
+          visible={removing !== null}
+          emoji="🏷️"
+          title={`Remover ${removing?.name ?? 'espaço'}?`}
+          body="O espaço mantém seu cadastro e histórico. Você pode adicioná-lo de novo quando quiser."
+          confirmLabel="Remover da lista"
+          busy={leaving}
+          error={removeError}
+          onConfirm={async () => {
+            if (!removing) return
+            setLeaving(true)
+            const failure = await leaveSpace(removing.slug)
+            setLeaving(false)
+            if (failure) return setRemoveError(failure)
+            setRemoving(null)
+            setView(null)
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+        <Enter key={view} style={{ gap: 18 }}>
+          {view === 'list' && (
+            <>
+              <Text style={type.h1}>Olá, {firstName(account?.name ?? '')}</Text>
+              <Text style={[type.body, { color: palette.muted }]}>
+                {linked.length === 1 ? 'Seu espaço' : 'Escolha um espaço'}
+              </Text>
+              {linked.map((item) => (
+                <SpaceCard
+                  key={item.summary.slug}
+                  space={item.summary}
+                  single={linked.length === 1}
+                  unread={unreadBySpace[item.summary.slug]}
+                  onPress={() => open(item.summary.slug)}
+                  onRemove={() => {
+                    setRemoving(item.summary)
+                    setRemoveError('')
+                  }}
+                />
+              ))}
+              <Press
+                onPress={() => setView('how')}
+                label="Acessar outro espaço"
                 style={{
-                  fontFamily: fonts.display,
-                  fontSize: 28,
-                  letterSpacing: 6,
-                  textAlign: 'center',
-                }}
-              />
-            ) : (
-              <Field
-                label="Nome do espaço"
-                value={name}
-                onChangeText={setName}
-                placeholder="Ex.: Espaço Vanessa"
-                autoCorrect={false}
-                autoFocus
-                right={
-                  <View style={{ paddingRight: 10 }}>
-                    <Icon name="search" size={19} color={palette.muted} />
-                  </View>
-                }
-              />
-            )}
-            {query && !current ? (
-              <View
-                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 6 }}
-              >
-                <ActivityIndicator color={palette.deep} />
-                <Text style={[type.small, { color: palette.muted }]}>Procurando o espaço…</Text>
-              </View>
-            ) : null}
-            {current?.spaces?.map((space, index) => (
-              <Enter key={space.slug} delay={index * 70}>
-                <SpaceCard space={space} onPress={() => router.push(`/espaco/${space.slug}`)} />
-              </Enter>
-            ))}
-            {current && !current.spaces?.length ? (
-              <View
-                style={{
-                  padding: 22,
-                  borderRadius: radius.card,
-                  backgroundColor: colors.card,
-                  gap: 6,
+                  flexDirection: 'row',
                   alignItems: 'center',
+                  gap: 14,
+                  padding: 14,
+                  borderRadius: 22,
+                  borderWidth: 1.5,
+                  borderStyle: 'dashed',
+                  borderColor: palette.accent,
                 }}
               >
-                <Text style={[type.strong, { fontFamily: fonts.displayMedium, fontSize: 17 }]}>
-                  {current.spaces ? 'Nenhum espaço encontrado' : 'Sem conexão com o Luminix'}
-                </Text>
-                <Text style={[type.small, { color: palette.muted, textAlign: 'center' }]}>
-                  {current.spaces
-                    ? how === 'code'
-                      ? 'Confira o código com a equipe.'
-                      : 'Tente o nome completo, como aparece no site do espaço.'
-                    : 'Verifique sua internet e tente de novo.'}
-                </Text>
-              </View>
-            ) : null}
-          </>
-        )}
-      </Enter>
-    </ScrollView>
+                <View
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: 16,
+                    ...deepFill(palette),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="plus" size={22} color="#fff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={type.strong}>Acessar outro espaço</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    Pelo código ou pelo nome
+                  </Text>
+                </View>
+              </Press>
+            </>
+          )}
+
+          {view === 'how' && (
+            <>
+              <Text style={type.h1}>
+                {linked.length
+                  ? 'Como quer encontrar?'
+                  : `${firstName(account?.name ?? '')}, qual é o seu espaço?`}
+              </Text>
+              <Text style={[type.body, { color: palette.muted }]}>
+                O espaço passou um código? É o caminho mais rápido.
+              </Text>
+              <ChoiceCard
+                icon="hash"
+                title="Tenho um código"
+                body="Duas letras e quatro números, como KW-4374"
+                onPress={() => {
+                  setHow('code')
+                  setCode('')
+                  setView('search')
+                }}
+              />
+              <ChoiceCard
+                icon="search"
+                title="Buscar pelo nome"
+                body="Do jeito que aparece no site do espaço"
+                onPress={() => {
+                  setHow('name')
+                  setName('')
+                  setView('search')
+                }}
+              />
+            </>
+          )}
+
+          {view === 'search' && (
+            <>
+              <Text style={type.h1}>
+                {how === 'code' ? 'Digite o código' : 'Qual é o nome do espaço?'}
+              </Text>
+              {how === 'code' ? (
+                <Field
+                  label="Código do espaço"
+                  value={code}
+                  onChangeText={(text) => setCode(maskSpaceCode(text))}
+                  placeholder="AA-0000"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  autoFocus
+                  maxLength={7}
+                  style={{
+                    fontFamily: fonts.display,
+                    fontSize: 28,
+                    letterSpacing: 6,
+                    textAlign: 'center',
+                  }}
+                />
+              ) : (
+                <Field
+                  label="Nome do espaço"
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Ex.: Espaço Vanessa"
+                  autoCorrect={false}
+                  autoFocus
+                  right={
+                    <View style={{ paddingRight: 10 }}>
+                      <Icon name="search" size={19} color={palette.muted} />
+                    </View>
+                  }
+                />
+              )}
+              {query && !current ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 10,
+                    alignItems: 'center',
+                    paddingVertical: 6,
+                  }}
+                >
+                  <ActivityIndicator color={palette.deep} />
+                  <Text style={[type.small, { color: palette.muted }]}>Procurando o espaço…</Text>
+                </View>
+              ) : null}
+              {current?.spaces?.map((space, index) => (
+                <Enter key={space.slug} delay={index * 70}>
+                  <SpaceCard space={space} onPress={() => router.push(`/espaco/${space.slug}`)} />
+                </Enter>
+              ))}
+              {current && !current.spaces?.length ? (
+                <View
+                  style={{
+                    padding: 22,
+                    borderRadius: radius.card,
+                    backgroundColor: colors.card,
+                    gap: 6,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text style={[type.strong, { fontFamily: fonts.displayMedium, fontSize: 17 }]}>
+                    {current.spaces ? 'Nenhum espaço encontrado' : 'Sem conexão com o Luminix'}
+                  </Text>
+                  <Text style={[type.small, { color: palette.muted, textAlign: 'center' }]}>
+                    {current.spaces
+                      ? how === 'code'
+                        ? 'Confira o código com a equipe.'
+                        : 'Tente o nome completo, como aparece no site do espaço.'
+                      : 'Verifique sua internet e tente de novo.'}
+                  </Text>
+                </View>
+              ) : null}
+            </>
+          )}
+        </Enter>
+      </ScrollView>
+    </View>
   )
 }

@@ -436,6 +436,76 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     },
   )
 
+  // Account deletion (ADR-047): the preview says what happens to bookings and money first.
+  app.get('/client/me/deletion', async (request, reply) =>
+    asClient(
+      request,
+      reply,
+      null,
+      async (connection) =>
+        (await connection.query('SELECT luminix.client_deletion_preview() AS preview')).rows[0]
+          ?.preview,
+    ),
+  )
+
+  app.delete<{ Body: { confirm: true } }>(
+    '/client/me',
+    {
+      bodyLimit: 256,
+      schema: {
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['confirm'],
+          properties: { confirm: { type: 'boolean', const: true } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identityId = await authenticate(request, reply)
+      if (!identityId) return
+      if (!dependencies.deleteSignInAccount)
+        return reply.code(503).send({ error: 'Account deletion unavailable' })
+      // A stolen or forgotten session is not enough: the person signed in a moment ago.
+      const token = await dependencies.verifyToken(
+        request.headers.authorization!.slice('Bearer '.length),
+      )
+      if (!token.auth_time || Date.now() / 1000 - token.auth_time > 600)
+        return reply.code(403).send({ error: 'Recent sign-in required' })
+      const result = (await asClient(
+        request,
+        reply,
+        null,
+        async (connection) =>
+          (await connection.query('SELECT luminix.client_delete_account() AS result')).rows[0]
+            ?.result,
+      )) as
+        | { clinics: string[]; customers: { account: string; customer: string }[]; staff: boolean }
+        | undefined
+      if (reply.sent || !result) return result
+      const provider = payments()
+      for (const clinicId of result.clinics)
+        await refundDue(dependencies.database, provider, clinicId, request.log)
+      for (const item of result.customers) {
+        try {
+          await provider?.deleteCustomer?.(item.account, item.customer)
+        } catch {
+          request.log.warn({ event: 'client_customer_delete_failed' })
+        }
+      }
+      if (!result.staff) {
+        try {
+          await dependencies.deleteSignInAccount(token.uid)
+        } catch {
+          // The data is already gone; asking again removes what is left.
+          request.log.warn({ event: 'client_sign_in_delete_failed' })
+          return reply.code(503).send({ error: 'Account deletion incomplete' })
+        }
+      }
+      return { ok: true, signInKept: result.staff }
+    },
+  )
+
   app.put<{ Body: AnamnesisBody }>(
     '/client/me/anamnesis',
     { bodyLimit: 450_000, schema: { body: anamnesisBody } },

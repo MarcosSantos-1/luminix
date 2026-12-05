@@ -1,9 +1,9 @@
 /* Confirmation link page (ADR-038): phone first, in the space's colors and with its logo. */
 .confirm {
-  --confirm-deep: #780033;
-  --confirm-accent: #b31b58;
-  --confirm-light: #fbeaf1;
-  --confirm-muted: #745d69;
+  --confirm-deep: #a8105a;
+  --confirm-accent: #d6246e;
+  --confirm-light: #fde8f2;
+  --confirm-muted: #7d5868;
   --confirm-paper: #fffdfd;
   --confirm-line: color-mix(in srgb, var(--confirm-accent) 14%, transparent);
   position: relative;

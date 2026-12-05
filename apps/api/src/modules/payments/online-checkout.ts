@@ -33,6 +33,8 @@ export type SavedCard = {
 export interface OnlinePaymentsProvider {
   /** The client as a customer of the space's account, where her cards are kept. */
   createCustomer(input: { account: string; name: string; email: string | null }): Promise<string>
+  /** Forgets the customer and its saved cards on the space's account (account deletion). */
+  deleteCustomer?(account: string, customer: string): Promise<void>
   listCards(account: string, customer: string): Promise<SavedCard[]>
   /** False when the card is not this customer's. */
   removeCard(account: string, customer: string, card: string): Promise<boolean>
@@ -96,6 +98,9 @@ export function createOnlinePaymentsProvider(
     input.method === 'pix' && /pix/i.test((error as Error)?.message ?? '')
 
   return {
+    async deleteCustomer(account, customer) {
+      await stripe.customers.del(customer, {}, { stripeAccount: account })
+    },
     async createCustomer({ account, name, email }) {
       const customer = await stripe.customers.create(
         { ...(name ? { name } : {}), ...(email ? { email } : {}) },

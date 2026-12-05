@@ -1,15 +1,14 @@
-// Same six clinic palettes as the web client area (apps/web/app/cliente/cliente.css).
-// Only the four brand tokens change per space; neutrals, radii and type stay fixed.
+import { clientThemes } from '@luminix/contracts/client-theme'
+
+// The space themes are the ones of the web client area (packages/contracts). Only the four brand
+// tokens change per space; neutrals, radii and type stay fixed. `luminix` is the app's own.
 export type Palette = { deep: string; accent: string; light: string; muted: string }
 
 export const palettes: Record<string, Palette> = {
   luminix: { deep: '#5a0b2e', accent: '#d8165f', light: '#fde8f0', muted: '#7a5a68' },
-  rosa: { deep: '#780033', accent: '#b31b58', light: '#fbeaf1', muted: '#745d69' },
-  grafite: { deep: '#0d0f13', accent: '#445061', light: '#edf0f3', muted: '#606770' },
-  violeta: { deep: '#210a45', accent: '#7144a3', light: '#f0eafa', muted: '#6e627c' },
-  dourado: { deep: '#30200b', accent: '#86601e', light: '#f9f0dc', muted: '#786e58' },
-  esmeralda: { deep: '#042c26', accent: '#216e58', light: '#e6f3ed', muted: '#536d64' },
-  azul: { deep: '#071e3b', accent: '#2c629d', light: '#eaf1fa', muted: '#596e85' },
+  ...Object.fromEntries(
+    clientThemes.map(({ id, deep, accent, light, muted }) => [id, { deep, accent, light, muted }]),
+  ),
 }
 
 export function paletteFor(theme: string | null | undefined): Palette {
@@ -53,3 +52,27 @@ export const brand = {
   pinkSoft: '#ff6fa3',
   blush: '#fde8f0',
 }
+
+/** `amount` of `other` into `color` (both #rrggbb). */
+function mix(color: string, other: string, amount: number) {
+  const part = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16)
+  return `#${[1, 3, 5]
+    .map((at) =>
+      Math.round(part(color, at) * (1 - amount) + part(other, at) * amount)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`
+}
+
+/** The site's dark fill (`--deep-grad`): light from the accent, ending darker. */
+export const deepFill = (palette: Palette) => ({
+  backgroundColor: palette.deep,
+  experimental_backgroundImage: `linear-gradient(140deg, ${mix(palette.deep, palette.accent, 0.55)} 0%, ${palette.deep} 55%, ${mix(palette.deep, '#000000', 0.22)} 100%)`,
+})
+
+/** The site's vivid fill (`--accent-grad`), for icons and actions. White goes on top. */
+export const accentFill = (palette: Palette) => ({
+  backgroundColor: palette.accent,
+  experimental_backgroundImage: `linear-gradient(140deg, ${mix(palette.accent, '#ffffff', 0.12)} 0%, ${palette.accent} 50%, ${mix(palette.accent, palette.deep, 0.35)} 100%)`,
+})
