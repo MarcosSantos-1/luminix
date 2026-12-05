@@ -345,7 +345,9 @@ export function PlanModal({
           {preview
             ? previewPlans[preview].detail
             : current?.state === 'active'
-              ? current.paymentMethod === 'card' && !current.cancelAtPeriodEnd
+              ? current.paymentMethod === 'card' &&
+                current.cardStatus === 'active' &&
+                !current.cancelAtPeriodEnd
                 ? `Renova sozinho em ${day(current.paidUntil)}`
                 : `Pago até ${day(current.paidUntil)}`
               : current?.state === 'grace'
