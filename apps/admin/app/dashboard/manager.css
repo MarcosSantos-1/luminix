@@ -683,6 +683,18 @@
 }
 .manager-brand img {
   object-fit: contain;
+}
+.manager-brand .manager-brand-word {
+  width: 116px;
+  height: auto;
+}
+/* Menu recolhido: não cabe o nome escrito, fica só o símbolo. */
+.manager-brand .manager-brand-mark,
+.is-collapsed .manager-brand .manager-brand-word {
+  display: none;
+}
+.is-collapsed .manager-brand .manager-brand-mark {
+  display: block;
   height: 43px;
 }
 .manager-nav {
@@ -755,6 +767,15 @@
 }
 .plan-dialog .qm-badge {
   align-self: start;
+}
+/* Logo solto sobre o painel, sem a pílula em degradê dos outros selos. */
+.qm.plan-dialog .qm-badge {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.plan-period.is-leaving {
+  border-color: #ffb020;
 }
 .plan-dialog .qm-hero-art img {
   object-fit: contain;
@@ -2977,6 +2998,8 @@
     display: none;
   }
   .plan-dialog .qm-hero-facts li {
+    justify-content: center;
+    text-align: center;
     font-size: 1.1rem;
     font-weight: 750;
     padding: 12px 14px;

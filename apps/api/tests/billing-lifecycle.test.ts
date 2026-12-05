@@ -381,6 +381,21 @@ describe('encerramento da assinatura', () => {
     expect(await access()).toMatchObject({ state: 'active', cancelAtPeriodEnd: true })
   })
 
+  // Formato real do portal na cobrança "flexible": cancel_at_period_end falso e cancel_at com data.
+  it('cancelamento agendado por data conta, e desistir dele desfaz', async () => {
+    await webhook('invoice.paid', invoice(days(20)))
+    await webhook(
+      'customer.subscription.updated',
+      subscription('active', days(20), { cancel_at: days(20) }),
+    )
+    expect(await access()).toMatchObject({ state: 'active', cancelAtPeriodEnd: true })
+    await webhook(
+      'customer.subscription.updated',
+      subscription('active', days(20), { cancel_at: null }),
+    )
+    expect(await access()).toMatchObject({ cancelAtPeriodEnd: false })
+  })
+
   it('assinatura apagada vira "canceled" sem tirar o que já foi pago, e dá para reassinar', async () => {
     await webhook('invoice.paid', invoice(days(20)))
     await webhook('customer.subscription.created', subscription('active', days(20)))

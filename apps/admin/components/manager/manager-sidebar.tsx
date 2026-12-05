@@ -43,8 +43,20 @@ export function ManagerSidebar({
           aria-label="Luminix — início"
           onPress={() => onNavigate('Início')}
         >
-          <Image src="/brand/logo-mark.webp" width={35} height={43} alt="" />
-          <span>Luminix</span>
+          <Image
+            className="manager-brand-word"
+            src="/brand/logo-letter-white.webp"
+            width={190}
+            height={34}
+            alt=""
+          />
+          <Image
+            className="manager-brand-mark"
+            src="/brand/logo-mark.webp"
+            width={35}
+            height={43}
+            alt=""
+          />
         </Button>
         <Button
           isIconOnly

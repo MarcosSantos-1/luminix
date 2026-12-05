@@ -190,7 +190,9 @@ export function createStripeBillingProvider(
           plan: planOf(subscription.metadata?.luminix_plan),
           cardStatus: deleted ? 'canceled' : statusOf(subscription.status),
           periodEnd,
-          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+          // Contas com cobrança "flexible" marcam o cancelamento agendado só em cancel_at.
+          cancelAtPeriodEnd:
+            !deleted && (subscription.cancel_at_period_end || Boolean(subscription.cancel_at)),
           customer: id(subscription.customer),
           subscription: subscription.id,
         }

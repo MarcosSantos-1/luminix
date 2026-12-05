@@ -92,14 +92,32 @@ const day = (iso: string | null | undefined) =>
       }).format(Date.parse(iso))
     : null
 
+/** Card renewal canceled, still inside the free or paid days: the clinic can give up canceling. */
+const isCanceling = (access?: PlanAccess | null) =>
+  Boolean(
+    access?.cancelAtPeriodEnd &&
+    access.paymentMethod === 'card' &&
+    (access.cardStatus === 'active' || access.cardStatus === 'past_due') &&
+    (access.state === 'active' || access.state === 'trial'),
+  )
+
+/** Card subscription already ended, with paid days still running. */
+const isCanceled = (access?: PlanAccess | null) =>
+  access?.state === 'active' && access.paymentMethod === 'card' && access.cardStatus === 'canceled'
+
 /** Short status for the menu card. */
 export function planStatus(
   endsAt: string | null | undefined,
   now: number,
   access?: PlanAccess | null,
 ) {
+  if (isCanceling(access)) return 'Em cancelamento'
   if (access?.state === 'active')
-    return access.complimentary ? 'Acesso cortesia' : 'Assinatura ativa'
+    return access.complimentary
+      ? 'Acesso cortesia'
+      : isCanceled(access)
+        ? 'Assinatura cancelada'
+        : 'Assinatura ativa'
   if (access?.state === 'grace') return 'Pagamento pendente'
   if (access?.state === 'read_only') return 'Só leitura · assine'
   const end = access?.trialEndsAt ?? endsAt
@@ -212,6 +230,10 @@ export function PlanModal({
     (current.cardStatus === 'active' || current.cardStatus === 'past_due')
   const freeWithCard = cardOn && current?.state === 'trial'
   const chargeLater = day(info?.firstChargeAt)
+  const canceling = !preview && isCanceling(current)
+  const canceled = !preview && isCanceled(current)
+  const leaving = canceling || canceled
+  const accessUntil = day(current?.state === 'trial' ? trialEnd : current?.paidUntil)
   const prices = info?.plans ?? [
     { id: 'monthly' as const, label: 'Mensal', cents: 9_990, months: 1 },
     { id: 'annual' as const, label: 'Anual', cents: 90_000, months: 12 },
@@ -254,15 +276,19 @@ export function PlanModal({
       ? status
       : preview
         ? previewPlans[preview].title
-        : current?.state === 'active'
-          ? current.complimentary
-            ? 'Acesso cortesia'
-            : `Plano ${current.plan === 'annual' ? 'anual' : 'mensal'} ativo`
-          : current?.state === 'grace'
-            ? 'Pagamento pendente'
-            : current?.state === 'read_only'
-              ? 'Espaço só para leitura'
-              : planStatus(endsAt, now, current)
+        : canceling
+          ? 'Em cancelamento'
+          : canceled
+            ? 'Assinatura cancelada'
+            : current?.state === 'active'
+              ? current.complimentary
+                ? 'Acesso cortesia'
+                : `Plano ${current.plan === 'annual' ? 'anual' : 'mensal'} ativo`
+              : current?.state === 'grace'
+                ? 'Pagamento pendente'
+                : current?.state === 'read_only'
+                  ? 'Espaço só para leitura'
+                  : planStatus(endsAt, now, current)
 
   return (
     <QuickModal
@@ -317,11 +343,15 @@ export function PlanModal({
       }
     >
       <section
-        className={`plan-period is-${preview ? 'preview' : (current?.state ?? 'trial')}`}
+        className={`plan-period is-${preview ? 'preview' : (current?.state ?? 'trial')}${
+          leaving ? ' is-leaving' : ''
+        }`}
         aria-label="Situação do plano"
       >
         <span>
-          {current?.state === 'active' ? (
+          {leaving ? (
+            <AlertTriangle size={16} aria-hidden />
+          ) : current?.state === 'active' ? (
             <ShieldCheck size={16} aria-hidden />
           ) : current?.state === 'trial' || !current ? (
             <Clock3 size={16} aria-hidden />
@@ -330,11 +360,13 @@ export function PlanModal({
           )}
           {preview
             ? 'Simulação local'
-            : current?.state === 'active'
-              ? 'Assinatura'
-              : current?.state === 'trial' || !current
-                ? 'Período gratuito'
-                : 'Atenção'}
+            : leaving
+              ? 'Cancelamento'
+              : current?.state === 'active'
+                ? 'Assinatura'
+                : current?.state === 'trial' || !current
+                  ? 'Período gratuito'
+                  : 'Atenção'}
         </span>
         <h3>{headline}</h3>
         {previewDays !== undefined || (!preview && (current?.state === 'trial' || !current)) ? (
@@ -348,23 +380,23 @@ export function PlanModal({
           <CalendarDays size={15} aria-hidden />
           {preview
             ? previewPlans[preview].detail
-            : current?.state === 'active'
-              ? current.paymentMethod === 'card' &&
-                current.cardStatus === 'active' &&
-                !current.cancelAtPeriodEnd
-                ? `Renova sozinho em ${day(current.paidUntil)}`
-                : `Pago até ${day(current.paidUntil)}`
-              : current?.state === 'grace'
-                ? `Assine até ${day(current.graceEndsAt)} para não ficar só leitura`
-                : current?.state === 'read_only'
-                  ? 'Seus dados estão guardados. Assine para voltar a editar.'
-                  : day(trialEnd)
-                    ? freeWithCard
-                      ? current?.cancelAtPeriodEnd
-                        ? `Grátis até ${day(trialEnd)}`
-                        : `Grátis até ${day(trialEnd)}. A primeira cobrança é nesse dia`
-                      : `Grátis até ${day(trialEnd)}, sem cartão`
-                    : 'Começa ao concluir o cadastro do espaço'}
+            : leaving
+              ? `O acesso de ${clinicName} vai até ${accessUntil}`
+              : current?.state === 'active'
+                ? current.paymentMethod === 'card' &&
+                  current.cardStatus === 'active' &&
+                  !current.cancelAtPeriodEnd
+                  ? `Renova sozinho em ${day(current.paidUntil)}`
+                  : `Pago até ${day(current.paidUntil)}`
+                : current?.state === 'grace'
+                  ? `Assine até ${day(current.graceEndsAt)} para não ficar só leitura`
+                  : current?.state === 'read_only'
+                    ? 'Seus dados estão guardados. Assine para voltar a editar.'
+                    : day(trialEnd)
+                      ? freeWithCard
+                        ? `Grátis até ${day(trialEnd)}. A primeira cobrança é nesse dia`
+                        : `Grátis até ${day(trialEnd)}, sem cartão`
+                      : 'Começa ao concluir o cadastro do espaço'}
         </p>
       </section>
 
@@ -374,10 +406,8 @@ export function PlanModal({
             <CreditCard size={16} aria-hidden />
             {current?.cardStatus === 'past_due'
               ? 'A última cobrança no cartão falhou. Atualize o cartão para continuar.'
-              : current?.cancelAtPeriodEnd
-                ? freeWithCard
-                  ? 'A assinatura foi cancelada: nada será cobrado no cartão.'
-                  : 'A renovação foi cancelada: o plano vale até o fim do período pago.'
+              : canceling
+                ? 'A renovação foi cancelada e nada mais será cobrado. Mudou de ideia? Volte antes dessa data e o plano continua como estava.'
                 : 'Cobrança automática no cartão. Troque o cartão, veja faturas ou cancele quando quiser.'}
           </p>
           {canPay ? (
@@ -387,12 +417,19 @@ export function PlanModal({
               disabled={busy}
               onClick={() => void manage()}
             >
-              <CreditCard size={17} aria-hidden /> Gerenciar cartão e faturas
+              <CreditCard size={17} aria-hidden />{' '}
+              {canceling ? 'Continuar com o Luminix' : 'Gerenciar cartão e faturas'}
             </button>
           ) : null}
         </section>
       ) : current?.complimentary ? null : (
         <section className="plan-pick" aria-label="Escolher plano">
+          {canceled ? (
+            <p className="plan-note">
+              <CreditCard size={16} aria-hidden />
+              Nada mais será cobrado. Para voltar, é só escolher um plano abaixo.
+            </p>
+          ) : null}
           <div className="plan-options" role="radiogroup" aria-label="Plano">
             {prices.map((item) => {
               const selected = plan === item.id
@@ -474,9 +511,13 @@ export function PlanModal({
               )}
               {busy
                 ? 'Abrindo pagamento…'
-                : `${method === 'card' ? 'Assinar com cartão' : 'Pagar com Pix'} · ${money(
-                    prices.find((item) => item.id === plan)?.cents ?? 0,
-                  )}`}
+                : `${
+                    method === 'card'
+                      ? canceled
+                        ? 'Voltar com cartão'
+                        : 'Assinar com cartão'
+                      : 'Pagar com Pix'
+                  } · ${money(prices.find((item) => item.id === plan)?.cents ?? 0)}`}
             </button>
           )}
           {method === 'pix' ? (
