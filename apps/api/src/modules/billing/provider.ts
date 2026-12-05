@@ -18,7 +18,7 @@ export type BillingEvent = {
   id: string
   type: string
   clinicId: string
-  kind: 'pix_paid' | 'card_period' | 'card_canceled'
+  kind: 'pix_paid' | 'card_paid' | 'card_period' | 'card_canceled'
   plan: Plan | null
   cardStatus: 'active' | 'past_due' | 'canceled' | 'incomplete' | null
   periodEnd: Date | null
@@ -147,6 +147,25 @@ export function createStripeBillingProvider(
           cancelAtPeriodEnd: false,
           customer: id(session.customer),
           subscription: null,
+        }
+      }
+      // The only proof that a card period was paid (first charge and every renewal).
+      if (event.type === 'invoice.paid') {
+        const invoice = event.data.object as Stripe.Invoice
+        const details = invoice.parent?.subscription_details
+        const clinicId = details?.metadata?.luminix_clinic_id
+        const end = Math.max(0, ...invoice.lines.data.map((line) => line.period.end))
+        if (!details || !clinicId || !end) return null
+        return {
+          ...base,
+          clinicId,
+          kind: 'card_paid',
+          plan: planOf(details.metadata?.luminix_plan),
+          cardStatus: null,
+          periodEnd: new Date(end * 1000),
+          cancelAtPeriodEnd: false,
+          customer: id(invoice.customer),
+          subscription: id(details.subscription),
         }
       }
       if (

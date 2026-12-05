@@ -210,10 +210,12 @@ export async function paymentRoutes(
               request.body.enabled,
             ])
           },
+          { guardWrites: true },
         )
         return { enabled: request.body.enabled }
       } catch (error) {
         const code = error as { code?: string; statusCode?: number }
+        if (code.statusCode === 402) return reply.code(402).send({ error: 'Subscription required' })
         if (code.statusCode === 403) return reply.code(403).send({ error: 'Clinic access denied' })
         if (code.code === '55000')
           return reply.code(409).send({ error: 'Connect account not submitted' })
@@ -253,10 +255,12 @@ export async function paymentRoutes(
               request.body.mode,
             ])
           },
+          { guardWrites: true },
         )
         return { mode: request.body.mode }
       } catch (error) {
         const code = error as { code?: string; statusCode?: number }
+        if (code.statusCode === 402) return reply.code(402).send({ error: 'Subscription required' })
         if (code.statusCode === 403) return reply.code(403).send({ error: 'Clinic access denied' })
         if (code.code === '55000') return reply.code(409).send({ error: 'In-app payments off' })
         return reply.code(503).send({ error: 'Recebimentos indisponíveis.' })
@@ -282,9 +286,12 @@ export async function paymentRoutes(
               tenant.clinicId,
             ])
           },
+          { guardWrites: true },
         )
         return { done: true }
       } catch (error) {
+        if ((error as { statusCode?: number }).statusCode === 402)
+          return reply.code(402).send({ error: 'Subscription required' })
         if ((error as { statusCode?: number }).statusCode === 403)
           return reply.code(403).send({ error: 'Clinic access denied' })
         return reply.code(503).send({ error: 'Recebimentos indisponíveis.' })

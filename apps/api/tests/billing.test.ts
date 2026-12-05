@@ -267,6 +267,14 @@ describe('assinatura do Luminix', () => {
     ).toBe(200)
     await send({
       ...base,
+      id: 'evt_invoice_1',
+      type: 'invoice.paid',
+      kind: 'card_paid',
+      cardStatus: null,
+      periodEnd: end,
+    })
+    await send({
+      ...base,
       id: 'evt_card_2',
       cardStatus: 'past_due',
       periodEnd: new Date(Date.now() + 400 * 86_400_000).toISOString(),

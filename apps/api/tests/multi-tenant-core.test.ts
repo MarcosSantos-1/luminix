@@ -211,6 +211,7 @@ describe('versioned core migration', () => {
       { name: '0099_home_time_proposal.sql' },
       { name: '0100_first_steps_done.sql' },
       { name: '0101_client_account_deletion.sql' },
+      { name: '0102_billing_paid_invoices.sql' },
     ])
   })
 

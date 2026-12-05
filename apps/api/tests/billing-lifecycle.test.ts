@@ -7,8 +7,7 @@ import { applyMigrations, type SqlConnection } from '../src/shared/database/migr
 
 // ADR-039, ciclo inteiro: teste grátis, cobrança, atraso, bloqueio e encerramento. Os webhooks
 // passam pelo provedor REAL (assinatura e mapeamento da Stripe), assinados com um segredo local;
-// nada vai à rede. `it.fails` = defeito conhecido: o teste descreve o certo e hoje não passa.
-// Ao corrigir, o vitest acusa e basta trocar por `it`.
+// nada vai à rede.
 const secret = 'whsec_teste_local'
 const stripe = new Stripe('sk_test_local')
 const real = createStripeBillingProvider({
@@ -103,6 +102,20 @@ function pix(paymentStatus: 'paid' | 'unpaid', plan: 'monthly' | 'annual' = 'mon
     customer: `cus_${clinic.slice(0, 8)}`,
     client_reference_id: clinic,
     metadata: { luminix_clinic_id: clinic, luminix_plan: plan },
+  }
+}
+
+/** A paid subscription invoice, in the shape Stripe sends. */
+function invoice(periodEnd: number, subscriptionId = 'sub_a') {
+  return {
+    customer: `cus_${clinic.slice(0, 8)}`,
+    parent: {
+      subscription_details: {
+        subscription: subscriptionId,
+        metadata: { luminix_clinic_id: clinic, luminix_plan: 'monthly' },
+      },
+    },
+    lines: { data: [{ period: { end: periodEnd } }] },
   }
 }
 
@@ -228,11 +241,27 @@ describe('Pix', () => {
 })
 
 describe('cartão', () => {
-  it('assinatura ativa libera até o fim do período', async () => {
+  it('fatura paga libera até o fim do período, em qualquer ordem de chegada', async () => {
+    await setDates('-8 days')
+    await webhook('invoice.paid', invoice(days(30)))
     await webhook('customer.subscription.created', subscription('active', days(30)))
     const state = await access()
     expect(state).toMatchObject({ state: 'active', paymentMethod: 'card', plan: 'monthly' })
+    expect(state.cardStatus).toBe('active')
     expect(daysUntil(state.paidUntil)).toBeGreaterThan(29)
+  })
+
+  it('"active" sem fatura paga não libera nada', async () => {
+    await setDates('-8 days')
+    await webhook('customer.subscription.created', subscription('active', days(30)))
+    expect(await access()).toMatchObject({ state: 'read_only', paidUntil: null })
+  })
+
+  it('renovação paga avança; fatura antiga atrasada não volta a data', async () => {
+    await webhook('invoice.paid', invoice(days(30)))
+    await webhook('invoice.paid', invoice(days(60)))
+    await webhook('invoice.paid', invoice(days(30)))
+    expect(daysUntil((await access()).paidUntil)).toBeGreaterThan(59)
   })
 
   it('primeira cobrança recusada ("incomplete") não libera nada', async () => {
@@ -249,7 +278,8 @@ describe('cartão', () => {
 
   // Ordem real vista na Stripe de teste (scripts/check-stripe-billing.ts): na renovação chega
   // primeiro "active" já com o período NOVO e só depois, quando a cobrança falha, "past_due".
-  it.fails('renovação recusada não dá o mês novo de graça', async () => {
+  it('renovação recusada não dá o mês novo de graça', async () => {
+    await webhook('invoice.paid', invoice(days(0)))
     await webhook('customer.subscription.created', subscription('active', days(0)))
     await webhook('customer.subscription.updated', subscription('active', days(30)))
     await webhook('customer.subscription.updated', subscription('past_due', days(30)))
@@ -273,6 +303,7 @@ describe('cartão', () => {
   })
 
   it('assinatura ou cliente de outra origem não substitui a atual', async () => {
+    await webhook('invoice.paid', invoice(days(30)))
     await webhook('customer.subscription.created', subscription('active', days(30)))
     for (const extra of [{ id: 'sub_b' }, { customer: 'cus_outro' }])
       expect(
@@ -285,6 +316,7 @@ describe('cartão', () => {
 
 describe('encerramento da assinatura', () => {
   it('cancelar no fim do período mantém o acesso até a data paga', async () => {
+    await webhook('invoice.paid', invoice(days(20)))
     await webhook('customer.subscription.created', subscription('active', days(20)))
     await webhook(
       'customer.subscription.updated',
@@ -294,6 +326,7 @@ describe('encerramento da assinatura', () => {
   })
 
   it('assinatura apagada vira "canceled" sem tirar o que já foi pago, e dá para reassinar', async () => {
+    await webhook('invoice.paid', invoice(days(20)))
     await webhook('customer.subscription.created', subscription('active', days(20)))
     await webhook('customer.subscription.deleted', subscription('canceled', days(20)))
     expect(await access()).toMatchObject({ state: 'active', cardStatus: 'canceled' })
@@ -305,7 +338,13 @@ describe('encerramento da assinatura', () => {
   })
 
   // A Stripe não garante a ordem de entrega: um "updated" atrasado não pode reviver a assinatura.
-  it.fails('aviso atrasado não reativa assinatura cancelada', async () => {
+  it('"deleted" antes do "created" também não deixa reativar', async () => {
+    await webhook('customer.subscription.deleted', subscription('canceled', days(20)))
+    await webhook('customer.subscription.created', subscription('active', days(20)))
+    expect((await access()).cardStatus).toBe('canceled')
+  })
+
+  it('aviso atrasado não reativa assinatura cancelada', async () => {
     await webhook('customer.subscription.created', subscription('active', days(20)))
     await webhook('customer.subscription.deleted', subscription('canceled', days(20)))
     await webhook('customer.subscription.updated', subscription('active', days(20)))
@@ -338,14 +377,14 @@ describe('bloqueio (só leitura)', () => {
     expect(other.statusCode).toBe(403)
   })
 
-  // payments/routes.ts abre a transação sem `guardWrites`.
-  it.fails('configurações de recebimento também ficam bloqueadas', async () => {
+  it('configurações de recebimento também ficam bloqueadas', async () => {
     await setDates('-8 days')
     expect(await blocked('PUT', 'payments/in-app', { enabled: false })).toBe(402)
+    expect(await blocked('PUT', 'payments/package-mode', { mode: 'clinic_only' })).toBe(402)
+    expect(await blocked('POST', 'payments/guide-done', {})).toBe(402)
   })
 
-  // team/routes.ts cria a conta no Firebase antes de a transação responder 402.
-  it.fails('convite recusado não cria conta de acesso', async () => {
+  it('convite recusado não cria conta de acesso', async () => {
     await setDates('-8 days')
     invited.length = 0
     expect(

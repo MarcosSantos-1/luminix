@@ -422,6 +422,8 @@ export async function teamRoutes(
                   throw Object.assign(new Error('Employee unavailable'), { statusCode: 409 })
               }
             },
+            // Read-only plan (ADR-039): refuse before the sign-in account exists.
+            { guardWrites: true },
           )
           account = await dependencies.staffDirectory.ensureAccount(email, name)
         },

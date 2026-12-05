@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 import type Stripe from 'stripe'
 
+import { createStripeBillingProvider } from '../src/modules/billing/provider.js'
 import { createStripeClient } from '../src/shared/integrations/stripe/client.js'
 
 if (existsSync('.env')) loadEnvFile('.env')
@@ -49,6 +50,7 @@ for (const type of [
   'customer.subscription.created',
   'customer.subscription.updated',
   'customer.subscription.deleted',
+  'invoice.paid',
 ])
   check(
     Boolean(hook?.enabled_events.some((event) => event === type || event === '*')),
@@ -110,26 +112,38 @@ try {
   const events: Stripe.Event[] = []
   for await (const event of stripe.events.list({ created: { gte: start - 60 }, limit: 100 })) {
     const object = event.data.object as { id?: string }
-    if (event.type.startsWith('customer.subscription.') && object.id === subscription.id)
+    const parent = (event.data.object as Stripe.Invoice).parent?.subscription_details
+    if (
+      (event.type.startsWith('customer.subscription.') && object.id === subscription.id) ||
+      (event.type === 'invoice.paid' && parent?.subscription === subscription.id)
+    )
       events.push(event)
   }
   events.reverse()
+  // Passa cada evento real pelo mesmo leitor do webhook, assinado com um segredo local.
+  const secret = 'whsec_conferencia_local'
+  const provider = createStripeBillingProvider({
+    ...process.env,
+    STRIPE_BILLING_WEBHOOK_SECRET: secret,
+  })!
   console.log('\n      Eventos da assinatura, na ordem da Stripe:')
+  const paidEnds: number[] = []
   for (const event of events) {
-    const object = event.data.object as Stripe.Subscription
+    const payload = JSON.stringify(event)
+    const read = provider.readEvent(
+      Buffer.from(payload),
+      stripe.webhooks.generateTestHeaderString({ payload, secret }),
+    )
+    const end = read?.periodEnd ? read.periodEnd.getTime() / 1000 : undefined
+    if (read?.kind === 'card_paid' && end) paidEnds.push(end)
     console.log(
-      `      ${event.type.padEnd(32)} status=${object.status.padEnd(9)} fim do período=${date(object.items.data[0]?.current_period_end)}`,
+      `      ${event.type.padEnd(32)} ${(read?.kind ?? 'ignorado').padEnd(13)} ${read?.cardStatus ?? '-'}  fim=${date(end)}`,
     )
   }
-  const unpaidAsActive = events.some((event) => {
-    const object = event.data.object as Stripe.Subscription
-    return object.status === 'active' && object.items.data[0]!.current_period_end > firstEnd
-  })
+  check(paidEnds.includes(firstEnd), '1ª fatura paga lida como pagamento até o fim do período')
   check(
-    !unpaidAsActive,
-    unpaidAsActive
-      ? 'a Stripe mandou "active" com o período NOVO antes de cobrar (o Luminix daria o mês sem receber)'
-      : 'nenhum evento "active" com período novo sem pagamento',
+    paidEnds.every((end) => end <= firstEnd),
+    'renovação recusada não conta como pagamento',
   )
 } finally {
   await stripe.testHelpers.testClocks.del(clock.id)

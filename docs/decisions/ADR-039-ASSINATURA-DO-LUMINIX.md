@@ -29,8 +29,10 @@ aberta quando o CNPJ da Kommite sair, por volta de 20/12.
   (`409 Booking paused`). Horários já marcados, cancelamentos e o link de confirmação seguem.
 - **Fonte de verdade:** `clinic_subscriptions.paid_until` (pago até) + `complimentary_until`
   (cortesia, só por SQL). Só webhooks **assinados** da Stripe mudam o acesso
-  (`apply_billing_event`), cada evento uma vez só (`billing_events`). Renovação no cartão só
-  avança o "pago até" com status `active`; falha mantém o último período pago.
+  (`apply_billing_event`), cada evento uma vez só (`billing_events`). No cartão, o "pago até" só
+  avança com `invoice.paid` (migration 0102): a Stripe manda `active` já com o período novo antes
+  de cobrar a renovação, então o status não prova pagamento. Assinatura encerrada não volta com
+  aviso atrasado.
 - **Quem paga:** `settings:manage` abre checkout e portal; qualquer membro vê o estado. O cliente
   Stripe é criado com chave de idempotência por clínica e ligado por `staff_set_billing_customer`;
   nunca se move cliente/assinatura de outra clínica (`Billing owner mismatch`).
@@ -46,7 +48,7 @@ Variáveis da API (Fly): `STRIPE_SECRET_KEY`, `STRIPE_BILLING_PRICE_MONTHLY` e
 `STRIPE_BILLING_PRICE_ANNUAL` (preços recorrentes em BRL: R$ 99,90/mês e R$ 900/ano),
 `STRIPE_BILLING_WEBHOOK_SECRET`. Webhook em `POST https://luminix-api.fly.dev/billing/stripe/webhook`
 com os eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-`customer.subscription.created|updated|deleted`. Ativar Pix e o portal do cliente na Stripe.
+`customer.subscription.created|updated|deleted` e `invoice.paid`. Ativar Pix e o portal do cliente na Stripe.
 Enquanto o bloqueio de chaves live da ADR-016 existir, o Connect só aceita chaves de teste; a
 assinatura usa o mesmo cliente Stripe e herda essa regra até ser revista.
 

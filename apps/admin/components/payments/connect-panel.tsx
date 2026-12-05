@@ -460,6 +460,11 @@ function ConnectContent({
     setNotice(body.notice ?? noticeOf(body.status, body.ready === true))
     setInApp(body.inApp ?? null)
   }
+  // Plan in read-only mode (ADR-039): open the plan, as the rest of the panel does.
+  function saveFailure(status: number) {
+    if (status === 402) window.dispatchEvent(new CustomEvent('luminix:subscription-required'))
+    return new Error('save failed')
+  }
   async function saveInApp(enabled: boolean) {
     try {
       const response = await fetch(`/api/clinics/${clinicId}/payments/in-app`, {
@@ -470,7 +475,7 @@ function ConnectContent({
         },
         body: JSON.stringify({ enabled }),
       })
-      if (!response.ok) throw new Error('save failed')
+      if (!response.ok) throw saveFailure(response.status)
       setInApp((current) => ({ ...current, guideDone: current?.guideDone ?? false, enabled }))
       return true
     } catch {
@@ -488,7 +493,7 @@ function ConnectContent({
         },
         body: JSON.stringify({ mode }),
       })
-      if (!response.ok) throw new Error('save failed')
+      if (!response.ok) throw saveFailure(response.status)
       setInApp((current) => (current ? { ...current, packageMode: mode } : current))
       return true
     } catch {
@@ -507,7 +512,7 @@ function ConnectContent({
         },
         body: '{}',
       })
-      if (!response.ok) throw new Error('save failed')
+      if (!response.ok) throw saveFailure(response.status)
       setInApp((current) => ({ ...current, enabled: current?.enabled ?? false, guideDone: true }))
       toast.success('Tudo pronto! Qualquer dúvida, o suporte está aqui.')
     } catch {
