@@ -39,6 +39,8 @@ type PlanId = 'monthly' | 'annual'
 type Method = 'card' | 'pix'
 type BillingInfo = {
   access: PlanAccess | null
+  /** Free or paid days still running: the card is only charged on this date. */
+  firstChargeAt?: string | null
   plans: { id: PlanId; label: string; cents: number; months: number }[]
   available: boolean
 }
@@ -208,6 +210,8 @@ export function PlanModal({
   const cardOn =
     current?.paymentMethod === 'card' &&
     (current.cardStatus === 'active' || current.cardStatus === 'past_due')
+  const freeWithCard = cardOn && current?.state === 'trial'
+  const chargeLater = day(info?.firstChargeAt)
   const prices = info?.plans ?? [
     { id: 'monthly' as const, label: 'Mensal', cents: 9_990, months: 1 },
     { id: 'annual' as const, label: 'Anual', cents: 90_000, months: 12 },
@@ -355,7 +359,11 @@ export function PlanModal({
                 : current?.state === 'read_only'
                   ? 'Seus dados estão guardados. Assine para voltar a editar.'
                   : day(trialEnd)
-                    ? `Grátis até ${day(trialEnd)}, sem cartão`
+                    ? freeWithCard
+                      ? current?.cancelAtPeriodEnd
+                        ? `Grátis até ${day(trialEnd)}`
+                        : `Grátis até ${day(trialEnd)}. A primeira cobrança é nesse dia`
+                      : `Grátis até ${day(trialEnd)}, sem cartão`
                     : 'Começa ao concluir o cadastro do espaço'}
         </p>
       </section>
@@ -367,7 +375,9 @@ export function PlanModal({
             {current?.cardStatus === 'past_due'
               ? 'A última cobrança no cartão falhou. Atualize o cartão para continuar.'
               : current?.cancelAtPeriodEnd
-                ? 'A renovação foi cancelada: o plano vale até o fim do período pago.'
+                ? freeWithCard
+                  ? 'A assinatura foi cancelada: nada será cobrado no cartão.'
+                  : 'A renovação foi cancelada: o plano vale até o fim do período pago.'
                 : 'Cobrança automática no cartão. Troque o cartão, veja faturas ou cancele quando quiser.'}
           </p>
           {canPay ? (
@@ -471,8 +481,12 @@ export function PlanModal({
           )}
           {method === 'pix' ? (
             <p className="plan-fine">
-              No Pix, o plano vale {plan === 'annual' ? '1 ano' : '1 mês'} a partir do pagamento;
-              avisamos antes de vencer.
+              No Pix, o plano vale {plan === 'annual' ? '1 ano' : '1 mês'} a partir do pagamento ou
+              do fim dos dias que você já tem; avisamos antes de vencer.
+            </p>
+          ) : chargeLater && canPay ? (
+            <p className="plan-fine">
+              Nada é cobrado agora: a primeira cobrança no cartão é em {chargeLater}.
             </p>
           ) : null}
           {error ? (

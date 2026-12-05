@@ -35,6 +35,8 @@ export interface BillingProvider {
     plan: Plan
     method: Method
     returnUrl: string
+    /** Card only: end of the free or paid days the clinic already has; charging starts there. */
+    firstChargeAt: Date | null
   }): Promise<string>
   createPortal(input: { customer: string; returnUrl: string }): Promise<string>
   /** Verifies the signature and maps the event; null when it does not concern a subscription. */
@@ -78,7 +80,7 @@ export function createStripeBillingProvider(
       )
       return customer.id
     },
-    async createCheckout({ clinicId, customer, plan, method, returnUrl }) {
+    async createCheckout({ clinicId, customer, plan, method, returnUrl, firstChargeAt }) {
       const common = {
         customer,
         client_reference_id: clinicId,
@@ -95,6 +97,7 @@ export function createStripeBillingProvider(
               line_items: [{ price: prices[plan], quantity: 1 }],
               subscription_data: {
                 metadata: { luminix_clinic_id: clinicId, luminix_plan: plan },
+                ...(firstChargeAt ? { trial_end: Math.floor(firstChargeAt.getTime() / 1000) } : {}),
               },
             })
           : await stripe.checkout.sessions.create({
@@ -155,7 +158,8 @@ export function createStripeBillingProvider(
         const details = invoice.parent?.subscription_details
         const clinicId = details?.metadata?.luminix_clinic_id
         const end = Math.max(0, ...invoice.lines.data.map((line) => line.period.end))
-        if (!details || !clinicId || !end) return null
+        // A postponed first charge opens with a R$ 0 invoice: nothing was paid.
+        if (!details || !clinicId || !end || invoice.total === 0) return null
         return {
           ...base,
           clinicId,

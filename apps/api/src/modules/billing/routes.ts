@@ -22,6 +22,19 @@ export async function readAccessState(connection: SqlConnection, clinicId: strin
   return (result.rows[0]?.state ?? null) as Record<string, unknown> | null
 }
 
+// Stripe only postpones a charge that is at least 48 hours away (one hour of margin).
+const minimumPostponeMs = 49 * 3_600_000
+
+/** When the first card charge happens: after the free or paid days; null means right away. */
+export function firstChargeAt(access: Record<string, unknown> | null, now = Date.now()) {
+  const end = Math.max(
+    ...[access?.trialEndsAt, access?.paidUntil].map((value) =>
+      value ? Date.parse(String(value)) : 0,
+    ),
+  )
+  return end > now + minimumPostponeMs ? new Date(end) : null
+}
+
 function adminReturnUrl(adminOrigin: string | undefined, clinicId: string) {
   const fallback = process.env.NODE_ENV !== 'production' ? 'http://localhost:3000' : undefined
   const raw = adminOrigin || fallback
@@ -51,13 +64,17 @@ export async function billingRoutes(
     '/clinics/:clinicId/billing',
     { schema: { params: clinicRefParams } },
     async (request, reply) =>
-      authorized(request, reply, null, async (connection, tenant) => ({
-        access: await readAccessState(connection, tenant.clinicId),
-        plans: Object.entries(plans).map(([id, plan]) => ({ id, ...plan })),
-        methods: ['card', 'pix'],
-        // Online payment opens once Stripe Billing is configured on the server.
-        available: Boolean(billing()),
-      })),
+      authorized(request, reply, null, async (connection, tenant) => {
+        const access = await readAccessState(connection, tenant.clinicId)
+        return {
+          access,
+          firstChargeAt: firstChargeAt(access),
+          plans: Object.entries(plans).map(([id, plan]) => ({ id, ...plan })),
+          methods: ['card', 'pix'],
+          // Online payment opens once Stripe Billing is configured on the server.
+          available: Boolean(billing()),
+        }
+      }),
   )
 
   app.post<{ Params: { clinicId: string }; Body: { plan: Plan; method: Method } }>(
@@ -102,6 +119,7 @@ export async function billingRoutes(
             email: row?.contact_email ? String(row.contact_email) : null,
             customer: row?.stripe_customer_id ? String(row.stripe_customer_id) : null,
             cardActive: row?.card_status === 'active' || row?.card_status === 'past_due',
+            firstChargeAt: firstChargeAt(await readAccessState(connection, tenant.clinicId)),
           }
         },
       )) as
@@ -111,6 +129,7 @@ export async function billingRoutes(
             email: string | null
             customer: string | null
             cardActive: boolean
+            firstChargeAt: Date | null
           }
         | undefined
       if (reply.sent || !context) return
@@ -143,6 +162,7 @@ export async function billingRoutes(
           plan: request.body.plan,
           method: request.body.method,
           returnUrl,
+          firstChargeAt: context.firstChargeAt,
         })
         reply.header('Cache-Control', 'no-store')
         return { url }

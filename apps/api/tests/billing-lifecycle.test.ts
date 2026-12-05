@@ -10,6 +10,7 @@ import { applyMigrations, type SqlConnection } from '../src/shared/database/migr
 // nada vai à rede.
 const secret = 'whsec_teste_local'
 const stripe = new Stripe('sk_test_local')
+const postponed: (Date | null)[] = []
 const real = createStripeBillingProvider({
   STRIPE_SECRET_KEY: 'sk_test_local',
   STRIPE_BILLING_PRICE_MONTHLY: 'price_mensal',
@@ -19,7 +20,10 @@ const real = createStripeBillingProvider({
 const provider = {
   ...real,
   createCustomer: async ({ clinicId }: { clinicId: string }) => `cus_${clinicId.slice(0, 8)}`,
-  createCheckout: async () => 'https://checkout.stripe.test/ok',
+  createCheckout: async (input: { firstChargeAt: Date | null }) => {
+    postponed.push(input.firstChargeAt)
+    return 'https://checkout.stripe.test/ok'
+  },
   createPortal: async () => 'https://billing.stripe.test/portal',
 }
 
@@ -225,11 +229,19 @@ describe('Pix', () => {
     expect(daysUntil((await access()).paidUntil)).toBeGreaterThan(392)
   })
 
-  // Decisão de produto a confirmar: quem paga no meio do teste perde os dias grátis que sobravam.
-  it('pago durante o teste, o mês começa hoje (não no fim do teste)', async () => {
-    await setDates('10 days')
+  it.each([
+    ['teste grátis', '10 days', null],
+    ['cortesia', '-30 days', '10 days'],
+  ])('pago durante %s, o mês começa quando ela acabar', async (_, trial, courtesy) => {
+    await setDates(trial, null, courtesy)
     await webhook('checkout.session.async_payment_succeeded', pix('paid'))
-    expect(daysUntil((await access()).paidUntil)).toBeLessThan(32)
+    const [row] = await sql(
+      'SELECT paid_until FROM luminix.clinic_subscriptions WHERE clinic_id = $1',
+      [clinic],
+    )
+    const until = daysUntil(row!.paid_until)
+    expect(until).toBeGreaterThan(37)
+    expect(until).toBeLessThan(42)
   })
 
   it('vencido o Pix: 7 dias de atraso e depois só leitura', async () => {
@@ -311,6 +323,50 @@ describe('cartão', () => {
           .statusCode,
       ).toBe(200)
     expect(daysUntil((await access()).paidUntil)).toBeLessThan(31)
+  })
+})
+
+describe('primeira cobrança no cartão', () => {
+  const checkout = async () => {
+    postponed.length = 0
+    const response = await call('POST', `/clinics/${clinic}/billing/checkout`, {
+      plan: 'monthly',
+      method: 'card',
+    })
+    expect(response.statusCode).toBe(200)
+    return postponed[0]
+  }
+
+  it.each([
+    ['durante o teste grátis', '10 days', null, null, 10],
+    ['com período já pago', '-30 days', '19 days', null, 19],
+    ['com cortesia', '-30 days', null, '25 days', 25],
+  ])('%s, só cobra quando os dias acabarem', async (_, trial, paid, courtesy, expected) => {
+    await setDates(trial, paid, courtesy)
+    expect(daysUntil(await checkout())).toBeCloseTo(expected, 1)
+    const info = (await call('GET', `/clinics/${clinic}/billing`)).json()
+    expect(daysUntil(info.firstChargeAt)).toBeCloseTo(expected, 1)
+  })
+
+  it.each([
+    ['faltando menos de 2 dias', '47 hours'],
+    ['em atraso', '-2 days'],
+    ['só leitura', '-8 days'],
+  ])('%s, cobra na hora', async (_, trial) => {
+    await setDates(trial)
+    expect(await checkout()).toBeNull()
+  })
+
+  it('a fatura de R$ 0 do adiamento não conta como pagamento', async () => {
+    await setDates('10 days')
+    await webhook('customer.subscription.created', subscription('trialing', days(10)))
+    await webhook('invoice.paid', { ...invoice(days(10)), total: 0 })
+    expect(await access()).toMatchObject({
+      state: 'trial',
+      paidUntil: null,
+      cardStatus: 'active',
+      paymentMethod: 'card',
+    })
   })
 })
 

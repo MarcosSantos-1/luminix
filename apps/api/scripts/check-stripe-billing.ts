@@ -145,6 +145,45 @@ try {
     paidEnds.every((end) => end <= firstEnd),
     'renovação recusada não conta como pagamento',
   )
+
+  console.log('\n== Primeira cobrança adiada ==')
+  const now = (await stripe.testHelpers.testClocks.retrieve(clock.id)).frozen_time
+  const later = now + 10 * 86_400
+  const second = await stripe.customers.create({ test_clock: clock.id })
+  const card = await stripe.paymentMethods.attach('pm_card_visa', { customer: second.id })
+  // O checkout de verdade aceita a data adiada (a sessão é encerrada em seguida).
+  const url = await createStripeBillingProvider({
+    ...process.env,
+    STRIPE_BILLING_WEBHOOK_SECRET: 'whsec_conferencia_local',
+  })!.createCheckout({
+    clinicId: randomUUID(),
+    customer: second.id,
+    plan: 'monthly',
+    method: 'card',
+    returnUrl: 'https://app.luminix.beauty/c/conferencia',
+    firstChargeAt: new Date(later * 1000),
+  })
+  const [session] = (await stripe.checkout.sessions.list({ customer: second.id })).data
+  check(Boolean(url) && session?.amount_total === 0, 'checkout adiado abre cobrando R$ 0 hoje')
+  if (session) await stripe.checkout.sessions.expire(session.id)
+  const postponed = await stripe.subscriptions.create({
+    customer: second.id,
+    default_payment_method: card.id,
+    items: [{ price: process.env.STRIPE_BILLING_PRICE_MONTHLY! }],
+    metadata: { luminix_clinic_id: randomUUID(), luminix_plan: 'monthly' },
+    trial_end: later,
+  })
+  const invoices = async () =>
+    (await stripe.invoices.list({ subscription: postponed.id })).data.map((item) => item.total)
+  check(postponed.status === 'trialing', `antes da data: ${postponed.status}`)
+  check(
+    (await invoices()).every((total) => total === 0),
+    'nada cobrado antes da data',
+  )
+  await advance(later + 600)
+  await advance(later + 3 * 3_600)
+  check((await invoices()).includes(9_990), 'R$ 99,90 cobrados na data combinada')
+  await stripe.subscriptions.cancel(postponed.id)
 } finally {
   await stripe.testHelpers.testClocks.del(clock.id)
   console.log('\n      relógio de teste apagado')

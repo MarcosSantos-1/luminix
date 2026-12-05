@@ -18,6 +18,10 @@ aberta quando o CNPJ da Kommite sair, por volta de 20/12.
 - **Pagamento:** cartão com renovação automática (Stripe Billing, assinatura) ou Pix avulso
   (Stripe Checkout `mode=payment`, `pix`), que soma 1 mês ou 1 ano a partir do que já estava pago.
   A Stripe não faz Pix recorrente automático; o lembrete de vencimento do Pix fica em TD-017.
+- **Quem paga adiantado não perde dias:** no cartão, a primeira cobrança fica para o fim dos dias
+  grátis, pagos ou de cortesia (`subscription_data.trial_end`); a fatura de R$ 0 desse adiamento não
+  conta como pagamento. Faltando menos de 49 horas, cobra na hora (a Stripe exige 48 h para adiar).
+  No Pix, o mês/ano soma a partir dessa mesma data (migration 0103).
 - **Estados** (`luminix.clinic_access_state`, sempre calculado no banco):
   `trial` (dentro dos 12 dias), `active` (pago, cortesia ou cartão em dia), `grace` (venceu há
   menos de 7 dias: aviso, ainda edita) e `read_only` (venceu há 7 dias ou mais).
