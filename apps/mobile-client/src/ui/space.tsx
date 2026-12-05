@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Image, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native'
+import { Image, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { loadSpace, type Service, type HomeService } from '../api'
 import { initials } from '../format'
@@ -14,7 +14,7 @@ import {
 } from '../store'
 import { deepFill, colors, fonts, paletteFor, radius, type Palette } from '../theme'
 import { PendingPayment } from './pending-payment'
-import { Backdrop, Enter, Icon, Press, type, type IconName, useTopBounce } from './index'
+import { Enter, Icon, Press, type, type IconName, useTopBounce } from './index'
 import avatarFemale from '../../assets/brand/avatar-f.png'
 import avatarMale from '../../assets/brand/avatar-m.png'
 
@@ -117,7 +117,6 @@ export function TabPage({
   const palette = paletteFor(space?.summary.theme)
   const bounce = useTopBounce()
   const pageScroll = useRef<ScrollView>(null)
-  const screen = useWindowDimensions()
   useFocusEffect(
     useCallback(() => {
       pageScroll.current?.scrollTo({ y: 0, animated: false })
@@ -125,7 +124,6 @@ export function TabPage({
   )
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Backdrop palette={palette} />
       <ScrollView
         ref={pageScroll}
         {...bounce}
@@ -161,15 +159,9 @@ export function TabPage({
           left: 0,
           right: 0,
           height: insets.top,
-          overflow: 'hidden',
           backgroundColor: colors.bg,
         }}
-      >
-        {/* The same background as the page, so the strip has no visible edge. */}
-        <View style={{ height: screen.height }}>
-          <Backdrop palette={palette} />
-        </View>
-      </View>
+      />
     </View>
   )
 }

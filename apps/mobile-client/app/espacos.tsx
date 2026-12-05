@@ -10,17 +10,7 @@ import { Avatar } from '../src/ui/space'
 import { firstName } from '../src/format'
 import { useStore } from '../src/store'
 import { deepFill, colors, fonts, paletteFor, palettes, radius, shadow } from '../src/theme'
-import {
-  Backdrop,
-  Enter,
-  Field,
-  Icon,
-  Press,
-  Lines,
-  SpaceLogo,
-  type,
-  type IconName,
-} from '../src/ui'
+import { Enter, Field, Icon, Press, Lines, SpaceLogo, type, type IconName } from '../src/ui'
 
 /** One window at a time: your spaces → how to find → search. Confirmation is its own screen. */
 type View_ = 'list' | 'how' | 'search'
@@ -274,7 +264,6 @@ export default function FindSpace() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Backdrop palette={palette} />
       <ScrollView
         bounces={false}
         overScrollMode="never"

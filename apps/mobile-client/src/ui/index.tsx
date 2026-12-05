@@ -228,25 +228,6 @@ export function Lines({ color = '#ffffff', opacity = 0.26 }: { color?: string; o
   )
 }
 
-/** Page background: the site's soft color glows and faint lines at the top. */
-export function Backdrop({ palette }: { palette: Palette }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          experimental_backgroundImage: `radial-gradient(circle at 100% 0%, ${palette.accent}33 0%, ${palette.accent}00 48%), radial-gradient(circle at 0% 42%, ${palette.accent}1f 0%, ${palette.accent}00 46%), radial-gradient(circle at 90% 100%, ${palette.accent}24 0%, ${palette.accent}00 45%)`,
-        },
-      ]}
-    >
-      <View style={{ height: 240 }}>
-        <Lines color={palette.accent} opacity={0.22} />
-      </View>
-    </View>
-  )
-}
-
 export function SpaceLogo({
   space,
   size = 48,

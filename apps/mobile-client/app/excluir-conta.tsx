@@ -10,7 +10,7 @@ import {
   type DeletionPreview,
 } from '../src/store'
 import { colors, fonts, palettes, shadow } from '../src/theme'
-import { Backdrop, Button, ErrorText, Field, Icon, Press, type, type IconName } from '../src/ui'
+import { Button, ErrorText, Field, Icon, Press, type, type IconName } from '../src/ui'
 import { ConfirmSheet, useSignOut } from '../src/ui/confirm'
 import { LoadingStatus } from '../src/ui/loading'
 
@@ -86,7 +86,6 @@ export default function DeleteAccountScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Backdrop palette={palettes.luminix} />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{

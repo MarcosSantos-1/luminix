@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { formatPhone } from '../src/format'
 import { signedInWithSocial, useStore } from '../src/store'
 import { deepFill, accentFill, colors, fonts, palettes } from '../src/theme'
-import { Backdrop, Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
+import { Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
 import { AccountSheet, MenuSection, type MenuRow, type Panel } from '../src/ui/account-sheet'
 import { ConfirmSheet, useSignOut } from '../src/ui/confirm'
 import { Avatar } from '../src/ui/space'
@@ -66,7 +66,6 @@ export default function AccountScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Backdrop palette={palette} />
       <ScrollView
         contentContainerStyle={{
           padding: 20,

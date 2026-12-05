@@ -6,18 +6,7 @@ import type { SpaceSummary } from '../api'
 import { formatPhone } from '../format'
 import type { Account } from '../store'
 import { accentFill, colors, deepFill, fonts, paletteFor, shadow, type Palette } from '../theme'
-import {
-  Backdrop,
-  Button,
-  Enter,
-  ErrorText,
-  Icon,
-  Press,
-  Lines,
-  SpaceLogo,
-  type,
-  type IconName,
-} from '.'
+import { Button, Enter, ErrorText, Icon, Press, Lines, SpaceLogo, type, type IconName } from '.'
 
 /**
  * Only a record with health history (level II or III) is something to choose about: reuse it or
@@ -124,7 +113,6 @@ export function RecordShare({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Backdrop palette={palette} />
       <ScrollView bounces={false} contentContainerStyle={{ paddingBottom: 20 }}>
         <View
           style={{
