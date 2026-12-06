@@ -48,7 +48,7 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
     /^marketing\/ai\/(campaigns|captions|app-banners)$/,
     new RegExp(`^marketing/ai/app-banners/${id}$`, 'i'),
     new RegExp(`^marketing/ai/campaigns/${id}/materials$`, 'i'),
-    new RegExp(`^marketing/ai/generations/${id}/feedback$`, 'i'),
+    new RegExp(`^marketing/ai/generations/${id}/(feedback|redo)$`, 'i'),
     /^push\/unsubscribe$/,
     new RegExp(`^catalog/services/${id}/status$`, 'i'),
     /^finance\/(entries|team-payments)$/,

@@ -29,6 +29,7 @@ export type AiPrefill = {
   promotionId?: string
   instructions?: string
   formats?: FormatId[]
+  eventDate?: string
 }
 
 const kinds = [
@@ -75,7 +76,7 @@ export function MarketingAiStudio({
   const [instructions, setInstructions] = useState(prefill?.instructions ?? '')
   const [price, setPrice] = useState('')
   const [validUntil, setValidUntil] = useState('')
-  const [eventDate, setEventDate] = useState('')
+  const [eventDate, setEventDate] = useState(prefill?.eventDate ?? '')
   const [single, setSingle] = useState<FormatId>(prefill?.formats?.[0] ?? 'portrait')
   const [many, setMany] = useState<FormatId[]>(prefill?.formats ?? ['portrait', 'story', 'banner'])
   const [family, setFamily] = useState('auto')

@@ -26,6 +26,7 @@ import { useStaff } from '@/components/staff-provider'
 import { foundedYearProblem } from '@/lib/founded-year'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { useClinicApi, useClinicResource, type ClinicApi } from './clinic-api'
+import { SpaceThemeField } from './space-theme-field'
 import { SelectField } from '@/components/ui/fields'
 import { isSpaceKind, spaceKinds, useSpaceKind } from '@/lib/space-kind'
 import { AddressMap } from '@/components/onboarding/address-map'
@@ -481,7 +482,7 @@ function ProfileEditor({
               PNG, JPG ou WebP, até 8 MB. De preferência quadrado.
             </span>
           </div>
-          <div className="settings-grid">
+          <div className="settings-identity-grid">
             <SelectField
               label="Tipo do espaço"
               value={spaceKind ?? ''}
@@ -526,6 +527,7 @@ function ProfileEditor({
                 {form.taxId ?? <Empty>Não informado</Empty>}
               </span>
             </div>
+            <SpaceThemeField api={api} />
           </div>
         </div>
       </SettingsCard>

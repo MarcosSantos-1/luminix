@@ -22,7 +22,7 @@ import { compose, type Composition } from './engine/compose.js'
 import { marketingConfig, type MarketingConfig } from './engine/config.js'
 import { allowedNumbers, truthProblems } from './engine/direction.js'
 import { families, familyIds } from './engine/families.js'
-import { paletteOf } from './engine/identity.js'
+import { paletteOf, themes } from './engine/identity.js'
 import { createOpenAi, type AiClient } from './engine/openai.js'
 import { object, parse, list, text } from './engine/schemas.js'
 import { marketingKey, r2MarketingStorage, type MarketingStorage } from './engine/storage.js'
@@ -101,6 +101,10 @@ const limitsOf = (config: MarketingConfig) => ({
   clinicMonthUsd: config.clinicMonthlyUsd,
   clinicMonthImages: config.clinicMonthlyImages,
 })
+
+/** "Depilação a laser: axilas" → "Depilação a laser": a machine banner is about the treatment. */
+export const treatmentName = (value: string) =>
+  value.split(/\s*[:(|–—]\s*|\s+-\s+/)[0]!.trim() || value.trim()
 
 const fail = (statusCode: number, message: string) =>
   Object.assign(new Error(message), { statusCode })
@@ -181,6 +185,13 @@ export async function marketingAiRoutes(
           identity: context.identity,
           palette: paletteOf(context.identity),
           savedIdentity: context.saved,
+          spaceTheme: context.spaceTheme,
+          themes: Object.entries(themes).map(([id, [primary, secondary, accent]]) => ({
+            id,
+            primary,
+            secondary,
+            accent,
+          })),
           hasLogo: Boolean(context.logoKey),
           families: Object.values(families).map(({ id, label, use }) => ({ id, label, use })),
           services: services.rows.map((row) => ({
@@ -589,7 +600,7 @@ export async function marketingAiRoutes(
         if (existing.rows.length) return { created: false }
         const service = (
           await connection.query(
-            `SELECT s.id FROM luminix.service_resources sr
+            `SELECT s.id, s.name FROM luminix.service_resources sr
                JOIN luminix.services s ON s.clinic_id = sr.clinic_id AND s.id = sr.service_id
               WHERE sr.clinic_id = $1 AND sr.resource_id = $2 AND s.status = 'active'
               ORDER BY s.name LIMIT 1`,
@@ -600,18 +611,23 @@ export async function marketingAiRoutes(
         const endsOn = String(isoDate(rental.ends_on))
         const day = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
         const name = String(rental.name)
+        const treatment = treatmentName(service ? String(service.name) : name)
+        // The machine serves every area: the banner names the treatment only ("Depilação a
+        // laser", never "Depilação a laser: axilas"), with the dates and one call to book.
         const brief = await buildBrief(connection, tenant.clinicId, {
           objective: 'booking',
           formats: ['banner'],
           family: 'auto',
           mode: 'integral',
-          serviceId: service ? String(service.id) : null,
+          serviceId: null,
           eventDate: startsOn,
-          instructions: `Banner do app anunciando que o aparelho ${name} está no espaço ${
+          instructions: `Banner limpo do app: o tratamento ${treatment} tem agenda aberta ${
             startsOn === endsOn ? `no dia ${day(startsOn)}` : `de ${day(startsOn)} a ${day(endsOn)}`
-          }, com agenda aberta. Título com o nome do tratamento.`,
+          }. Uma foto do tratamento, pouca informação, sem região do corpo no texto.`,
         })
         if (startsOn !== endsOn) brief.facts.date = `${day(startsOn)} a ${day(endsOn)}`
+        brief.request.minimal = { headline: treatment, cta: 'Agende sua sessão' }
+        brief.media.logoKey = null
         const list = items(['banner'], 'integral')
         const { rows } = await connection.query(
           `SELECT luminix.create_marketing_campaign($1::uuid, $2::uuid, $3::uuid, $4::jsonb,
@@ -704,6 +720,90 @@ export async function marketingAiRoutes(
         true,
       )
     },
+  )
+
+  // "Refazer": a new piece from the same request plus the owner's note. The old one stays.
+  app.post<{
+    Params: { clinicId: string; generationId: string }
+    Body: { note: string; requestKey: string }
+  }>(
+    '/clinics/:clinicId/marketing/ai/generations/:generationId/redo',
+    {
+      schema: {
+        params: clinicItemParams('generationId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['note', 'requestKey'],
+          properties: {
+            note: { type: 'string', minLength: 1, maxLength: 500 },
+            requestKey: uuidSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        if (!enabled()) throw fail(409, 'Marketing AI not configured')
+        const row = (
+          await connection.query(
+            `SELECT g.format, c.title, c.brief, b.rental_id
+               FROM luminix.marketing_generations g
+               JOIN luminix.marketing_campaigns c
+                 ON c.clinic_id = g.clinic_id AND c.id = g.campaign_id
+               LEFT JOIN luminix.marketing_app_banners b
+                 ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
+              WHERE g.clinic_id = $1 AND g.id = $2`,
+            [tenant.clinicId, request.params.generationId],
+          )
+        ).rows[0]
+        if (!row) throw Object.assign(new Error('Not found'), { code: 'P0002' })
+        const brief = row.brief as Brief
+        const note = request.body.note.trim()
+        brief.request.instructions = [
+          brief.request.instructions,
+          `Refaça a peça levando em conta este pedido da dona: ${note}`,
+        ]
+          .filter(Boolean)
+          .join('\n')
+          .slice(0, 1200)
+        brief.request.formats = [String(row.format) as Format]
+        if (row.rental_id && !brief.request.minimal) {
+          // Banners made before the clean layout also come back clean.
+          brief.request.minimal = {
+            headline: treatmentName(
+              brief.service?.name ?? String(row.title).replace(/^Banner · /, ''),
+            ),
+            cta: 'Agende sua sessão',
+          }
+          brief.service = null
+          brief.media.logoKey = null
+        }
+        const list = items([String(row.format) as Format], 'integral')
+        const { rows } = await connection.query(
+          `SELECT luminix.create_marketing_campaign($1::uuid, $2::uuid, $3::uuid, $4::jsonb,
+                    $5::jsonb, $6::jsonb) AS id`,
+          [
+            tenant.clinicId,
+            randomUUID(),
+            request.body.requestKey,
+            JSON.stringify({ title: String(row.title).slice(0, 120), kind: 'single', brief }),
+            JSON.stringify(list),
+            JSON.stringify(limitsOf(config)),
+          ],
+        )
+        const made = await connection.query(
+          `SELECT id FROM luminix.marketing_generations
+            WHERE clinic_id = $1 AND campaign_id = $2 AND id = $3`,
+          [tenant.clinicId, rows[0]!.id, list[0]!.id],
+        )
+        if (made.rows.length && row.rental_id)
+          await connection.query(
+            'SELECT luminix.link_marketing_app_banner($1::uuid, $2::uuid, $3::uuid)',
+            [tenant.clinicId, list[0]!.id, String(row.rental_id)],
+          )
+        return { id: String(rows[0]!.id) }
+      }),
   )
 
   const captionSchema = object({

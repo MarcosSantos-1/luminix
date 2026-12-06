@@ -7,6 +7,10 @@ import type { Content, Direction, Layout, Piece, TextItem } from './types.js'
 export function pieceTexts(brief: Brief, direction: Direction): string[] {
   const { copy } = direction
   const { facts } = brief
+  if (brief.request.minimal)
+    return [copy.headline.join(' '), facts.date, copy.cta].filter((value): value is string =>
+      Boolean(value),
+    )
   return [
     copy.kicker,
     copy.headline.join(' '),

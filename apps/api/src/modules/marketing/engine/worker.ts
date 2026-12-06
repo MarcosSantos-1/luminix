@@ -237,7 +237,7 @@ async function generate(
   }
   const references = direction.referenceIds.flatMap((id) => referenceById(id) ?? [])
   const inputs: NonNullable<ImageRequest['inputs']> = []
-  if (direction.mode === 'integral' && job.brief.media.logoKey) {
+  if (direction.mode === 'integral' && job.brief.media.logoKey && !job.brief.request.minimal) {
     const logo = await deps.storage
       .get(job.brief.media.logoKey, !job.brief.media.logoPrivate)
       .catch(() => null)

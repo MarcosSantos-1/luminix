@@ -100,9 +100,11 @@ export function imagePrompt(options: {
         ? `"${facts.oldPrice}" is the previous price: smaller and struck through.`
         : '',
       'No other words, numbers, prices, phone numbers, logos or watermarks anywhere.',
-      brief.media.logoKey
-        ? 'One attached image is the business logo: sign the piece with it once, small, faithful to its shape and colors, integrated into the design and never over any text. Do not invent another logo or brand mark.'
-        : 'Do not invent a logo or brand mark: sign only with the business name as text.',
+      brief.request.minimal
+        ? 'Clean and airy: no logo, no business name, no brand mark and no extra words. Only the texts above.'
+        : brief.media.logoKey
+          ? 'One attached image is the business logo: sign the piece with it once, small, faithful to its shape and colors, integrated into the design and never over any text. Do not invent another logo or brand mark.'
+          : 'Do not invent a logo or brand mark: sign only with the business name as text.',
       'Every letter of every word stays fully visible: people, petals and shapes never cover text, and text never overlaps other text.',
       brief.request.showQr
         ? 'Leave the bottom right corner free of text and faces for a QR code.'

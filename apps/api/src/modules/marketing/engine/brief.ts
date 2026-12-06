@@ -23,6 +23,10 @@ export type Brief = {
     formats: Format[]
     showContact: boolean
     showQr: boolean
+    /**
+     * Clean piece (app banner): only these words plus the date; no logo, no name, no extra copy.
+     */
+    minimal?: { headline: string; cta: string }
   }
   service: {
     id: string

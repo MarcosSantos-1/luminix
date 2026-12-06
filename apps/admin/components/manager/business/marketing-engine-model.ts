@@ -4,6 +4,9 @@ export type AiInfo = {
   canManage: boolean
   identity: VisualIdentity
   savedIdentity: Partial<VisualIdentity>
+  /** Theme of the space: the starting point of the creatives. */
+  spaceTheme: string
+  themes: { id: string; primary: string; secondary: string; accent: string }[]
   palette: Record<string, string>
   hasLogo: boolean
   business: { whatsapp: string | null; instagram: string | null }

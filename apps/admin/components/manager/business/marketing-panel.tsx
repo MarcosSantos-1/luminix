@@ -13,21 +13,19 @@ import { MarketingAiStudio, type AiKind, type AiPrefill } from './marketing-ai'
 import { MarketingBrand } from './marketing-brand'
 import { MarketingCampaigns } from './marketing-campaigns'
 import { MarketingCreatives } from './marketing-creatives'
-import { MarketingEngine } from './marketing-engine'
 import { MarketingHome, type MarketingData } from './marketing-home'
 import {
   effectiveMarketingIdentity,
   MarketingIdentityEditor,
   type MarketingBrandResource,
 } from './marketing-identity'
-import { MarketingVisualIdentity } from './marketing-visual-identity'
-import { MarketingPlanner, type MarketingPlanRequest } from './marketing-planner'
+import type { MarketingPlanRequest } from './marketing-planner'
 import { MarketingStudio } from './marketing-studio'
 import { PromotionsSection } from './promotions'
 import './business.css'
 import './marketing.css'
 
-type MarketingTab = 'today' | 'studio' | 'calendar' | 'creatives' | 'campaigns' | 'brand'
+type MarketingTab = 'today' | 'calendar' | 'creatives' | 'campaigns' | 'brand'
 
 export function MarketingPanel({
   clinicId,
@@ -48,22 +46,31 @@ export function MarketingPanel({
   const marketing = useClinicResource<MarketingData>(api, 'marketing')
   const catalog = useClinicResource<Catalog>(api, 'catalog')
   const brand = useClinicResource<MarketingBrandResource>(api, 'marketing/brand')
-  const [tab, setTab] = useState<MarketingTab>(
-    focus?.tab === 'promotions' ? 'campaigns' : focus?.tab === 'studio' ? 'studio' : 'today',
-  )
+  const [tab, setTab] = useState<MarketingTab>(focus?.tab === 'promotions' ? 'campaigns' : 'today')
   const [highlight, setHighlight] = useState<string>()
-  const [plan, setPlan] = useState<MarketingPlanRequest | null>(null)
   const [ai, setAi] = useState<{ kind: AiKind; prefill?: AiPrefill } | null>(null)
   const create = (kind: AiKind, prefill?: AiPrefill) => setAi({ kind, prefill })
+  // Calendar and seasonal campaigns used to open the manual planner: now everything is AI.
+  const fromPlan = (request: MarketingPlanRequest) =>
+    request.mode === 'promotion'
+      ? create('campaign', {
+          objective: 'promotion',
+          serviceId: request.promotion.serviceIds[0],
+          promotionId: request.promotion.id,
+        })
+      : request.theme
+        ? create('campaign', { objective: 'seasonal', occasion: request.theme.slice(0, 80) })
+        : create(request.mode === 'week' ? 'campaign' : 'art', {
+            objective: 'booking',
+            eventDate: request.date || undefined,
+          })
   const [brandEditor, setBrandEditor] = useState(false)
-  const [planDate, setPlanDate] = useState<string>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
-  const [studioRevision, setStudioRevision] = useState(0)
   useSearchFocus(focus, (query) => {
     if (focus?.tab === 'studio') {
-      setTab('studio')
-      setStudioRevision((value) => value + 1)
+      setTab('today')
+      setRevision((value) => value + 1)
       return
     }
     if (focus?.tab !== 'promotions') return
@@ -90,7 +97,6 @@ export function MarketingPanel({
 
   const tabs = [
     ['today', Sun, 'Hoje', 0],
-    ['studio', Wand, 'Estúdio IA', 0],
     ['calendar', CalendarDays, 'Calendário', 0],
     ['creatives', Layers, 'Criativos', 0],
     ['campaigns', BadgePercent, 'Campanhas', live],
@@ -161,38 +167,11 @@ export function MarketingPanel({
           onClose={() => setAi(null)}
           onCreated={() => {
             setAi(null)
-            setStudioRevision((value) => value + 1)
-            setTab('studio')
-          }}
-        />
-      ) : null}
-      {plan ? (
-        <MarketingPlanner
-          api={api}
-          request={plan}
-          brand={brand.data}
-          clinicName={clinicName}
-          today={data.today}
-          services={services}
-          onClose={() => setPlan(null)}
-          onSaved={(date, count) => {
-            setPlan(null)
             setRevision((value) => value + 1)
-            setNotice(
-              count > 1
-                ? `${count} criativos salvos no calendário.`
-                : date
-                  ? 'Criativo salvo no calendário.'
-                  : 'Criativo guardado na biblioteca.',
-            )
-            if (date) {
-              setPlanDate(date)
-              if (tab !== 'today' || count > 1 || date !== data.today) setTab('calendar')
-            } else setTab('creatives')
+            setTab('today')
           }}
         />
       ) : null}
-
       {tab === 'today' ? (
         <MarketingHome
           key={revision}
@@ -201,24 +180,12 @@ export function MarketingPanel({
           clinicName={clinicName}
           brandName={identity.name}
           color={identity.color}
-          services={lowerNames}
           logoUrl={identity.logoUrl}
           siteUrl={url}
           canCreate={canManage}
-          onPlan={setPlan}
-          onAi={(kind) => create(kind)}
+          onAi={create}
           onOpenCalendar={() => setTab('calendar')}
           onEditSite={onOpen ? () => onOpen('Vitrine e site') : undefined}
-        />
-      ) : null}
-
-      {tab === 'studio' ? (
-        <MarketingEngine
-          key={studioRevision}
-          api={api}
-          clinicName={identity.name}
-          today={data.today}
-          onCreate={create}
         />
       ) : null}
 
@@ -228,9 +195,8 @@ export function MarketingPanel({
           api={api}
           clinicName={clinicName}
           today={data.today}
-          initialDate={planDate}
           logoUrl={identity.logoUrl}
-          onPlan={canManage ? setPlan : undefined}
+          onPlan={canManage ? fromPlan : undefined}
           services={lowerNames}
         />
       ) : null}
@@ -242,7 +208,7 @@ export function MarketingPanel({
           color={identity.color}
           brandName={identity.name}
           logoUrl={identity.logoUrl}
-          onCompose={canManage ? () => setPlan({ mode: 'photos', date: '' }) : undefined}
+          onCompose={canManage ? () => create('art') : undefined}
         />
       ) : null}
 
@@ -257,10 +223,10 @@ export function MarketingPanel({
               onCreative={
                 canManage
                   ? (promotion) =>
-                      setPlan({
-                        mode: 'promotion',
-                        date: promotion.startsOn > data.today ? promotion.startsOn : data.today,
-                        promotion,
+                      create('campaign', {
+                        objective: 'promotion',
+                        serviceId: promotion.serviceIds[0],
+                        promotionId: promotion.id,
                       })
                   : undefined
               }
@@ -272,12 +238,10 @@ export function MarketingPanel({
             today={data.today}
             color={identity.color}
             brandName={identity.name}
-            onPlan={canManage ? setPlan : undefined}
+            onPlan={canManage ? fromPlan : undefined}
           />
         </>
       ) : null}
-
-      {tab === 'brand' ? <MarketingVisualIdentity api={api} /> : null}
 
       {tab === 'brand' ? (
         <MarketingBrand
@@ -286,6 +250,7 @@ export function MarketingPanel({
           clinicName={clinicName}
           services={serviceNames}
           onEditIdentity={canManage ? () => setBrandEditor(true) : undefined}
+          onSaved={brand.reload}
         />
       ) : null}
     </div>

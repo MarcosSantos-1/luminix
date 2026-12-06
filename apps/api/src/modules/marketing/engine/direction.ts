@@ -334,6 +334,14 @@ export function readDirection(
     .map((tag) => `#${tag.replace(/[#\s]+/g, '')}`.slice(0, 60))
     .filter((tag) => tag.length > 1)
     .slice(0, 12)
+  const minimal = brief.request.minimal
+  if (minimal) {
+    copy.kicker = ''
+    copy.accent = ''
+    copy.subtitle = ''
+    copy.headline = [clip(minimal.headline, 40)]
+    copy.cta = clip(minimal.cta, 32)
+  }
   if (brief.request.family !== 'auto') direction.family = brief.request.family
   direction.referenceIds = [...new Set(direction.referenceIds)].slice(0, 3)
   // The image model creates the whole piece unless the request explicitly asks otherwise.

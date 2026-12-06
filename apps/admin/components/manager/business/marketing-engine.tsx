@@ -2,21 +2,32 @@
 
 import { Button } from '@heroui/react'
 import {
+  BadgePercent,
   CalendarHeart,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Image as ImageIcon,
+  Images,
   Layers,
+  Lightbulb,
+  Loader2,
   MessageCircle,
   Pencil,
   RectangleHorizontal,
+  RectangleVertical,
+  RefreshCw,
+  Smartphone,
+  Square,
   ThumbsDown,
   ThumbsUp,
+  TriangleAlert,
   Type,
+  Wand,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { TextInputField } from '@/components/ui/fields'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { SearchInput, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
@@ -32,23 +43,87 @@ import {
   statusText,
   type AiInfo,
   type Campaign,
+  type FormatId,
   type Piece,
 } from './marketing-engine-model'
 import { dayText, upcomingDates } from './marketing-model'
-import { Chips, Panel } from './marketing-visuals'
+import { Chips, display } from './marketing-visuals'
 import './marketing-engine.css'
 
 type Open = (kind: AiKind, prefill?: AiPrefill) => void
 
-/** Estúdio IA: atalhos, sugestões e o histórico de campanhas com as peças geradas. */
+const formatIcon: Record<FormatId, typeof Square> = {
+  portrait: RectangleVertical,
+  square: Square,
+  story: Smartphone,
+  banner: RectangleHorizontal,
+}
+
+const shortFormat: Record<FormatId, string> = {
+  portrait: 'Feed',
+  square: 'Quadrado',
+  story: 'Story',
+  banner: 'Banner',
+}
+
+type Filter = 'all' | 'ready' | 'approved' | 'app' | 'working' | 'attention'
+const filters: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'ready', label: 'Prontas' },
+  { id: 'approved', label: 'Aprovadas' },
+  { id: 'app', label: 'No app' },
+  { id: 'working', label: 'Gerando' },
+  { id: 'attention', label: 'Revisar' },
+]
+
+/** One line about the campaign, for the badge on its card. */
+function stateOf(campaign: Campaign): { id: Filter; label: string; icon: ReactNode } {
+  const pieces = campaign.pieces
+  if (pieces.some((p) => pending(p.status)))
+    return {
+      id: 'working',
+      label: 'Gerando',
+      icon: <Loader2 size={13} className="mkg-spin" aria-hidden />,
+    }
+  if (pieces.some((p) => p.appBanner === 'approved'))
+    return { id: 'app', label: 'No app', icon: <Smartphone size={13} aria-hidden /> }
+  if (pieces.some((p) => p.approval === 'approved'))
+    return { id: 'approved', label: 'Aprovada', icon: <Check size={13} aria-hidden /> }
+  if (pieces.every((p) => p.status === 'failed'))
+    return {
+      id: 'attention',
+      label: 'Não deu certo',
+      icon: <TriangleAlert size={13} aria-hidden />,
+    }
+  if (pieces.some((p) => p.status === 'attention' || (p.appBanner === 'pending' && p.imageUrl)))
+    return { id: 'attention', label: 'Revisar', icon: <TriangleAlert size={13} aria-hidden /> }
+  return { id: 'ready', label: 'Pronta', icon: <Check size={13} aria-hidden /> }
+}
+
+const mainOrder: FormatId[] = ['portrait', 'square', 'story', 'banner']
+const mainPiece = (campaign: Campaign) =>
+  [...campaign.pieces].sort(
+    (a, b) =>
+      Number(Boolean(b.thumbUrl)) - Number(Boolean(a.thumbUrl)) ||
+      mainOrder.indexOf(a.format) - mainOrder.indexOf(b.format),
+  )[0]
+
+/**
+ * Criação com IA dentro de "Hoje": atalhos para criar, ideias recolhidas num botão e a galeria de
+ * artes prontas, no jeito de um post de rede social (imagem, legenda e as outras peças embaixo).
+ */
 export function MarketingEngine({
   api,
   clinicName,
+  brandName,
+  logoUrl,
   today,
   onCreate,
 }: {
   api: ClinicApi
   clinicName: string
+  brandName: string
+  logoUrl?: string | null
   today: string
   onCreate: Open
 }) {
@@ -58,8 +133,13 @@ export function MarketingEngine({
     'marketing/ai/campaigns',
   )
   const [open, setOpen] = useState<{ campaign: string; piece: string }>()
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [format, setFormat] = useState<FormatId | 'all'>('all')
+  const [ideasOpen, setIdeasOpen] = useState(false)
+  const [redo, setRedo] = useState<Piece | null>(null)
   const signals = useWorkspaceSignals()
-  const campaigns = list.data?.campaigns ?? []
+  const campaigns = useMemo(() => list.data?.campaigns ?? [], [list.data])
   const working = campaigns.some((campaign) => campaign.pieces.some((p) => pending(p.status)))
   const { reload } = list
   const refreshNotices = signals?.refresh
@@ -72,174 +152,216 @@ export function MarketingEngine({
     return () => window.clearInterval(timer)
   }, [working, reload])
 
+  const shown = useMemo(() => {
+    const words = query.trim().toLocaleLowerCase('pt-BR')
+    return campaigns.filter((item) => {
+      if (filter !== 'all' && stateOf(item).id !== filter) return false
+      if (format !== 'all' && !item.pieces.some((p) => p.format === format)) return false
+      if (!words) return true
+      return `${item.title} ${item.caption} ${item.idea}`.toLocaleLowerCase('pt-BR').includes(words)
+    })
+  }, [campaigns, filter, format, query])
+
   if (list.error && !list.data) return <LoadError message={list.error} onRetry={list.reload} />
   if (!list.data) return <SettingsSkeleton cards={2} />
   const canManage = list.data.canManage
   const services = info.data?.services ?? []
-  const dates = upcomingDates(today, clinicName, services[0]?.name ?? 'um cuidado').slice(0, 3)
+  const dates = upcomingDates(today, clinicName, services[0]?.name ?? 'um cuidado').slice(0, 4)
   const promotion = info.data?.promotions[0]
   const campaign = campaigns.find((item) => item.id === open?.campaign)
   const piece = campaign?.pieces.find((item) => item.id === open?.piece)
+  const usage = info.data?.usage
 
   const starts = [
-    { icon: ImageIcon, label: 'Criar uma arte', run: () => onCreate('art') },
-    { icon: Layers, label: 'Campanha completa', run: () => onCreate('campaign') },
+    {
+      icon: ImageIcon,
+      label: 'Arte para postar',
+      hint: 'Feed, story ou status',
+      run: () => onCreate('art'),
+    },
+    {
+      icon: Type,
+      label: 'Legenda e textos',
+      hint: 'Post, WhatsApp e hashtags',
+      run: () => onCreate('text'),
+    },
+    {
+      icon: Layers,
+      label: 'Campanha completa',
+      hint: 'Várias peças juntas',
+      run: () => onCreate('campaign'),
+    },
     {
       icon: RectangleHorizontal,
       label: 'Banner do app',
+      hint: 'Aparece para as clientes',
       run: () => onCreate('art', { formats: ['banner'] }),
     },
-    { icon: Type, label: 'Legendas', run: () => onCreate('text') },
-    { icon: MessageCircle, label: 'Texto de WhatsApp', run: () => onCreate('text') },
+  ]
+
+  const ideas: { key: string; icon: ReactNode; title: string; meta: string; run: () => void }[] = [
+    ...(promotion
+      ? [
+          {
+            key: promotion.id,
+            icon: <BadgePercent size={15} aria-hidden />,
+            title: promotion.name,
+            meta: 'Promoção no ar',
+            run: () =>
+              onCreate('campaign', {
+                objective: 'promotion',
+                serviceId: promotion.serviceIds[0],
+                promotionId: promotion.id,
+              }),
+          },
+        ]
+      : []),
+    ...dates.map((idea) => ({
+      key: idea.title,
+      icon: <CalendarHeart size={15} aria-hidden />,
+      title: idea.title,
+      meta: idea.date ? dayText(idea.date, { day: '2-digit', month: 'short' }) : 'Em breve',
+      run: () =>
+        onCreate('campaign', {
+          objective: 'seasonal',
+          occasion: idea.title.slice(0, 80),
+          instructions: idea.caption.slice(0, 600),
+        }),
+    })),
+    ...services.slice(0, 2).map((service) => ({
+      key: service.id,
+      icon: <ImageIcon size={15} aria-hidden />,
+      title: service.name,
+      meta: 'Divulgar',
+      run: () => onCreate('art', { objective: 'service', serviceId: service.id }),
+    })),
   ]
 
   return (
     <div className="mke">
       {canManage ? (
-        <div className="mke-starts">
-          {starts.map(({ icon: Icon, label, run }) => (
-            <button key={label} type="button" onClick={run}>
-              <span>
-                <Icon size={20} aria-hidden />
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {canManage ? (
-        <Panel title="Sugestões de campanha" hint="Datas que vêm aí e o que já está cadastrado.">
-          <div className="mke-ideas">
-            {promotion ? (
+        <section className="mkg-create" aria-label="Criar com IA">
+          <div className="mkg-create-head">
+            <span className="mkg-create-mark" aria-hidden>
+              <Wand size={18} />
+            </span>
+            <div>
+              <h2 className={display.className}>O que vamos divulgar hoje?</h2>
+              <p>
+                A IA cria a arte inteira e os textos
+                {usage
+                  ? ` · ${Math.max(0, usage.imageLimit - usage.images)} de ${usage.imageLimit} artes no mês`
+                  : ''}
+                .
+              </p>
+            </div>
+            {ideas.length ? (
               <button
                 type="button"
-                onClick={() =>
-                  onCreate('campaign', {
-                    objective: 'promotion',
-                    serviceId: promotion.serviceIds[0],
-                    promotionId: promotion.id,
-                  })
-                }
+                className="mkg-ideas-toggle"
+                aria-expanded={ideasOpen}
+                onClick={() => setIdeasOpen((value) => !value)}
               >
-                <strong>{promotion.name}</strong>
-                <small>Promoção no ar</small>
+                <Lightbulb size={15} aria-hidden /> Ideias <em>{ideas.length}</em>
+                <ChevronDown size={15} aria-hidden />
               </button>
             ) : null}
-            {dates.map((idea) => (
-              <button
-                key={idea.title}
-                type="button"
-                onClick={() =>
-                  onCreate('campaign', {
-                    objective: 'seasonal',
-                    occasion: idea.title.slice(0, 80),
-                    instructions: idea.caption.slice(0, 600),
-                  })
-                }
-              >
-                <strong>{idea.title}</strong>
-                <small>
-                  <CalendarHeart size={13} aria-hidden />{' '}
-                  {idea.date ? dayText(idea.date, { day: '2-digit', month: 'long' }) : 'Em breve'}
-                </small>
-              </button>
-            ))}
-            {services.slice(0, 2).map((service) => (
-              <button
-                key={service.id}
-                type="button"
-                onClick={() => onCreate('art', { objective: 'service', serviceId: service.id })}
-              >
-                <strong>{service.name}</strong>
-                <small>Divulgar este serviço</small>
+          </div>
+          <div className="mkg-starts">
+            {starts.map(({ icon: Icon, label, hint, run }) => (
+              <button key={label} type="button" onClick={run}>
+                <span aria-hidden>
+                  <Icon size={18} />
+                </span>
+                <strong>{label}</strong>
+                <small>{hint}</small>
               </button>
             ))}
           </div>
-        </Panel>
+          {ideasOpen ? (
+            <ul className="mkg-ideas">
+              {ideas.map((idea) => (
+                <li key={idea.key}>
+                  <button type="button" onClick={idea.run}>
+                    {idea.icon}
+                    <strong>{idea.title}</strong>
+                    <small>{idea.meta}</small>
+                    <Wand size={13} aria-hidden className="mkg-ideas-go" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
       ) : null}
 
-      {campaigns.length ? (
-        campaigns.map((item) => {
-          const missing = formatOptions.filter(
-            (format) => !item.pieces.some((p) => p.format === format.id && p.status !== 'failed'),
-          )
-          return (
-            <Panel
-              key={item.id}
-              title={item.title}
-              hint={`${dayText(item.createdAt.slice(0, 10), { day: '2-digit', month: 'long' })}${item.idea ? ` · ${item.idea}` : ''}`}
-            >
-              <div className="mke-pieces">
-                {item.pieces.map((p) => (
+      <section className="mkg" aria-label="Suas artes">
+        <header className="mkg-head">
+          <h3 className={display.className}>
+            <Images size={18} aria-hidden /> Suas artes
+            <em>{campaigns.length}</em>
+          </h3>
+          {campaigns.length ? (
+            <SearchInput
+              ariaLabel="Buscar artes"
+              placeholder="Buscar arte ou legenda"
+              value={query}
+              onChange={setQuery}
+              className="mkg-search"
+            />
+          ) : null}
+        </header>
+        {campaigns.length ? (
+          <div className="mkg-filters">
+            <Chips label="Situação" scroll value={filter} options={filters} onChange={setFilter} />
+            <div className="mkg-formats" role="radiogroup" aria-label="Formato">
+              {[{ id: 'all' as const, label: 'Todos' }, ...formatOptions].map((item) => {
+                const Icon = item.id === 'all' ? Images : formatIcon[item.id]
+                return (
                   <button
-                    key={p.id}
+                    key={item.id}
                     type="button"
-                    className="mke-piece"
-                    disabled={!p.imageUrl}
-                    onClick={() => setOpen({ campaign: item.id, piece: p.id })}
+                    role="radio"
+                    aria-checked={format === item.id}
+                    title={item.label}
+                    onClick={() => setFormat(item.id)}
                   >
-                    <span className="mke-frame" style={{ aspectRatio: formatOf(p.format).ratio }}>
-                      {p.thumbUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.thumbUrl} alt={`${item.title}, ${formatOf(p.format).label}`} />
-                      ) : (
-                        <span className={pending(p.status) ? 'mke-wait' : 'mke-fail'}>
-                          {p.status === 'failed'
-                            ? (errorText[p.errorCode ?? ''] ?? statusText.failed)
-                            : statusText[p.status]}
-                        </span>
-                      )}
-                    </span>
-                    <strong>{formatOf(p.format).label}</strong>
-                    <small data-state={p.status}>
-                      {p.appBanner === 'approved'
-                        ? 'No app'
-                        : p.appBanner === 'pending' && !pending(p.status) && p.status !== 'failed'
-                          ? 'Aguardando aprovação'
-                          : p.approval === 'approved'
-                            ? 'Aprovada'
-                            : statusText[p.status]}
-                    </small>
+                    <Icon size={15} aria-hidden />
+                    <span className="mk-sr">{item.label}</span>
                   </button>
-                ))}
-              </div>
-              {canManage &&
-              info.data?.enabled &&
-              missing.length &&
-              item.pieces.some((p) => p.imageUrl) ? (
-                <div className="mk-row">
-                  <small className="mk-muted">Gerar também:</small>
-                  {missing.map((format) => (
-                    <Button
-                      key={format.id}
-                      size="sm"
-                      variant="secondary"
-                      onPress={() =>
-                        void api
-                          .post(`marketing/ai/campaigns/${item.id}/materials`, {
-                            formats: [format.id],
-                          })
-                          .then(list.reload)
-                          .catch((reason) =>
-                            showToast(
-                              apiMessage(reason instanceof ClinicApiError ? reason.message : ''),
-                              'error',
-                            ),
-                          )
-                      }
-                    >
-                      {format.label}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-            </Panel>
-          )
-        })
-      ) : (
-        <p className="mk-muted">Suas campanhas criadas com IA aparecem aqui.</p>
-      )}
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {!campaigns.length ? (
+          <div className="mkg-empty">
+            <Images size={26} aria-hidden />
+            <strong>Suas artes criadas com IA aparecem aqui.</strong>
+            <small>Comece por uma arte para postar ou uma ideia acima.</small>
+          </div>
+        ) : !shown.length ? (
+          <p className="mk-muted">Nenhuma arte com esse filtro.</p>
+        ) : (
+          <div className="mkg-grid">
+            {shown.map((item) => (
+              <ArtCard
+                key={item.id}
+                api={api}
+                campaign={item}
+                brandName={brandName}
+                logoUrl={logoUrl}
+                canManage={canManage}
+                canGenerate={Boolean(info.data?.enabled)}
+                onOpen={(p) => setOpen({ campaign: item.id, piece: p.id })}
+                onRedo={setRedo}
+                onChanged={list.reload}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {campaign && piece ? (
         <PieceModal
@@ -250,9 +372,302 @@ export function MarketingEngine({
           canManage={canManage}
           onClose={() => setOpen(undefined)}
           onChanged={list.reload}
+          onRedo={() => {
+            setOpen(undefined)
+            setRedo(piece)
+          }}
+        />
+      ) : null}
+      {redo ? (
+        <RedoModal
+          api={api}
+          piece={redo}
+          onClose={() => setRedo(null)}
+          onDone={() => {
+            setRedo(null)
+            list.reload()
+            signals?.refresh()
+          }}
         />
       ) : null}
     </div>
+  )
+}
+
+function ArtCard({
+  api,
+  campaign,
+  brandName,
+  logoUrl,
+  canManage,
+  canGenerate,
+  onOpen,
+  onRedo,
+  onChanged,
+}: {
+  api: ClinicApi
+  campaign: Campaign
+  brandName: string
+  logoUrl?: string | null
+  canManage: boolean
+  canGenerate: boolean
+  onOpen: (piece: Piece) => void
+  onRedo: (piece: Piece) => void
+  onChanged: () => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const main = mainPiece(campaign)
+  if (!main) return null
+  const others = campaign.pieces.filter((p) => p.id !== main.id)
+  const state = stateOf(campaign)
+  const caption = main.caption || campaign.caption
+  const missing = formatOptions.filter(
+    (format) => !campaign.pieces.some((p) => p.format === format.id && p.status !== 'failed'),
+  )
+  const date = dayText(campaign.createdAt.slice(0, 10), { day: '2-digit', month: 'short' })
+
+  return (
+    <article className="mkg-card">
+      <header className="mkg-card-head">
+        <span className="mkg-avatar" aria-hidden>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- signed or data URL
+            <img src={logoUrl} alt="" />
+          ) : (
+            brandName.charAt(0)
+          )}
+        </span>
+        <span className="mkg-card-who">
+          <strong>{brandName}</strong>
+          <small>
+            {date}
+            {main.appBanner ? ' · Banner do app' : ''}
+          </small>
+        </span>
+        <span className="mkg-state" data-state={state.id}>
+          {state.icon}
+          {state.label}
+        </span>
+      </header>
+
+      <Thumb piece={main} title={campaign.title} big onOpen={onOpen} />
+
+      <div className="mkg-actions">
+        <button
+          type="button"
+          aria-label="Baixar"
+          title="Baixar"
+          disabled={!main.downloadUrl}
+          onClick={() => main.downloadUrl && window.location.assign(main.downloadUrl)}
+        >
+          <Download size={18} aria-hidden />
+        </button>
+        <button
+          type="button"
+          aria-label={copied ? 'Legenda copiada' : 'Copiar legenda'}
+          title="Copiar legenda"
+          disabled={!caption}
+          onClick={() =>
+            void navigator.clipboard?.writeText(caption).then(() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1800)
+            })
+          }
+        >
+          {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
+        </button>
+        {campaign.whatsapp ? (
+          <a
+            aria-label="Mandar no WhatsApp"
+            title="Mandar no WhatsApp"
+            href={`https://wa.me/?text=${encodeURIComponent(campaign.whatsapp)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <MessageCircle size={18} aria-hidden />
+          </a>
+        ) : null}
+        {canManage && canGenerate && !pending(main.status) ? (
+          <button
+            type="button"
+            className="mkg-redo"
+            title="Refazer com uma observação"
+            onClick={() => onRedo(main)}
+          >
+            <RefreshCw size={16} aria-hidden /> Refazer
+          </button>
+        ) : null}
+      </div>
+
+      <p className="mkg-caption">
+        <strong>{campaign.title}</strong> {caption}
+      </p>
+
+      {others.length || (canManage && canGenerate && missing.length && main.imageUrl) ? (
+        <div className="mkg-more">
+          {others.map((p) => (
+            <Thumb key={p.id} piece={p} title={campaign.title} onOpen={onOpen} />
+          ))}
+          {canManage && canGenerate && main.imageUrl
+            ? missing.map((format) => {
+                const Icon = formatIcon[format.id]
+                return (
+                  <button
+                    key={format.id}
+                    type="button"
+                    className="mkg-add"
+                    title={`Gerar também: ${format.label}`}
+                    onClick={() =>
+                      void api
+                        .post(`marketing/ai/campaigns/${campaign.id}/materials`, {
+                          formats: [format.id],
+                        })
+                        .then(onChanged)
+                        .catch((reason) =>
+                          showToast(
+                            apiMessage(reason instanceof ClinicApiError ? reason.message : ''),
+                            'error',
+                          ),
+                        )
+                    }
+                  >
+                    <Icon size={15} aria-hidden />
+                    <span>+ {shortFormat[format.id]}</span>
+                  </button>
+                )
+              })
+            : null}
+        </div>
+      ) : null}
+    </article>
+  )
+}
+
+function Thumb({
+  piece,
+  title,
+  big,
+  onOpen,
+}: {
+  piece: Piece
+  title: string
+  big?: boolean
+  onOpen: (piece: Piece) => void
+}) {
+  const format = formatOf(piece.format)
+  const Icon = formatIcon[piece.format]
+  return (
+    <button
+      type="button"
+      className={big ? 'mkg-thumb is-big' : 'mkg-thumb'}
+      style={{ aspectRatio: big ? (piece.format === 'banner' ? '2 / 1' : '4 / 5') : format.ratio }}
+      disabled={!piece.imageUrl}
+      title={format.label}
+      onClick={() => onOpen(piece)}
+    >
+      {piece.thumbUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={piece.thumbUrl} alt={`${title}, ${format.label}`} loading="lazy" />
+      ) : (
+        <span className={pending(piece.status) ? 'mke-wait' : 'mke-fail'}>
+          {pending(piece.status) ? <Loader2 size={18} className="mkg-spin" aria-hidden /> : null}
+          {big
+            ? piece.status === 'failed'
+              ? (errorText[piece.errorCode ?? ''] ?? statusText.failed)
+              : statusText[piece.status]
+            : null}
+        </span>
+      )}
+      <span className="mkg-format" aria-hidden>
+        <Icon size={12} />
+        {big ? format.label : null}
+      </span>
+    </button>
+  )
+}
+
+const redoIdeas = [
+  'Menos texto',
+  'Outra foto',
+  'Cores mais fortes',
+  'Mais clean',
+  'Letras maiores',
+  'Sem pessoas',
+]
+
+function RedoModal({
+  api,
+  piece,
+  onClose,
+  onDone,
+}: {
+  api: ClinicApi
+  piece: Piece
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [requestKey] = useState(() => crypto.randomUUID())
+  async function submit() {
+    setBusy(true)
+    try {
+      await api.post(`marketing/ai/generations/${piece.id}/redo`, {
+        note: note.trim(),
+        requestKey,
+      })
+      showToast('Refazendo a arte. A nova aparece em cerca de um minuto.', 'info')
+      onDone()
+    } catch (reason) {
+      showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
+      setBusy(false)
+    }
+  }
+  return (
+    <QuickModal
+      isOpen
+      size="md"
+      className="mk-modal mke-modal"
+      onOpenChange={(open) => !open && onClose()}
+      title="Refazer a arte"
+      subtitle="Diga o que mudar. A IA cria outra versão e a atual continua guardada."
+      footer={
+        <>
+          <Button variant="secondary" onPress={onClose}>
+            Cancelar
+          </Button>
+          <Button isDisabled={busy || !note.trim()} onPress={() => void submit()}>
+            <RefreshCw size={16} aria-hidden /> {busy ? 'Enviando…' : 'Refazer'}
+          </Button>
+        </>
+      }
+    >
+      <div className="mk-form">
+        <div className="mkg-redo-view">
+          {piece.thumbUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={piece.thumbUrl} alt="Arte atual" />
+          ) : null}
+          <TextAreaField
+            label="O que você quer diferente?"
+            rows={4}
+            maxLength={500}
+            placeholder="Ex.: fundo mais claro, sem a mulher na foto, título maior."
+            value={note}
+            onChange={setNote}
+          />
+        </div>
+        <Chips
+          label="Sugestões"
+          multiple
+          value={[]}
+          options={redoIdeas.map((id) => ({ id, label: `+ ${id}` }))}
+          onChange={(id) =>
+            setNote((current) => (current.trim() ? `${current.trim()}; ${id.toLowerCase()}` : id))
+          }
+        />
+      </div>
+    </QuickModal>
   )
 }
 
@@ -289,6 +704,7 @@ function PieceModal({
   canManage,
   onClose,
   onChanged,
+  onRedo,
 }: {
   api: ClinicApi
   campaign: Campaign
@@ -296,6 +712,7 @@ function PieceModal({
   canManage: boolean
   onClose: () => void
   onChanged: () => void
+  onRedo: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [content, setContent] = useState<Record<string, string>>(piece.content ?? {})
@@ -384,6 +801,11 @@ function PieceModal({
           <Button variant="secondary" onPress={() => void share()}>
             Compartilhar
           </Button>
+          {canManage ? (
+            <Button variant="secondary" onPress={onRedo}>
+              <RefreshCw size={16} aria-hidden /> Refazer
+            </Button>
+          ) : null}
           {canManage && piece.appBanner ? (
             <Button
               isDisabled={busy}

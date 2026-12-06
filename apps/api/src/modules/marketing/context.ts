@@ -63,6 +63,8 @@ export async function businessContext(connection: SqlConnection, clinicId: strin
   const name = variables['marca.nome'] || String(row.showcase_title || row.name)
   const kind = variables['marca.tipo'] || String(row.space_kind ?? 'espaco')
   const saved = (row.visual ?? {}) as SavedVisual
+  // The space theme is the base of the creatives; the site may have its own color.
+  const spaceTheme = String(row.theme || 'rosa')
   return {
     business: {
       name,
@@ -74,13 +76,14 @@ export async function businessContext(connection: SqlConnection, clinicId: strin
     identity: resolveIdentity({
       name,
       kind,
-      theme: String(row.showcase_theme || row.theme || 'rosa'),
+      theme: spaceTheme,
       brandColor: variables['marca.cor'],
       categories,
       voice: String(row.voice ?? ''),
       saved,
     }),
     saved,
+    spaceTheme,
     voice: {
       audience: String(row.audience ?? ''),
       wordsUse: textList(row.words_use),

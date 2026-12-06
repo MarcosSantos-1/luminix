@@ -23,7 +23,8 @@ export type VisualIdentity = {
 
 export type SavedVisual = Partial<VisualIdentity>
 
-const themes: Record<string, [string, string, string]> = {
+/** Base palettes of the space themes: primary, secondary, accent. */
+export const themes: Record<string, [string, string, string]> = {
   rosa: ['#c8135f', '#7d0b42', '#ffd9e6'],
   grafite: ['#181b21', '#6d7785', '#e8e2d8'],
   violeta: ['#3b1a6e', '#8c6bd1', '#f4c45a'],

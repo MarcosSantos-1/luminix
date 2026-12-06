@@ -4,17 +4,12 @@ import { Button } from '@heroui/react'
 import {
   CalendarDays,
   Check,
-  Columns2,
   Copy,
   ExternalLink,
-  Megaphone,
   MessageCircle,
-  PenLine,
   Pencil,
   Plus,
   Send,
-  Wand,
-  Image as ImageIcon,
 } from 'lucide-react'
 import { useState } from 'react'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
@@ -22,19 +17,11 @@ import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { dateBr, whatsapp } from './format'
 import { MarketingArtAction } from './marketing-art-action'
 import { readMarketingArt } from './marketing-art'
-import type { AiKind } from './marketing-ai'
-import {
-  addDays,
-  blankPost,
-  capitalize,
-  dayText,
-  formatLabel,
-  upcomingDates,
-  type Post,
-} from './marketing-model'
-import type { MarketingPlanRequest } from './marketing-planner'
+import type { AiKind, AiPrefill } from './marketing-ai'
+import { MarketingEngine } from './marketing-engine'
+import { addDays, blankPost, dayText, formatLabel, type Post } from './marketing-model'
 import { PostEditor } from './marketing-post-editor'
-import { Channels, Chips, Panel, Poster, display, photoFor, photos } from './marketing-visuals'
+import { Channels, Chips, Panel, Poster, display, photoFor } from './marketing-visuals'
 
 export type Person = { id: string; name: string; phone: string | null }
 export type MarketingData = {
@@ -52,11 +39,9 @@ export function MarketingHome({
   clinicName,
   brandName,
   color,
-  services,
   logoUrl,
   siteUrl,
   canCreate,
-  onPlan,
   onAi,
   onOpenCalendar,
   onEditSite,
@@ -66,12 +51,10 @@ export function MarketingHome({
   clinicName: string
   brandName: string
   color: string
-  services: string[]
   logoUrl?: string | null
   siteUrl: string
   canCreate: boolean
-  onPlan: (request: MarketingPlanRequest) => void
-  onAi: (kind: AiKind) => void
+  onAi: (kind: AiKind, prefill?: AiPrefill) => void
   onOpenCalendar: () => void
   onEditSite?: () => void
 }) {
@@ -83,12 +66,10 @@ export function MarketingHome({
   const [day, setDay] = useState(today)
   const [editing, setEditing] = useState<Post | null>(null)
   const [copiedId, setCopiedId] = useState<string>()
-  const service = services[0] ?? 'um cuidado especial'
   const canManage = posts.data?.canManage === true
   const list = posts.data?.posts ?? []
   const week = Array.from({ length: 7 }, (_, index) => addDays(today, index))
   const here = list.filter((post) => post.scheduledOn === day)
-  const dates = upcomingDates(today, clinicName, service).slice(0, 4)
 
   async function markPublished(post: Post) {
     await api.put(`marketing/posts/${post.id}`, {
@@ -110,84 +91,16 @@ export function MarketingHome({
       setTimeout(() => setCopiedId(undefined), 2000)
     })
 
-  const tools = [
-    {
-      icon: <ImageIcon size={20} />,
-      title: 'Arte para postar',
-      text: 'Feed, story ou status',
-      run: () => onAi('art'),
-    },
-    {
-      icon: <PenLine size={20} />,
-      title: 'Legenda e textos',
-      text: 'Post, mensagem e hashtags',
-      run: () => onAi('text'),
-    },
-    {
-      icon: <Megaphone size={20} />,
-      title: 'Campanha completa',
-      text: 'Várias peças no calendário',
-      run: () => onAi('campaign'),
-    },
-    {
-      icon: <Columns2 size={20} />,
-      title: 'Antes e depois',
-      text: 'Com duas fotos suas',
-      run: () => onPlan({ mode: 'photos', date: '' }),
-    },
-  ]
-
   return (
     <>
-      {canCreate ? (
-        <section className="mk-hero">
-          <div className="mk-hero-copy">
-            <span className="mk-badge">
-              <Wand size={13} aria-hidden /> Criação com IA
-            </span>
-            <h2 className={display.className}>O que vamos divulgar hoje?</h2>
-            <p>
-              Artes, textos e campanhas com o nome e a cor de {brandName}. Escolha por onde começar.
-            </p>
-          </div>
-          <div className="mk-hero-art" aria-hidden>
-            <Poster
-              ratio="story"
-              shape="arch"
-              color={color}
-              photo={photos.skin}
-              eyebrow={brandName}
-              title="Sua pele pede pausa"
-            />
-            <Poster
-              ratio="post"
-              shape="split"
-              color={color}
-              photo={photos.salon}
-              eyebrow="Agenda aberta"
-              title="Cabelo novo nesta semana"
-            />
-            <Poster
-              ratio="square"
-              shape="blob"
-              color={color}
-              eyebrow={brandName}
-              title="Terça é dia de se cuidar"
-            />
-          </div>
-          <ul className="mk-tools">
-            {tools.map((tool) => (
-              <li key={tool.title}>
-                <button type="button" onClick={tool.run}>
-                  <span aria-hidden>{tool.icon}</span>
-                  <strong>{tool.title}</strong>
-                  <small>{tool.text}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <MarketingEngine
+        api={api}
+        clinicName={clinicName}
+        brandName={brandName}
+        logoUrl={logoUrl}
+        today={today}
+        onCreate={onAi}
+      />
 
       <div className="mk-grid">
         <div className="mk-col">
@@ -308,57 +221,20 @@ export function MarketingHome({
                 </strong>
                 <small>Uma postagem simples já mantém o perfil vivo.</small>
                 {canCreate ? (
-                  <Button size="sm" onPress={() => onPlan({ mode: 'single', date: day })}>
+                  <Button
+                    size="sm"
+                    onPress={() => onAi('art', { objective: 'booking', eventDate: day })}
+                  >
                     <Plus size={15} aria-hidden /> Criar para este dia
                   </Button>
                 ) : null}
               </div>
             )}
           </Panel>
-
-          <Relationship data={data} clinicName={clinicName} siteUrl={siteUrl} />
         </div>
 
         <div className="mk-col">
-          <Panel title="Datas que vendem" hint="Poste alguns dias antes de cada uma.">
-            {dates.length ? (
-              <ul className="mk-dates">
-                {dates.map((idea) => (
-                  <li key={`${idea.date}-${idea.title}`}>
-                    <span className="mk-dates-day">
-                      <b className={display.className}>{Number(idea.date!.slice(8, 10))}</b>
-                      <small>{dayText(idea.date!, { month: 'short' }).replace('.', '')}</small>
-                    </span>
-                    <span className="mk-dates-copy">
-                      <strong>{idea.title}</strong>
-                      <small>{capitalize(dayText(idea.date!, { weekday: 'long' }))}</small>
-                    </span>
-                    {canManage ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onPress={() => {
-                          const before = addDays(idea.date!, -3)
-                          setEditing(
-                            blankPost(today, {
-                              title: idea.title,
-                              caption: idea.caption,
-                              scheduledOn: before < today ? today : before,
-                            }),
-                          )
-                        }}
-                      >
-                        Preparar
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mk-muted">Nenhuma data especial nos próximos dois meses.</p>
-            )}
-          </Panel>
-
+          <Relationship data={data} clinicName={clinicName} siteUrl={siteUrl} />
           <SiteShare
             url={siteUrl}
             clinicName={clinicName}

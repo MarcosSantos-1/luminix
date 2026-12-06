@@ -79,7 +79,7 @@ export function PersonalizationSettings({ clinicId }: { clinicId: string }) {
         description="Escolha as cores que você vê aqui no painel de gestão."
         help={{
           title: 'Muda as cores do meu site também?',
-          text: 'Não. Este tema é só do painel. As cores do site são escolhidas em Vitrine e site → Editar site público.',
+          text: 'Este é o tema do espaço: a base do painel, do site, da área do cliente e das artes. O que você já personalizou em cada lugar continua como está.',
         }}
       >
         <ThemePicker value={theme} disabled={saving} onChange={(next) => void changeTheme(next)} />
