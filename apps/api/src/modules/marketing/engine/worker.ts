@@ -237,6 +237,12 @@ async function generate(
   }
   const references = direction.referenceIds.flatMap((id) => referenceById(id) ?? [])
   const inputs: NonNullable<ImageRequest['inputs']> = []
+  if (direction.mode === 'integral' && job.brief.media.logoKey) {
+    const logo = await deps.storage
+      .get(job.brief.media.logoKey, !job.brief.media.logoPrivate)
+      .catch(() => null)
+    if (logo) inputs.push({ name: 'logo.webp', type: 'image/webp', bytes: logo })
+  }
   if (own)
     inputs.push({ name: 'photo.webp', type: 'image/webp', bytes: await deps.storage.get(own) })
   if (job.sibling) {
@@ -251,7 +257,7 @@ async function generate(
     direction,
     piece,
     references,
-    hasSibling: inputs.length > 0,
+    hasSibling: Boolean(job.sibling),
     fix,
   })
   const result = await paid(deps, job, 'image', () =>

@@ -17,7 +17,7 @@ export function pieceTexts(brief: Brief, direction: Direction): string[] {
     facts.discount,
     facts.date,
     facts.contact ? `${copy.cta} ${facts.contact}`.trim() : '',
-    // With a logo, the Luminix places the real file; without one, the name signs the piece.
+    // With a logo, the logo signs the piece; without one, the name does.
     brief.media.logoKey ? '' : brief.business.name,
   ].filter((value): value is string => Boolean(value))
 }
@@ -89,11 +89,8 @@ export function completeLayout(layout: Layout, content: Content, hasLogo: boolea
 export function compositionOf(brief: Brief, direction: Direction, piece: Piece): Composition {
   const content = contentOf(brief, direction)
   const layout = completeLayout(piece.layout, content, Boolean(brief.media.logoKey))
-  if (direction.mode === 'integral') {
-    layout.logo.show = Boolean(brief.media.logoKey)
-    layout.logo.x = 0.42
-    layout.logo.y = 1
-  }
+  // Nothing is pasted over a piece drawn by the model: the logo goes to it as an input image.
+  if (direction.mode === 'integral') layout.logo.show = false
   return {
     format: piece.format,
     typeset: direction.mode === 'hybrid',

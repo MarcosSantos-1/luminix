@@ -70,6 +70,8 @@ Caixa alta e quebras de linha não são erro. Preço riscado e centavos menores 
           conceito: options.direction.concept,
           direcaoDeArte: options.direction.artDirection,
           textosEsperados: expected.filter(Boolean),
+          // The signature (logo or name) may always appear.
+          marcaPermitida: options.brief.business.name,
           fatos: options.brief.facts,
           identidade: options.brief.identity,
         }),

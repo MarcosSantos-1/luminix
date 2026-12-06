@@ -174,7 +174,7 @@ TEXTO
 
 DIREÇÃO DE ARTE
 - A IA de imagem desenha a peça inteira, tipografia inclusive. Descreva um anúncio rico e acabado, com vida: letras estilizadas e com personalidade (mistura de pesos e famílias, contorno, relevo, sombra, textura), contraste forte, brilho e luz quando valorizarem a peça, profundidade em camadas.
-- Texto e imagem se integram: palavras passando atrás ou na frente da pessoa, elementos sobrepostos, flores, produtos, formas, recortes, molduras.
+- Texto e imagem se integram, sem nunca cobrir letras: elementos sobrepostos, flores, produtos, formas, recortes, molduras.
 - Use a linguagem das referências escolhidas; não deixe a peça sóbria, chapada ou com cara de foto com legenda.
 - Quando houver preço ou data, desenhe-os como destaque gráfico (etiqueta, selo, faixa).
 - Cores intencionais da marca, a menos que ela peça delicadeza. Varie a composição.

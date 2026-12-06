@@ -101,17 +101,18 @@ export function imagePrompt(options: {
         : '',
       'No other words, numbers, prices, phone numbers, logos or watermarks anywhere.',
       brief.media.logoKey
-        ? 'Leave a small calm area at the bottom center for the logo, added later.'
-        : '',
+        ? 'One attached image is the business logo: sign the piece with it once, small, faithful to its shape and colors, integrated into the design and never over any text. Do not invent another logo or brand mark.'
+        : 'Do not invent a logo or brand mark: sign only with the business name as text.',
+      'Every letter of every word stays fully visible: people, petals and shapes never cover text, and text never overlaps other text.',
       brief.request.showQr
         ? 'Leave the bottom right corner free of text and faces for a QR code.'
         : '',
       `Keep all text inside a ${Math.round(format.safe.top * 100)}% top, ${Math.round(format.safe.bottom * 100)}% bottom and ${Math.round(format.safe.left * 100)}% side margin.`,
       options.hasSibling
-        ? 'An attached image is another piece of this campaign: keep the same person, lettering style, palette and graphic elements, recomposed for this format.'
+        ? 'One attached image is another finished piece of this campaign: keep the same person, lettering style, palette and graphic elements, recomposed for this format.'
         : '',
       brief.media.photoKey
-        ? "The first attached image is the business's own photo: use it as the photography of the piece, keeping people and places faithful."
+        ? "One attached image is the business's own photo: use it as the photography of the piece, keeping people and places faithful."
         : '',
       brief.identity.avoid.length
         ? `The business dislikes: ${brief.identity.avoid.join(', ')}.`
