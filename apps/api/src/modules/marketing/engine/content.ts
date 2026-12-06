@@ -3,6 +3,25 @@ import { paletteOf } from './identity.js'
 import type { Composition } from './compose.js'
 import type { Content, Direction, Layout, Piece, TextItem } from './types.js'
 
+/** Every word an integral piece must show, exactly. The same list is used to check it. */
+export function pieceTexts(brief: Brief, direction: Direction): string[] {
+  const { copy } = direction
+  const { facts } = brief
+  return [
+    copy.kicker,
+    copy.headline.join(' '),
+    copy.accent,
+    copy.subtitle,
+    facts.oldPrice,
+    facts.price,
+    facts.discount,
+    facts.date,
+    facts.contact ? `${copy.cta} ${facts.contact}`.trim() : '',
+    // With a logo, the Luminix places the real file; without one, the name signs the piece.
+    brief.media.logoKey ? '' : brief.business.name,
+  ].filter((value): value is string => Boolean(value))
+}
+
 /** The words of the piece: copy from the model, exact information from the facts. */
 export function contentOf(brief: Brief, direction: Direction): Content {
   const { copy } = direction

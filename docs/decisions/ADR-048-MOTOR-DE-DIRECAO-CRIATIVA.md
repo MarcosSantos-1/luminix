@@ -202,3 +202,16 @@ geração (9 imagens). Por peça: US$ 0,04 (banner) a US$ 0,07.
 Defeitos achados nos testes e corrigidos no compositor: preço quebrado em duas linhas, texto
 cruzando a borda de um painel, pessoa pequena no recorte, fita decorativa sobre o nome. A revisão
 automática não é infalível (aprovou a peça com a fita); a aprovação humana continua obrigatória.
+
+## 12. Mudança após a avaliação do dono (2026-12-05)
+
+O dono não gostou das peças com texto aplicado pelo Luminix (sem estilo, sem vida). **Padrão novo:
+a IA desenha a peça inteira, com tipografia, preço, data e contato.** O sistema continua definindo
+os textos a partir dos fatos e a revisão confere cada um, refazendo no máximo uma vez. O Luminix só
+sobrepõe o arquivo do logo e o QR Code, quando pedidos. Foto do acervo vai como imagem de entrada.
+
+O modo híbrido (seções 4, 6 e 11) fica no código apenas para `mode: "hybrid"` na API; o painel não
+o oferece, e por isso a edição de textos sem nova geração não aparece nas peças novas.
+
+Riscos: preço ou palavra errada na arte (a aprovação humana é a barreira final) e mudar um texto
+exige gerar de novo. Este modo não foi reavaliado com geração paga depois da mudança.

@@ -225,12 +225,15 @@ async function generate(
   fix?: string,
 ): Promise<{ bytes: Buffer; prompt: string }> {
   const piece = direction.pieces.find((item) => item.format === job.format)!
-  if (job.brief.media.photoKey) {
+  const own = job.brief.media.photoKey
+  if (own && direction.mode === 'hybrid') {
     // The space's own authorized photo: nothing to pay for.
-    return { bytes: await deps.storage.get(job.brief.media.photoKey), prompt: 'Foto do acervo' }
+    return { bytes: await deps.storage.get(own), prompt: 'Foto do acervo' }
   }
   const references = direction.referenceIds.flatMap((id) => referenceById(id) ?? [])
   const inputs: NonNullable<ImageRequest['inputs']> = []
+  if (own)
+    inputs.push({ name: 'photo.webp', type: 'image/webp', bytes: await deps.storage.get(own) })
   if (job.sibling) {
     inputs.push({
       name: 'campaign.webp',
@@ -306,7 +309,12 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
       await save(deps, job, {
         baseKey,
         prompt: generated.prompt,
-        models: { image: job.brief.media.photoKey ? 'acervo' : deps.config.imageModel },
+        models: {
+          image:
+            job.brief.media.photoKey && direction.mode === 'hybrid'
+              ? 'acervo'
+              : deps.config.imageModel,
+        },
       })
     }
     await save(deps, job, { status: 'composing' })
@@ -337,16 +345,11 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
         'Review failed',
       )
     }
-    result = judge(composed.checks, review)
-    if (!result.retry || retries >= deps.config.maxAutoRetries || job.brief.media.photoKey) break
+    result = judge(composed.checks, review, direction.mode === 'integral')
+    const reused = job.brief.media.photoKey && direction.mode === 'hybrid'
+    if (!result.retry || retries >= deps.config.maxAutoRetries || reused) break
     retries += 1
     fix = review?.fix
-    // A misspelled integral piece is redone with the type set by Luminix instead.
-    if (direction.mode === 'integral' && review?.spellingErrors.length) {
-      direction = { ...direction, mode: 'hybrid' }
-      Object.assign(composition, compositionOf(job.brief, direction, piece))
-      await save(deps, job, { direction, mode: 'hybrid' })
-    }
     base = null
     await save(deps, job, { baseKey: null, retries })
   }

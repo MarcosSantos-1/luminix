@@ -1,5 +1,6 @@
 import type { Brief } from './brief.js'
 import type { ComposeChecks } from './compose.js'
+import { pieceTexts } from './content.js'
 import type { StructuredRequest } from './openai.js'
 import { list, num, object, oneOf, parse, text } from './schemas.js'
 import type { Content, Direction, Format } from './types.js'
@@ -52,12 +53,7 @@ export function reviewRequest(options: {
 }): StructuredRequest {
   const expected =
     options.direction.mode === 'integral'
-      ? [
-          options.direction.copy.kicker,
-          ...options.direction.copy.headline,
-          options.direction.copy.accent,
-          options.direction.copy.subtitle,
-        ]
+      ? pieceTexts(options.brief, options.direction)
       : Object.values(options.content)
   return {
     model: options.model,
@@ -104,7 +100,11 @@ export type QualityResult = {
 }
 
 /** Code checks plus the visual review decide the outcome. The caller caps the retries. */
-export function judge(checks: ComposeChecks, review: Review | null): QualityResult {
+export function judge(
+  checks: ComposeChecks,
+  review: Review | null,
+  integral = false,
+): QualityResult {
   const issues: string[] = []
   if (checks.overlap) issues.push('Textos se sobrepõem.')
   if (checks.smallText) issues.push('Há texto pequeno demais.')
@@ -117,7 +117,10 @@ export function judge(checks: ComposeChecks, review: Review | null): QualityResu
       issues.push(`Imagem: ${review.anatomyIssues.slice(0, 3).join('; ')}`)
     if (review.crops.length) issues.push(`Cortes: ${review.crops.slice(0, 2).join('; ')}`)
     const low = Object.values(review.scores).some((value) => value < 3)
-    retry = review.verdict === 'retry' && review.problem === 'image'
+    // When the model drew the words, a spelling or layout defect also means drawing again.
+    retry = integral
+      ? review.verdict === 'retry' || review.spellingErrors.length > 0
+      : review.verdict === 'retry' && review.problem === 'image'
     if (review.verdict !== 'approve' || low) issues.push(review.notes)
   } else issues.push('A revisão visual não pôde ser feita.')
   return {

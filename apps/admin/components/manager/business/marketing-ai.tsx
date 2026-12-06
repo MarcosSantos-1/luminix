@@ -45,12 +45,6 @@ const objectives = [
   { id: 'free', label: 'Ideia livre' },
 ] as const
 
-const modes = [
-  { id: 'auto', label: 'Automático' },
-  { id: 'hybrid', label: 'Texto sempre exato' },
-  { id: 'integral', label: 'Arte inteira pela IA' },
-] as const
-
 const cents = (value: string) => Number(value.replace(/\D/g, '')) || null
 
 type Captions = { captions: string[]; whatsapp: string; hashtags: string[] }
@@ -83,7 +77,6 @@ export function MarketingAiStudio({
   const [single, setSingle] = useState<FormatId>(prefill?.formats?.[0] ?? 'portrait')
   const [many, setMany] = useState<FormatId[]>(prefill?.formats ?? ['portrait', 'story', 'banner'])
   const [family, setFamily] = useState('auto')
-  const [mode, setMode] = useState('auto')
   const [photo, setPhoto] = useState('')
   const [showPrice, setShowPrice] = useState(false)
   const [showContact, setShowContact] = useState(false)
@@ -119,7 +112,6 @@ export function MarketingAiStudio({
           requestKey,
           formats,
           family,
-          mode,
           promotionId: objective === 'promotion' ? promotionId || null : null,
           priceCents: objective === 'promotion' && !promotionId ? cents(price) : null,
           validUntil: objective === 'promotion' && !promotionId ? validUntil || null : null,
@@ -310,8 +302,9 @@ export function MarketingAiStudio({
                 onChange={setShowQr}
               />
             ) : null}
-            <span className="mk-label">Como montar</span>
-            <Chips label="Como montar" value={mode} options={modes} onChange={setMode} />
+            <small className="mk-muted">
+              A IA desenha a peça inteira, com os textos. Confira preços e datas antes de aprovar.
+            </small>
             {data ? (
               <small className="mk-muted">
                 Restam {left} de {data.usage.imageLimit} artes com IA neste mês. Nada é publicado

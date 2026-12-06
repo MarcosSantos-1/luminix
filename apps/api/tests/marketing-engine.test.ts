@@ -19,6 +19,7 @@ const clinics = new Map<string, string>()
 const services = new Map<string, string>()
 const files = new Map<string, Buffer>()
 const calls: string[] = []
+const prompts: string[] = []
 let headline = 'Pele que respira'
 
 const storage: MarketingStorage = {
@@ -106,13 +107,13 @@ const ai: AiClient = {
         properties: {
           pieces: { items: { properties: { format: { enum: Format[] } } } }
           referenceIds: { items: { enum: string[] } }
+          mode: { enum: string[] }
         }
       }
-      return answer(
-        direction(schema.properties.pieces.items.properties.format.enum, [
-          schema.properties.referenceIds.items.enum[0]!,
-        ]),
-      )
+      const data = direction(schema.properties.pieces.items.properties.format.enum, [
+        schema.properties.referenceIds.items.enum[0]!,
+      ])
+      return answer({ ...data, mode: schema.properties.mode.enum[0]! })
     }
     return answer({
       scores: {
@@ -136,6 +137,7 @@ const ai: AiClient = {
   },
   async image(request) {
     calls.push(`image ${request.size} ${request.inputs?.length ?? 0}`)
+    prompts.push(request.prompt)
     const [width, height] = request.size.split('x').map(Number)
     const data = await sharp({
       create: { width: width!, height: height!, channels: 3, background: '#7a5560' },
@@ -149,7 +151,7 @@ const ai: AiClient = {
 const config = {
   ...marketingConfig({}),
   apiKey: null,
-  clinicMonthlyImages: 6,
+  clinicMonthlyImages: 7,
   clinicMonthlyUsd: 50,
   globalDailyUsd: 50,
   globalMonthlyUsd: 50,
@@ -284,8 +286,8 @@ describe('marketing engine', () => {
     for (const piece of campaign!.pieces) {
       expect(piece.issues).toEqual([])
       expect(piece.status).toBe('ready')
-      // A price makes the piece hybrid, and the code writes the catalog value.
-      expect(piece.mode).toBe('hybrid')
+      // The image model draws the whole piece; the price it must write comes from the catalog.
+      expect(piece.mode).toBe('integral')
       expect(piece.content.price).toBe('R$ 150,00')
       expect(piece.creativeId).toBe(piece.id)
       expect(piece.costUsd).toBeGreaterThan(0)
@@ -308,7 +310,15 @@ describe('marketing engine', () => {
     expect(library.creatives[0].mediaUrl).toContain('signed.example.com')
   })
 
+  it('asks the image model for the exact texts', () => {
+    expect(prompts[0]).toContain('"R$ 150,00"')
+    expect(prompts[0]).toContain('Write EXACTLY these texts')
+  })
+
   it('edits text without another image and takes feedback', async () => {
+    // Editing exists only for pieces explicitly asked with text set by the Luminix.
+    await post('owner-a', 'a', '/campaigns', request({ formats: ['square'], mode: 'hybrid' }))
+    await drain()
     const piece = (await campaigns('a')).campaigns[0]!.pieces[0]!
     const images = calls.filter((name) => name.startsWith('image')).length
     const edit = await app.inject({

@@ -1,4 +1,5 @@
 import type { Brief } from './brief.js'
+import { pieceTexts } from './content.js'
 import { families } from './families.js'
 import { paletteOf } from './identity.js'
 import type { Reference } from './reference-schema.js'
@@ -48,6 +49,7 @@ export function imagePrompt(options: {
   fix?: string
 }) {
   const { brief, direction, piece, references } = options
+  const { facts } = brief
   const family = families[direction.family]
   const palette = paletteOf(brief.identity)
   const format = formats[piece.format]
@@ -72,23 +74,50 @@ export function imagePrompt(options: {
   ]
 
   if (direction.mode === 'integral') {
-    const lines = [
-      direction.copy.kicker,
-      direction.copy.headline.join(' / '),
-      direction.copy.accent,
-      direction.copy.subtitle,
-    ].filter(Boolean)
+    const art = direction.artDirection
+    const looks = references
+      .map(
+        (reference) =>
+          `${reference.styleSummary} Typography: ${reference.typography} Layers: ${reference.layering} Decoration: ${reference.decoration} Shapes: ${reference.shapes} Light and depth: ${reference.depthLight}`,
+      )
+      .join('\n- ')
     return [
-      `Design a complete, finished advertising poster (${format.label}) in Brazilian Portuguese, by an expert art director.`,
-      `Scene: ${piece.imageBrief}`,
-      `Typography: ${direction.artDirection.typography} Composition: ${direction.artDirection.composition} Geometry: ${direction.artDirection.geometry}`,
-      `Render EXACTLY these texts, with these accents and spelling, each once: ${lines.map((line) => `"${line}"`).join(', ')}.`,
-      'No other words, numbers, prices, phone numbers or logos anywhere.',
+      `Create a complete, finished, high-end social media advertisement (${format.label}) in Brazilian Portuguese, as an award-level graphic designer would.`,
+      `Scene and design: ${piece.imageBrief}`,
+      `Concept: ${direction.concept.name} — ${direction.concept.idea}`,
+      `Typography: ${art.typography} Composition: ${art.composition} Geometry: ${art.geometry}`,
+      `Photography and light: ${art.photography} ${art.lighting} Textures: ${art.textures} Color use: ${art.colorUse}`,
+      `Style family: ${family.label}. Brand colors: main ${palette.primary}, secondary ${palette.secondary}, accent ${palette.accent}.`,
+      looks ? `Design language to draw from (never copy a layout, brand or text):\n- ${looks}` : '',
+      'Make it vivid and designed: expressive styled lettering with hierarchy, strong contrast, depth, light, shadows and layered elements that integrate type and photography. Not a plain photo with captions.',
+      `Write EXACTLY these texts, each once, with these accents, spelling and digits: ${pieceTexts(
+        brief,
+        direction,
+      )
+        .map((line) => `"${line}"`)
+        .join(', ')}.`,
+      facts.oldPrice
+        ? `"${facts.oldPrice}" is the previous price: smaller and struck through.`
+        : '',
+      'No other words, numbers, prices, phone numbers, logos or watermarks anywhere.',
       brief.media.logoKey
-        ? 'Leave a small calm area at the bottom center for a logo added later.'
-        : `Sign the piece with the business name "${brief.business.name}", small.`,
-      `Keep all text inside a ${Math.round(format.safe.top * 100)}% top and ${Math.round(format.safe.bottom * 100)}% bottom margin.`,
-      ...shared,
+        ? 'Leave a small calm area at the bottom center for the logo, added later.'
+        : '',
+      brief.request.showQr
+        ? 'Leave the bottom right corner free of text and faces for a QR code.'
+        : '',
+      `Keep all text inside a ${Math.round(format.safe.top * 100)}% top, ${Math.round(format.safe.bottom * 100)}% bottom and ${Math.round(format.safe.left * 100)}% side margin.`,
+      options.hasSibling
+        ? 'An attached image is another piece of this campaign: keep the same person, lettering style, palette and graphic elements, recomposed for this format.'
+        : '',
+      brief.media.photoKey
+        ? "The first attached image is the business's own photo: use it as the photography of the piece, keeping people and places faithful."
+        : '',
+      brief.identity.avoid.length
+        ? `The business dislikes: ${brief.identity.avoid.join(', ')}.`
+        : '',
+      options.fix ? `Fix these problems from the previous attempt: ${options.fix}` : '',
+      'Realistic skin and anatomy, no deformed hands or objects, no before-and-after comparison.',
     ]
       .filter(Boolean)
       .join('\n')
