@@ -2,8 +2,8 @@
 
 Registrado em 2026-12-05.
 
-- **Chave definitiva:** a usada nos testes é temporária e foi colada em um chat: revogar. Produção
-  está sem `OPENAI_API_KEY`.
+- **Chave:** produção ligada em 2026-12-05 com a chave temporária de teste, a pedido do dono.
+  Quando expirar, a criação falha com aviso até haver uma nova em `fly secrets`.
 - **Memória:** a composição roda na API (Fly 256 MB). Medido ~140 MB no processo local; não medido
   em produção sob carga. Se faltar, avaliar 512 MB (muda custo) antes de mais peças simultâneas.
 - **Fila no processo:** uma peça por vez; com `auto_stop`, depende de o painel aberto consultar.
