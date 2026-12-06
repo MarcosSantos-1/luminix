@@ -1,315 +1,357 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarDays, Check, Copy, Info, Pencil, Wand } from 'lucide-react'
+import { Check, Copy, Info, Wand } from 'lucide-react'
 import { useState } from 'react'
-import { TextAreaField } from '@/components/ui/fields'
+import {
+  CheckboxField,
+  DateInputField,
+  MoneyField,
+  SelectField,
+  TextAreaField,
+  TextInputField,
+} from '@/components/ui/fields'
+import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
-import { dayText, addDays } from './marketing-model'
-import type { MarketingPlanRequest } from './marketing-planner'
-import { Chips, Poster, photoFor, photos, type PosterShape } from './marketing-visuals'
+import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
+import { apiMessage, formatOptions, type AiInfo, type FormatId } from './marketing-engine-model'
+import { Chips } from './marketing-visuals'
+import './marketing-engine.css'
 
 export type AiKind = 'art' | 'text' | 'campaign'
 
-const kinds = [
-  { id: 'art', label: 'Arte' },
-  { id: 'text', label: 'Textos' },
-  { id: 'campaign', label: 'Campanha' },
-] as const
-
-const goals = [
-  { id: 'agenda', label: 'Preencher a agenda' },
-  { id: 'service', label: 'Vender um serviço' },
-  { id: 'comeback', label: 'Trazer clientes de volta' },
-  { id: 'date', label: 'Data comemorativa' },
-] as const
-type Goal = (typeof goals)[number]['id']
-
-const tones = [
-  { id: 'warm', label: 'Acolhedor' },
-  { id: 'direct', label: 'Direto' },
-  { id: 'chic', label: 'Sofisticado' },
-] as const
-type Tone = (typeof tones)[number]['id']
-
-/**
- * Demonstration only: fixed templates stand in for the model, so the owner can see how the
- * creation flow will work. Nothing leaves the browser until a piece is saved in the planner.
- */
-function samples(goal: Goal, tone: Tone, service: string, brand: string) {
-  const name = service.toLocaleLowerCase('pt-BR')
-  const call = {
-    warm: 'Chama a gente, vai ser um prazer te receber.',
-    direct: 'Agende por mensagem.',
-    chic: 'Reserve o seu horário.',
-  }[tone]
-  const base = {
-    agenda: {
-      titles: ['Agenda aberta nesta semana', 'Tem horário para você', 'Sua pausa cabe aqui'],
-      text: `Abrimos horários para ${name} nesta semana em ${brand}.`,
-    },
-    service: {
-      titles: [`${service} do seu jeito`, `Conheça: ${name}`, `Hora de ${name}`],
-      text: `Já conhece o nosso ${name}? A gente explica como funciona e indica por onde começar.`,
-    },
-    comeback: {
-      titles: ['Sentimos sua falta', 'Seu lugar está aqui', 'Vamos nos ver?'],
-      text: `Faz um tempo que você não aparece em ${brand}. Que tal reservar um momento para você?`,
-    },
-    date: {
-      titles: ['Presenteie com cuidado', 'Uma data para celebrar', 'Feito para comemorar'],
-      text: `Data especial chegando: ${name} em ${brand} é um presente que se sente.`,
-    },
-  }[goal]
-  return {
-    titles: base.titles,
-    captions: [`${base.text} ${call}`, `${base.titles[1]}. ${call}`],
-    call,
-  }
+/** What a suggestion already knows when it opens the creation flow. */
+export type AiPrefill = {
+  objective?: string
+  occasion?: string
+  serviceId?: string
+  promotionId?: string
+  instructions?: string
+  formats?: FormatId[]
 }
 
-const shapes: PosterShape[] = ['arch', 'split', 'blob']
+const kinds = [
+  { id: 'art', label: 'Uma arte' },
+  { id: 'campaign', label: 'Campanha completa' },
+  { id: 'text', label: 'Só legendas' },
+] as const
+
+const objectives = [
+  { id: 'service', label: 'Divulgar um serviço' },
+  { id: 'promotion', label: 'Promoção' },
+  { id: 'booking', label: 'Abrir agenda' },
+  { id: 'seasonal', label: 'Data comemorativa' },
+  { id: 'institutional', label: 'Apresentar o espaço' },
+  { id: 'free', label: 'Ideia livre' },
+] as const
+
+const modes = [
+  { id: 'auto', label: 'Automático' },
+  { id: 'hybrid', label: 'Texto sempre exato' },
+  { id: 'integral', label: 'Arte inteira pela IA' },
+] as const
+
+const cents = (value: string) => Number(value.replace(/\D/g, '')) || null
+
+type Captions = { captions: string[]; whatsapp: string; hashtags: string[] }
 
 export function MarketingAiStudio({
+  api,
   kind: initialKind,
-  brandName,
-  color,
-  services,
+  prefill,
   today,
   onClose,
-  onPlan,
+  onCreated,
 }: {
+  api: ClinicApi
   kind: AiKind
-  brandName: string
-  color: string
-  services: string[]
+  prefill?: AiPrefill
   today: string
   onClose: () => void
-  onPlan: (request: MarketingPlanRequest) => void
+  onCreated: () => void
 }) {
+  const info = useClinicResource<AiInfo>(api, 'marketing/ai')
   const [kind, setKind] = useState<AiKind>(initialKind)
-  const [goal, setGoal] = useState<Goal>('agenda')
-  const [tone, setTone] = useState<Tone>('warm')
-  const options = services.length ? services.slice(0, 6) : ['Atendimento']
-  const [service, setService] = useState(options[0]!)
-  const [idea, setIdea] = useState('')
-  const [shown, setShown] = useState(false)
-  const [picked, setPicked] = useState(0)
+  const [objective, setObjective] = useState(prefill?.objective ?? 'service')
+  const [serviceId, setServiceId] = useState(prefill?.serviceId ?? '')
+  const [promotionId, setPromotionId] = useState(prefill?.promotionId ?? '')
+  const [occasion, setOccasion] = useState(prefill?.occasion ?? '')
+  const [instructions, setInstructions] = useState(prefill?.instructions ?? '')
+  const [price, setPrice] = useState('')
+  const [validUntil, setValidUntil] = useState('')
+  const [eventDate, setEventDate] = useState('')
+  const [single, setSingle] = useState<FormatId>(prefill?.formats?.[0] ?? 'portrait')
+  const [many, setMany] = useState<FormatId[]>(prefill?.formats ?? ['portrait', 'story', 'banner'])
+  const [family, setFamily] = useState('auto')
+  const [mode, setMode] = useState('auto')
+  const [photo, setPhoto] = useState('')
+  const [showPrice, setShowPrice] = useState(false)
+  const [showContact, setShowContact] = useState(false)
+  const [showQr, setShowQr] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [texts, setTexts] = useState<Captions>()
   const [copied, setCopied] = useState<number>()
-  const result = samples(goal, tone, service, brandName)
-  const title = result.titles[picked] ?? result.titles[0]!
-  const reset = () => {
-    setShown(false)
-    setCopied(undefined)
+  // One key per intention: tapping twice never creates (or pays) twice.
+  const [requestKey] = useState(() => crypto.randomUUID())
+
+  const data = info.data
+  const promotions = (data?.promotions ?? []).filter((item) => item.serviceIds.includes(serviceId))
+  const formats = kind === 'campaign' ? many : [single]
+  const nothing = !serviceId && !instructions.trim() && !occasion.trim()
+  const left = data ? Math.max(0, data.usage.imageLimit - data.usage.images) : 0
+
+  async function submit() {
+    setBusy(true)
+    setError('')
+    const base = {
+      objective,
+      serviceId: serviceId || null,
+      instructions: instructions.trim(),
+      occasion: objective === 'seasonal' ? occasion.trim() : '',
+    }
+    try {
+      if (kind === 'text') {
+        setTexts(await api.post<Captions>('marketing/ai/captions', { ...base, showPrice }))
+      } else {
+        await api.post('marketing/ai/campaigns', {
+          ...base,
+          requestKey,
+          formats,
+          family,
+          mode,
+          promotionId: objective === 'promotion' ? promotionId || null : null,
+          priceCents: objective === 'promotion' && !promotionId ? cents(price) : null,
+          validUntil: objective === 'promotion' && !promotionId ? validUntil || null : null,
+          eventDate: objective === 'booking' ? eventDate || null : null,
+          photoItemId: photo || null,
+          showPrice,
+          showContact,
+          showQr,
+        })
+        showToast('Pedido enviado. A peça aparece no Estúdio em cerca de um minuto.')
+        onCreated()
+      }
+    } catch (reason) {
+      setError(apiMessage(reason instanceof ClinicApiError ? reason.message : ''))
+    } finally {
+      setBusy(false)
+    }
   }
 
-  const texts = [
-    { label: 'Legenda do post', text: result.captions[0]! },
-    {
-      label: 'Mensagem de WhatsApp',
-      text: `Oi! Aqui é do ${brandName}. ${result.captions[1]}`,
-    },
-    {
-      label: 'Hashtags',
-      text: `#${service.replace(/\s+/g, '').toLocaleLowerCase('pt-BR')} #${brandName.replace(/\s+/g, '').toLocaleLowerCase('pt-BR')} #autocuidado`,
-    },
-  ]
-  const campaign = [
-    { offset: 0, format: 'Post', title: result.titles[0]! },
-    { offset: 2, format: 'Story', title: result.titles[1]! },
-    { offset: 4, format: 'Status', title: result.titles[2]! },
-  ]
+  const copy = (text: string, index: number) =>
+    void navigator.clipboard?.writeText(text).then(() => setCopied(index))
 
   return (
     <QuickModal
       isOpen
-      size="xl"
-      className="mk-modal"
+      size="lg"
+      className="mk-modal mke-modal"
       onOpenChange={(open) => !open && onClose()}
       title="Criar com IA"
-      subtitle="Diga o que quer divulgar e compare as sugestões."
+      subtitle="Conte o que quer divulgar. A direção de arte e os textos ficam com a gente."
       footer={
         <>
           <Button variant="secondary" onPress={onClose}>
             Fechar
           </Button>
-          {shown && kind === 'art' ? (
-            <Button
-              onPress={() =>
-                onPlan({
-                  mode: 'single',
-                  date: today,
-                  topic: title,
-                  subtitle: result.call,
-                  caption: result.captions[0],
-                })
-              }
-            >
-              <Pencil size={15} aria-hidden /> Editar e salvar esta arte
-            </Button>
-          ) : null}
-          {shown && kind === 'campaign' ? (
-            <Button
-              onPress={() =>
-                onPlan({ mode: 'week', date: today, theme: idea.trim() || result.titles[0] })
-              }
-            >
-              <CalendarDays size={15} aria-hidden /> Montar no calendário
-            </Button>
-          ) : null}
+          <Button
+            isDisabled={
+              busy ||
+              !data?.enabled ||
+              nothing ||
+              !formats.length ||
+              (kind !== 'text' && left < formats.length)
+            }
+            onPress={() => void submit()}
+          >
+            <Wand size={16} aria-hidden />
+            {busy ? 'Enviando…' : kind === 'text' ? 'Escrever legendas' : 'Criar'}
+          </Button>
         </>
       }
     >
-      <p className="mk-notice">
-        <Info size={16} aria-hidden />
-        Demonstração: a IA ainda não está conectada. As sugestões abaixo são modelos prontos para
-        mostrar como vai funcionar.
-      </p>
-      <div className="mk-studio">
-        <div className="mk-form">
-          <span className="mk-label">O que criar</span>
-          <Chips
-            label="O que criar"
-            value={kind}
-            options={kinds}
-            onChange={(value) => {
-              setKind(value)
-              reset()
-            }}
+      {data && !data.enabled ? (
+        <p className="mk-notice">
+          <Info size={16} aria-hidden />A criação com IA ainda não está ligada neste ambiente. As
+          peças já criadas continuam no Estúdio.
+        </p>
+      ) : null}
+      {info.error ? <p className="mk-notice">{info.error}</p> : null}
+      <div className="mk-form">
+        <span className="mk-label">O que criar</span>
+        <Chips label="O que criar" value={kind} options={kinds} onChange={setKind} />
+        <span className="mk-label">Objetivo</span>
+        <Chips label="Objetivo" value={objective} options={objectives} onChange={setObjective} />
+        <SelectField
+          label="Serviço"
+          value={serviceId || 'none'}
+          onChange={(value) => {
+            setServiceId(value === 'none' ? '' : value)
+            setPromotionId('')
+          }}
+          options={[
+            { id: 'none', label: 'Nenhum em especial' },
+            ...(data?.services ?? []).map((item) => ({ id: item.id, label: item.name })),
+          ]}
+        />
+        {objective === 'seasonal' ? (
+          <TextInputField
+            label="Qual data?"
+            value={occasion}
+            onChange={setOccasion}
+            maxLength={80}
+            placeholder="Ex.: Natal, Dia das Mães, Outubro Rosa"
           />
-          <span className="mk-label">Objetivo</span>
-          <Chips
-            label="Objetivo"
-            value={goal}
-            options={goals}
-            onChange={(value) => {
-              setGoal(value)
-              reset()
-            }}
+        ) : null}
+        {objective === 'promotion' && promotions.length ? (
+          <SelectField
+            label="Promoção cadastrada"
+            value={promotionId || 'none'}
+            onChange={(value) => setPromotionId(value === 'none' ? '' : value)}
+            options={[
+              { id: 'none', label: 'Informar o valor agora' },
+              ...promotions.map((item) => ({ id: item.id, label: item.name })),
+            ]}
           />
-          <span className="mk-label">Serviço</span>
-          <Chips
-            label="Serviço"
-            value={service}
-            options={options.map((item) => ({ id: item, label: item }))}
-            onChange={(value) => {
-              setService(value)
-              reset()
-            }}
-          />
-          <span className="mk-label">Jeito de falar</span>
-          <Chips
-            label="Jeito de falar"
-            value={tone}
-            options={tones}
-            onChange={(value) => {
-              setTone(value)
-              reset()
-            }}
-          />
-          <TextAreaField
-            label="Algum detalhe? (opcional)"
-            rows={2}
-            maxLength={100}
-            placeholder="Ex.: vagas na quinta à tarde"
-            value={idea}
-            onChange={setIdea}
-          />
-          <Button onPress={() => setShown(true)}>
-            <Wand size={16} aria-hidden /> Ver sugestões
-          </Button>
-        </div>
+        ) : null}
+        {kind !== 'text' && objective === 'promotion' && !promotionId ? (
+          <div className="mke-pair">
+            <MoneyField label="Valor promocional" value={price} onChange={setPrice} />
+            <DateInputField
+              label="Vale até"
+              value={validUntil}
+              onChange={setValidUntil}
+              min={today}
+            />
+          </div>
+        ) : null}
+        {kind !== 'text' && objective === 'booking' ? (
+          <DateInputField label="Dia (opcional)" value={eventDate} onChange={setEventDate} />
+        ) : null}
+        <TextAreaField
+          label="O que você quer dizer? (opcional)"
+          rows={3}
+          maxLength={600}
+          placeholder="Escreva do seu jeito. Ex.: quero lotar a quinta à tarde."
+          value={instructions}
+          onChange={setInstructions}
+        />
 
-        <div className="mk-stage" aria-live="polite">
-          {!shown ? (
-            <div className="mk-stage-empty">
-              <Poster
-                ratio="post"
-                color={color}
-                photo={photoFor(service)}
-                eyebrow={brandName}
-                title={service}
+        {kind === 'text' ? null : (
+          <>
+            <span className="mk-label">Formato</span>
+            {kind === 'campaign' ? (
+              <Chips
+                label="Formatos"
+                multiple
+                value={many}
+                options={formatOptions}
+                onChange={(id) =>
+                  setMany((list) =>
+                    list.includes(id) ? list.filter((item) => item !== id) : [...list, id],
+                  )
+                }
               />
-              <small>As sugestões aparecem aqui.</small>
-            </div>
-          ) : kind === 'art' ? (
-            <>
-              <div className="mk-options" role="radiogroup" aria-label="Sugestões de arte">
-                {result.titles.map((item, index) => (
+            ) : (
+              <Chips label="Formato" value={single} options={formatOptions} onChange={setSingle} />
+            )}
+            <span className="mk-label">Estilo</span>
+            <Chips
+              label="Estilo"
+              scroll
+              value={family}
+              options={[{ id: 'auto', label: 'Automático' }, ...(data?.families ?? [])]}
+              onChange={setFamily}
+            />
+            {data?.photos.length ? (
+              <>
+                <span className="mk-label">Imagem</span>
+                <div className="mke-photos" role="radiogroup" aria-label="Imagem">
                   <button
-                    key={item}
                     type="button"
                     role="radio"
-                    aria-checked={picked === index}
-                    aria-label={item}
-                    onClick={() => setPicked(index)}
+                    aria-checked={!photo}
+                    onClick={() => setPhoto('')}
                   >
-                    <Poster
-                      shape={shapes[index]}
-                      color={color}
-                      photo={index === 2 ? null : index === 1 ? photos.room : photoFor(service)}
-                      eyebrow={brandName}
-                      title={item}
-                    />
+                    <Wand size={20} aria-hidden />
+                    Criar com IA
                   </button>
-                ))}
-              </div>
-              <small className="mk-muted">
-                No editor, a arte final usa a cor e o logo da sua marca.
-              </small>
-            </>
-          ) : kind === 'text' ? (
-            <ul className="mk-texts">
-              {texts.map((item, index) => (
-                <li key={item.label}>
-                  <header>
-                    <strong>{item.label}</strong>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onPress={() =>
-                        void navigator.clipboard?.writeText(item.text).then(() => setCopied(index))
-                      }
+                  {data.photos.slice(0, 11).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={photo === item.id}
+                      aria-label={item.title || 'Foto do espaço'}
+                      onClick={() => setPhoto(item.id)}
                     >
-                      {copied === index ? (
-                        <Check size={14} aria-hidden />
-                      ) : (
-                        <Copy size={14} aria-hidden />
-                      )}
-                      {copied === index ? 'Copiado' : 'Copiar'}
-                    </Button>
-                  </header>
-                  <p>{item.text}</p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ol className="mk-plan-steps">
-              {campaign.map((item, index) => (
-                <li key={item.offset}>
-                  <Poster
-                    ratio="square"
-                    shape={shapes[index]}
-                    color={color}
-                    photo={index === 1 ? photos.room : photoFor(service)}
-                    title={item.title}
-                  />
-                  <span>
-                    <small>
-                      {dayText(addDays(today, item.offset), {
-                        weekday: 'short',
-                        day: '2-digit',
-                        month: 'short',
-                      })}{' '}
-                      · {item.format}
-                    </small>
-                    <strong>{item.title}</strong>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={item.url} alt="" />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            <CheckboxField
+              label="Mostrar o preço do serviço"
+              isSelected={showPrice}
+              onChange={setShowPrice}
+            />
+            <CheckboxField
+              label="Mostrar o contato"
+              isSelected={showContact}
+              onChange={setShowContact}
+            />
+            {data?.business.whatsapp ? (
+              <CheckboxField
+                label="Incluir QR Code do WhatsApp"
+                isSelected={showQr}
+                onChange={setShowQr}
+              />
+            ) : null}
+            <span className="mk-label">Como montar</span>
+            <Chips label="Como montar" value={mode} options={modes} onChange={setMode} />
+            {data ? (
+              <small className="mk-muted">
+                Restam {left} de {data.usage.imageLimit} artes com IA neste mês. Nada é publicado
+                sem você aprovar.
+              </small>
+            ) : null}
+          </>
+        )}
+        {error ? (
+          <p className="mk-notice" role="alert">
+            <Info size={16} aria-hidden />
+            {error}
+          </p>
+        ) : null}
+        {texts ? (
+          <ul className="mk-texts">
+            {[
+              ...texts.captions.map((text, index) => ({ label: `Legenda ${index + 1}`, text })),
+              ...(texts.whatsapp ? [{ label: 'WhatsApp', text: texts.whatsapp }] : []),
+              ...(texts.hashtags.length
+                ? [{ label: 'Hashtags', text: texts.hashtags.join(' ') }]
+                : []),
+            ].map((item, index) => (
+              <li key={item.label}>
+                <header>
+                  <strong>{item.label}</strong>
+                  <Button size="sm" variant="secondary" onPress={() => copy(item.text, index)}>
+                    {copied === index ? (
+                      <Check size={14} aria-hidden />
+                    ) : (
+                      <Copy size={14} aria-hidden />
+                    )}
+                    {copied === index ? 'Copiado' : 'Copiar'}
+                  </Button>
+                </header>
+                <p>{item.text}</p>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
     </QuickModal>
   )

@@ -17,6 +17,7 @@ import {
   privateMediaUrl,
   privateStorageReady,
 } from '../clinics/media-storage.js'
+import { r2MarketingStorage, type MarketingStorage } from './engine/storage.js'
 
 const postBody = {
   type: 'object',
@@ -105,6 +106,7 @@ export async function marketingRoutes(
   app: FastifyInstance,
   authenticate: Authenticate,
   pool: TenantPool | undefined,
+  storage: MarketingStorage = r2MarketingStorage,
 ) {
   const authorized = createAuthorizedRoute(authenticate, pool)
 
@@ -357,8 +359,11 @@ export async function marketingRoutes(
           connection.query(
             `SELECT c.id, c.title, c.kind, c.source, c.status, c.caption, c.hashtags, c.prompt,
                     c.notes, c.variables, c.media_item_id, c.post_id, c.created_at, c.updated_at,
-                    a.small_object_key AS media_key, a.large_object_key AS download_key
+                    coalesce(a.small_object_key, g.thumb_key) AS media_key,
+                    coalesce(a.large_object_key, g.final_key) AS download_key
                FROM luminix.marketing_creatives c
+               LEFT JOIN luminix.marketing_generations g
+                 ON g.clinic_id = c.clinic_id AND g.creative_id = c.id
                LEFT JOIN luminix.media_items i ON i.clinic_id = c.clinic_id
                  AND i.id = c.media_item_id AND i.status = 'active'
                LEFT JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
@@ -369,7 +374,7 @@ export async function marketingRoutes(
           ),
           rolePermissions(connection, tenant),
         ])
-        const ready = privateStorageReady()
+        const ready = storage.ready()
         return {
           canManage: permissions.has('marketing:manage'),
           creatives: await Promise.all(
@@ -388,11 +393,13 @@ export async function marketingRoutes(
               postId: row.post_id ? String(row.post_id) : null,
               createdAt: isoTime(row.created_at),
               updatedAt: isoTime(row.updated_at),
-              mediaUrl:
-                ready && row.media_key ? await privateMediaUrl(String(row.media_key)) : null,
+              mediaUrl: ready && row.media_key ? await storage.url(String(row.media_key)) : null,
               downloadUrl:
                 ready && row.download_key
-                  ? await privateMediaUrl(String(row.download_key), 900, true)
+                  ? await storage.url(
+                      String(row.download_key),
+                      String(row.download_key).endsWith('.jpg') ? 'criativo.jpg' : 'criativo.webp',
+                    )
                   : null,
             })),
           ),

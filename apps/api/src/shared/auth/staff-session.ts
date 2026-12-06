@@ -26,6 +26,8 @@ export type AuthDependencies = {
   deleteSignInAccount?(uid: string): Promise<void>
   database: SqlConnection
   tenantPool?: TenantPool
+  /** Marketing engine overrides (tests). Absent: environment, R2 and OpenAI. */
+  marketing?: import('../../modules/marketing/ai-routes.js').MarketingAiDeps
 }
 
 export function createStaffAuthenticator(

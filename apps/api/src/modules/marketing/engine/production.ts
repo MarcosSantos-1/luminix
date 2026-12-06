@@ -1,0 +1,116 @@
+import type { Brief } from './brief.js'
+import { families } from './families.js'
+import { paletteOf } from './identity.js'
+import type { Reference } from './reference-schema.js'
+import { formats, type Direction, type Piece } from './types.js'
+
+const avoid = [
+  'neon glow or luminous borders',
+  'floating light particles, sparkles or bokeh decoration',
+  'glassmorphism or app-like cards',
+  'generic purple-blue gradients',
+  'plastic, over-smoothed or waxy skin',
+  'malformed hands, extra fingers, deformed objects',
+  'before-and-after or split-face comparisons',
+  'watermarks, third-party brands or logos',
+]
+
+function zones(piece: Piece) {
+  return piece.layout.stacks
+    .map((stack) => {
+      const across = stack.x + stack.w / 2
+      const side =
+        stack.w > 0.8
+          ? 'full width'
+          : across < 0.4
+            ? 'left side'
+            : across > 0.6
+              ? 'right side'
+              : 'center'
+      const down =
+        stack.anchor === 'bottom' || stack.y > 0.66
+          ? 'bottom third'
+          : stack.y < 0.34 && stack.anchor === 'top'
+            ? 'top third'
+            : 'middle'
+      return `${down}, ${side} (about ${Math.round(stack.w * 100)}% of the width)`
+    })
+    .join('; ')
+}
+
+export function imagePrompt(options: {
+  brief: Brief
+  direction: Direction
+  piece: Piece
+  references: Reference[]
+  /** A sibling image of the same campaign is attached as input. */
+  hasSibling?: boolean
+  fix?: string
+}) {
+  const { brief, direction, piece, references } = options
+  const family = families[direction.family]
+  const palette = paletteOf(brief.identity)
+  const format = formats[piece.format]
+  const style = references
+    .map(
+      (reference) =>
+        `${reference.photography} Light: ${reference.depthLight} Shapes: ${reference.shapes}`,
+    )
+    .join(' / ')
+  const shared = [
+    `Concept: ${direction.concept.name} — ${direction.concept.idea}`,
+    `Art direction: ${direction.artDirection.photography} ${direction.artDirection.lighting} ${direction.artDirection.textures}`,
+    `Style family: ${family.label}. ${family.photography}`,
+    style ? `Visual language to draw from (do not copy any layout): ${style}` : '',
+    `Brand colors: main ${palette.primary}, secondary ${palette.secondary}, accent ${palette.accent}. Color use: ${direction.artDirection.colorUse}`,
+    brief.identity.avoid.length ? `The business dislikes: ${brief.identity.avoid.join(', ')}.` : '',
+    options.hasSibling
+      ? 'The attached image is another piece of this same campaign: keep the same person or object, wardrobe, palette and lighting, but compose a NEW framing for this format.'
+      : '',
+    options.fix ? `Fix these problems from the previous attempt: ${options.fix}` : '',
+    `Avoid: ${avoid.join('; ')}.`,
+  ]
+
+  if (direction.mode === 'integral') {
+    const lines = [
+      direction.copy.kicker,
+      direction.copy.headline.join(' / '),
+      direction.copy.accent,
+      direction.copy.subtitle,
+    ].filter(Boolean)
+    return [
+      `Design a complete, finished advertising poster (${format.label}) in Brazilian Portuguese, by an expert art director.`,
+      `Scene: ${piece.imageBrief}`,
+      `Typography: ${direction.artDirection.typography} Composition: ${direction.artDirection.composition} Geometry: ${direction.artDirection.geometry}`,
+      `Render EXACTLY these texts, with these accents and spelling, each once: ${lines.map((line) => `"${line}"`).join(', ')}.`,
+      'No other words, numbers, prices, phone numbers or logos anywhere.',
+      brief.media.logoKey
+        ? 'Leave a small calm area at the bottom center for a logo added later.'
+        : `Sign the piece with the business name "${brief.business.name}", small.`,
+      `Keep all text inside a ${Math.round(format.safe.top * 100)}% top and ${Math.round(format.safe.bottom * 100)}% bottom margin.`,
+      ...shared,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  const treatment = {
+    full: 'A full-bleed commercial photograph that fills the whole frame.',
+    framed:
+      'A commercial photograph with a centered subject; it will be cropped into a shaped frame.',
+    cutout:
+      'An isolated studio photograph of the subject only, on a fully transparent background, clean edges, no backdrop, no shadow plane. The subject is centered, large (at least 85% of the frame height), cropped only by the bottom edge, never by the left, right or top edges.',
+  }[piece.layout.photo.treatment]
+  return [
+    `${treatment} For an advertising piece (${format.label}).`,
+    'Realistic photography, natural skin texture with pores, correct anatomy, believable lens and light.',
+    'ABSOLUTELY NO text, letters, numbers, logos, frames, graphic elements or watermarks: typography is added later.',
+    `Scene: ${piece.imageBrief}`,
+    piece.layout.photo.treatment === 'full'
+      ? `Keep these regions calm, simple and even in tone, without faces or important objects: ${zones(piece)}.`
+      : 'The subject is large, centered and fills most of the frame (close or medium-close). Do NOT leave empty space for text, even if the scene description asks: the text goes outside this photograph.',
+    ...shared,
+  ]
+    .filter(Boolean)
+    .join('\n')
+}

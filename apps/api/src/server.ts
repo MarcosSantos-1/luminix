@@ -3,6 +3,10 @@ import { loadEnvFile } from 'node:process'
 
 import { buildApp } from './app.js'
 import { startPushWorker } from './modules/push/worker.js'
+import { marketingConfig } from './modules/marketing/engine/config.js'
+import { createOpenAi } from './modules/marketing/engine/openai.js'
+import { r2MarketingStorage } from './modules/marketing/engine/storage.js'
+import { startMarketingWorker } from './modules/marketing/engine/worker.js'
 import { readConfig } from './shared/config/env.js'
 import { createLoggerOptions } from './shared/config/logger.js'
 import { createDatabasePool } from './shared/database/pool.js'
@@ -46,8 +50,21 @@ const app = await buildApp(
   },
 )
 const stopPush = startPushWorker(database, app.log)
+const marketing = marketingConfig()
+// Without a key nothing is queued and nothing runs.
+const stopMarketing =
+  marketing.apiKey && r2MarketingStorage.ready()
+    ? startMarketingWorker({
+        pool: database,
+        ai: createOpenAi(marketing.apiKey),
+        storage: r2MarketingStorage,
+        config: marketing,
+        log: app.log,
+      })
+    : undefined
 app.addHook('onClose', async () => {
   stopPush()
+  stopMarketing?.()
   await database.end()
 })
 

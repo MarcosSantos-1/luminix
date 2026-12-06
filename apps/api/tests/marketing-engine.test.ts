@@ -1,0 +1,387 @@
+import { randomUUID } from 'node:crypto'
+import { PGlite } from '@electric-sql/pglite'
+import sharp from 'sharp'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { buildApp } from '../src/app.js'
+import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
+import { marketingConfig } from '../src/modules/marketing/engine/config.js'
+import type { AiClient } from '../src/modules/marketing/engine/openai.js'
+import { costUsd } from '../src/modules/marketing/engine/pricing.js'
+import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
+import { processNext } from '../src/modules/marketing/engine/worker.js'
+import type { Format } from '../src/modules/marketing/engine/types.js'
+
+let db: PGlite
+let connection: SqlConnection
+let app: Awaited<ReturnType<typeof buildApp>>
+const clinics = new Map<string, string>()
+const services = new Map<string, string>()
+const files = new Map<string, Buffer>()
+const calls: string[] = []
+let headline = 'Pele que respira'
+
+const storage: MarketingStorage = {
+  ready: () => true,
+  put: async (key, body) => void files.set(key, body),
+  get: async (key) => {
+    const found = files.get(key)
+    if (!found) throw new Error('missing')
+    return found
+  },
+  url: async (key) => `https://signed.example.com/${key}`,
+}
+
+const usage = { inputTokens: 1000, cachedInputTokens: 0, imageInputTokens: 0, outputTokens: 500 }
+const answer = <T>(data: T) => ({ data, model: 'fake', usage, costUsd: 0.01 })
+
+function direction(formats: Format[], referenceIds: string[]) {
+  const item = (role: string, size: number) => ({
+    role,
+    size,
+    color: 'white',
+    style: 'solid',
+    upper: false,
+    backing: 'none',
+    backingColor: 'primary',
+    gap: 0.4,
+    rotate: 0,
+    layer: 'front',
+  })
+  return {
+    concept: { name: 'Respiro', idea: 'i', audience: 'a', opportunity: 'o', approach: 'p' },
+    copy: {
+      kicker: 'Cuidado',
+      headline: [headline],
+      accent: '',
+      subtitle: 'Seu momento',
+      cta: 'Agende',
+      caption: 'Legenda',
+      whatsappMessage: 'Oi!',
+      hashtags: ['pele'],
+    },
+    family: 'bold_editorial',
+    mode: 'integral',
+    referenceIds,
+    artDirection: {
+      composition: 'c',
+      typography: 't',
+      photography: 'p',
+      colorUse: 'u',
+      textures: 'x',
+      geometry: 'g',
+      lighting: 'l',
+    },
+    pieces: formats.map((format) => ({
+      format,
+      imageBrief: 'portrait',
+      layout: {
+        fontPair: 'editorial_serif',
+        background: 'primary',
+        photo: { treatment: 'full', x: 0, y: 0, w: 1, h: 1, mask: 'none', focus: 'center' },
+        shapes: [],
+        scrim: { side: 'left', color: 'dark', extent: 0.6, strength: 0.7 },
+        stacks: [
+          {
+            x: 0.06,
+            y: 0.1,
+            w: 0.5,
+            anchor: 'top',
+            align: 'left',
+            items: [item('headline', 0.12), item('subtitle', 0.035)],
+          },
+        ],
+        logo: { show: true, x: 0.8, y: 0.05, size: 0.12 },
+        texture: 'grain',
+      },
+    })),
+  }
+}
+
+const ai: AiClient = {
+  async structured(request) {
+    calls.push(request.schemaName)
+    if (request.schemaName === 'direction') {
+      const schema = request.schema as unknown as {
+        properties: {
+          pieces: { items: { properties: { format: { enum: Format[] } } } }
+          referenceIds: { items: { enum: string[] } }
+        }
+      }
+      return answer(
+        direction(schema.properties.pieces.items.properties.format.enum, [
+          schema.properties.referenceIds.items.enum[0]!,
+        ]),
+      )
+    }
+    return answer({
+      scores: {
+        briefing: 4,
+        identity: 4,
+        legibility: 4,
+        composition: 4,
+        realism: 4,
+        originality: 4,
+      },
+      textSeen: [],
+      spellingErrors: [],
+      anatomyIssues: [],
+      genericAiSigns: [],
+      crops: [],
+      problem: 'none',
+      verdict: 'approve',
+      notes: '',
+      fix: '',
+    })
+  },
+  async image(request) {
+    calls.push(`image ${request.size} ${request.inputs?.length ?? 0}`)
+    const [width, height] = request.size.split('x').map(Number)
+    const data = await sharp({
+      create: { width: width!, height: height!, channels: 3, background: '#7a5560' },
+    })
+      .png()
+      .toBuffer()
+    return answer(data)
+  },
+}
+
+const config = {
+  ...marketingConfig({}),
+  apiKey: null,
+  clinicMonthlyImages: 6,
+  clinicMonthlyUsd: 50,
+  globalDailyUsd: 50,
+  globalMonthlyUsd: 50,
+}
+const pool = { connect: async () => ({ ...connection, release() {} }) }
+const engine = { pool, ai, storage, config, log: { info() {}, warn() {} } as never }
+
+beforeAll(async () => {
+  db = new PGlite()
+  connection = {
+    async query(sql, values) {
+      if (values) return db.query(sql, values)
+      const result = await db.exec(sql)
+      return { rows: result.at(-1)?.rows ?? [] }
+    },
+  }
+  await applyMigrations(connection)
+  for (const label of ['a', 'b']) {
+    const identity = (
+      await connection.query('SELECT * FROM luminix.resolve_staff_identity($1)', [`owner-${label}`])
+    ).rows[0]!.identity_id
+    const id = String(
+      (
+        await connection.query('SELECT * FROM luminix.bootstrap_owner_clinic($1::uuid, $2)', [
+          identity,
+          `Espaço ${label}`,
+        ])
+      ).rows[0]!.clinic_id,
+    )
+    await connection.query("UPDATE luminix.clinics SET status = 'active' WHERE id = $1", [id])
+    clinics.set(label, id)
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [id])
+    services.set(
+      label,
+      String(
+        (
+          await connection.query(
+            `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes)
+             VALUES ($1, 'Limpeza de pele', 15000, 60) RETURNING id`,
+            [id],
+          )
+        ).rows[0]!.id,
+      ),
+    )
+  }
+  const reception = (
+    await connection.query('SELECT * FROM luminix.resolve_staff_identity($1)', ['reception-a'])
+  ).rows[0]!.identity_id
+  await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinics.get('a')])
+  await connection.query(
+    `INSERT INTO luminix.clinic_memberships (clinic_id, identity_id, role_id)
+     SELECT $1, $2, id FROM luminix.roles WHERE clinic_id = $1 AND name = 'reception'`,
+    [clinics.get('a'), reception],
+  )
+  await connection.query('SELECT luminix.ensure_clinic_roles($1)', [clinics.get('a')])
+  await connection.query("SELECT set_config('luminix.clinic_id', '', false)")
+  await db.exec('SET ROLE luminix_api')
+  app = await buildApp(
+    {},
+    {
+      database: connection,
+      tenantPool: pool,
+      verifyToken: async (uid) => ({ uid }),
+      marketing: { ai, storage, config },
+    },
+  )
+})
+afterAll(async () => {
+  await app?.close()
+  await db?.close()
+})
+
+const as = (uid: string) => ({ authorization: `Bearer ${uid}` })
+const url = (label: string, path: string) => `/clinics/${clinics.get(label)}/marketing/ai${path}`
+const post = (uid: string, label: string, path: string, payload: object) =>
+  app.inject({ method: 'POST', url: url(label, path), headers: as(uid), payload })
+const campaigns = async (label: string) =>
+  (await app.inject({ url: url(label, '/campaigns'), headers: as(`owner-${label}`) })).json() as {
+    campaigns: {
+      id: string
+      pieces: {
+        id: string
+        status: string
+        format: string
+        version: number
+        costUsd: number
+        content: Record<string, string>
+        mode: string
+        creativeId: string | null
+        errorCode: string | null
+        issues: string[]
+      }[]
+    }[]
+  }
+const drain = async () => {
+  while (await processNext(engine)) continue
+}
+const request = (patch: object = {}) => ({
+  requestKey: randomUUID(),
+  objective: 'service',
+  formats: ['story', 'portrait'],
+  serviceId: services.get('a'),
+  showPrice: true,
+  ...patch,
+})
+
+describe('marketing engine', () => {
+  it('starts from defaults and saves the visual identity', async () => {
+    const before = (await app.inject({ url: url('a', ''), headers: as('owner-a') })).json()
+    expect(before.enabled).toBe(true)
+    expect(before.identity.primary).toMatch(/^#/)
+    const saved = await app.inject({
+      method: 'PUT',
+      url: url('a', '/identity'),
+      headers: as('owner-a'),
+      payload: { primary: '#123456', intensity: 'soft' },
+    })
+    expect(saved.statusCode).toBe(200)
+    const after = (await app.inject({ url: url('a', ''), headers: as('owner-a') })).json()
+    expect(after.identity).toMatchObject({ primary: '#123456', intensity: 'soft' })
+  })
+
+  it('creates once per request key, composes with real prices and records cost', async () => {
+    const body = request()
+    const first = await post('owner-a', 'a', '/campaigns', body)
+    const again = await post('owner-a', 'a', '/campaigns', body)
+    expect(first.statusCode).toBe(200)
+    expect(again.json().id).toBe(first.json().id)
+    await drain()
+    const [campaign] = (await campaigns('a')).campaigns
+    expect(campaign!.pieces).toHaveLength(2)
+    for (const piece of campaign!.pieces) {
+      expect(piece.issues).toEqual([])
+      expect(piece.status).toBe('ready')
+      // A price makes the piece hybrid, and the code writes the catalog value.
+      expect(piece.mode).toBe('hybrid')
+      expect(piece.content.price).toBe('R$ 150,00')
+      expect(piece.creativeId).toBe(piece.id)
+      expect(piece.costUsd).toBeGreaterThan(0)
+    }
+    // One direction for the campaign; the second image reuses the first as input.
+    expect(calls.filter((name) => name === 'direction')).toHaveLength(1)
+    expect(calls).toContain('image 1088x1360 0')
+    expect(calls).toContain('image 1152x2048 1')
+    const final = [...files.keys()].find((key) => key.endsWith('final.jpg'))!
+    expect(final.startsWith(`${clinics.get('a')}/marketing/`)).toBe(true)
+    const meta = await sharp(files.get(final)!).metadata()
+    expect([meta.width, meta.height]).toEqual([1080, 1350])
+    const library = (
+      await app.inject({
+        url: `/clinics/${clinics.get('a')}/marketing/creatives`,
+        headers: as('owner-a'),
+      })
+    ).json()
+    expect(library.creatives[0]).toMatchObject({ source: 'ai', status: 'draft' })
+    expect(library.creatives[0].mediaUrl).toContain('signed.example.com')
+  })
+
+  it('edits text without another image and takes feedback', async () => {
+    const piece = (await campaigns('a')).campaigns[0]!.pieces[0]!
+    const images = calls.filter((name) => name.startsWith('image')).length
+    const edit = await app.inject({
+      method: 'PUT',
+      url: url('a', `/generations/${piece.id}`),
+      headers: as('owner-a'),
+      payload: { version: piece.version, content: { headline: 'Outro título' } },
+    })
+    expect(edit.statusCode).toBe(200)
+    const stale = await app.inject({
+      method: 'PUT',
+      url: url('a', `/generations/${piece.id}`),
+      headers: as('owner-a'),
+      payload: { version: piece.version, content: { headline: 'Atrasado' } },
+    })
+    expect(stale.statusCode).toBe(409)
+    expect(calls.filter((name) => name.startsWith('image'))).toHaveLength(images)
+    const updated = (await campaigns('a')).campaigns[0]!.pieces[0]!
+    expect(updated.content.headline).toBe('Outro título')
+    const feedback = await post('owner-a', 'a', `/generations/${piece.id}/feedback`, {
+      rating: -1,
+      tags: ['Muito texto'],
+    })
+    expect(feedback.statusCode).toBe(200)
+  })
+
+  it('keeps tenants apart and requires marketing:manage', async () => {
+    const piece = (await campaigns('a')).campaigns[0]!.pieces[0]!
+    expect((await campaigns('b')).campaigns).toEqual([])
+    expect((await post('owner-b', 'a', '/campaigns', request())).statusCode).toBe(403)
+    expect((await post('reception-a', 'a', '/campaigns', request())).statusCode).toBe(403)
+    expect(
+      (await post('owner-b', 'b', `/generations/${piece.id}/feedback`, { rating: 1 })).statusCode,
+    ).toBe(404)
+    // Another space's service is not a valid source of facts.
+    expect((await post('owner-b', 'b', '/campaigns', request())).statusCode).toBe(400)
+    await expect(connection.query('SELECT * FROM luminix.marketing_ai_usage')).rejects.toThrow()
+  })
+
+  it('refuses invented offers without paying for an image', async () => {
+    headline = 'Só R$ 19 hoje'
+    const images = calls.filter((name) => name.startsWith('image')).length
+    const created = await post(
+      'owner-a',
+      'a',
+      '/campaigns',
+      request({ formats: ['square'], showPrice: false }),
+    )
+    await drain()
+    headline = 'Pele que respira'
+    const campaign = (await campaigns('a')).campaigns.find((c) => c.id === created.json().id)!
+    expect(campaign.pieces[0]).toMatchObject({ status: 'failed', errorCode: 'invalid' })
+    expect(calls.filter((name) => name.startsWith('image'))).toHaveLength(images)
+  })
+
+  it('stops at the monthly limit of the space', async () => {
+    const full = await post(
+      'owner-a',
+      'a',
+      '/campaigns',
+      request({ formats: ['square', 'portrait', 'story', 'banner'] }),
+    )
+    expect(full.statusCode).toBe(200)
+    const over = await post('owner-a', 'a', '/campaigns', request())
+    expect(over.statusCode).toBe(409)
+    expect(over.json().error).toBe('Marketing clinic limit')
+    await drain()
+  })
+
+  it('prices calls from usage', () => {
+    expect(costUsd('gpt-6.1-terra', usage)).toBeCloseTo(0.0035)
+    expect(
+      costUsd('gpt-image-2.6-sunburst', { ...usage, inputTokens: 0, outputTokens: 1000 }),
+    ).toBeCloseTo(0.03)
+  })
+})

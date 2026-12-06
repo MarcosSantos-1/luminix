@@ -8,6 +8,7 @@ import { teamRoutes } from '../team/routes.js'
 import { mediaRoutes } from '../media/routes.js'
 import { packageRoutes } from '../catalog/packages-routes.js'
 import { marketingRoutes } from '../marketing/routes.js'
+import { marketingAiRoutes } from '../marketing/ai-routes.js'
 import { catalogRoutes } from '../catalog/routes.js'
 import { financeRoutes } from '../finance/routes.js'
 import { inventoryRoutes } from '../inventory/routes.js'
@@ -67,7 +68,8 @@ export async function authRoutes(app: FastifyInstance, dependencies: AuthDepende
   await financeRoutes(app, authenticate, dependencies.tenantPool)
   await inventoryRoutes(app, authenticate, dependencies.tenantPool)
   await insightsRoutes(app, authenticate, dependencies.tenantPool)
-  await marketingRoutes(app, authenticate, dependencies.tenantPool)
+  await marketingRoutes(app, authenticate, dependencies.tenantPool, dependencies.marketing?.storage)
+  await marketingAiRoutes(app, authenticate, dependencies.tenantPool, dependencies.marketing)
   await workspaceRoutes(app, authenticate, dependencies.tenantPool)
   await pushRoutes(app, authenticate, dependencies.tenantPool)
   await billingRoutes(app, authenticate, dependencies)

@@ -26,6 +26,8 @@ Estado implementado e sequência das próximas frentes: [mapa de arquitetura](00
 | [14-GLASS-MODE.md](14-GLASS-MODE.md)                                 | Tokens, superfícies e regras do tema Glass           | Implementar ou avaliar Glass/Light Mode                     |
 | [15-LIGHT-MODE.md](15-LIGHT-MODE.md)                                 | Base temporária Light e limites do protótipo         | Evoluir o painel e onboarding provisórios                   |
 
+Marketing com IA (direção criativa, custos, fila e testes): [ADR-048](decisions/ADR-048-MOTOR-DE-DIRECAO-CRIATIVA.md).
+
 Decisões de base recentes: [ADR-003 — Bootstrap do workspace](decisions/ADR-003-BOOTSTRAP-DO-WORKSPACE.md)
 e [ADR-004 — Ambiente local e integrações](decisions/ADR-004-AMBIENTE-LOCAL-E-INTEGRACOES.md),
 [ADR-005 — Container e deploy da API](decisions/ADR-005-CONTAINER-E-DEPLOY-DA-API.md) e

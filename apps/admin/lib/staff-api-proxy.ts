@@ -203,7 +203,12 @@ export async function staffApiWrite(
       body: body || '{}',
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(path.endsWith('/payments/connect/session') ? 45_000 : 15_000),
+      // Captions and re-composing a piece take longer than a normal save.
+      signal: AbortSignal.timeout(
+        path.endsWith('/payments/connect/session') || path.includes('/marketing/ai/')
+          ? 45_000
+          : 15_000,
+      ),
     })
     if (!response.ok) {
       const responseBody = await response.json().catch(() => ({ error: 'Request failed' }))

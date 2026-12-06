@@ -1142,6 +1142,79 @@ const qaFold = (value: string) =>
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Estúdio IA: dados de exemplo, sem chamar a IA. */
+const qaAi = {
+  enabled: true,
+  canManage: true,
+  identity: {
+    primary: '#0c4a3e',
+    secondary: '#3f9b83',
+    accent: '#f3e9d6',
+    intensity: 'vivid',
+    typography: 'auto',
+    sophistication: 'premium',
+    boldness: 'balanced',
+    textAmount: 'little',
+    photos: 'auto',
+    geometry: 'medium',
+    families: [],
+    tone: 'Acolhedor',
+    avoid: [],
+  },
+  savedIdentity: {},
+  palette: {},
+  hasLogo: false,
+  business: { whatsapp: '+5511900000000', instagram: null },
+  families: [
+    { id: 'bold_editorial', label: 'Editorial marcante', use: '' },
+    { id: 'luxury_beauty', label: 'Beleza de luxo', use: '' },
+    { id: 'commercial_impact', label: 'Oferta com impacto', use: '' },
+  ],
+  services: [{ id: 's1', name: 'Limpeza de pele', priceCents: 16000, priceType: 'fixed' }],
+  promotions: [],
+  photos: [],
+  usage: { images: 4, imageLimit: 40 },
+}
+const qaPiece = (id: string, format: string, status: string) => ({
+  id,
+  format,
+  mode: 'hybrid',
+  status,
+  family: 'bold_editorial',
+  version: 1,
+  errorCode: null,
+  issues: status === 'attention' ? ['Há texto com pouco contraste.'] : [],
+  creativeId: id,
+  approval: 'draft',
+  caption: 'Um momento de cuidado para a sua pele. Agende o seu horário.',
+  rating: null,
+  editable: true,
+  content: { headline: 'Pele\nem pausa', subtitle: 'Limpeza de pele', cta: 'Saiba mais' },
+  palette: { primary: '#0c4a3e' },
+  thumbUrl: status === 'generating' ? null : '/marketing/foto-estetica.webp',
+  imageUrl: status === 'generating' ? null : '/marketing/foto-estetica.webp',
+  downloadUrl: '/marketing/foto-estetica.webp',
+})
+const qaAiCampaigns = {
+  canManage: true,
+  campaigns: [
+    {
+      id: 'c1',
+      title: 'Limpeza de pele',
+      kind: 'campaign',
+      createdAt: new Date().toISOString(),
+      idea: 'Um respiro no meio da semana',
+      caption: '',
+      whatsapp: 'Oi! Tem horário para a sua limpeza de pele.',
+      pieces: [
+        qaPiece('p1', 'portrait', 'ready'),
+        qaPiece('p2', 'story', 'attention'),
+        qaPiece('p3', 'banner', 'generating'),
+      ],
+    },
+  ],
+}
+
 export default function QASettings({
   view,
   tab,
@@ -1220,6 +1293,8 @@ export default function QASettings({
         }
         if (path.startsWith('library/items') && !fixtures[path]) return { items: [] } as T
         if (path === 'marketing') return { ...(fixtures.marketing as object), today: day(0) } as T
+        if (path === 'marketing/ai') return qaAi as T
+        if (path === 'marketing/ai/campaigns') return qaAiCampaigns as T
         if (path === 'catalog') {
           const catalog = fixtures.catalog as Catalog
           return {

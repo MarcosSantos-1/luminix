@@ -9,23 +9,25 @@ import { ToastNotice } from '@/components/ui/toast-notice'
 import { useClinicApi, useClinicResource } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { promotionState, type Catalog } from './catalog-model'
-import { MarketingAiStudio, type AiKind } from './marketing-ai'
+import { MarketingAiStudio, type AiKind, type AiPrefill } from './marketing-ai'
 import { MarketingBrand } from './marketing-brand'
 import { MarketingCampaigns } from './marketing-campaigns'
 import { MarketingCreatives } from './marketing-creatives'
+import { MarketingEngine } from './marketing-engine'
 import { MarketingHome, type MarketingData } from './marketing-home'
 import {
   effectiveMarketingIdentity,
   MarketingIdentityEditor,
   type MarketingBrandResource,
 } from './marketing-identity'
+import { MarketingVisualIdentity } from './marketing-visual-identity'
 import { MarketingPlanner, type MarketingPlanRequest } from './marketing-planner'
 import { MarketingStudio } from './marketing-studio'
 import { PromotionsSection } from './promotions'
 import './business.css'
 import './marketing.css'
 
-type MarketingTab = 'today' | 'calendar' | 'creatives' | 'campaigns' | 'brand'
+type MarketingTab = 'today' | 'studio' | 'calendar' | 'creatives' | 'campaigns' | 'brand'
 
 export function MarketingPanel({
   clinicId,
@@ -49,7 +51,9 @@ export function MarketingPanel({
   const [tab, setTab] = useState<MarketingTab>(focus?.tab === 'promotions' ? 'campaigns' : 'today')
   const [highlight, setHighlight] = useState<string>()
   const [plan, setPlan] = useState<MarketingPlanRequest | null>(null)
-  const [ai, setAi] = useState<AiKind | null>(null)
+  const [ai, setAi] = useState<{ kind: AiKind; prefill?: AiPrefill } | null>(null)
+  const [studioRevision, setStudioRevision] = useState(0)
+  const create = (kind: AiKind, prefill?: AiPrefill) => setAi({ kind, prefill })
   const [brandEditor, setBrandEditor] = useState(false)
   const [planDate, setPlanDate] = useState<string>()
   const [revision, setRevision] = useState(0)
@@ -79,6 +83,7 @@ export function MarketingPanel({
 
   const tabs = [
     ['today', Sun, 'Hoje', 0],
+    ['studio', Wand, 'Estúdio IA', 0],
     ['calendar', CalendarDays, 'Calendário', 0],
     ['creatives', Layers, 'Criativos', 0],
     ['campaigns', BadgePercent, 'Campanhas', live],
@@ -104,7 +109,7 @@ export function MarketingPanel({
           ))}
         </div>
         {canManage ? (
-          <Button onPress={() => setAi('art')}>
+          <Button onPress={() => create('art')}>
             <Wand size={16} aria-hidden /> Criar com IA
           </Button>
         ) : null}
@@ -142,15 +147,15 @@ export function MarketingPanel({
       ) : null}
       {ai ? (
         <MarketingAiStudio
-          kind={ai}
-          brandName={identity.name}
-          color={identity.color}
-          services={serviceNames}
+          api={api}
+          kind={ai.kind}
+          prefill={ai.prefill}
           today={data.today}
           onClose={() => setAi(null)}
-          onPlan={(request) => {
+          onCreated={() => {
             setAi(null)
-            setPlan(request)
+            setStudioRevision((value) => value + 1)
+            setTab('studio')
           }}
         />
       ) : null}
@@ -194,9 +199,19 @@ export function MarketingPanel({
           siteUrl={url}
           canCreate={canManage}
           onPlan={setPlan}
-          onAi={setAi}
+          onAi={(kind) => create(kind)}
           onOpenCalendar={() => setTab('calendar')}
           onEditSite={onOpen ? () => onOpen('Vitrine e site') : undefined}
+        />
+      ) : null}
+
+      {tab === 'studio' ? (
+        <MarketingEngine
+          key={studioRevision}
+          api={api}
+          clinicName={identity.name}
+          today={data.today}
+          onCreate={create}
         />
       ) : null}
 
@@ -254,6 +269,8 @@ export function MarketingPanel({
           />
         </>
       ) : null}
+
+      {tab === 'brand' ? <MarketingVisualIdentity api={api} /> : null}
 
       {tab === 'brand' ? (
         <MarketingBrand

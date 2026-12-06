@@ -76,7 +76,7 @@ export function useClinicApi(clinicId: string): ClinicApi {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: 'no-store',
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(path.startsWith('marketing/ai/') ? 50_000 : 20_000),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
