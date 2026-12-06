@@ -21,6 +21,7 @@ import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
+import { useWorkspaceSignals } from '../workspace/workspace-signals'
 import type { AiKind, AiPrefill } from './marketing-ai'
 import {
   apiMessage,
@@ -57,9 +58,13 @@ export function MarketingEngine({
     'marketing/ai/campaigns',
   )
   const [open, setOpen] = useState<{ campaign: string; piece: string }>()
+  const signals = useWorkspaceSignals()
   const campaigns = list.data?.campaigns ?? []
   const working = campaigns.some((campaign) => campaign.pieces.some((p) => pending(p.status)))
   const { reload } = list
+  const refreshNotices = signals?.refresh
+  // The notice on top follows what happens here (made, approved).
+  useEffect(() => refreshNotices?.(), [working, refreshNotices])
   // While something is being made the list refreshes itself (this also keeps the server awake).
   useEffect(() => {
     if (!working) return
@@ -188,7 +193,13 @@ export function MarketingEngine({
                     </span>
                     <strong>{formatOf(p.format).label}</strong>
                     <small data-state={p.status}>
-                      {p.approval === 'approved' ? 'Aprovada' : statusText[p.status]}
+                      {p.appBanner === 'approved'
+                        ? 'No app'
+                        : p.appBanner === 'pending' && !pending(p.status) && p.status !== 'failed'
+                          ? 'Aguardando aprovação'
+                          : p.approval === 'approved'
+                            ? 'Aprovada'
+                            : statusText[p.status]}
                     </small>
                   </button>
                 ))}
@@ -232,7 +243,7 @@ export function MarketingEngine({
 
       {campaign && piece ? (
         <PieceModal
-          key={`${piece.id}-${piece.version}`}
+          key={`${piece.id}-${piece.version}-${piece.appBanner}`}
           api={api}
           campaign={campaign}
           piece={piece}
@@ -373,7 +384,26 @@ function PieceModal({
           <Button variant="secondary" onPress={() => void share()}>
             Compartilhar
           </Button>
-          {canManage && piece.creativeId ? (
+          {canManage && piece.appBanner ? (
+            <Button
+              isDisabled={busy}
+              onPress={() => {
+                const approved = piece.appBanner !== 'approved'
+                void run(
+                  async () => {
+                    await api.post(`marketing/ai/app-banners/${piece.id}`, { approved })
+                    if (approved && piece.creativeId) await setApproval('approved')
+                  },
+                  approved
+                    ? 'Banner aprovado. Aparece para as clientes em cerca de um minuto.'
+                    : 'Banner retirado do app.',
+                )
+              }}
+            >
+              <Check size={16} aria-hidden />
+              {piece.appBanner === 'approved' ? 'Tirar do app' : 'Aprovar e mostrar no app'}
+            </Button>
+          ) : canManage && piece.creativeId ? (
             <Button
               isDisabled={busy}
               onPress={() =>

@@ -2346,3 +2346,21 @@
   height: 22px;
   accent-color: var(--danger);
 }
+
+/* Banner 2:1 do espaço: a imagem é o cartão inteiro, sem cortar nem esticar. */
+.ca-slide[data-kind='banner'] {
+  min-height: 0;
+  align-self: center;
+  aspect-ratio: 2 / 1;
+  padding: 0;
+  overflow: hidden;
+}
+.ca-slide[data-kind='banner'] a,
+.ca-slide[data-kind='banner'] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ca-slide[data-kind='banner'] img {
+  object-fit: cover;
+}

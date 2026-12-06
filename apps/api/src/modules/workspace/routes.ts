@@ -31,6 +31,8 @@ type Notice = {
   title: string
   text: string
   action?: { label: string; target: string; tab?: string; equipmentId?: string; overdue?: boolean }
+  /** Something is being made right now: the panel shows a spinner and refreshes sooner. */
+  loading?: boolean
 }
 
 /** Panel-wide features: activity inbox, notices (avisos) and the indexed search. */
@@ -233,6 +235,46 @@ export async function workspaceRoutes(
                 tab: 'equipment',
                 equipmentId: String(row.id),
               },
+            })
+        }
+        if (can.has('marketing:manage')) {
+          const art = (
+            await connection.query(
+              `SELECT
+                 (SELECT g.id FROM luminix.marketing_generations g
+                   WHERE g.clinic_id = $1 AND g.status NOT IN ('ready', 'attention', 'failed')
+                     AND g.updated_at > now() - interval '20 minutes'
+                   ORDER BY g.created_at LIMIT 1) AS making,
+                 (SELECT b.generation_id FROM luminix.marketing_app_banners b
+                    JOIN luminix.marketing_generations g
+                      ON g.clinic_id = b.clinic_id AND g.id = b.generation_id
+                    JOIN luminix.resource_rentals r
+                      ON r.clinic_id = b.clinic_id AND r.id = b.rental_id
+                   WHERE b.clinic_id = $1 AND b.status = 'pending'
+                     AND g.status IN ('ready', 'attention') AND r.available
+                     AND r.ends_on >= $2::date
+                   ORDER BY b.created_at DESC LIMIT 1) AS banner`,
+              [tenant.clinicId, today],
+            )
+          ).rows[0]
+          const studio = { label: 'Ir', target: 'marketing', tab: 'studio' }
+          // First in line: it is happening now.
+          if (art?.banner)
+            notices.unshift({
+              id: `banner-${art.banner}`,
+              tone: 'success',
+              title: 'Seu banner está pronto',
+              text: 'Aprove para ele aparecer no app e na área do cliente.',
+              action: studio,
+            })
+          if (art?.making)
+            notices.unshift({
+              id: `art-${art.making}`,
+              tone: 'info',
+              title: 'Estamos gerando sua imagem',
+              text: 'Leva cerca de um minuto. Toque em Ir para acompanhar.',
+              action: studio,
+              loading: true,
             })
         }
         if (can.has('settings:manage')) {

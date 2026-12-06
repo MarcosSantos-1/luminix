@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleAlert,
   Info,
+  LoaderCircle,
   PartyPopper,
   X,
 } from 'lucide-react'
@@ -38,6 +39,8 @@ export type Notice = {
   title: string
   text: string
   action?: { label: string; target: string; tab?: string; equipmentId?: string; overdue?: boolean }
+  /** Something is being made right now: spinner on the notice. */
+  loading?: boolean
 }
 export type GoTarget = {
   section: string
@@ -117,6 +120,12 @@ export function WorkspaceSignals({
     const timer = setInterval(refresh, 60_000)
     return () => clearInterval(timer)
   }, [refresh])
+  const making = notices.some((notice) => notice.loading)
+  useEffect(() => {
+    if (!making) return
+    const timer = setInterval(refresh, 8_000)
+    return () => clearInterval(timer)
+  }, [making, refresh])
   useEffect(() => {
     if (!api.ready) return
     let active = true
@@ -334,20 +343,24 @@ export function NotificationBell({ api, go }: { api: ClinicApi; go: (target: GoT
 /** Notices on top of the page, one at a time with arrows and steps ("2 de 4"). */
 export function NoticeCarousel({ go }: { go: (target: GoTarget) => void }) {
   const signals = useWorkspaceSignals()
-  const [index, setIndex] = useState(0)
+  // A new first notice (something just started or finished) comes to the front.
+  const first = signals?.notices[0]?.id ?? ''
+  const [picked, setPicked] = useState({ first: '', index: 0 })
   if (!signals || !signals.notices.length) return null
+  const index = picked.first === first ? picked.index : 0
+  const setIndex = (next: number) => setPicked({ first, index: next })
   const total = signals.notices.length
   const current = Math.min(index, total - 1)
   const notice = signals.notices[current]
   const Icon = toneIcon[notice.tone]
   return (
     <section
-      className={`ws-carousel is-${notice.tone}`}
+      className={`ws-carousel is-${notice.tone}${notice.loading ? ' is-loading' : ''}`}
       aria-roledescription="carrossel"
       aria-label="Avisos"
     >
       <span className="ws-carousel-icon" aria-hidden>
-        <Icon size={20} />
+        {notice.loading ? <LoaderCircle size={22} className="ws-spin" /> : <Icon size={20} />}
       </span>
       <div className="ws-carousel-copy" aria-live="polite">
         <strong>{notice.title}</strong>

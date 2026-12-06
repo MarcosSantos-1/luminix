@@ -11,6 +11,7 @@ import type { TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import {
   clinicItemParams,
   dateSchema,
+  isoDate,
   rolePermissions,
   uuidSchema,
 } from '../../shared/tenant/route-helpers.js'
@@ -321,10 +322,13 @@ export async function marketingAiRoutes(
           connection.query(
             `SELECT g.id, g.campaign_id, g.format, g.mode, g.status, g.family, g.composition,
                     g.quality, g.cost_usd, g.final_key, g.thumb_key, g.version, g.error_code,
-                    g.creative_id, m.status AS approval, m.caption, f.rating
+                    g.creative_id, m.status AS approval, m.caption, f.rating,
+                    b.status AS app_banner
                FROM luminix.marketing_generations g
                LEFT JOIN luminix.marketing_creatives m
                  ON m.clinic_id = g.clinic_id AND m.id = g.creative_id
+               LEFT JOIN luminix.marketing_app_banners b
+                 ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
                LEFT JOIN luminix.marketing_feedback f ON f.clinic_id = g.clinic_id
                  AND f.generation_id = g.id AND f.membership_id = $2
               WHERE g.clinic_id = $1 AND g.campaign_id IN (
@@ -355,6 +359,7 @@ export async function marketingAiRoutes(
               approval: row.approval ? String(row.approval) : null,
               caption: String(row.caption ?? ''),
               rating: row.rating == null ? null : Number(row.rating),
+              appBanner: row.app_banner ? String(row.app_banner) : null,
               editable: Boolean(composition?.typeset),
               content: composition?.content ?? null,
               palette: composition?.palette ?? null,
@@ -538,6 +543,167 @@ export async function marketingAiRoutes(
         )
         return { saved: true }
       }),
+  )
+
+  // Releasing a rental makes its 2:1 app banner. It waits for approval before clients see it.
+  app.post<{ Params: { clinicId: string }; Body: { rentalId: string; requestKey: string } }>(
+    '/clinics/:clinicId/marketing/ai/app-banners',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['rentalId', 'requestKey'],
+          properties: { rentalId: uuidSchema, requestKey: uuidSchema },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        if (!enabled()) throw fail(409, 'Marketing AI not configured')
+        const { rentalId, requestKey } = request.body
+        // One banner at a time per rental, even with two quick taps on different screens.
+        await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          `${tenant.clinicId}:banner:${rentalId}`,
+        ])
+        const rental = (
+          await connection.query(
+            `SELECT r.starts_on, r.ends_on, e.name, e.id AS equipment_id
+               FROM luminix.resource_rentals r
+               JOIN luminix.resources e ON e.clinic_id = r.clinic_id AND e.id = r.resource_id
+              WHERE r.clinic_id = $1 AND r.id = $2 AND r.available
+                AND r.ends_on >= luminix.clinic_today()`,
+            [tenant.clinicId, rentalId],
+          )
+        ).rows[0]
+        if (!rental) throw fail(400, 'Rental not released')
+        const existing = await connection.query(
+          `SELECT 1 FROM luminix.marketing_app_banners b
+             JOIN luminix.marketing_generations g
+               ON g.clinic_id = b.clinic_id AND g.id = b.generation_id
+            WHERE b.clinic_id = $1 AND b.rental_id = $2 AND b.status <> 'removed'
+              AND g.status <> 'failed'`,
+          [tenant.clinicId, rentalId],
+        )
+        if (existing.rows.length) return { created: false }
+        const service = (
+          await connection.query(
+            `SELECT s.id FROM luminix.service_resources sr
+               JOIN luminix.services s ON s.clinic_id = sr.clinic_id AND s.id = sr.service_id
+              WHERE sr.clinic_id = $1 AND sr.resource_id = $2 AND s.status = 'active'
+              ORDER BY s.name LIMIT 1`,
+            [tenant.clinicId, rental.equipment_id],
+          )
+        ).rows[0]
+        const startsOn = String(isoDate(rental.starts_on))
+        const endsOn = String(isoDate(rental.ends_on))
+        const day = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
+        const name = String(rental.name)
+        const brief = await buildBrief(connection, tenant.clinicId, {
+          objective: 'booking',
+          formats: ['banner'],
+          family: 'auto',
+          mode: 'integral',
+          serviceId: service ? String(service.id) : null,
+          eventDate: startsOn,
+          instructions: `Banner do app anunciando que o aparelho ${name} está no espaço ${
+            startsOn === endsOn ? `no dia ${day(startsOn)}` : `de ${day(startsOn)} a ${day(endsOn)}`
+          }, com agenda aberta. Título com o nome do tratamento.`,
+        })
+        if (startsOn !== endsOn) brief.facts.date = `${day(startsOn)} a ${day(endsOn)}`
+        const list = items(['banner'], 'integral')
+        const { rows } = await connection.query(
+          `SELECT luminix.create_marketing_campaign($1::uuid, $2::uuid, $3::uuid, $4::jsonb,
+                    $5::jsonb, $6::jsonb) AS id`,
+          [
+            tenant.clinicId,
+            randomUUID(),
+            requestKey,
+            JSON.stringify({ title: `Banner · ${name}`.slice(0, 120), kind: 'single', brief }),
+            JSON.stringify(list),
+            JSON.stringify(limitsOf(config)),
+          ],
+        )
+        // A repeated request key returns the earlier campaign, whose banner is already linked.
+        const made = await connection.query(
+          `SELECT id FROM luminix.marketing_generations
+            WHERE clinic_id = $1 AND campaign_id = $2 AND id = $3`,
+          [tenant.clinicId, rows[0]!.id, list[0]!.id],
+        )
+        if (!made.rows.length) return { created: false }
+        await connection.query(
+          'SELECT luminix.link_marketing_app_banner($1::uuid, $2::uuid, $3::uuid)',
+          [tenant.clinicId, list[0]!.id, rentalId],
+        )
+        return { created: true }
+      }),
+  )
+
+  app.post<{
+    Params: { clinicId: string; generationId: string }
+    Body: { approved: boolean }
+  }>(
+    '/clinics/:clinicId/marketing/ai/app-banners/:generationId',
+    {
+      schema: {
+        params: clinicItemParams('generationId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['approved'],
+          properties: { approved: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { generationId } = request.params
+      const { approved } = request.body
+      const loaded = await inTenant(
+        request,
+        reply,
+        'marketing:manage',
+        async (connection, tenant) => {
+          const row = (
+            await connection.query(
+              `SELECT g.final_key FROM luminix.marketing_app_banners b
+                 JOIN luminix.marketing_generations g
+                   ON g.clinic_id = b.clinic_id AND g.id = b.generation_id
+                WHERE b.clinic_id = $1 AND b.generation_id = $2`,
+              [tenant.clinicId, generationId],
+            )
+          ).rows[0]
+          if (!row) throw Object.assign(new Error('Not found'), { code: 'P0002' })
+          if (approved && !row.final_key) throw fail(409, 'Banner not ready')
+          return row.final_key ? String(row.final_key) : null
+        },
+      )
+      if (!loaded) return reply
+      let key: string | null = null
+      if (approved) {
+        key = `${loaded.tenant.clinicId}/marketing-banners/${generationId}-${randomUUID().slice(0, 8)}.jpg`
+        try {
+          await storage.publish(key, await storage.get(loaded.value!), 'image/jpeg')
+        } catch (error) {
+          request.log.warn({ event: 'marketing_banner_publish_failed', error: String(error) })
+          return reply.code(503).send({ error: 'Clinic unavailable' })
+        }
+      }
+      return authorized(
+        request,
+        reply,
+        'marketing:manage',
+        async (connection, tenant) => {
+          await connection.query(
+            'SELECT luminix.decide_marketing_app_banner($1::uuid, $2::uuid, $3, $4)',
+            [tenant.clinicId, generationId, approved ? 'approved' : 'removed', key],
+          )
+          return { saved: true }
+        },
+        undefined,
+        true,
+      )
+    },
   )
 
   const captionSchema = object({

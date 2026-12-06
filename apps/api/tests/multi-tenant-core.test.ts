@@ -214,6 +214,7 @@ describe('versioned core migration', () => {
       { name: '0102_billing_paid_invoices.sql' },
       { name: '0103_billing_pix_after_free_days.sql' },
       { name: '0104_marketing_creative_engine.sql' },
+      { name: '0105_marketing_app_banners.sql' },
     ])
   })
 

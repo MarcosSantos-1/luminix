@@ -578,3 +578,26 @@
 .ws-push-msg {
   margin: 0;
 }
+
+/* Something being made: the spinner stays visible, on phones too. */
+.ws-carousel.is-loading .ws-carousel-icon {
+  display: grid;
+}
+.ws-spin {
+  animation: ws-spin 0.9s linear infinite;
+}
+@keyframes ws-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 600px) {
+  .ws-carousel.is-loading {
+    grid-template-columns: auto 1fr auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-spin {
+    animation-duration: 3s;
+  }
+}

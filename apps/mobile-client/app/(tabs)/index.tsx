@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Animated,
   Alert,
+  Image,
   Linking,
   RefreshControl,
   ScrollView,
@@ -13,7 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { durationLabel, loadSpace, priceLabel, type Service } from '../../src/api'
+import { durationLabel, loadSpace, priceLabel, type Banner, type Service } from '../../src/api'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { deepFill, colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
@@ -33,6 +34,8 @@ import { Avatar, StatusBadge, money, useServices } from '../../src/ui/space'
 type Slide = {
   key: string
   tone: 'deep' | 'accent' | 'light'
+  /** The card is only a 2:1 image. */
+  banner?: boolean
   node: React.ReactNode
   onPress?: () => void
 }
@@ -65,16 +68,17 @@ function Slider({ slides }: { slides: Slide[] }) {
             onPress={slide.onPress}
             style={{
               width: card,
-              minHeight: 176,
+              ...(slide.banner
+                ? { height: card / 2, alignSelf: 'center' as const }
+                : { minHeight: 176, padding: 20 }),
               borderRadius: 28,
-              padding: 20,
               overflow: 'hidden',
               justifyContent: 'space-between',
               gap: 12,
               backgroundColor: background[slide.tone],
             }}
           >
-            {slide.tone !== 'light' && <Lines />}
+            {slide.tone !== 'light' && !slide.banner && <Lines />}
             {slide.node}
           </Press>
         ))}
@@ -127,12 +131,14 @@ export default function Home() {
   )
   const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
   const [contact, setContact] = useState<{ slug: string; phone: string } | null>(null)
+  const [announced, setAnnounced] = useState<{ slug: string; banners: Banner[] } | null>(null)
   useEffect(() => {
     const slug = space?.summary.slug
     if (!slug) return
     let active = true
     void loadSpace(slug).then((data) => {
       const phone = data?.clinic.whatsapp?.replace(/\D/g, '') ?? ''
+      if (active) setAnnounced({ slug, banners: data?.clinic.banners ?? [] })
       if (active)
         setContact(
           phone.length >= 10 && phone.length <= 15
@@ -155,6 +161,26 @@ export default function Home() {
   const light = 'rgba(255,255,255,0.74)'
 
   const slides: Slide[] = [
+    // What the space is announcing comes first.
+    ...(announced?.slug === space.summary.slug ? announced.banners : []).map((banner): Slide => ({
+      key: `banner-${banner.id}`,
+      tone: 'light',
+      banner: true,
+      onPress: () =>
+        router.push(
+          banner.serviceId
+            ? `/agendar?servico=${encodeURIComponent(banner.serviceId)}`
+            : '/agendar',
+        ),
+      node: (
+        <Image
+          source={{ uri: banner.imageUrl }}
+          accessibilityLabel={`Agendar: ${banner.title}`}
+          resizeMode="cover"
+          style={{ width: '100%', height: '100%' }}
+        />
+      ),
+    })),
     {
       key: 'next',
       tone: 'deep',

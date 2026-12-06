@@ -1188,6 +1188,7 @@ const qaPiece = (id: string, format: string, status: string) => ({
   approval: 'draft',
   caption: 'Um momento de cuidado para a sua pele. Agende o seu horário.',
   rating: null,
+  appBanner: format === 'banner' ? 'pending' : null,
   editable: true,
   content: { headline: 'Pele\nem pausa', subtitle: 'Limpeza de pele', cta: 'Saiba mais' },
   palette: { primary: '#0c4a3e' },
@@ -1266,7 +1267,20 @@ export default function QASettings({
             nextBefore: null,
           } as T
         }
-        if (path === 'notices') return { notices: qaNotices } as T
+        if (path === 'notices')
+          return {
+            notices: [
+              {
+                id: 'art-qa',
+                tone: 'info',
+                title: 'Estamos gerando sua imagem',
+                text: 'Leva cerca de um minuto. Toque em Ir para acompanhar.',
+                action: { label: 'Ir', target: 'marketing', tab: 'studio' },
+                loading: true,
+              },
+              ...qaNotices,
+            ],
+          } as T
         if (path === 'settings/anamnesis')
           return {
             level: null,
@@ -1747,8 +1761,9 @@ export default function QASettings({
               estoque: ({ createSignal, focus }) => (
                 <InventoryPanel clinicId={clinic.id} createSignal={createSignal} focus={focus} />
               ),
-              marketing: ({ navigate, tourOpen }) => (
+              marketing: ({ navigate, tourOpen, focus }) => (
                 <MarketingPanel
+                  focus={focus}
                   clinicId={clinic.id}
                   clinicName={clinic.name}
                   onOpen={navigate}

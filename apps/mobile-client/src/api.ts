@@ -51,6 +51,8 @@ export async function searchSpaces(query: string, signal?: AbortSignal) {
   return data?.spaces ?? null
 }
 
+export type Banner = { id: string; title: string; imageUrl: string; serviceId: string | null }
+
 export async function loadSpace(slug: string) {
   return get<{
     summary: SpaceSummary
@@ -58,6 +60,8 @@ export async function loadSpace(slug: string) {
       services: Service[]
       whatsapp?: string | null
       homeService?: HomeService | null
+      /** Approved 2:1 banners of released rentals. */
+      banners?: Banner[]
     }
   }>(`/api/espacos/${encodeURIComponent(slug)}`)
 }

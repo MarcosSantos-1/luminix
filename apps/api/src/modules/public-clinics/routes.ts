@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
+import { publicMediaUrl } from '../clinics/media-storage.js'
 import { publicClinicResponse } from '../clinics/settings-routes.js'
 
 /** Only what the space picker shows; the address follows the clinic's own publication opt-in. */
@@ -110,7 +111,22 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
             return { redirectTo }
           return reply.code(404).send({ error: 'Clinic not found' })
         }
-        return { clinic: publicClinicResponse(clinic) }
+        // A banner problem never takes the public page down.
+        const banners = await database
+          .query('SELECT * FROM luminix.public_app_banners($1::text)', [request.params.slug])
+          .then((found) =>
+            found.rows.map((row) => ({
+              id: String(row.banner_id),
+              title: String(row.title),
+              imageUrl: publicMediaUrl(String(row.image_key)),
+              serviceId: row.service_id ? String(row.service_id) : null,
+            })),
+          )
+          .catch(() => {
+            request.log.warn({ event: 'public_banners_unavailable' })
+            return []
+          })
+        return { clinic: { ...publicClinicResponse(clinic), banners } }
       } catch {
         request.log.warn({ event: 'public_clinic_unavailable' })
         return reply.code(503).send({ error: 'Clinic unavailable' })

@@ -36,7 +36,11 @@ import type { PublicClinic } from '../../lib/public-clinic'
 import type { Appointment, SpaceSummary } from '../../lib/client-app/types'
 import { Avatar, Lines, SpaceLogo, StatusBadge, displayStatus } from './ui'
 
-type Slide = { key: string; kind: 'next' | 'promo' | 'notice' | 'app'; node: React.ReactNode }
+type Slide = {
+  key: string
+  kind: 'banner' | 'next' | 'promo' | 'notice' | 'app'
+  node: React.ReactNode
+}
 
 function Slider({ slides }: { slides: Slide[] }) {
   const track = useRef<HTMLDivElement>(null)
@@ -88,7 +92,7 @@ function Slider({ slides }: { slides: Slide[] }) {
       <div className="ca-slider-track" ref={track}>
         {slides.map((slide) => (
           <article key={slide.key} className="ca-slide" data-kind={slide.kind}>
-            {slide.kind !== 'notice' && <Lines />}
+            {slide.kind !== 'notice' && slide.kind !== 'banner' && <Lines />}
             {slide.node}
           </article>
         ))}
@@ -155,6 +159,24 @@ export function HomeView({
   const address = [space.summary.address, space.summary.city].filter(Boolean).join(' · ')
 
   const slides: Slide[] = [
+    // What the space is announcing comes first.
+    ...(clinic?.banners ?? []).map((banner): Slide => ({
+      key: `banner-${banner.id}`,
+      kind: 'banner',
+      node: (
+        <Link
+          href={
+            banner.serviceId
+              ? `/cliente/agendar?servico=${encodeURIComponent(banner.serviceId)}`
+              : '/cliente/agendar'
+          }
+          aria-label={`Agendar: ${banner.title}`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner.imageUrl} alt={banner.title} />
+        </Link>
+      ),
+    })),
     {
       key: 'next',
       kind: 'next',

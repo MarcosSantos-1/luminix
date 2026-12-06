@@ -34,6 +34,8 @@ export type PublicPackage = {
   }[]
 }
 export type PublicClinic = {
+  /** Approved 2:1 banners of released rentals (ADR-048). */
+  banners?: { id: string; title: string; imageUrl: string; serviceId: string | null }[]
   slug: string
   /** Space code used by clients in the app (e.g. KW-4374). */
   code?: string | null

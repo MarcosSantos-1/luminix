@@ -43,6 +43,8 @@ export type Piece = {
   approval: string | null
   caption: string
   rating: number | null
+  /** Set when the piece is the app banner of a rental. */
+  appBanner: 'pending' | 'approved' | 'removed' | null
   editable: boolean
   content: Record<string, string> | null
   palette: Record<string, string> | null
@@ -103,6 +105,8 @@ export const apiMessage = (message: string) =>
     'Marketing global limit': 'O limite de uso da IA foi atingido. Tente mais tarde.',
     'Marketing AI not configured': 'A IA não está ligada neste ambiente.',
     'Say what to promote': 'Escolha um serviço ou conte o que quer divulgar.',
+    'Rental not released': 'Libere o agendamento da locação para criar o banner.',
+    'Banner not ready': 'O banner ainda não está pronto.',
     'Piece changed; reload': 'A peça mudou. Feche e abra de novo.',
     'Promotion not available for this service': 'Essa promoção não vale para o serviço escolhido.',
   })[message] ?? 'Não foi possível concluir agora. Tente de novo.'

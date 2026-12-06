@@ -36,8 +36,11 @@ import { DayConfigModal } from '../appointments/day-config'
 import type { WeeklyRow, OverrideRow } from '../appointments/schedule-modal'
 import { canceledNote, confirmFlag, useCancellationGuard } from '../appointments/cancellation-guard'
 import { QuickModal } from '../quick-modal'
-import { type ClinicApi } from '../settings/clinic-api'
+import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { HelpTip } from '../settings/settings-kit'
+import { showToast } from '@/components/ui/toast-notice'
+import { useWorkspaceSignals } from '../workspace/workspace-signals'
+import { apiMessage } from './marketing-engine-model'
 import type { Service } from './catalog-model'
 import { dateBr, money, moneyInput, parseMoney } from './format'
 
@@ -910,6 +913,26 @@ function RentalEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const { guard, dialog } = useCancellationGuard()
+  const signals = useWorkspaceSignals()
+
+  async function requestBanner(rentalId: string) {
+    try {
+      const { created } = await api.post<{ created: boolean }>('marketing/ai/app-banners', {
+        rentalId,
+        requestKey: crypto.randomUUID(),
+      })
+      if (!created) return
+      showToast('Estamos gerando o banner desta locação. Acompanhe pelo aviso no topo.', 'info')
+      signals?.refresh()
+    } catch (reason) {
+      showToast(
+        `Locação salva, mas o banner não foi criado. ${apiMessage(
+          reason instanceof ClinicApiError ? reason.message : '',
+        )}`,
+        'warning',
+      )
+    }
+  }
 
   async function save() {
     if ((!existing && form.startsOn < today) || !form.endsOn || form.endsOn < form.startsOn)
@@ -963,6 +986,10 @@ function RentalEditor({
             (saved.canceledAppointments ?? 0) + (switched.canceledAppointments ?? 0),
         }
       }
+      // Releasing the rental also makes its app banner. The rental is saved either way.
+      const rentalId = existing?.id ?? (saved as { id?: string }).id
+      if (form.available && rentalId && !(existing && existing.available !== false))
+        void requestBanner(rentalId)
       onClose(
         existing
           ? `Disponibilidade de ${equipment.name} atualizada.${canceledNote(saved)}`
@@ -1088,10 +1115,10 @@ function RentalEditor({
       )}
       <RentalDayHours api={api} date={day} />
       <CheckboxField
-        label="Liberar agendamento nesta locação"
+        label="Liberar agendamento e criar o banner"
         isSelected={form.available}
         onChange={(available) => setForm({ ...form, available })}
-        description="Libera os tratamentos nos horários da locação que cabem no expediente, respeitando os intervalos."
+        description="Libera os tratamentos nos horários da locação e gera um banner 2:1 para o app. As clientes só veem o banner depois que você aprovar."
       />
       <div className="eq-exclusive-field">
         <CheckboxField

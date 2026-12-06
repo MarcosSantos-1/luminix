@@ -25,6 +25,7 @@ let headline = 'Pele que respira'
 const storage: MarketingStorage = {
   ready: () => true,
   put: async (key, body) => void files.set(key, body),
+  publish: async (key, body) => void files.set(`public:${key}`, body),
   get: async (key) => {
     const found = files.get(key)
     if (!found) throw new Error('missing')
@@ -241,6 +242,7 @@ const campaigns = async (label: string) =>
         content: Record<string, string>
         mode: string
         creativeId: string | null
+        appBanner: string | null
         errorCode: string | null
         issues: string[]
       }[]
@@ -386,6 +388,52 @@ describe('marketing engine', () => {
     expect(over.statusCode).toBe(409)
     expect(over.json().error).toBe('Marketing clinic limit')
     await drain()
+  })
+
+  it('makes a rental banner that clients only see after approval', async () => {
+    await db.exec('RESET ROLE')
+    const clinic = clinics.get('b')!
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+    const equipment = (
+      await connection.query(
+        `INSERT INTO luminix.resources (clinic_id, name, type) VALUES ($1, 'Laser', 'equipment')
+         RETURNING id`,
+        [clinic],
+      )
+    ).rows[0]!.id
+    const rental = String(
+      (
+        await connection.query(
+          `INSERT INTO luminix.resource_rentals (clinic_id, resource_id, starts_on, ends_on)
+           VALUES ($1, $2, luminix.clinic_today() + 3, luminix.clinic_today() + 4) RETURNING id`,
+          [clinic, equipment],
+        )
+      ).rows[0]!.id,
+    )
+    await connection.query("SELECT set_config('luminix.clinic_id', '', false)")
+    await db.exec('SET ROLE luminix_api')
+    const body = { rentalId: rental, requestKey: randomUUID() }
+    const first = await post('owner-b', 'b', '/app-banners', body)
+    expect(first.json()).toEqual({ created: true })
+    const again = await post('owner-b', 'b', '/app-banners', { ...body, requestKey: randomUUID() })
+    expect(again.json()).toEqual({ created: false })
+    const notices = async () =>
+      (await app.inject({ url: `/clinics/${clinic}/notices`, headers: as('owner-b') })).json()
+        .notices as { id: string; loading?: boolean }[]
+    expect((await notices())[0]).toMatchObject({ loading: true })
+    await drain()
+    const [campaign] = (await campaigns('b')).campaigns
+    const piece = campaign!.pieces[0]!
+    expect(piece).toMatchObject({ format: 'banner', appBanner: 'pending' })
+    expect((await notices())[0]!.id).toBe(`banner-${piece.id}`)
+    expect([...files.keys()].filter((key) => key.startsWith('public:'))).toHaveLength(0)
+    expect(
+      (await post('owner-a', 'a', `/app-banners/${piece.id}`, { approved: true })).statusCode,
+    ).toBe(404)
+    const approve = await post('owner-b', 'b', `/app-banners/${piece.id}`, { approved: true })
+    expect(approve.statusCode).toBe(200)
+    expect([...files.keys()].filter((key) => key.startsWith('public:'))).toHaveLength(1)
+    expect((await campaigns('b')).campaigns[0]!.pieces[0]).toMatchObject({ appBanner: 'approved' })
   })
 
   it('prices calls from usage', () => {

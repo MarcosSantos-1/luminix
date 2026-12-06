@@ -14,6 +14,8 @@ import {
 export type MarketingStorage = {
   ready(): boolean
   put(key: string, body: Buffer, type: string): Promise<void>
+  /** Only for what the owner approved to be seen by clients: the public bucket. */
+  publish(key: string, body: Buffer, type: string): Promise<void>
   /** `publicBucket` only for the clinic logo, which already lives there. */
   get(key: string, publicBucket?: boolean): Promise<Buffer>
   url(key: string, download?: string): Promise<string>
@@ -49,6 +51,18 @@ export const r2MarketingStorage: MarketingStorage = {
         Body: body,
         ContentType: type,
         CacheControl: 'private, max-age=900',
+      }),
+    )
+  },
+  async publish(key, body, type) {
+    const config = readR2Config()
+    await createR2ClientFor(config).send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: body,
+        ContentType: type,
+        CacheControl: 'public, max-age=86400',
       }),
     )
   },

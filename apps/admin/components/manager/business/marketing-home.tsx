@@ -143,7 +143,7 @@ export function MarketingHome({
         <section className="mk-hero">
           <div className="mk-hero-copy">
             <span className="mk-badge">
-              <Wand size={13} aria-hidden /> Criação com IA em prévia
+              <Wand size={13} aria-hidden /> Criação com IA
             </span>
             <h2 className={display.className}>O que vamos divulgar hoje?</h2>
             <p>

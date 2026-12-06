@@ -215,3 +215,15 @@ o oferece, e por isso a edição de textos sem nova geração não aparece nas p
 
 Riscos: preço ou palavra errada na arte (a aprovação humana é a barreira final) e mudar um texto
 exige gerar de novo. Este modo não foi reavaliado com geração paga depois da mudança.
+
+## 13. Banner automático da locação (2026-12-06)
+
+Migration `0105_marketing_app_banners.sql`. Marcar ou liberar uma locação com "Liberar agendamento
+e criar o banner" gera um banner 2:1 do primeiro serviço do aparelho, um por locação. A agenda é
+liberada na hora; o banner só chega às clientes depois de **aprovado**, quando é copiado para o
+bucket público. Aparece como primeiro cartão do carrossel da área do cliente e do app enquanto a
+locação estiver liberada e não tiver terminado (cache público de até 1 minuto). Avisos no topo do
+painel mostram a geração em andamento e o banner aguardando aprovação.
+
+O app instalado nos celulares só mostra o banner depois de uma nova build. Imagens públicas de
+banners retirados não são apagadas (ver TD-019).

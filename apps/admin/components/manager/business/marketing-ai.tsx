@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
+import { useWorkspaceSignals } from '../workspace/workspace-signals'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { apiMessage, formatOptions, type AiInfo, type FormatId } from './marketing-engine-model'
 import { Chips } from './marketing-visuals'
@@ -65,6 +66,7 @@ export function MarketingAiStudio({
   onCreated: () => void
 }) {
   const info = useClinicResource<AiInfo>(api, 'marketing/ai')
+  const signals = useWorkspaceSignals()
   const [kind, setKind] = useState<AiKind>(initialKind)
   const [objective, setObjective] = useState(prefill?.objective ?? 'service')
   const [serviceId, setServiceId] = useState(prefill?.serviceId ?? '')
@@ -121,7 +123,11 @@ export function MarketingAiStudio({
           showContact,
           showQr,
         })
-        showToast('Pedido enviado. A peça aparece no Estúdio em cerca de um minuto.')
+        showToast(
+          'Estamos gerando sua imagem. Ela aparece no Estúdio em cerca de um minuto.',
+          'info',
+        )
+        signals?.refresh()
         onCreated()
       }
     } catch (reason) {

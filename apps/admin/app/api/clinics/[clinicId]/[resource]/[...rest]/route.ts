@@ -45,7 +45,8 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
   POST: [
     /^first-steps\/done$/,
     /^marketing\/plan$/,
-    /^marketing\/ai\/(campaigns|captions)$/,
+    /^marketing\/ai\/(campaigns|captions|app-banners)$/,
+    new RegExp(`^marketing/ai/app-banners/${id}$`, 'i'),
     new RegExp(`^marketing/ai/campaigns/${id}/materials$`, 'i'),
     new RegExp(`^marketing/ai/generations/${id}/feedback$`, 'i'),
     /^push\/unsubscribe$/,

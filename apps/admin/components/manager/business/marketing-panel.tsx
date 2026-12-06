@@ -48,17 +48,24 @@ export function MarketingPanel({
   const marketing = useClinicResource<MarketingData>(api, 'marketing')
   const catalog = useClinicResource<Catalog>(api, 'catalog')
   const brand = useClinicResource<MarketingBrandResource>(api, 'marketing/brand')
-  const [tab, setTab] = useState<MarketingTab>(focus?.tab === 'promotions' ? 'campaigns' : 'today')
+  const [tab, setTab] = useState<MarketingTab>(
+    focus?.tab === 'promotions' ? 'campaigns' : focus?.tab === 'studio' ? 'studio' : 'today',
+  )
   const [highlight, setHighlight] = useState<string>()
   const [plan, setPlan] = useState<MarketingPlanRequest | null>(null)
   const [ai, setAi] = useState<{ kind: AiKind; prefill?: AiPrefill } | null>(null)
-  const [studioRevision, setStudioRevision] = useState(0)
   const create = (kind: AiKind, prefill?: AiPrefill) => setAi({ kind, prefill })
   const [brandEditor, setBrandEditor] = useState(false)
   const [planDate, setPlanDate] = useState<string>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
+  const [studioRevision, setStudioRevision] = useState(0)
   useSearchFocus(focus, (query) => {
+    if (focus?.tab === 'studio') {
+      setTab('studio')
+      setStudioRevision((value) => value + 1)
+      return
+    }
     if (focus?.tab !== 'promotions') return
     setTab('campaigns')
     setHighlight(query || undefined)
