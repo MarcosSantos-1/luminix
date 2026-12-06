@@ -621,9 +621,9 @@ export async function marketingAiRoutes(
           mode: 'integral',
           serviceId: null,
           eventDate: startsOn,
-          instructions: `Banner limpo do app: o tratamento ${treatment} tem agenda aberta ${
+          instructions: `Banner limpo do app: o tratamento ${treatment} estará no espaço ${
             startsOn === endsOn ? `no dia ${day(startsOn)}` : `de ${day(startsOn)} a ${day(endsOn)}`
-          }. Uma foto do tratamento, pouca informação, sem região do corpo no texto.`,
+          }. Uma foto do tratamento e só o título, a data e a chamada. Sem selos nem etiquetas.`,
         })
         if (startsOn !== endsOn) brief.facts.date = `${day(startsOn)} a ${day(endsOn)}`
         brief.request.minimal = { headline: treatment, cta: 'Agende sua sessão' }
@@ -778,6 +778,7 @@ export async function marketingAiRoutes(
           }
           brief.service = null
           brief.media.logoKey = null
+          brief.request.instructions = `Banner limpo do app: só o título, a data e a chamada. Sem selos nem etiquetas.\nRefaça a peça levando em conta este pedido da dona: ${note}`
         }
         const list = items([String(row.format) as Format], 'integral')
         const { rows } = await connection.query(
