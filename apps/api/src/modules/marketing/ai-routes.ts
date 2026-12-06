@@ -596,7 +596,7 @@ export async function marketingAiRoutes(
             ai.structured({
               model: config.textModel,
               instructions:
-                'Escreva legendas em português do Brasil para um espaço de beleza ou estúdio. Use somente os fatos informados; escreva sempre a mensagem de WhatsApp, sem telefone; nunca invente preço, desconto, prazo, resultado, depoimento ou garantia.',
+                'Escreva legendas em português do Brasil para um espaço de beleza ou estúdio. Use somente os fatos informados; escreva sempre a mensagem de WhatsApp, enviada pelo espaço para a cliente, sem telefone; nunca invente preço, desconto, prazo, resultado, depoimento ou garantia.',
               content: [
                 {
                   type: 'input_text',

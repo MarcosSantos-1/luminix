@@ -92,7 +92,7 @@ export function directionSchema(formatList: Format[]): Schema {
       subtitle: text('Até 8 palavras, pode ser vazio'),
       cta: text('Até 4 palavras'),
       caption: text('Legenda para redes, até 600 caracteres'),
-      whatsappMessage: text('Mensagem curta de WhatsApp'),
+      whatsappMessage: text('Mensagem curta de WhatsApp, enviada pelo espaço para a cliente'),
       hashtags: list(text()),
     }),
     family: oneOf(familyIds),
