@@ -62,6 +62,10 @@ export async function loadSpace(slug: string) {
       homeService?: HomeService | null
       /** Approved 2:1 banners of released rentals. */
       banners?: Banner[]
+      /** Services the clinic pinned to the home, in its chosen order. */
+      clientApp?: { services?: string[] }
+      featured?: { serviceId: string; photoUrl: string | null }[]
+      servicePhotos?: { serviceId: string; photoUrl: string | null }[]
     }
   }>(`/api/espacos/${encodeURIComponent(slug)}`)
 }

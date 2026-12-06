@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, Linking, ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
+import { groupServices } from '../src/service-order'
 import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
 import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../src/theme'
@@ -11,6 +12,7 @@ import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-sear
 import {
   Avatar,
   PackageCard,
+  CategoryHeading,
   bookable,
   money,
   usePalette,
@@ -622,39 +624,48 @@ export default function Book() {
                 Nenhum serviço encontrado. Tente outra busca ou categoria.
               </Text>
             ) : (
-              filteredServices.map((item) => (
-                <Press
-                  key={item.id}
-                  onPress={() => {
-                    setPackId(null)
-                    setServiceId(item.id)
-                    setHomeChoice(false)
-                    setAt('time')
-                    setProfessional(null)
-                    setTime(null)
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: 14,
-                    borderRadius: 18,
-                    backgroundColor: colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.line,
-                  }}
-                >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={type.strong}>{item.name}</Text>
-                    <Text style={[type.small, { color: palette.muted }]}>
-                      {item.category} · {durationLabel(item.durationMinutes)}
+              groupServices(filteredServices).flatMap((group) => [
+                <CategoryHeading
+                  key={`cat-${group.name}`}
+                  name={group.name}
+                  count={group.items.length}
+                />,
+                ...group.items.map((item) => (
+                  <Press
+                    key={item.id}
+                    onPress={() => {
+                      setPackId(null)
+                      setServiceId(item.id)
+                      setHomeChoice(false)
+                      setAt('time')
+                      setProfessional(null)
+                      setTime(null)
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: 14,
+                      borderRadius: 18,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                    }}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={type.strong}>{item.name}</Text>
+                      <Text style={[type.small, { color: palette.muted }]}>
+                        {durationLabel(item.durationMinutes)}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}
+                    >
+                      {priceLabel(item)}
                     </Text>
-                  </View>
-                  <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}>
-                    {priceLabel(item)}
-                  </Text>
-                </Press>
-              ))
+                  </Press>
+                )),
+              ])
             )}
           </Enter>
         )}

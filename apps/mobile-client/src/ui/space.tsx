@@ -358,3 +358,34 @@ export function PackageCard({
     </Press>
   )
 }
+
+/** Linha que separa as categorias nas listas, como na área do cliente da web. */
+export function CategoryHeading({ name, count }: { name: string; count: number }) {
+  const palette = usePalette()
+  return (
+    <View
+      accessibilityRole="header"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 }}
+    >
+      <View style={{ width: 6, height: 22, borderRadius: 999, backgroundColor: palette.accent }} />
+      <Text
+        numberOfLines={1}
+        style={{ maxWidth: '62%', fontFamily: fonts.display, fontSize: 17, color: palette.deep }}
+      >
+        {name}
+      </Text>
+      <View
+        style={{
+          flex: 1,
+          height: 2,
+          borderRadius: 2,
+          backgroundColor: palette.accent,
+          opacity: 0.3,
+        }}
+      />
+      <Text style={[type.small, { color: palette.muted }]}>
+        {count} {count === 1 ? 'serviço' : 'serviços'}
+      </Text>
+    </View>
+  )
+}

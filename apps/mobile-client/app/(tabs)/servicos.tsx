@@ -6,12 +6,14 @@ import type { SpacePackage } from '../../src/store'
 import { useStore } from '../../src/store'
 import { durationLabel, priceLabel } from '../../src/api'
 import { serviceArt } from '../../src/service-art'
+import { groupServices } from '../../src/service-order'
 import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Icon, Press, type } from '../../src/ui'
 import {
   money,
   EmptyState,
   PackageCard,
+  CategoryHeading,
   TabPage,
   usePackages,
   useHomeService,
@@ -303,103 +305,105 @@ export default function Services() {
           body="Tente outro termo ou outra categoria."
         />
       )}
-      {visible.map((service, index) => (
-        <Enter key={service.id} delay={Math.min(index, 6) * 60}>
-          <Press
-            onPress={() => setDetail({ service })}
-            label={`Agendar ${service.name}`}
-            style={[
-              {
-                flexDirection: 'row',
-                gap: 14,
-                alignItems: 'center',
-                padding: 14,
-                borderRadius: 24,
-                backgroundColor: colors.card,
-              },
-              shadow,
-            ]}
-          >
-            <View
-              style={{
-                width: 62,
-                height: 62,
-                borderRadius: 20,
-                backgroundColor: palette.light,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+      {groupServices(visible).flatMap((group, groupIndex) => [
+        <CategoryHeading key={`cat-${group.name}`} name={group.name} count={group.items.length} />,
+        ...group.items.map((service, index) => (
+          <Enter key={service.id} delay={Math.min(groupIndex * 2 + index, 6) * 60}>
+            <Press
+              onPress={() => setDetail({ service })}
+              label={`Agendar ${service.name}`}
+              style={[
+                {
+                  flexDirection: 'row',
+                  gap: 14,
+                  alignItems: 'center',
+                  padding: 14,
+                  borderRadius: 24,
+                  backgroundColor: colors.card,
+                },
+                shadow,
+              ]}
             >
-              {serviceArt(service) ? (
-                <Image
-                  source={serviceArt(service)!}
-                  resizeMode="contain"
-                  style={{ width: 58, height: 58 }}
-                />
-              ) : (
-                <Icon name="star" size={24} color={palette.accent} />
-              )}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[type.small, { color: palette.muted }]}>{service.category}</Text>
-              <Text
-                style={{
-                  fontFamily: fonts.display,
-                  fontSize: 16.5,
-                  lineHeight: 20,
-                  color: colors.ink,
-                }}
-              >
-                {service.name}
-              </Text>
-              <Text style={[type.small, { color: palette.muted }]}>
-                {durationLabel(service.durationMinutes)}
-                {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
-              </Text>
-              {homeService?.serviceIds.includes(service.id) && (
-                <Text style={[type.small, { color: '#1d6b3c', fontFamily: fonts.bodyBold }]}>
-                  🏠 Atende em casa
-                </Text>
-              )}
-              {service.bookingMode === 'manual_release' && (
-                <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
-                  Agenda especial
-                </Text>
-              )}
-              {policy?.deposit?.serviceIds.includes(service.id) && (
-                <Text style={[type.small, { color: palette.accent, fontFamily: fonts.bodyBold }]}>
-                  Requer sinal
-                </Text>
-              )}
-            </View>
-            <View style={{ alignItems: 'flex-end', gap: 8 }}>
-              <Text
-                style={{
-                  fontFamily: fonts.bodyBold,
-                  fontSize: 13.5,
-                  color: palette.deep,
-                  maxWidth: 104,
-                  textAlign: 'right',
-                }}
-              >
-                {priceLabel(service)}
-              </Text>
               <View
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
-                  ...deepFill(palette),
+                  width: 62,
+                  height: 62,
+                  borderRadius: 20,
+                  backgroundColor: palette.light,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Icon name="plus" size={16} color="#fff" />
+                {serviceArt(service) ? (
+                  <Image
+                    source={serviceArt(service)!}
+                    resizeMode="contain"
+                    style={{ width: 58, height: 58 }}
+                  />
+                ) : (
+                  <Icon name="star" size={24} color={palette.accent} />
+                )}
               </View>
-            </View>
-          </Press>
-        </Enter>
-      ))}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text
+                  style={{
+                    fontFamily: fonts.display,
+                    fontSize: 16.5,
+                    lineHeight: 20,
+                    color: colors.ink,
+                  }}
+                >
+                  {service.name}
+                </Text>
+                <Text style={[type.small, { color: palette.muted }]}>
+                  {durationLabel(service.durationMinutes)}
+                  {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
+                </Text>
+                {homeService?.serviceIds.includes(service.id) && (
+                  <Text style={[type.small, { color: '#1d6b3c', fontFamily: fonts.bodyBold }]}>
+                    🏠 Atende em casa
+                  </Text>
+                )}
+                {service.bookingMode === 'manual_release' && (
+                  <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
+                    Agenda especial
+                  </Text>
+                )}
+                {policy?.deposit?.serviceIds.includes(service.id) && (
+                  <Text style={[type.small, { color: palette.accent, fontFamily: fonts.bodyBold }]}>
+                    Requer sinal
+                  </Text>
+                )}
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                <Text
+                  style={{
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 13.5,
+                    color: palette.deep,
+                    maxWidth: 104,
+                    textAlign: 'right',
+                  }}
+                >
+                  {priceLabel(service)}
+                </Text>
+                <View
+                  style={{
+                    width: 30,
+                    height: 30,
+                    borderRadius: 15,
+                    ...deepFill(palette),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="plus" size={16} color="#fff" />
+                </View>
+              </View>
+            </Press>
+          </Enter>
+        )),
+      ])}
       <Modal
         visible={!!detail}
         transparent

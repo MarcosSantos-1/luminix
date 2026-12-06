@@ -15,6 +15,8 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, loadSpace, priceLabel, type Banner, type Service } from '../../src/api'
+import { serviceArt } from '../../src/service-art'
+import { homeServices } from '../../src/service-order'
 import { firstName, relativeDay } from '../../src/format'
 import { displayStatus, useStore } from '../../src/store'
 import { deepFill, colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
@@ -132,6 +134,14 @@ export default function Home() {
   const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
   const [contact, setContact] = useState<{ slug: string; phone: string } | null>(null)
   const [announced, setAnnounced] = useState<{ slug: string; banners: Banner[] } | null>(null)
+  // What the clinic pinned and the photos it chose for its services.
+  const [shelf, setShelf] = useState<{
+    slug: string
+    pinned: string[]
+    photos: Map<string, string>
+  } | null>(null)
+  // A new draw each time the app opens, the same while moving around in it.
+  const [seed] = useState(() => 1 + Math.floor(Math.random() * 1_000_000))
   useEffect(() => {
     const slug = space?.summary.slug
     if (!slug) return
@@ -139,6 +149,16 @@ export default function Home() {
     void loadSpace(slug).then((data) => {
       const phone = data?.clinic.whatsapp?.replace(/\D/g, '') ?? ''
       if (active) setAnnounced({ slug, banners: data?.clinic.banners ?? [] })
+      if (active)
+        setShelf({
+          slug,
+          pinned: data?.clinic.clientApp?.services ?? [],
+          photos: new Map(
+            [...(data?.clinic.featured ?? []), ...(data?.clinic.servicePhotos ?? [])].flatMap(
+              ({ serviceId, photoUrl }) => (photoUrl ? [[serviceId, photoUrl] as const] : []),
+            ),
+          ),
+        })
       if (active)
         setContact(
           phone.length >= 10 && phone.length <= 15
@@ -607,63 +627,131 @@ export default function Home() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingBottom: 14 }}
         >
-          {(services ?? []).slice(0, 6).map((service, index) => {
+          {homeServices(
+            services ?? [],
+            shelf?.slug === space.summary.slug ? shelf.pinned : [],
+            6,
+            seed,
+          ).map((service, index) => {
             const dark = index === 0
+            const photo = shelf?.slug === space.summary.slug && shelf.photos.get(service.id)
+            const art = serviceArt(service)
             return (
               <Press
                 key={service.id}
                 onPress={() => router.push(`/agendar?servico=${service.id}`)}
                 style={[
                   {
-                    width: 172,
-                    minHeight: 190,
+                    width: 184,
+                    // Same height whatever the name takes, one or two lines.
+                    height: 262,
                     borderRadius: 28,
-                    padding: 16,
-                    gap: 8,
+                    overflow: 'hidden',
+                    paddingBottom: 16,
+                    gap: 6,
                     backgroundColor: dark ? palette.deep : colors.card,
                   },
                   shadow,
                 ]}
               >
-                <Text style={[type.small, { color: dark ? light : palette.muted }]}>
-                  {service.category}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: fonts.display,
-                    fontSize: 17,
-                    lineHeight: 20,
-                    color: dark ? '#fff' : colors.ink,
-                  }}
-                >
-                  {service.name}
-                </Text>
-                <Text style={[type.small, { color: dark ? light : palette.muted }]}>
-                  {priceLabel(service)} · {durationLabel(service.durationMinutes)}
-                </Text>
                 <View
                   style={{
-                    position: 'absolute',
-                    right: 14,
-                    bottom: 14,
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
-                    backgroundColor: dark ? '#fff' : palette.deep,
+                    height: 112,
+                    marginBottom: 4,
                     alignItems: 'center',
                     justifyContent: 'center',
+                    backgroundColor: dark ? 'rgba(255,255,255,0.12)' : palette.light,
                   }}
                 >
-                  <Icon name="arrow-right" size={17} color={dark ? palette.deep : '#fff'} />
+                  {photo ? (
+                    <Image
+                      source={{ uri: photo }}
+                      resizeMode="cover"
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  ) : art ? (
+                    <Image source={art} resizeMode="contain" style={{ width: 104, height: 104 }} />
+                  ) : (
+                    <Text
+                      style={{
+                        fontFamily: fonts.display,
+                        fontSize: 40,
+                        color: dark ? '#fff' : palette.accent,
+                      }}
+                    >
+                      {service.name.slice(0, 1)}
+                    </Text>
+                  )}
+                  {service.promoPercent ? (
+                    <Text
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        left: 10,
+                        overflow: 'hidden',
+                        paddingHorizontal: 9,
+                        paddingVertical: 3,
+                        borderRadius: radius.pill,
+                        backgroundColor: '#fff',
+                        fontFamily: fonts.bodyBold,
+                        fontSize: 11.5,
+                        color: palette.deep,
+                      }}
+                    >
+                      -{service.promoPercent}%
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={{ flex: 1, gap: 4, paddingHorizontal: 16 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[type.small, { color: dark ? light : palette.muted }]}
+                  >
+                    {service.category}
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      fontFamily: fonts.display,
+                      fontSize: 17,
+                      lineHeight: 20,
+                      color: dark ? '#fff' : colors.ink,
+                    }}
+                  >
+                    {service.name}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingLeft: 16,
+                    paddingRight: 12,
+                  }}
+                >
+                  <Text
+                    numberOfLines={2}
+                    style={[type.small, { flex: 1, color: dark ? light : palette.muted }]}
+                  >
+                    {priceLabel(service)} · {durationLabel(service.durationMinutes)}
+                  </Text>
+                  <View
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: dark ? '#fff' : palette.deep,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="arrow-right" size={17} color={dark ? palette.deep : '#fff'} />
+                  </View>
                 </View>
               </Press>
             )
           })}
-          {services === null && (
-            <View
-              style={{ width: 172, height: 190, borderRadius: 28, backgroundColor: palette.light }}
-            />
-          )}
         </ScrollView>
       </Enter>
     </ScrollView>
