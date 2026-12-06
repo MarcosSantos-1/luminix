@@ -29,17 +29,29 @@ function Contents({ gift }: { gift: GiftView }) {
   const pack = gift.package
   return (
     <div className="gift-package">
-      <small>{pack.kind === 'combo' ? 'Combo de tratamentos' : 'Pacote de sessões'}</small>
+      <small>
+        {pack.kind === 'service'
+          ? 'Tratamento'
+          : pack.kind === 'combo'
+            ? 'Combo de tratamentos'
+            : 'Pacote de sessões'}
+      </small>
       <strong>{pack.name}</strong>
       <ul>
-        {pack.items.map((item) => (
-          <li key={item.name}>
-            <Check size={16} aria-hidden />
-            {pack.kind === 'combo'
-              ? item.name
-              : `${item.sessions} ${item.sessions === 1 ? 'sessão' : 'sessões'} de ${item.name}`}
+        {pack.kind === 'service' && (
+          <li>
+            <Check size={16} aria-hidden />1 atendimento, já pago
           </li>
-        ))}
+        )}
+        {pack.kind !== 'service' &&
+          pack.items.map((item) => (
+            <li key={item.name}>
+              <Check size={16} aria-hidden />
+              {pack.kind === 'combo'
+                ? item.name
+                : `${item.sessions} ${item.sessions === 1 ? 'sessão' : 'sessões'} de ${item.name}`}
+            </li>
+          ))}
         {pack.kind === 'combo' && (
           <li>
             <CalendarCheck2 size={16} aria-hidden />

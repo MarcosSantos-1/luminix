@@ -476,4 +476,59 @@ describe('presente de pacote', () => {
     const list = (await call('carla-gift', 'GET', `/client/spaces/${slug}/gifts`)).json()
     expect(list.gifts).toEqual([])
   })
+
+  it('gives a single service: priced as today, booked as one paid session', async () => {
+    const created = await call('ana-online', 'POST', `/client/spaces/${slug}/gifts`, {
+      serviceId: service,
+      recipientName: 'Lara',
+      paymentMethod: 'card',
+    })
+    expect(created.statusCode).toBe(201)
+    expect(created.json().amountCents).toBe(18000)
+    expect(lastCheckout).toMatchObject({
+      amountCents: 18000,
+      description: 'Presente · Limpeza de pele',
+    })
+    await hook({ id: 'evt_gift_service', session: `cs_test_${sessions}` })
+    const [gift] = (await gifts()).json().gifts
+    expect(gift).toMatchObject({ status: 'ready', packageName: 'Limpeza de pele' })
+    const token = tokenOf(gift.url)
+    expect((await call('', 'GET', `/client/gift-links/${token}`)).json().package).toMatchObject({
+      name: 'Limpeza de pele',
+      kind: 'service',
+      sessions: 1,
+    })
+
+    await newProfile('lara-gift', 'Lara')
+    expect(
+      (
+        await call('lara-gift', 'POST', `/client/gift-links/${token}/claim`, {
+          shareAnamnesis: true,
+        })
+      ).statusCode,
+    ).toBe(200)
+    const mine = (await call('lara-gift', 'GET', `/client/spaces/${slug}/my-packages`)).json()
+    expect(mine.packages).toEqual([
+      expect.objectContaining({ name: 'Limpeza de pele', sessionsLeft: 1, giftFrom: 'Ana' }),
+    ])
+    const booked = await call('lara-gift', 'POST', `/client/spaces/${slug}/appointments`, {
+      serviceId: service,
+      localStartsAt: `${nextWeekday()}T11:00`,
+      paymentMethod: 'local',
+      ownedPackageId: mine.packages[0].id,
+    })
+    expect(booked.statusCode).toBe(201)
+    expect(
+      (await call('lara-gift', 'GET', `/client/spaces/${slug}/my-packages`)).json().packages,
+    ).toEqual([])
+
+    // Both or neither: refused.
+    const both = await call('ana-online', 'POST', `/client/spaces/${slug}/gifts`, {
+      serviceId: service,
+      packageId: pkg,
+      recipientName: 'X',
+      paymentMethod: 'pix',
+    })
+    expect(both.statusCode).toBe(400)
+  })
 })

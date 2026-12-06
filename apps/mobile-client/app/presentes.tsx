@@ -15,7 +15,7 @@ import {
 import { colors, deepFill, fonts, shadow } from '../src/theme'
 import { Button, ErrorText, Field, Icon, Lines, Press, type, type IconName } from '../src/ui'
 import { LoadingStatus } from '../src/ui/loading'
-import { usePackages, usePalette } from '../src/ui/space'
+import { usePackages, usePalette, useServices } from '../src/ui/space'
 
 // Presente (ADR-049): buy a package for someone and send the link yourself.
 
@@ -77,12 +77,19 @@ export default function GiftsScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = usePalette()
-  const params = useLocalSearchParams<{ pacote?: string }>()
+  const params = useLocalSearchParams<{ pacote?: string; servico?: string }>()
   const { space } = useStore()
   const slug = space?.summary.slug
   const catalog = usePackages()
+  const services = useServices()
   const [gifts, setGifts] = useState<Gift[] | null>(null)
-  const [chosen, setChosen] = useState<string | null>(params.pacote ?? null)
+  const [chosen, setChosen] = useState<{ kind: 'package' | 'service'; id: string } | null>(
+    params.servico
+      ? { kind: 'service', id: params.servico }
+      : params.pacote
+        ? { kind: 'package', id: params.pacote }
+        : null,
+  )
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const [method, setMethod] = useState<'pix' | 'card'>('pix')
@@ -118,8 +125,30 @@ export default function GiftsScreen() {
   }, [waiting, load])
 
   if (!space || !slug) return null
-  const offer = catalog?.payment.app ? catalog.packages : []
-  const pack = offer.find((item) => item.id === chosen) ?? null
+  // What can be given: the packages and the fixed-price treatments (paid in the app).
+  const offer = catalog?.payment.app
+    ? [
+        ...catalog.packages.map((item) => ({
+          kind: 'package' as const,
+          id: item.id,
+          name: item.name,
+          detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
+          priceCents: item.priceCents,
+        })),
+        ...(services ?? [])
+          .filter(
+            (item) => item.priceType === 'fixed' && (item.promoPriceCents ?? item.priceCents) >= 50,
+          )
+          .map((item) => ({
+            kind: 'service' as const,
+            id: item.id,
+            name: item.name,
+            detail: '1 atendimento',
+            priceCents: item.promoPriceCents ?? item.priceCents,
+          })),
+      ]
+    : []
+  const pack = offer.find((item) => item.kind === chosen?.kind && item.id === chosen?.id) ?? null
 
   async function pay() {
     if (!pack) return
@@ -127,7 +156,7 @@ export default function GiftsScreen() {
     setBusy(true)
     setError('')
     const result = await buyGift(slug!, {
-      packageId: pack.id,
+      item: { kind: pack.kind, id: pack.id },
       recipientName: name,
       message,
       method,
@@ -226,8 +255,7 @@ export default function GiftsScreen() {
               {pack.name}
             </Text>
             <Text style={{ color: '#fff', fontFamily: fonts.bodySemi }}>
-              {pack.items.map((part) => `${part.sessions}× ${part.name}`).join(' · ')} ·{' '}
-              {formatMoney(pack.priceCents)}
+              {pack.detail} · {formatMoney(pack.priceCents)}
             </Text>
             <Press onPress={() => setChosen(null)} label="Trocar pacote" style={{ marginTop: 8 }}>
               <Text style={{ color: '#fff', fontFamily: fonts.bodyBold }}>Trocar</Text>
@@ -286,7 +314,7 @@ export default function GiftsScreen() {
           ))}
           <Text style={[type.small, { color: palette.muted }]}>
             Depois do pagamento, você envia o link pelo WhatsApp. Quem ganhar cria a conta no
-            Luminix e recebe o pacote já pago. Se ninguém resgatar, o pacote fica com você.
+            Luminix e recebe o presente já pago. Se ninguém resgatar, ele fica com você.
           </Text>
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button
@@ -300,11 +328,11 @@ export default function GiftsScreen() {
       ) : (
         offer.length > 0 && (
           <View style={{ gap: 10 }}>
-            <Text style={type.strong}>Escolha o pacote para presentear</Text>
+            <Text style={type.strong}>Escolha o presente</Text>
             {offer.map((item) => (
               <Press
-                key={item.id}
-                onPress={() => setChosen(item.id)}
+                key={`${item.kind}-${item.id}`}
+                onPress={() => setChosen({ kind: item.kind, id: item.id })}
                 label={`Presentear ${item.name}`}
                 style={[card, { flexDirection: 'row', alignItems: 'center' }]}
               >
@@ -323,8 +351,7 @@ export default function GiftsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={type.strong}>{item.name}</Text>
                   <Text style={[type.small, { color: palette.muted }]}>
-                    {item.sessions} {item.sessions === 1 ? 'sessão' : 'sessões'} ·{' '}
-                    {formatMoney(item.priceCents)}
+                    {item.detail} · {formatMoney(item.priceCents)}
                   </Text>
                 </View>
                 <Icon name="chevron-right" size={20} color={palette.muted} />

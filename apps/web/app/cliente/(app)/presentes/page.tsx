@@ -25,7 +25,9 @@ import {
   resumeGiftPayment,
   useClient,
 } from '../../../../lib/client-app/store'
-import { formatMoney } from '../../../../lib/client-app/format'
+import { effectivePrice, formatMoney } from '../../../../lib/client-app/format'
+import { bookableServices } from '../../../../lib/public-clinic'
+import { useClinic } from '../../../../components/client-app/use-clinic'
 import type { Gift as GiftItem, SpacePackages } from '../../../../lib/client-app/types'
 import { Empty, PageHeader, Sheet } from '../../../../components/client-app/ui'
 import { toast } from '../../../../components/client-app/toast'
@@ -59,7 +61,8 @@ export default function GiftsPage() {
   const spaceName = space?.summary.name ?? ''
   const [gifts, setGifts] = useState<GiftItem[] | null>(null)
   const [catalog, setCatalog] = useState<SpacePackages | null>(null)
-  const [chosen, setChosen] = useState<string | null>(null)
+  const { clinic } = useClinic(slug)
+  const [chosen, setChosen] = useState<{ kind: 'package' | 'service'; id: string } | null>(null)
   const [returned, setReturned] = useState(false)
   const [method, setMethod] = useState<'pix' | 'card'>('pix')
   const [busy, setBusy] = useState(false)
@@ -73,8 +76,12 @@ export default function GiftsPage() {
 
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
+    const service = search.get('servico')
+    const pack = search.get('pacote')
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    setChosen(search.get('pacote'))
+    setChosen(
+      service ? { kind: 'service', id: service } : pack ? { kind: 'package', id: pack } : null,
+    )
     setReturned(search.get('pagamento') === 'ok')
   }, [])
 
@@ -104,8 +111,37 @@ export default function GiftsPage() {
     }
   }, [returned, waiting, refresh])
 
-  const offer = catalog?.payment.app ? catalog.packages : []
-  const pack = offer.find((item) => item.id === chosen) ?? null
+  // What can be given: the packages and the fixed-price treatments (paid in the app).
+  type Option = {
+    kind: 'package' | 'service'
+    id: string
+    name: string
+    detail: string
+    priceCents: number
+  }
+  const offer: Option[] = catalog?.payment.app
+    ? [
+        ...catalog.packages.map((item) => ({
+          kind: 'package' as const,
+          id: item.id,
+          name: item.name,
+          detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
+          priceCents: item.priceCents,
+        })),
+        ...bookableServices(clinic?.services ?? [])
+          .filter((item) => item.priceType === 'fixed' && effectivePrice(item) >= 50)
+          .map((item) => ({
+            kind: 'service' as const,
+            id: item.id,
+            name: item.name,
+            detail: '1 atendimento',
+            priceCents: effectivePrice(item),
+          })),
+      ]
+    : []
+  const pack = offer.find((item) => item.kind === chosen?.kind && item.id === chosen?.id) ?? null
+  const offeredPackages = offer.filter((item) => item.kind === 'package')
+  const offeredServices = offer.filter((item) => item.kind === 'service')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -115,7 +151,7 @@ export default function GiftsPage() {
     if (!recipientName) return toast.error('Falta o nome', 'Escreva o nome de quem vai ganhar.')
     setBusy(true)
     const result = await buyGift(slug, {
-      packageId: pack.id,
+      item: { kind: pack.kind, id: pack.id },
       recipientName,
       message: String(data.get('message') ?? ''),
       method,
@@ -204,8 +240,7 @@ export default function GiftsPage() {
               <small>Você vai presentear</small>
               <strong>{pack.name}</strong>
               <em>
-                {pack.items.map((part) => `${part.sessions}× ${part.name}`).join(' · ')} ·{' '}
-                {formatMoney(pack.priceCents)}
+                {pack.detail} · {formatMoney(pack.priceCents)}
               </em>
             </span>
             <button type="button" className="ca-link" onClick={() => setChosen(null)}>
@@ -253,7 +288,7 @@ export default function GiftsPage() {
           </fieldset>
           <p className="ca-gift-how">
             Depois do pagamento, você envia o link pelo WhatsApp. Quem ganhar cria a conta no
-            Luminix e recebe o pacote já pago. Se ninguém resgatar, o pacote fica com você.
+            Luminix e recebe o presente já pago. Se ninguém resgatar, ele fica com você.
           </p>
           <button type="submit" className="ca-button" disabled={busy}>
             <Gift size={18} aria-hidden />
@@ -262,30 +297,41 @@ export default function GiftsPage() {
         </form>
       ) : (
         offer.length > 0 && (
-          <section className="ca-section" aria-label="Escolha o pacote">
-            <header>
-              <h2>Escolha o pacote</h2>
-              <small>Quem ganhar agenda direto pelo app</small>
-            </header>
-            <ul className="ca-gift-choices">
-              {offer.map((item) => (
-                <li key={item.id}>
-                  <button type="button" onClick={() => setChosen(item.id)}>
-                    <span className="ca-section-icon" aria-hidden>
-                      <Gift size={18} />
-                    </span>
-                    <span>
-                      <strong>{item.name}</strong>
-                      <small>
-                        {item.sessions} {item.sessions === 1 ? 'sessão' : 'sessões'} ·{' '}
-                        {formatMoney(item.priceCents)}
-                      </small>
-                    </span>
-                  </button>
-                </li>
+          <>
+            {[
+              { title: 'Pacotes', list: offeredPackages },
+              { title: 'Tratamentos', list: offeredServices },
+            ]
+              .filter((group) => group.list.length > 0)
+              .map((group, index) => (
+                <section key={group.title} className="ca-section" aria-label={group.title}>
+                  <header>
+                    <h2>{index === 0 ? `Escolha o presente · ${group.title}` : group.title}</h2>
+                    {index === 0 && <small>Quem ganhar agenda direto pelo app</small>}
+                  </header>
+                  <ul className="ca-gift-choices">
+                    {group.list.map((item) => (
+                      <li key={`${item.kind}-${item.id}`}>
+                        <button
+                          type="button"
+                          onClick={() => setChosen({ kind: item.kind, id: item.id })}
+                        >
+                          <span className="ca-section-icon" aria-hidden>
+                            <Gift size={18} />
+                          </span>
+                          <span>
+                            <strong>{item.name}</strong>
+                            <small>
+                              {item.detail} · {formatMoney(item.priceCents)}
+                            </small>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
-          </section>
+          </>
         )
       )}
 

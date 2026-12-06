@@ -247,9 +247,11 @@ export type GiftView = {
   claimUntil: string | null
   package: {
     name: string
-    kind: 'sessions' | 'combo'
+    /** 'service': a single treatment given as a gift. */
+    kind: 'sessions' | 'combo' | 'service'
     sessions: number
     validityDays: number | null
+    durationMinutes?: number | null
     items: { name: string; sessions: number }[]
   }
   clinic: { name: string; slug: string | null; theme: string | null; logoUrl: string | null }

@@ -559,6 +559,11 @@ export default function ServicesPage() {
           <Link className="ca-button" href={`/cliente/agendar?servico=${detail.id}`}>
             Escolher horário <ArrowRight size={18} aria-hidden />
           </Link>
+          {packages?.payment.app && detail.priceType === 'fixed' && detail.priceCents > 0 && (
+            <Link className="ca-button ghost" href={`/cliente/presentes?servico=${detail.id}`}>
+              <Gift size={18} aria-hidden /> Dar de presente
+            </Link>
+          )}
         </Sheet>
       )}
 

@@ -127,7 +127,9 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
   app.post<{
     Params: { slug: string }
     Body: {
-      packageId: string
+      /** A package, or a single service (exactly one of them). */
+      packageId?: string
+      serviceId?: string
       recipientName: string
       message?: string
       paymentMethod: 'pix' | 'card'
@@ -141,9 +143,10 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['packageId', 'recipientName', 'paymentMethod'],
+          required: ['recipientName', 'paymentMethod'],
           properties: {
             packageId: { type: 'string', pattern: uuid },
+            serviceId: { type: 'string', pattern: uuid },
             recipientName: { type: 'string', minLength: 1, maxLength: 60 },
             message: { type: 'string', maxLength: 280 },
             paymentMethod: { type: 'string', enum: ['pix', 'card'] },
@@ -152,6 +155,8 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
       },
     },
     async (request, reply) => {
+      if (!request.body.packageId === !request.body.serviceId)
+        return reply.code(400).send({ error: 'Invalid request' })
       const provider = tools.payments()
       const site = tools.siteOrigin()
       if (!provider || !site) return reply.code(409).send({ error: 'Payment unavailable' })
@@ -170,11 +175,13 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
         async (connection, scope) => {
           const row = (
             await connection.query(
-              'SELECT * FROM luminix.client_start_gift($1, $2, $3, $4, $5, $6, $7, 60)',
+              request.body.serviceId
+                ? 'SELECT * FROM luminix.client_start_service_gift($1, $2, $3, $4, $5, $6, $7, 60)'
+                : 'SELECT * FROM luminix.client_start_gift($1, $2, $3, $4, $5, $6, $7, 60)',
               [
                 scope!.clinicId,
                 scope!.clientId,
-                request.body.packageId,
+                request.body.serviceId ?? request.body.packageId,
                 request.body.recipientName,
                 request.body.message ?? null,
                 request.body.paymentMethod,

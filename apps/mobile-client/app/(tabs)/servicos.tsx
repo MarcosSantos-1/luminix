@@ -605,30 +605,34 @@ export default function Services() {
                   Continuar para agendamento →
                 </Text>
               </Press>
-              {detail?.pack && catalog?.payment.app && (
-                <Press
-                  onPress={() => {
-                    const target = `/presentes?pacote=${encodeURIComponent(detail.pack!.id)}`
-                    setDetail(null)
-                    router.push(target)
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    gap: 8,
-                    padding: 16,
-                    borderRadius: 18,
-                    borderWidth: 1.5,
-                    borderColor: palette.deep,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Icon name="gift" size={18} color={palette.deep} />
-                  <Text style={{ color: palette.deep, fontFamily: fonts.bodyBold }}>
-                    Dar de presente
-                  </Text>
-                </Press>
-              )}
+              {catalog?.payment.app &&
+                (detail?.pack ||
+                  (detail?.service?.priceType === 'fixed' && detail.service.priceCents > 0)) && (
+                  <Press
+                    onPress={() => {
+                      const target = detail?.pack
+                        ? `/presentes?pacote=${encodeURIComponent(detail.pack.id)}`
+                        : `/presentes?servico=${encodeURIComponent(detail!.service!.id)}`
+                      setDetail(null)
+                      router.push(target)
+                    }}
+                    style={{
+                      flexDirection: 'row',
+                      gap: 8,
+                      padding: 16,
+                      borderRadius: 18,
+                      borderWidth: 1.5,
+                      borderColor: palette.deep,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="gift" size={18} color={palette.deep} />
+                    <Text style={{ color: palette.deep, fontFamily: fonts.bodyBold }}>
+                      Dar de presente
+                    </Text>
+                  </Press>
+                )}
             </ScrollView>
           </View>
         </View>

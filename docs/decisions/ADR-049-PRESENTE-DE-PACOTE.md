@@ -37,6 +37,12 @@ Luminix para usar. O envio de WhatsApp pelo Luminix para números do Brasil cont
 - O link fica guardado em texto (`link_token`) porque a compradora precisa reenviá-lo. Ele só dá
   direito a resgatar, uma vez, um pacote já pago daquele espaço; `luminix_api` não lê a coluna.
 
+## Tratamento avulso (migration 0107)
+
+- Além de pacotes, a cliente presenteia um **serviço de preço fixo**, pelo preço do dia (promoção
+  incluída), com as mesmas regras de pagamento, link e resgate. Resgatado, vira um pacote de uma
+  sessão já paga (`client_packages` sem `package_id`), agendado sem cobrança em "Seus pacotes".
+
 ## Consequências
 
 - Estorno de presente não tem botão: a equipe estorna pela Stripe e cancela o pacote à mão.

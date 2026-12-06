@@ -408,13 +408,21 @@ async function attempt<T>(work: () => Promise<T>) {
 }
 export const buyGift = (
   slug: string,
-  input: { packageId: string; recipientName: string; message: string; method: 'pix' | 'card' },
+  input: {
+    /** A package or a single service. */
+    item: { kind: 'package' | 'service'; id: string }
+    recipientName: string
+    message: string
+    method: 'pix' | 'card'
+  },
 ) =>
   attempt(() =>
     api<{ id: string; paymentUrl: string }>(`${spacePath(slug)}/gifts`, {
       method: 'POST',
       body: {
-        packageId: input.packageId,
+        ...(input.item.kind === 'service'
+          ? { serviceId: input.item.id }
+          : { packageId: input.item.id }),
         recipientName: input.recipientName.trim(),
         ...(input.message.trim() ? { message: input.message.trim() } : {}),
         paymentMethod: input.method,
