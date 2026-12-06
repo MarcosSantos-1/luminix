@@ -93,15 +93,6 @@ export function MarketingHome({
 
   return (
     <>
-      <MarketingEngine
-        api={api}
-        clinicName={clinicName}
-        brandName={brandName}
-        logoUrl={logoUrl}
-        today={today}
-        onCreate={onAi}
-      />
-
       <div className="mk-grid">
         <div className="mk-col">
           <Panel
@@ -243,6 +234,15 @@ export function MarketingHome({
           />
         </div>
       </div>
+
+      <MarketingEngine
+        api={api}
+        clinicName={clinicName}
+        brandName={brandName}
+        logoUrl={logoUrl}
+        today={today}
+        onCreate={onAi}
+      />
 
       {editing ? (
         <PostEditor

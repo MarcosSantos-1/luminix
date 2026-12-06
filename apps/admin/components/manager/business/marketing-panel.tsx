@@ -1,6 +1,6 @@
 'use client'
 
-import { BadgePercent, CalendarDays, Layers, Palette, Sun, Wand } from 'lucide-react'
+import { BadgePercent, CalendarDays, Palette, Sun, Wand } from 'lucide-react'
 import { Button } from '@heroui/react'
 import { useState } from 'react'
 import { useSearchFocus, type SearchFocus } from '../workspace/workspace-signals'
@@ -12,7 +12,6 @@ import { promotionState, type Catalog } from './catalog-model'
 import { MarketingAiStudio, type AiKind, type AiPrefill } from './marketing-ai'
 import { MarketingBrand } from './marketing-brand'
 import { MarketingCampaigns } from './marketing-campaigns'
-import { MarketingCreatives } from './marketing-creatives'
 import { MarketingHome, type MarketingData } from './marketing-home'
 import {
   effectiveMarketingIdentity,
@@ -25,7 +24,7 @@ import { PromotionsSection } from './promotions'
 import './business.css'
 import './marketing.css'
 
-type MarketingTab = 'today' | 'calendar' | 'creatives' | 'campaigns' | 'brand'
+type MarketingTab = 'today' | 'calendar' | 'campaigns' | 'brand'
 
 export function MarketingPanel({
   clinicId,
@@ -48,8 +47,8 @@ export function MarketingPanel({
   const brand = useClinicResource<MarketingBrandResource>(api, 'marketing/brand')
   const [tab, setTab] = useState<MarketingTab>(focus?.tab === 'promotions' ? 'campaigns' : 'today')
   const [highlight, setHighlight] = useState<string>()
-  const [ai, setAi] = useState<{ kind: AiKind; prefill?: AiPrefill } | null>(null)
-  const create = (kind: AiKind, prefill?: AiPrefill) => setAi({ kind, prefill })
+  const [ai, setAi] = useState<{ kind: AiKind | null; prefill?: AiPrefill } | null>(null)
+  const create = (kind: AiKind | null, prefill?: AiPrefill) => setAi({ kind, prefill })
   // Calendar and seasonal campaigns used to open the manual planner: now everything is AI.
   const fromPlan = (request: MarketingPlanRequest) =>
     request.mode === 'promotion'
@@ -98,7 +97,6 @@ export function MarketingPanel({
   const tabs = [
     ['today', Sun, 'Hoje', 0],
     ['calendar', CalendarDays, 'Calendário', 0],
-    ['creatives', Layers, 'Criativos', 0],
     ['campaigns', BadgePercent, 'Campanhas', live],
     ['brand', Palette, 'Marca', 0],
   ] as const
@@ -122,7 +120,7 @@ export function MarketingPanel({
           ))}
         </div>
         {canManage ? (
-          <Button onPress={() => create('art')}>
+          <Button onPress={() => create(null)}>
             <Wand size={16} aria-hidden /> Criar com IA
           </Button>
         ) : null}
@@ -198,17 +196,6 @@ export function MarketingPanel({
           logoUrl={identity.logoUrl}
           onPlan={canManage ? fromPlan : undefined}
           services={lowerNames}
-        />
-      ) : null}
-
-      {tab === 'creatives' ? (
-        <MarketingCreatives
-          key={revision}
-          api={api}
-          color={identity.color}
-          brandName={identity.name}
-          logoUrl={identity.logoUrl}
-          onCompose={canManage ? () => create('art') : undefined}
         />
       ) : null}
 

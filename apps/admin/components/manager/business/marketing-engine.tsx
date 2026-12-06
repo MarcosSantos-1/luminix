@@ -28,7 +28,8 @@ import {
   Wand,
 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { SearchInput, TextAreaField, TextInputField } from '@/components/ui/fields'
+import { AnalyzingImage } from '@/components/ui/analyzing-image'
+import { SearchInput, SelectField, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
@@ -101,6 +102,14 @@ function stateOf(campaign: Campaign): { id: Filter; label: string; icon: ReactNo
   return { id: 'ready', label: 'Pronta', icon: <Check size={13} aria-hidden /> }
 }
 
+const monthName = (id: string) => {
+  const text = new Date(`${id}-15T12:00:00`).toLocaleDateString('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  })
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 const mainOrder: FormatId[] = ['portrait', 'square', 'story', 'banner']
 const mainPiece = (campaign: Campaign) =>
   [...campaign.pieces].sort(
@@ -137,6 +146,8 @@ export function MarketingEngine({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [format, setFormat] = useState<FormatId | 'all'>('all')
+  // The current month first; the owner can look back at any other.
+  const [month, setMonth] = useState(today.slice(0, 7))
   const [ideasOpen, setIdeasOpen] = useState(false)
   const [redo, setRedo] = useState<Piece | null>(null)
   const signals = useWorkspaceSignals()
@@ -156,12 +167,20 @@ export function MarketingEngine({
   const shown = useMemo(() => {
     const words = query.trim().toLocaleLowerCase('pt-BR')
     return campaigns.filter((item) => {
+      if (month !== 'all' && item.createdAt.slice(0, 7) !== month) return false
       if (filter !== 'all' && stateOf(item).id !== filter) return false
       if (format !== 'all' && !item.pieces.some((p) => p.format === format)) return false
       if (!words) return true
       return `${item.title} ${item.caption} ${item.idea}`.toLocaleLowerCase('pt-BR').includes(words)
     })
-  }, [campaigns, filter, format, query])
+  }, [campaigns, filter, format, query, month])
+  const months = useMemo(
+    () =>
+      [...new Set([today.slice(0, 7), ...campaigns.map((item) => item.createdAt.slice(0, 7))])]
+        .sort()
+        .reverse(),
+    [campaigns, today],
+  )
 
   if (list.error && !list.data) return <LoadError message={list.error} onRetry={list.reload} />
   if (!list.data) return <SettingsSkeleton cards={2} />
@@ -202,7 +221,7 @@ export function MarketingEngine({
       icon: RectangleHorizontal,
       label: 'Banner do app',
       hint: 'Aparece para as clientes',
-      run: () => onCreate('art', { formats: ['banner'] }),
+      run: () => onCreate('banner'),
     },
   ]
 
@@ -309,13 +328,25 @@ export function MarketingEngine({
             <em>{campaigns.length}</em>
           </h3>
           {campaigns.length ? (
-            <SearchInput
-              ariaLabel="Buscar artes"
-              placeholder="Buscar arte ou legenda"
-              value={query}
-              onChange={setQuery}
-              className="mkg-search"
-            />
+            <div className="mkg-head-tools">
+              <SelectField
+                ariaLabel="Mês"
+                className="mkg-month"
+                value={month}
+                onChange={setMonth}
+                options={[
+                  ...months.map((id) => ({ id, label: monthName(id) })),
+                  { id: 'all', label: 'Todos os meses' },
+                ]}
+              />
+              <SearchInput
+                ariaLabel="Buscar artes"
+                placeholder="Buscar arte ou legenda"
+                value={query}
+                onChange={setQuery}
+                className="mkg-search"
+              />
+            </div>
           ) : null}
         </header>
         {campaigns.length ? (
@@ -349,7 +380,11 @@ export function MarketingEngine({
             <small>Comece por uma arte para postar ou uma ideia acima.</small>
           </div>
         ) : !shown.length ? (
-          <p className="mk-muted">Nenhuma arte com esse filtro.</p>
+          <p className="mk-muted">
+            {month !== 'all' && !campaigns.some((item) => item.createdAt.startsWith(month))
+              ? `Nenhuma arte em ${monthName(month).toLowerCase()}.`
+              : 'Nenhuma arte com esse filtro.'}
+          </p>
         ) : (
           <div className="mkg-grid">
             {shown.map((item) => (
@@ -567,6 +602,7 @@ function Thumb({
     <button
       type="button"
       className={big ? 'mkg-thumb is-big' : 'mkg-thumb'}
+      data-wait={pending(piece.status) || undefined}
       style={{ aspectRatio: big ? (piece.format === 'banner' ? '2 / 1' : '4 / 5') : format.ratio }}
       disabled={!piece.imageUrl}
       title={format.label}
@@ -576,8 +612,13 @@ function Thumb({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={piece.thumbUrl} alt={`${title}, ${format.label}`} loading="lazy" />
       ) : (
-        <span className={pending(piece.status) ? 'mke-wait' : 'mke-fail'}>
-          {pending(piece.status) ? <Loader2 size={18} className="mkg-spin" aria-hidden /> : null}
+        <span className={pending(piece.status) ? 'mkg-wait' : 'mke-fail'}>
+          {pending(piece.status) ? (
+            <AnalyzingImage
+              className={big ? 'mkg-analyzing' : 'mkg-analyzing is-small'}
+              label={statusText[piece.status]}
+            />
+          ) : null}
           {big
             ? piece.status === 'failed'
               ? (errorText[piece.errorCode ?? ''] ?? statusText.failed)

@@ -284,7 +284,7 @@ const steps: readonly ManagerTourStep[] = [
       {
         selectors: ['.mk-tabs'],
         title: 'Tudo separado por abas',
-        text: 'Hoje traz o que postar hoje, Calendário as datas do mês, Criativos as artes prontas, Promoções seus descontos e Marca e IA o jeito de falar do seu espaço.',
+        text: 'Hoje traz a semana, a criação com IA e as artes prontas; Calendário as datas do mês, Campanhas seus descontos e Marca as cores e o jeito de falar do seu espaço.',
       },
       {
         selectors: ['.mk-today-list', '.mk-ideas-bank'],
