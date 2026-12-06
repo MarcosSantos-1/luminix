@@ -2503,7 +2503,7 @@ button.clinic-button {
 .clinic-sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 65;
+  z-index: 1000;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -3113,4 +3113,23 @@ html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
 }
 .clinic-site .clinic-link-icon[data-brand='location'] {
   background: white;
+}
+
+/* Links page: the gallery as a 3-column strip under the highlights. */
+.clinic-links-gallery .clinic-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  columns: auto;
+}
+.clinic-links-gallery .clinic-gallery-grid > * {
+  margin: 0;
+  aspect-ratio: 1;
+  border-radius: 14px;
+}
+.clinic-links-gallery .clinic-gallery-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

@@ -400,6 +400,14 @@ describe('versioned clinic onboarding', () => {
     expect(profile).toEqual([
       { tax_id_kind: 'cnpj', default_audience: 'all', home_service: false, team_mode: 'solo' },
     ])
+    // The site created at the end of onboarding starts in the "links" format (0108).
+    const showcase = (
+      await db.query(
+        "SELECT public_showcase->>'style' AS style, jsonb_array_length(public_showcase->'links') AS links FROM luminix.clinic_profiles WHERE clinic_id = $1",
+        [clinicA],
+      )
+    ).rows[0]
+    expect(showcase).toEqual({ style: 'links', links: 6 })
     expect(
       (
         await db.query(

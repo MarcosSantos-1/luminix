@@ -217,6 +217,7 @@ describe('versioned core migration', () => {
       { name: '0105_marketing_app_banners.sql' },
       { name: '0106_package_gifts.sql' },
       { name: '0107_service_gifts.sql' },
+      { name: '0108_links_site_default.sql' },
     ])
   })
 

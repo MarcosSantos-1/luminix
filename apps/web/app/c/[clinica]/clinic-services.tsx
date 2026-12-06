@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ClinicPortal } from './clinic-portal'
 import Image from 'next/image'
 import { CalendarDays, Clock3, Tag, X } from 'lucide-react'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
@@ -110,75 +111,79 @@ function ServiceSheet({
   const art = photo || serviceCategoryArt(service)
   const message = `Olá! Vi no site e quero saber mais sobre ${service.name}.`
   return (
-    <div className="clinic-sheet-backdrop" onClick={onClose}>
-      <div
-        className="clinic-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={service.name}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className={`clinic-sheet-photo${photo ? '' : ' is-art'}`}>
-          {art ? (
-            <Image src={art} alt="" fill sizes="(max-width: 600px) 100vw, 560px" unoptimized />
-          ) : null}
-          <button
-            type="button"
-            className="clinic-sheet-close"
-            onClick={onClose}
-            aria-label="Fechar"
-          >
-            <X size={20} aria-hidden />
-          </button>
-        </div>
-        <div className="clinic-sheet-body">
-          <span className="clinic-sheet-category">
-            <Tag size={13} aria-hidden /> {service.category}
-          </span>
-          <h2>{service.name}</h2>
-          {service.description ? <p>{service.description}</p> : null}
-          <div className="clinic-sheet-facts">
-            <span>
-              <Clock3 size={16} aria-hidden /> {service.durationMinutes} min
-            </span>
-            <strong>
-              {service.promoPriceCents != null && service.priceType !== 'quote' ? (
-                <s>{money.format(service.priceCents / 100)}</s>
-              ) : null}
-              {servicePrice(service)}
-            </strong>
-          </div>
-          {service.homeAvailable ? (
-            <small className="clinic-sheet-note">
-              Também atendemos na sua casa. Escolha ao agendar.
-            </small>
-          ) : null}
-          {service.bookingMode === 'manual_release' ? (
-            <small className="clinic-sheet-note">Disponibilidade sob consulta com a equipe.</small>
-          ) : null}
-          <div className="clinic-sheet-actions">
-            <ClinicSpaceLink
-              className="clinic-sheet-primary"
-              href={`/cliente?espaco=${encodeURIComponent(slug)}`}
-              name={name}
-              logoUrl={logoUrl}
-            >
-              <CalendarDays size={18} aria-hidden /> Agendar este serviço
-            </ClinicSpaceLink>
-            {whatsapp ? (
-              <a
-                className="clinic-sheet-whatsapp"
-                href={`${whatsapp}?text=${encodeURIComponent(message)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <WhatsAppIcon /> Falar com o espaço
-              </a>
+    <ClinicPortal>
+      <div className="clinic-sheet-backdrop" onClick={onClose}>
+        <div
+          className="clinic-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={service.name}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className={`clinic-sheet-photo${photo ? '' : ' is-art'}`}>
+            {art ? (
+              <Image src={art} alt="" fill sizes="(max-width: 600px) 100vw, 560px" unoptimized />
             ) : null}
+            <button
+              type="button"
+              className="clinic-sheet-close"
+              onClick={onClose}
+              aria-label="Fechar"
+            >
+              <X size={20} aria-hidden />
+            </button>
+          </div>
+          <div className="clinic-sheet-body">
+            <span className="clinic-sheet-category">
+              <Tag size={13} aria-hidden /> {service.category}
+            </span>
+            <h2>{service.name}</h2>
+            {service.description ? <p>{service.description}</p> : null}
+            <div className="clinic-sheet-facts">
+              <span>
+                <Clock3 size={16} aria-hidden /> {service.durationMinutes} min
+              </span>
+              <strong>
+                {service.promoPriceCents != null && service.priceType !== 'quote' ? (
+                  <s>{money.format(service.priceCents / 100)}</s>
+                ) : null}
+                {servicePrice(service)}
+              </strong>
+            </div>
+            {service.homeAvailable ? (
+              <small className="clinic-sheet-note">
+                Também atendemos na sua casa. Escolha ao agendar.
+              </small>
+            ) : null}
+            {service.bookingMode === 'manual_release' ? (
+              <small className="clinic-sheet-note">
+                Disponibilidade sob consulta com a equipe.
+              </small>
+            ) : null}
+            <div className="clinic-sheet-actions">
+              <ClinicSpaceLink
+                className="clinic-sheet-primary"
+                href={`/cliente?espaco=${encodeURIComponent(slug)}`}
+                name={name}
+                logoUrl={logoUrl}
+              >
+                <CalendarDays size={18} aria-hidden /> Agendar este serviço
+              </ClinicSpaceLink>
+              {whatsapp ? (
+                <a
+                  className="clinic-sheet-whatsapp"
+                  href={`${whatsapp}?text=${encodeURIComponent(message)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <WhatsAppIcon /> Falar com o espaço
+                </a>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </ClinicPortal>
   )
 }
 

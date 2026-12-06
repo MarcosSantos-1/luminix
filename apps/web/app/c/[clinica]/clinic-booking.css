@@ -2,7 +2,8 @@
 .cb-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Above the site's nav, floating buttons and banners. */
+  z-index: 1000;
   display: grid;
   place-items: center;
   padding: 16px;
@@ -937,9 +938,11 @@
     place-items: end stretch;
     padding: 0;
   }
+  /* Phone: almost the whole screen, same height on every step, X at the top. */
   .cb {
     width: 100%;
-    max-height: 94dvh;
+    height: 92dvh;
+    max-height: 92dvh;
     border-radius: 28px 28px 0 0;
     animation-name: cb-sheet;
   }

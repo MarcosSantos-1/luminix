@@ -2,6 +2,7 @@
 
 import './clinic-booking.css'
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { ClinicPortal } from './clinic-portal'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
@@ -265,323 +266,327 @@ function BookingDialog({
   ].filter((period) => period.items.length)
 
   return (
-    <div className="cb-backdrop" onClick={onClose}>
-      <div
-        className="cb"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cb-title"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="cb-head">
-          <div className="cb-head-bar">
-            {position > 0 && step !== 'done' ? (
-              <button type="button" className="cb-round" onClick={back} aria-label="Voltar">
-                <ArrowLeft size={18} aria-hidden />
-              </button>
-            ) : (
-              <span />
-            )}
-            <button type="button" className="cb-round" onClick={onClose} aria-label="Fechar">
-              <X size={18} aria-hidden />
-            </button>
-          </div>
-          <div className="cb-brand">
-            <span className="cb-logo">
-              {logoUrl ? (
-                <Image src={logoUrl} alt="" width={52} height={52} unoptimized />
+    <ClinicPortal>
+      <div className="cb-backdrop" onClick={onClose}>
+        <div
+          className="cb"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cb-title"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <header className="cb-head">
+            <div className="cb-head-bar">
+              {position > 0 && step !== 'done' ? (
+                <button type="button" className="cb-round" onClick={back} aria-label="Voltar">
+                  <ArrowLeft size={18} aria-hidden />
+                </button>
               ) : (
-                name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')
+                <span />
               )}
-            </span>
-            <div>
-              <small>{name}</small>
-              <h2 id="cb-title">{step === 'done' ? 'Tudo certo!' : 'Agendar avaliação'}</h2>
+              <button type="button" className="cb-round" onClick={onClose} aria-label="Fechar">
+                <X size={18} aria-hidden />
+              </button>
             </div>
-          </div>
-          {step !== 'done' && (
-            <ol className="cb-steps" aria-label="Etapas">
-              {flow.map((item, index) => (
-                <li
-                  key={item}
-                  data-state={index < position ? 'done' : index === position ? 'now' : ''}
-                >
-                  <span>{index < position ? <Check size={11} strokeWidth={3} /> : index + 1}</span>
-                  <small>{stepLabels[item]}</small>
-                </li>
-              ))}
-            </ol>
-          )}
-        </header>
+            <div className="cb-brand">
+              <span className="cb-logo">
+                {logoUrl ? (
+                  <Image src={logoUrl} alt="" width={52} height={52} unoptimized />
+                ) : (
+                  name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')
+                )}
+              </span>
+              <div>
+                <small>{name}</small>
+                <h2 id="cb-title">{step === 'done' ? 'Tudo certo!' : 'Agendar avaliação'}</h2>
+              </div>
+            </div>
+            {step !== 'done' && (
+              <ol className="cb-steps" aria-label="Etapas">
+                {flow.map((item, index) => (
+                  <li
+                    key={item}
+                    data-state={index < position ? 'done' : index === position ? 'now' : ''}
+                  >
+                    <span>
+                      {index < position ? <Check size={11} strokeWidth={3} /> : index + 1}
+                    </span>
+                    <small>{stepLabels[item]}</small>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </header>
 
-        <div className="cb-body" key={step}>
-          {step === 'service' && (
-            <>
-              {evaluations.length > 0 && (
-                <>
-                  <p className="cb-lead">
-                    <BadgeCheck size={17} aria-hidden /> Recomendado para a primeira visita
-                  </p>
-                  <div className="cb-list">
-                    {evaluations.map((item) => (
-                      <ServiceOption
-                        key={item.id}
-                        service={item}
-                        featured
-                        selected={service?.id === item.id}
-                        onPick={() => pickService(item)}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-              {others.length > 0 &&
-                (showOthers ? (
+          <div className="cb-body" key={step}>
+            {step === 'service' && (
+              <>
+                {evaluations.length > 0 && (
                   <>
-                    <p className="cb-lead cb-lead-soft">
-                      {evaluations.length ? 'Outros serviços' : 'Qual atendimento você quer?'}
+                    <p className="cb-lead">
+                      <BadgeCheck size={17} aria-hidden /> Recomendado para a primeira visita
                     </p>
                     <div className="cb-list">
-                      {others.map((item) => (
+                      {evaluations.map((item) => (
                         <ServiceOption
                           key={item.id}
                           service={item}
+                          featured
                           selected={service?.id === item.id}
                           onPick={() => pickService(item)}
                         />
                       ))}
                     </div>
                   </>
+                )}
+                {others.length > 0 &&
+                  (showOthers ? (
+                    <>
+                      <p className="cb-lead cb-lead-soft">
+                        {evaluations.length ? 'Outros serviços' : 'Qual atendimento você quer?'}
+                      </p>
+                      <div className="cb-list">
+                        {others.map((item) => (
+                          <ServiceOption
+                            key={item.id}
+                            service={item}
+                            selected={service?.id === item.id}
+                            onPick={() => pickService(item)}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" className="cb-more" onClick={() => setShowOthers(true)}>
+                      Ver outros {others.length} serviços
+                    </button>
+                  ))}
+              </>
+            )}
+
+            {step === 'day' && (
+              <>
+                <p className="cb-lead">
+                  <CalendarDays size={17} aria-hidden /> Escolha o dia
+                  {service && <span className="cb-chip">{service.name}</span>}
+                </p>
+                {days === null ? (
+                  <Skeleton count={8} kind="day" />
+                ) : days.length ? (
+                  months.map(([month, list]) => (
+                    <section key={month} className="cb-month">
+                      <h3>{month}</h3>
+                      <div className="cb-days">
+                        {list.map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={day === item}
+                            onClick={() => pickDay(item)}
+                          >
+                            <small>{format(item, { weekday: 'short' })}</small>
+                            <strong>{format(item, { day: '2-digit' })}</strong>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  ))
                 ) : (
-                  <button type="button" className="cb-more" onClick={() => setShowOthers(true)}>
-                    Ver outros {others.length} serviços
-                  </button>
-                ))}
-            </>
-          )}
+                  <Empty>
+                    Sem dias livres nas próximas semanas. Fale com o espaço pelas informações da
+                    página.
+                  </Empty>
+                )}
+              </>
+            )}
 
-          {step === 'day' && (
-            <>
-              <p className="cb-lead">
-                <CalendarDays size={17} aria-hidden /> Escolha o dia
-                {service && <span className="cb-chip">{service.name}</span>}
-              </p>
-              {days === null ? (
-                <Skeleton count={8} kind="day" />
-              ) : days.length ? (
-                months.map(([month, list]) => (
-                  <section key={month} className="cb-month">
-                    <h3>{month}</h3>
-                    <div className="cb-days">
-                      {list.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          aria-pressed={day === item}
-                          onClick={() => pickDay(item)}
-                        >
-                          <small>{format(item, { weekday: 'short' })}</small>
-                          <strong>{format(item, { day: '2-digit' })}</strong>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ))
-              ) : (
-                <Empty>
-                  Sem dias livres nas próximas semanas. Fale com o espaço pelas informações da
-                  página.
-                </Empty>
-              )}
-            </>
-          )}
-
-          {step === 'professional' && (
-            <>
-              <p className="cb-lead">
-                <Users size={17} aria-hidden /> Com quem você prefere?
-              </p>
-              <div className="cb-team">
-                <button
-                  type="button"
-                  aria-pressed={professional === ANY}
-                  onClick={() => {
-                    setProfessional(ANY)
-                    setStep('time')
-                  }}
-                >
-                  <span className="cb-avatar is-any">
-                    <Users size={22} aria-hidden />
-                  </span>
-                  <strong>Sem preferência</strong>
-                  <small>Mais horários</small>
-                </button>
-                {team.map((item) => (
+            {step === 'professional' && (
+              <>
+                <p className="cb-lead">
+                  <Users size={17} aria-hidden /> Com quem você prefere?
+                </p>
+                <div className="cb-team">
                   <button
-                    key={item.id}
                     type="button"
-                    aria-pressed={professional === item.id}
+                    aria-pressed={professional === ANY}
                     onClick={() => {
-                      setProfessional(item.id)
-                      setTime(null)
+                      setProfessional(ANY)
                       setStep('time')
                     }}
                   >
-                    <span className="cb-avatar">
-                      {item.photoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.photoUrl} alt="" />
-                      ) : (
-                        item.name.slice(0, 1)
-                      )}
+                    <span className="cb-avatar is-any">
+                      <Users size={22} aria-hidden />
                     </span>
-                    <strong>{item.name}</strong>
-                    <small>{item.role ?? 'Profissional'}</small>
+                    <strong>Sem preferência</strong>
+                    <small>Mais horários</small>
                   </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {step === 'time' && day && (
-            <>
-              <p className="cb-lead">
-                <Clock3 size={17} aria-hidden /> {fullDay(day)}
-                {who && <span className="cb-chip">com {who.name}</span>}
-              </p>
-              {!slotsReady ? (
-                <Skeleton count={8} kind="time" />
-              ) : periods.length ? (
-                periods.map(({ label, icon: Icon, items }) => (
-                  <section key={label} className="cb-month">
-                    <h3>
-                      <Icon size={14} aria-hidden /> {label}
-                    </h3>
-                    <div className="cb-times">
-                      {items.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          aria-pressed={time === item}
-                          onClick={() => {
-                            setTime(item)
-                            setStep('confirm')
-                          }}
-                        >
-                          {item}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                ))
-              ) : (
-                <Empty>Esse dia lotou. Volte e escolha outro.</Empty>
-              )}
-            </>
-          )}
-
-          {step === 'confirm' && service && day && time && (
-            <>
-              <div className="cb-ticket">
-                <ServiceArt service={service} />
-                <div>
-                  <strong>{service.name}</strong>
-                  <span>
-                    <CalendarDays size={14} aria-hidden /> {fullDay(day)}
-                  </span>
-                  <span>
-                    <Clock3 size={14} aria-hidden /> {time} ·{' '}
-                    {slots?.durationMinutes ?? service.durationMinutes} min
-                  </span>
-                  {who && (
-                    <span>
-                      <UserRound size={14} aria-hidden /> {who.name}
-                    </span>
-                  )}
+                  {team.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={professional === item.id}
+                      onClick={() => {
+                        setProfessional(item.id)
+                        setTime(null)
+                        setStep('time')
+                      }}
+                    >
+                      <span className="cb-avatar">
+                        {item.photoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.photoUrl} alt="" />
+                        ) : (
+                          item.name.slice(0, 1)
+                        )}
+                      </span>
+                      <strong>{item.name}</strong>
+                      <small>{item.role ?? 'Profissional'}</small>
+                    </button>
+                  ))}
                 </div>
-              </div>
-              {!ready ? (
-                <Skeleton count={1} kind="row" />
-              ) : account ? (
-                <>
-                  <div className="cb-me">
-                    <span className="cb-avatar">
-                      {(account.name || account.email).slice(0, 1).toUpperCase()}
+              </>
+            )}
+
+            {step === 'time' && day && (
+              <>
+                <p className="cb-lead">
+                  <Clock3 size={17} aria-hidden /> {fullDay(day)}
+                  {who && <span className="cb-chip">com {who.name}</span>}
+                </p>
+                {!slotsReady ? (
+                  <Skeleton count={8} kind="time" />
+                ) : periods.length ? (
+                  periods.map(({ label, icon: Icon, items }) => (
+                    <section key={label} className="cb-month">
+                      <h3>
+                        <Icon size={14} aria-hidden /> {label}
+                      </h3>
+                      <div className="cb-times">
+                        {items.map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            aria-pressed={time === item}
+                            onClick={() => {
+                              setTime(item)
+                              setStep('confirm')
+                            }}
+                          >
+                            {item}
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  ))
+                ) : (
+                  <Empty>Esse dia lotou. Volte e escolha outro.</Empty>
+                )}
+              </>
+            )}
+
+            {step === 'confirm' && service && day && time && (
+              <>
+                <div className="cb-ticket">
+                  <ServiceArt service={service} />
+                  <div>
+                    <strong>{service.name}</strong>
+                    <span>
+                      <CalendarDays size={14} aria-hidden /> {fullDay(day)}
                     </span>
                     <span>
-                      <small>Agendando como</small>
-                      <strong>{account.name || account.email}</strong>
-                      <small>{account.email}</small>
+                      <Clock3 size={14} aria-hidden /> {time} ·{' '}
+                      {slots?.durationMinutes ?? service.durationMinutes} min
                     </span>
-                    <Check size={18} className="cb-me-check" aria-hidden />
-                  </div>
-                  <p className="cb-note">
-                    Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
-                    estiver instalado).
-                  </p>
-                  {error && (
-                    <p className="cb-error" role="alert">
-                      {error}
-                      {needsRecord && (
-                        <Link
-                          href={`/cliente/anamnese?espaco=${encodeURIComponent(slug)}&entrar=1`}
-                          onClick={() => rememberPendingSpace(slug)}
-                        >
-                          Preencher a ficha
-                        </Link>
-                      )}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className="cb-primary"
-                    disabled={busy}
-                    onClick={() => void confirm()}
-                  >
-                    {busy ? (
-                      <span className="cb-spinner" aria-hidden />
-                    ) : (
-                      <CalendarCheck size={18} aria-hidden />
+                    {who && (
+                      <span>
+                        <UserRound size={14} aria-hidden /> {who.name}
+                      </span>
                     )}
-                    {busy ? 'Agendando…' : 'Confirmar agendamento'}
-                  </button>
-                </>
-              ) : (
-                <GuestAuth />
-              )}
-            </>
-          )}
+                  </div>
+                </div>
+                {!ready ? (
+                  <Skeleton count={1} kind="row" />
+                ) : account ? (
+                  <>
+                    <div className="cb-me">
+                      <span className="cb-avatar">
+                        {(account.name || account.email).slice(0, 1).toUpperCase()}
+                      </span>
+                      <span>
+                        <small>Agendando como</small>
+                        <strong>{account.name || account.email}</strong>
+                        <small>{account.email}</small>
+                      </span>
+                      <Check size={18} className="cb-me-check" aria-hidden />
+                    </div>
+                    <p className="cb-note">
+                      Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
+                      estiver instalado).
+                    </p>
+                    {error && (
+                      <p className="cb-error" role="alert">
+                        {error}
+                        {needsRecord && (
+                          <Link
+                            href={`/cliente/anamnese?espaco=${encodeURIComponent(slug)}&entrar=1`}
+                            onClick={() => rememberPendingSpace(slug)}
+                          >
+                            Preencher a ficha
+                          </Link>
+                        )}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="cb-primary"
+                      disabled={busy}
+                      onClick={() => void confirm()}
+                    >
+                      {busy ? (
+                        <span className="cb-spinner" aria-hidden />
+                      ) : (
+                        <CalendarCheck size={18} aria-hidden />
+                      )}
+                      {busy ? 'Agendando…' : 'Confirmar agendamento'}
+                    </button>
+                  </>
+                ) : (
+                  <GuestAuth />
+                )}
+              </>
+            )}
 
-          {step === 'done' && service && day && time && (
-            <div className="cb-done">
-              <span className="cb-burst" aria-hidden>
-                <span className="cb-check">
-                  <Check size={34} strokeWidth={3} />
+            {step === 'done' && service && day && time && (
+              <div className="cb-done">
+                <span className="cb-burst" aria-hidden>
+                  <span className="cb-check">
+                    <Check size={34} strokeWidth={3} />
+                  </span>
                 </span>
-              </span>
-              <h3>{result === 'confirmed' ? 'Agendamento confirmado' : 'Pedido enviado'}</h3>
-              <p>
-                <strong>{service.name}</strong>
-                <br />
-                {fullDay(day)}, às {time}
-                {who ? `, com ${who.name}` : ''}
-              </p>
-              <p className="cb-note">
-                {result === 'confirmed'
-                  ? 'Te esperamos! Você recebe um lembrete antes do horário.'
-                  : 'O espaço vai confirmar e você recebe o aviso na sua conta.'}
-              </p>
-              <Link className="cb-primary" href="/cliente/agenda">
-                <CalendarCheck size={18} aria-hidden /> Ver minha agenda
-              </Link>
-              <button type="button" className="cb-link" onClick={onClose}>
-                Voltar ao site
-              </button>
-            </div>
-          )}
+                <h3>{result === 'confirmed' ? 'Agendamento confirmado' : 'Pedido enviado'}</h3>
+                <p>
+                  <strong>{service.name}</strong>
+                  <br />
+                  {fullDay(day)}, às {time}
+                  {who ? `, com ${who.name}` : ''}
+                </p>
+                <p className="cb-note">
+                  {result === 'confirmed'
+                    ? 'Te esperamos! Você recebe um lembrete antes do horário.'
+                    : 'O espaço vai confirmar e você recebe o aviso na sua conta.'}
+                </p>
+                <Link className="cb-primary" href="/cliente/agenda">
+                  <CalendarCheck size={18} aria-hidden /> Ver minha agenda
+                </Link>
+                <button type="button" className="cb-link" onClick={onClose}>
+                  Voltar ao site
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </ClinicPortal>
   )
 }
 

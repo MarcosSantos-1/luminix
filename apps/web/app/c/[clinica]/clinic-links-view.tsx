@@ -17,6 +17,7 @@ import { siteLayout } from '@luminix/contracts/site-layout'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
 import { Brand } from '../../../components/brand'
 import {
+  allGalleryPhotos,
   clinicServicePhotos,
   publicLink,
   showcaseServices,
@@ -24,6 +25,7 @@ import {
   type PublicClinic,
 } from '../../../lib/public-clinic'
 import { ClinicBookingButton } from './clinic-booking'
+import { ClinicGalleryGrid } from './clinic-gallery-grid'
 import { WhatsAppIcon } from './clinic-services'
 
 const icons: Record<string, LucideIcon> = {
@@ -79,6 +81,7 @@ export function ClinicLinksView({
   const featured = layout.linksFeatured ? showcaseServices(clinic).slice(0, 6) : []
   const photos = clinicServicePhotos(clinic)
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+  const gallery = allGalleryPhotos(clinic)
   const links = clinic.links?.length ? clinic.links : defaultSiteLinks
   const evaluationUrl = contact
     ? `${contact}?text=${encodeURIComponent('Olá! Gostaria de agendar uma avaliação.')}`
@@ -89,7 +92,8 @@ export function ClinicLinksView({
       case 'services':
         return `/c/${slug}/servicos`
       case 'gallery':
-        return clinic.gallery?.length ? `/c/${slug}/galeria` : null
+        // Same photos as the classic page: the gallery and the services' own photos.
+        return gallery.length ? `/c/${slug}/galeria` : null
       case 'whatsapp':
         return contact
       case 'instagram':
@@ -283,6 +287,17 @@ export function ClinicLinksView({
                 )
               })}
             </div>
+          </section>
+        )}
+        {gallery.length > 0 && (
+          <section className="clinic-links-featured clinic-links-gallery" aria-label="Galeria">
+            <div className="clinic-links-featured-head">
+              <strong>Galeria</strong>
+              <a href={`/c/${slug}/galeria`}>
+                Ver todas <ArrowUpRight size={14} aria-hidden />
+              </a>
+            </div>
+            <ClinicGalleryGrid photos={gallery.slice(0, 6)} name={clinic.name} />
           </section>
         )}
         {address && (
