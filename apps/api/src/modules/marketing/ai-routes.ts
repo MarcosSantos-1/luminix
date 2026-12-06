@@ -596,12 +596,17 @@ export async function marketingAiRoutes(
             ai.structured({
               model: config.textModel,
               instructions:
-                'Escreva legendas em português do Brasil para um espaço de beleza ou estúdio. Use somente os fatos informados; nunca invente preço, desconto, prazo, resultado, depoimento ou garantia.',
+                'Escreva legendas em português do Brasil para um espaço de beleza ou estúdio. Use somente os fatos informados; escreva sempre a mensagem de WhatsApp, sem telefone; nunca invente preço, desconto, prazo, resultado, depoimento ou garantia.',
               content: [
                 {
                   type: 'input_text',
                   text: JSON.stringify({
-                    negocio: brief.business,
+                    // No phone numbers: the writer never needs them and must not repeat them.
+                    negocio: {
+                      nome: brief.business.name,
+                      tipo: brief.business.kind,
+                      categorias: brief.business.categories,
+                    },
                     servico: brief.service,
                     fatos: brief.facts,
                     pedido: brief.request,
