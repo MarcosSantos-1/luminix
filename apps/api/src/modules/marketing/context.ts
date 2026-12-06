@@ -112,6 +112,30 @@ export async function authorizedPhotos(connection: SqlConnection, clinicId: stri
   ).rows
 }
 
+/**
+ * Photos for a before/after piece: any active library photo, client folders included (the team
+ * asks the client before uploading). The "Antes e depois" folder comes first.
+ */
+export async function beforeAfterPhotos(connection: SqlConnection, clinicId: string, id?: string) {
+  return (
+    await connection.query(
+      `SELECT i.id, i.title, a.small_object_key, a.large_object_key,
+              (f.system_key = 'before_after' OR EXISTS (
+                 SELECT 1 FROM luminix.media_item_links l
+                   JOIN luminix.media_folders lf ON lf.clinic_id = l.clinic_id AND lf.id = l.folder_id
+                  WHERE l.clinic_id = i.clinic_id AND l.item_id = i.id
+                    AND lf.system_key = 'before_after')) AS in_before_after
+         FROM luminix.media_items i
+         JOIN luminix.media_folders f ON f.clinic_id = i.clinic_id AND f.id = i.folder_id
+         JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
+        WHERE i.clinic_id = $1 AND i.status = 'active' AND a.status = 'ready'
+          AND a.kind = 'library_photo' AND ($2::uuid IS NULL OR i.id = $2::uuid)
+        ORDER BY in_before_after DESC, i.created_at DESC LIMIT 80`,
+      [clinicId, id ?? null],
+    )
+  ).rows
+}
+
 export type PieceRequest = {
   objective: Brief['request']['objective']
   formats: Brief['request']['formats']
@@ -122,6 +146,8 @@ export type PieceRequest = {
   serviceId?: string | null
   promotionId?: string | null
   photoItemId?: string | null
+  beforePhotoId?: string | null
+  afterPhotoId?: string | null
   showPrice?: boolean
   showContact?: boolean
   showQr?: boolean
@@ -217,6 +243,21 @@ export async function buildBrief(
     if (!photo) throw bad('Photo not authorized for marketing')
     photoKey = String(photo.large_object_key)
   }
+  let beforeKey: string | null = null
+  let afterKey: string | null = null
+  if (request.beforePhotoId || request.afterPhotoId) {
+    if (
+      !request.beforePhotoId ||
+      !request.afterPhotoId ||
+      request.beforePhotoId === request.afterPhotoId
+    )
+      throw bad('Choose before and after photos')
+    const [before] = await beforeAfterPhotos(connection, clinicId, request.beforePhotoId)
+    const [after] = await beforeAfterPhotos(connection, clinicId, request.afterPhotoId)
+    if (!before || !after) throw bad('Photo not found')
+    beforeKey = String(before.large_object_key)
+    afterKey = String(after.large_object_key)
+  }
 
   const feedback = (
     await connection.query(
@@ -258,6 +299,7 @@ export async function buildBrief(
       formats: request.formats,
       showContact: request.showContact === true,
       showQr: request.showQr === true,
+      ...(beforeKey ? { beforeAfter: true } : {}),
     },
     service,
     facts,
@@ -265,6 +307,12 @@ export async function buildBrief(
     voice: context.voice,
     feedback: { liked: summary(1), disliked: summary(-1) },
     recentReferences: [...new Set(recent)],
-    media: { logoKey: context.logoKey, logoPrivate: context.logoPrivate, photoKey },
+    media: {
+      logoKey: context.logoKey,
+      logoPrivate: context.logoPrivate,
+      photoKey: beforeKey ? null : photoKey,
+      beforeKey,
+      afterKey,
+    },
   }
 }

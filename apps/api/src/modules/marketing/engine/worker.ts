@@ -245,6 +245,19 @@ async function generate(
   }
   if (own)
     inputs.push({ name: 'photo.webp', type: 'image/webp', bytes: await deps.storage.get(own) })
+  const { beforeKey, afterKey } = job.brief.media
+  if (beforeKey && afterKey) {
+    inputs.push({
+      name: 'antes.webp',
+      type: 'image/webp',
+      bytes: await deps.storage.get(beforeKey),
+    })
+    inputs.push({
+      name: 'depois.webp',
+      type: 'image/webp',
+      bytes: await deps.storage.get(afterKey),
+    })
+  }
   if (job.sibling) {
     inputs.push({
       name: 'campaign.webp',

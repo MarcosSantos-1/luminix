@@ -6,6 +6,7 @@ import {
   CalendarHeart,
   Check,
   ChevronDown,
+  Columns2,
   Copy,
   Download,
   Image as ImageIcon,
@@ -190,6 +191,12 @@ export function MarketingEngine({
       label: 'Campanha completa',
       hint: 'Várias peças juntas',
       run: () => onCreate('campaign'),
+    },
+    {
+      icon: Columns2,
+      label: 'Antes e depois',
+      hint: 'Com fotos da cliente',
+      run: () => onCreate('beforeAfter'),
     },
     {
       icon: RectangleHorizontal,

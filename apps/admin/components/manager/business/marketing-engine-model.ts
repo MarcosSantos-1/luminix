@@ -14,6 +14,8 @@ export type AiInfo = {
   services: { id: string; name: string; priceCents: number; priceType: string }[]
   promotions: { id: string; name: string; percent: number; serviceIds: string[] }[]
   photos: { id: string; title: string; url: string }[]
+  /** Any library photo (client folders too); the "Antes e depois" folder first. */
+  beforeAfterPhotos: { id: string; title: string; url: string; folder: string }[]
   usage: { images: number; imageLimit: number }
 }
 
@@ -112,4 +114,5 @@ export const apiMessage = (message: string) =>
     'Banner not ready': 'O banner ainda não está pronto.',
     'Piece changed; reload': 'A peça mudou. Feche e abra de novo.',
     'Promotion not available for this service': 'Essa promoção não vale para o serviço escolhido.',
+    'Choose before and after photos': 'Escolha uma foto de antes e outra de depois.',
   })[message] ?? 'Não foi possível concluir agora. Tente de novo.'

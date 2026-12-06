@@ -12,6 +12,7 @@ export function pieceTexts(brief: Brief, direction: Direction): string[] {
       Boolean(value),
     )
   return [
+    ...(brief.request.beforeAfter ? ['Antes', 'Depois'] : []),
     copy.kicker,
     copy.headline.join(' '),
     copy.accent,

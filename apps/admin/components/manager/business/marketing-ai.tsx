@@ -19,7 +19,7 @@ import { apiMessage, formatOptions, type AiInfo, type FormatId } from './marketi
 import { Chips } from './marketing-visuals'
 import './marketing-engine.css'
 
-export type AiKind = 'art' | 'text' | 'campaign'
+export type AiKind = 'art' | 'text' | 'campaign' | 'beforeAfter'
 
 /** What a suggestion already knows when it opens the creation flow. */
 export type AiPrefill = {
@@ -35,6 +35,7 @@ export type AiPrefill = {
 const kinds = [
   { id: 'art', label: 'Uma arte' },
   { id: 'campaign', label: 'Campanha completa' },
+  { id: 'beforeAfter', label: 'Antes e depois' },
   { id: 'text', label: 'Só legendas' },
 ] as const
 
@@ -81,6 +82,8 @@ export function MarketingAiStudio({
   const [many, setMany] = useState<FormatId[]>(prefill?.formats ?? ['portrait', 'story', 'banner'])
   const [family, setFamily] = useState('auto')
   const [photo, setPhoto] = useState('')
+  const [before, setBefore] = useState('')
+  const [after, setAfter] = useState('')
   const [showPrice, setShowPrice] = useState(false)
   const [showContact, setShowContact] = useState(false)
   const [showQr, setShowQr] = useState(false)
@@ -94,7 +97,8 @@ export function MarketingAiStudio({
   const data = info.data
   const promotions = (data?.promotions ?? []).filter((item) => item.serviceIds.includes(serviceId))
   const formats = kind === 'campaign' ? many : [single]
-  const nothing = !serviceId && !instructions.trim() && !occasion.trim()
+  const pair = kind === 'beforeAfter'
+  const nothing = pair ? !before || !after : !serviceId && !instructions.trim() && !occasion.trim()
   const left = data ? Math.max(0, data.usage.imageLimit - data.usage.images) : 0
 
   async function submit() {
@@ -112,6 +116,16 @@ export function MarketingAiStudio({
       } else {
         await api.post('marketing/ai/campaigns', {
           ...base,
+          ...(pair
+            ? {
+                objective: 'service',
+                instructions:
+                  base.instructions ||
+                  'Arte de antes e depois do tratamento com as fotos enviadas.',
+                beforePhotoId: before,
+                afterPhotoId: after,
+              }
+            : {}),
           requestKey,
           formats,
           family,
@@ -119,7 +133,7 @@ export function MarketingAiStudio({
           priceCents: objective === 'promotion' && !promotionId ? cents(price) : null,
           validUntil: objective === 'promotion' && !promotionId ? validUntil || null : null,
           eventDate: objective === 'booking' ? eventDate || null : null,
-          photoItemId: photo || null,
+          photoItemId: pair ? null : photo || null,
           showPrice,
           showContact,
           showQr,
@@ -180,8 +194,41 @@ export function MarketingAiStudio({
       <div className="mk-form">
         <span className="mk-label">O que criar</span>
         <Chips label="O que criar" value={kind} options={kinds} onChange={setKind} />
-        <span className="mk-label">Objetivo</span>
-        <Chips label="Objetivo" value={objective} options={objectives} onChange={setObjective} />
+        {pair ? (
+          data?.beforeAfterPhotos.length ? (
+            <div className="mke-pair">
+              <PhotoPick
+                label="Foto de antes"
+                photos={data.beforeAfterPhotos}
+                value={before}
+                other={after}
+                onChange={setBefore}
+              />
+              <PhotoPick
+                label="Foto de depois"
+                photos={data.beforeAfterPhotos}
+                value={after}
+                other={before}
+                onChange={setAfter}
+              />
+            </div>
+          ) : (
+            <p className="mk-notice">
+              <Info size={16} aria-hidden />
+              Guarde as fotos em Mídia (pasta Antes e depois ou na pasta da cliente) para usar aqui.
+            </p>
+          )
+        ) : (
+          <>
+            <span className="mk-label">Objetivo</span>
+            <Chips
+              label="Objetivo"
+              value={objective}
+              options={objectives}
+              onChange={setObjective}
+            />
+          </>
+        )}
         <SelectField
           label="Serviço"
           value={serviceId || 'none'}
@@ -214,7 +261,7 @@ export function MarketingAiStudio({
             ]}
           />
         ) : null}
-        {kind !== 'text' && objective === 'promotion' && !promotionId ? (
+        {kind !== 'text' && !pair && objective === 'promotion' && !promotionId ? (
           <div className="mke-pair">
             <MoneyField label="Valor promocional" value={price} onChange={setPrice} />
             <DateInputField
@@ -225,7 +272,7 @@ export function MarketingAiStudio({
             />
           </div>
         ) : null}
-        {kind !== 'text' && objective === 'booking' ? (
+        {kind !== 'text' && !pair && objective === 'booking' ? (
           <DateInputField label="Dia (opcional)" value={eventDate} onChange={setEventDate} />
         ) : null}
         <TextAreaField
@@ -263,7 +310,7 @@ export function MarketingAiStudio({
               options={[{ id: 'auto', label: 'Automático' }, ...(data?.families ?? [])]}
               onChange={setFamily}
             />
-            {data?.photos.length ? (
+            {!pair && data?.photos.length ? (
               <>
                 <span className="mk-label">Imagem</span>
                 <div className="mke-photos" role="radiogroup" aria-label="Imagem">
@@ -354,5 +401,42 @@ export function MarketingAiStudio({
         ) : null}
       </div>
     </QuickModal>
+  )
+}
+
+/** Picks one photo of the library for a before/after piece (the other side is shown taken). */
+function PhotoPick({
+  label,
+  photos,
+  value,
+  other,
+  onChange,
+}: {
+  label: string
+  photos: AiInfo['beforeAfterPhotos']
+  value: string
+  other: string
+  onChange: (id: string) => void
+}) {
+  return (
+    <div className="mk-form">
+      <span className="mk-label">{label}</span>
+      <div className="mke-photos" role="radiogroup" aria-label={label}>
+        {photos.slice(0, 40).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={value === item.id}
+            aria-label={item.title || 'Foto'}
+            disabled={other === item.id}
+            onClick={() => onChange(item.id)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.url} alt="" />
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }

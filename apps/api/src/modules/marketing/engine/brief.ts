@@ -27,6 +27,8 @@ export type Brief = {
      * Clean piece (app banner): only these words plus the date; no logo, no name, no extra copy.
      */
     minimal?: { headline: string; cta: string }
+    /** Before/after piece built on two real photos the client agreed to share. */
+    beforeAfter?: boolean
   }
   service: {
     id: string
@@ -58,6 +60,8 @@ export type Brief = {
     logoKey: string | null
     logoPrivate: boolean
     photoKey: string | null
+    beforeKey?: string | null
+    afterKey?: string | null
   }
 }
 

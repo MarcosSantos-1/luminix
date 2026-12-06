@@ -242,7 +242,11 @@ export function directionRequest(options: {
     content: [
       {
         type: 'input_text',
-        text: `FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
+        text: `${
+          brief.request.beforeAfter
+            ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
+            : ''
+        }FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
       },
     ],
     schemaName: 'direction',
@@ -253,8 +257,9 @@ export function directionRequest(options: {
   }
 }
 
+const beforeAfterWords = /antes\s*e\s*depois/i
 const banned =
-  /antes\s*e\s*depois|resultado[s]?\s+garantid|garantimos|100\s*%\s*(de\s+)?(resultado|garantia)|depoimento|\bcura\b/i
+  /resultado[s]?\s+garantid|garantimos|100\s*%\s*(de\s+)?(resultado|garantia)|depoimento|\bcura\b/i
 
 /** Numbers the copy may use: only those already present in what the owner or catalog provided. */
 export function allowedNumbers(brief: Brief) {
@@ -284,7 +289,8 @@ export function truthProblems(copy: Copy, brief: Brief): string[] {
     hashtags: copy.hashtags.join(' '),
   }
   for (const [field, value] of Object.entries(fields)) {
-    if (banned.test(value)) problems.push(`${field}: promessa ou formato proibido`)
+    if (banned.test(value) || (!brief.request.beforeAfter && beforeAfterWords.test(value)))
+      problems.push(`${field}: promessa ou formato proibido`)
     const invented = (value.match(/\d+/g) ?? []).filter((number) => !allowed.has(number))
     if (invented.length) problems.push(`${field}: número que não está nos fatos (${invented})`)
     if (/R\$|%\s*off/i.test(value) && !Object.keys(brief.facts).length)

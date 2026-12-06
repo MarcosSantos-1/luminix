@@ -16,7 +16,13 @@ import {
   uuidSchema,
 } from '../../shared/tenant/route-helpers.js'
 import type { TenantContext } from '../../shared/tenant/tenant-context.js'
-import { authorizedPhotos, buildBrief, businessContext, type PieceRequest } from './context.js'
+import {
+  authorizedPhotos,
+  beforeAfterPhotos,
+  buildBrief,
+  businessContext,
+  type PieceRequest,
+} from './context.js'
 import type { Brief } from './engine/brief.js'
 import { compose, type Composition } from './engine/compose.js'
 import { marketingConfig, type MarketingConfig } from './engine/config.js'
@@ -84,6 +90,8 @@ const campaignBody = {
     serviceId: nullableUuid,
     promotionId: nullableUuid,
     photoItemId: nullableUuid,
+    beforePhotoId: nullableUuid,
+    afterPhotoId: nullableUuid,
     showPrice: { type: 'boolean' },
     showContact: { type: 'boolean' },
     showQr: { type: 'boolean' },
@@ -154,7 +162,7 @@ export async function marketingAiRoutes(
     async (request, reply) =>
       authorized(request, reply, 'client:read', async (connection, tenant) => {
         const context = await businessContext(connection, tenant.clinicId)
-        const [permissions, services, promotions, usage, photos] = await Promise.all([
+        const [permissions, services, promotions, usage, photos, pairs] = await Promise.all([
           rolePermissions(connection, tenant),
           connection.query(
             `SELECT id, name, price_cents, price_type FROM luminix.services
@@ -176,6 +184,7 @@ export async function marketingAiRoutes(
             tenant.clinicId,
           ]),
           authorizedPhotos(connection, tenant.clinicId),
+          beforeAfterPhotos(connection, tenant.clinicId),
         ])
         const ready = storage.ready()
         return {
@@ -212,6 +221,16 @@ export async function marketingAiRoutes(
                   id: String(row.id),
                   title: String(row.title ?? ''),
                   url: await storage.url(String(row.small_object_key)),
+                })),
+              )
+            : [],
+          beforeAfterPhotos: ready
+            ? await Promise.all(
+                pairs.map(async (row) => ({
+                  id: String(row.id),
+                  title: String(row.title ?? ''),
+                  url: await storage.url(String(row.small_object_key)),
+                  folder: row.in_before_after ? 'before_after' : 'other',
                 })),
               )
             : [],

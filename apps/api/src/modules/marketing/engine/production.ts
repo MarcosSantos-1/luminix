@@ -120,7 +120,9 @@ export function imagePrompt(options: {
         ? `The business dislikes: ${brief.identity.avoid.join(', ')}.`
         : '',
       options.fix ? `Fix these problems from the previous attempt: ${options.fix}` : '',
-      'Realistic skin and anatomy, no deformed hands or objects, no before-and-after comparison.',
+      brief.request.beforeAfter
+        ? 'Two attached images are real photos of a client who agreed to share them: the first photo of a person is BEFORE and the next one is AFTER. Show both as the heroes of the piece, side by side (stacked in vertical formats), the same size and crop, labeled "Antes" and "Depois". Keep both photos faithful: never retouch, smooth, reshape or improve the person, skin, body or result, and never swap them.'
+        : 'Realistic skin and anatomy, no deformed hands or objects, no before-and-after comparison.',
     ]
       .filter(Boolean)
       .join('\n')
