@@ -2,8 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useState } from 'react'
 import { Image, Modal, ScrollView, Text, TextInput, View } from 'react-native'
 import type { Service } from '../../src/api'
-import type { SpacePackage } from '../../src/store'
-import { useStore } from '../../src/store'
+import type { OwnPackage, SpacePackage } from '../../src/store'
+import { fetchOwnPackages, useStore } from '../../src/store'
 import { durationLabel, priceLabel } from '../../src/api'
 import { serviceArt } from '../../src/service-art'
 import { groupServices } from '../../src/service-order'
@@ -33,7 +33,23 @@ export default function Services() {
   const router = useRouter()
   const services = useServices()
   const palette = usePalette()
-  const { policy } = useStore()
+  const { policy, space } = useStore()
+  const slug = space?.summary.slug
+  // Packages she already has, with sessions left: booked here without paying again.
+  const [own, setOwn] = useState<{ slug: string; list: OwnPackage[] } | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void fetchOwnPackages(slug)
+      .then((list) => {
+        if (active) setOwn({ slug, list })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [slug])
+  const ownPackages = own && own.slug === slug ? own.list : []
   const params = useLocalSearchParams<{ q?: string; promocao?: string }>()
   const [query, setQuery] = useState(params.q ?? '')
   const [onlyPromo, setOnlyPromo] = useState(params.promocao === '1')
@@ -195,6 +211,71 @@ export default function Services() {
           )}
         </ScrollView>
       )}
+      {!query &&
+        ownPackages.map((item) => {
+          const open = item.items.filter((part) => part.left > 0)
+          const choices = item.kind === 'combo' ? open.slice(0, 1) : open
+          return (
+            <View
+              key={item.id}
+              style={{
+                padding: 18,
+                borderRadius: 24,
+                gap: 6,
+                ...deepFill(palette),
+                overflow: 'hidden',
+              }}
+            >
+              {item.giftFrom ? (
+                <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 12.5 }}>
+                  Presente de {item.giftFrom}
+                </Text>
+              ) : (
+                <Text
+                  style={{
+                    color: 'rgba(255,255,255,0.8)',
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 12.5,
+                  }}
+                >
+                  Seu pacote
+                </Text>
+              )}
+              <Text style={{ color: '#fff', fontFamily: fonts.display, fontSize: 19 }}>
+                {item.name}
+              </Text>
+              <Text style={{ color: 'rgba(255,255,255,0.9)', fontFamily: fonts.bodySemi }}>
+                {item.sessionsLeft} de {item.sessionsTotal}{' '}
+                {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} para usar
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                {choices.map((part) => (
+                  <Press
+                    key={part.serviceId}
+                    label={`Agendar ${part.name}`}
+                    onPress={() =>
+                      router.push(
+                        `/agendar?meuPacote=${encodeURIComponent(item.id)}&servico=${encodeURIComponent(part.serviceId)}`,
+                      )
+                    }
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      backgroundColor: '#fff',
+                    }}
+                  >
+                    <Text style={{ color: palette.deep, fontFamily: fonts.bodyBold }}>
+                      {item.kind === 'combo' || choices.length === 1
+                        ? 'Agendar sessão'
+                        : `Agendar ${part.name}`}
+                    </Text>
+                  </Press>
+                ))}
+              </View>
+            </View>
+          )
+        })}
       {shownPackages.map((pack) => (
         <PackageCard
           key={pack.id}
@@ -524,6 +605,30 @@ export default function Services() {
                   Continuar para agendamento →
                 </Text>
               </Press>
+              {detail?.pack && catalog?.payment.app && (
+                <Press
+                  onPress={() => {
+                    const target = `/presentes?pacote=${encodeURIComponent(detail.pack!.id)}`
+                    setDetail(null)
+                    router.push(target)
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    gap: 8,
+                    padding: 16,
+                    borderRadius: 18,
+                    borderWidth: 1.5,
+                    borderColor: palette.deep,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="gift" size={18} color={palette.deep} />
+                  <Text style={{ color: palette.deep, fontFamily: fonts.bodyBold }}>
+                    Dar de presente
+                  </Text>
+                </Press>
+              )}
             </ScrollView>
           </View>
         </View>

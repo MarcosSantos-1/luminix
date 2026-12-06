@@ -73,11 +73,29 @@ export async function onlinePaymentRoutes(app: FastifyInstance, dependencies: Au
       }
       if (!event) return { received: true }
       try {
+        const values = [
+          event.id,
+          event.type,
+          event.account,
+          event.session,
+          event.intent,
+          event.outcome,
+        ]
         const result = await dependencies.database.query(
           'SELECT luminix.apply_connect_payment($1, $2, $3, $4, $5, $6) AS result',
-          [event.id, event.type, event.account, event.session, event.intent, event.outcome],
+          values,
         )
-        const outcome = String(result.rows[0]?.result ?? '')
+        let outcome = String(result.rows[0]?.result ?? '')
+        // Not a visit's session: a gift's (ADR-049).
+        if (outcome === 'unknown')
+          outcome = String(
+            (
+              await dependencies.database.query(
+                'SELECT luminix.apply_gift_payment($1, $2, $3, $4, $5, $6) AS result',
+                values,
+              )
+            ).rows[0]?.result ?? '',
+          )
         // Money after the slot was released: give it back right away.
         if (outcome === 'paid_late') {
           request.log.warn({ event: 'online_payment_paid_late', type: event.type })

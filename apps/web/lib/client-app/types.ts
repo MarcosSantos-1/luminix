@@ -206,3 +206,51 @@ export type SpacePackage = {
   singleCents: number | null
   items: { serviceId: string; name: string; sessions: number }[]
 }
+
+/** A gift the client bought at this space (ADR-049). */
+export type Gift = {
+  id: string
+  /** awaiting payment · ready to send · claimed · kept by her · unclaimed past 90 days · expired */
+  status: 'awaiting' | 'ready' | 'claimed' | 'kept' | 'unclaimed' | 'expired'
+  recipientName: string
+  message: string | null
+  amountCents: number
+  packageName: string
+  /** The link to send, while someone can still take it. */
+  url: string | null
+  claimUntil: string | null
+  openedAt: string | null
+  claimedAt: string | null
+  createdAt: string
+}
+
+/** A package the client already has, with what is left to book. */
+export type OwnPackage = {
+  id: string
+  catalogId: string | null
+  name: string
+  kind: 'sessions' | 'combo'
+  sessionsLeft: number
+  sessionsTotal: number
+  expiresOn: string | null
+  /** First name of whoever gave it, when it was a gift. */
+  giftFrom: string | null
+  items: { serviceId: string; name: string; left: number }[]
+}
+
+/** What a gift link shows to whoever opens it. */
+export type GiftView = {
+  state: 'ready' | 'claimed' | 'expired'
+  recipientName: string
+  buyerName: string
+  message: string | null
+  claimUntil: string | null
+  package: {
+    name: string
+    kind: 'sessions' | 'combo'
+    sessions: number
+    validityDays: number | null
+    items: { name: string; sessions: number }[]
+  }
+  clinic: { name: string; slug: string | null; theme: string | null; logoUrl: string | null }
+}

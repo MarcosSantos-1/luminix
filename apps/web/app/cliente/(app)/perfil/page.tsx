@@ -13,6 +13,7 @@ import {
   Bell,
   ClipboardList,
   CreditCard,
+  Gift,
   Globe,
   History,
   Info,
@@ -121,6 +122,12 @@ export default function ProfilePage() {
               label="Pagamentos"
               hint="Cartões salvos"
               href="/cliente/perfil/pagamentos"
+            />
+            <Row
+              icon={<Gift size={18} />}
+              label="Presentes"
+              hint="Dar um pacote de presente"
+              href="/cliente/presentes"
             />
             <Row
               icon={<History size={18} />}

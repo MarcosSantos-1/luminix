@@ -42,6 +42,9 @@ import type {
   SpaceSummary,
   SpacePackage,
   SpacePackages,
+  Gift,
+  GiftView,
+  OwnPackage,
 } from './types'
 
 type ApiAnamnesis = unknown
@@ -232,6 +235,10 @@ const messages: Record<string, string> = {
   'Package unavailable': 'Este pacote não está mais disponível. Fale com o espaço.',
   'Appointment closed': 'Este horário já passou ou foi encerrado.',
   'Deposit required': 'Este serviço pede um sinal para reservar o horário. Escolha como pagar.',
+  'Gift unavailable': 'Este presente não está mais disponível.',
+  'Own gift': 'Este presente é seu. Envie o link para quem vai ganhar ou fique com ele.',
+  'Too many open gifts': 'Você tem presentes esperando pagamento. Conclua ou aguarde uma hora.',
+  'Gift not found': 'Este link de presente não existe ou foi trocado por um novo.',
 }
 
 function friendly(error: unknown) {
@@ -1042,6 +1049,8 @@ export async function book(
   homeAddress: string | null = null,
   /** The point picked in the address search (0098). */
   homePoint: { lat: number; lng: number } | null = null,
+  /** A package she already has: the visit uses one of its sessions (0106). */
+  ownedPackageId: string | null = null,
 ): Promise<{
   error: string | null
   status?: 'confirmed' | 'scheduled'
@@ -1066,7 +1075,13 @@ export async function book(
         ...(homeAddress ? { homeAddress } : {}),
         ...(homeAddress && homePoint ? { homeLat: homePoint.lat, homeLng: homePoint.lng } : {}),
         // This app shows the space's Pix code when the service asks for a deposit.
-        ...(packageId ? { packageId } : method === 'local' ? { deposit: 'pix' } : { payAmount }),
+        ...(ownedPackageId
+          ? { ownedPackageId }
+          : packageId
+            ? { packageId }
+            : method === 'local'
+              ? { deposit: 'pix' }
+              : { payAmount }),
       },
     })
     await refreshSpace(slug)
@@ -1294,4 +1309,134 @@ export function visitorAvailability(slug: string, serviceId: string, date: strin
   return visitorGet<Availability>(
     `/client/public/${encodeURIComponent(slug)}/availability?${new URLSearchParams({ serviceId, date })}`,
   )
+}
+
+// ---------- Presente (ADR-049) ----------
+
+const spacePath = (slug: string) => `/client/spaces/${encodeURIComponent(slug)}`
+
+/** Packages she already has at this space, with sessions left. */
+export async function loadOwnPackages(slug: string): Promise<OwnPackage[] | null> {
+  try {
+    return (await api<{ packages: OwnPackage[] }>(`${spacePath(slug)}/my-packages`)).packages
+  } catch {
+    return null
+  }
+}
+
+/** Gifts she bought at this space. */
+export async function loadGifts(slug: string): Promise<Gift[] | null> {
+  try {
+    return (await api<{ gifts: Gift[] }>(`${spacePath(slug)}/gifts`)).gifts
+  } catch {
+    return null
+  }
+}
+
+/** Buys a package as a gift: returns Stripe's page to pay. */
+export async function buyGift(
+  slug: string,
+  input: { packageId: string; recipientName: string; message: string; method: 'pix' | 'card' },
+) {
+  try {
+    const result = await api<{ id: string; paymentUrl: string }>(`${spacePath(slug)}/gifts`, {
+      method: 'POST',
+      body: {
+        packageId: input.packageId,
+        recipientName: input.recipientName.trim(),
+        ...(input.message.trim() ? { message: input.message.trim() } : {}),
+        paymentMethod: input.method,
+      },
+    })
+    return { url: result.paymentUrl, error: null }
+  } catch (error) {
+    return { url: null, error: friendly(error) }
+  }
+}
+
+export async function resumeGiftPayment(slug: string, giftId: string) {
+  try {
+    const result = await api<{ url: string }>(`${spacePath(slug)}/gifts/${giftId}/payment`, {
+      method: 'POST',
+    })
+    return { url: result.url, error: null }
+  } catch (error) {
+    return { url: null, error: friendly(error) }
+  }
+}
+
+/** A new link for the gift; the previous one stops working. */
+export async function renewGiftLink(slug: string, giftId: string) {
+  try {
+    const result = await api<{ url: string | null }>(`${spacePath(slug)}/gifts/${giftId}/link`, {
+      method: 'POST',
+    })
+    return { url: result.url, error: null }
+  } catch (error) {
+    return { url: null, error: friendly(error) }
+  }
+}
+
+/** She keeps the package herself. */
+export async function keepGift(slug: string, giftId: string) {
+  try {
+    await api(`${spacePath(slug)}/gifts/${giftId}/keep`, { method: 'POST' })
+    return null
+  } catch (error) {
+    return friendly(error)
+  }
+}
+
+/** What a gift link shows (no login). `open` marks that a person opened it. */
+export async function readGift(token: string, open: boolean) {
+  try {
+    const response = await fetch(
+      `${API_URL}/client/gift-links/${encodeURIComponent(token)}${open ? '?open=1' : ''}`,
+      { cache: 'no-store', referrerPolicy: 'no-referrer' },
+    )
+    if (response.status === 404) return { gift: null, error: messages['Gift not found'] }
+    if (!response.ok) throw new Error('unavailable')
+    return { gift: (await response.json()) as GiftView, error: null }
+  } catch {
+    return { gift: null, error: 'Sem conexão com o Luminix. Tente de novo.' }
+  }
+}
+
+/** Takes the gift: joins the space and the package becomes hers. */
+export async function claimGift(token: string, shareAnamnesis: boolean) {
+  try {
+    const result = await api<{ slug: string }>(
+      `/client/gift-links/${encodeURIComponent(token)}/claim`,
+      { method: 'POST', body: { shareAnamnesis } },
+    )
+    savePrefs({ activeSlug: result.slug })
+    await refreshMe()
+    return { slug: result.slug, error: null }
+  } catch (error) {
+    return { slug: null, error: friendly(error) }
+  }
+}
+
+/** A gift link opened before signing in, taken up again after it. */
+const PENDING_GIFT = 'luminix.cliente.presente'
+export function rememberPendingGift(token: string) {
+  try {
+    sessionStorage.setItem(PENDING_GIFT, token)
+  } catch {
+    // Without storage she opens the link again after signing in.
+  }
+}
+export function peekPendingGift() {
+  try {
+    return sessionStorage.getItem(PENDING_GIFT)
+  } catch {
+    return null
+  }
+}
+export function forgetPendingGift() {
+  try {
+    sessionStorage.removeItem(PENDING_GIFT)
+  } catch {
+    // Nothing to forget.
+  }
 }

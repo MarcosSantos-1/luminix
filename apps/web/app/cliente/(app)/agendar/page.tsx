@@ -39,6 +39,7 @@ import {
   book,
   loadAvailability,
   loadOpenDays,
+  loadOwnPackages,
   loadPackages,
   reschedule,
   useClient,
@@ -57,6 +58,7 @@ import type {
   OpenDays,
   Payment,
   Deposit,
+  OwnPackage,
   SpacePackage,
   SpacePackages,
 } from '../../../../lib/client-app/types'
@@ -115,7 +117,10 @@ export default function BookingPage() {
     service: string | null
     move: string | null
     pack: string | null
+    /** A package she already has (0106): the visit uses one of its sessions. */
+    own: string | null
   } | null>(null)
+  const [owned, setOwned] = useState<OwnPackage | null>(null)
   const [packages, setPackages] = useState<SpacePackages | null>(null)
   // undefined: whatever the link says (?pacote=); null: a plain service was picked.
   const [packChoice, setPackChoice] = useState<string | null | undefined>(undefined)
@@ -156,10 +161,11 @@ export default function BookingPage() {
       service: search.get('servico'),
       move: search.get('remarcar'),
       pack: search.get('pacote'),
+      own: search.get('meu-pacote'),
     })
     // Coming from a chosen service or package ("Agendar"): the next step is the time, with
     // the whole package already picked.
-    if (search.get('servico') || search.get('pacote')) setAt('time')
+    if (search.get('servico') || search.get('pacote') || search.get('meu-pacote')) setAt('time')
   }, [])
 
   const slug = space?.summary.slug ?? null
@@ -174,12 +180,29 @@ export default function BookingPage() {
       active = false
     }
   }, [slug])
+  const ownId = params?.own ?? null
+  useEffect(() => {
+    if (!slug || !ownId) return
+    let active = true
+    void loadOwnPackages(slug).then((list) => {
+      if (active) setOwned(list?.find((item) => item.id === ownId) ?? null)
+    })
+    return () => {
+      active = false
+    }
+  }, [slug, ownId])
   const packId = packChoice === undefined ? (params?.pack ?? null) : packChoice
   const pack = packId ? (packages?.packages.find((item) => item.id === packId) ?? null) : null
   const moving = space?.appointments.find((item) => item.id === params?.move) ?? null
+  const ownPack = !moving && ownId && owned?.id === ownId ? owned : null
   // A package opens its visit with its first service.
   const chosenId =
-    serviceId ?? moving?.serviceId ?? pack?.items[0]?.serviceId ?? params?.service ?? null
+    serviceId ??
+    moving?.serviceId ??
+    pack?.items[0]?.serviceId ??
+    params?.service ??
+    ownPack?.items.find((item) => item.left > 0)?.serviceId ??
+    null
   const allServices = useMemo(() => clinic?.services ?? [], [clinic])
   // Paused and special-agenda services without an open date do not show (a visit being moved
   // keeps its own service: it is looked up in allServices below).
@@ -223,7 +246,7 @@ export default function BookingPage() {
   )
   // Home visit (0095): only for a single service the space also does at the client's home.
   const homeOffer =
-    !pack && !moving && chosenId && clinic?.homeService?.serviceIds.includes(chosenId)
+    !pack && !ownPack && !moving && chosenId && clinic?.homeService?.serviceIds.includes(chosenId)
       ? clinic.homeService
       : null
   const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
@@ -245,7 +268,10 @@ export default function BookingPage() {
   const picked = chosenDay && offered.includes(chosenDay) ? chosenDay : null
   // Before a pick, the first open day still tells who works and how it is paid.
   const day = picked ?? offered[0] ?? dayKey(new Date())
-  const visitPack = moving ? null : (pack?.id ?? null)
+  // A combo she has books with the catalog combo's visit length.
+  const visitPack = moving
+    ? null
+    : (pack?.id ?? (ownPack?.kind === 'combo' ? ownPack.catalogId : null))
   const key =
     slug && chosenId
       ? `${slug}|${chosenId}|${day}|${moving?.id ?? ''}|${visitPack ?? ''}|${atHome}`
@@ -401,9 +427,11 @@ export default function BookingPage() {
       </div>
     )
 
+  // A session of her own package is already paid: nothing to charge.
   const priced =
-    Boolean(pack) ||
-    Boolean(service && service.priceType !== 'quote' && effectivePrice(service) > 0)
+    !ownPack &&
+    (Boolean(pack) ||
+      Boolean(service && service.priceType !== 'quote' && effectivePrice(service) > 0))
   // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
   const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // A package is paid as a whole: its price, not the session's.
@@ -445,7 +473,7 @@ export default function BookingPage() {
         : price
   const showPay = Boolean(start && (payInApp || depositPix || pack))
   const flow: Stage[] = [
-    ...(moving ? [] : (['service'] as Stage[])),
+    ...(moving || ownPack ? [] : (['service'] as Stage[])),
     ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
     'time',
     ...(payInApp || depositPix || pack ? (['pay'] as Stage[]) : []),
@@ -455,7 +483,7 @@ export default function BookingPage() {
   const view: Stage =
     !moving && !service
       ? 'service'
-      : at === 'service' && moving
+      : at === 'service' && (moving || ownPack)
         ? 'time'
         : (at === 'time' || at === 'pay' || at === 'review') && agenda === null
           ? 'pro'
@@ -475,7 +503,7 @@ export default function BookingPage() {
           : true
   const reachable = (stage: Stage) =>
     stage === 'service'
-      ? !moving
+      ? !moving && !ownPack
       : stage === 'pro'
         ? Boolean(service)
         : stage === 'time'
@@ -534,6 +562,7 @@ export default function BookingPage() {
       pack?.id ?? null,
       atHome && place ? placeText(place) : null,
       atHome && place ? { lat: place.match.lat, lng: place.match.lng } : null,
+      ownPack?.id ?? null,
     )
     setBusy(false)
     if (result.error) {
@@ -739,19 +768,23 @@ export default function BookingPage() {
             <small>
               {moving
                 ? 'Remarcando'
-                : pack
-                  ? pack.kind === 'combo'
-                    ? 'Combo'
-                    : 'Pacote'
-                  : 'Serviço'}
+                : ownPack
+                  ? 'Sessão do seu pacote'
+                  : pack
+                    ? pack.kind === 'combo'
+                      ? 'Combo'
+                      : 'Pacote'
+                    : 'Serviço'}
             </small>
             <strong>{pack ? pack.name : (service?.name ?? moving?.serviceName)}</strong>
             <em>
               {pack
                 ? `${pack.sessions} sessões · ${formatMoney(pack.priceCents)} · 1ª sessão agora · `
-                : service
-                  ? `${priceLabel(service)} · `
-                  : ''}
+                : ownPack
+                  ? `${ownPack.name} · já pago · `
+                  : service
+                    ? `${priceLabel(service)} · `
+                    : ''}
               {durationLabel(
                 (pack ? (pack.durationMinutes ?? current?.durationMinutes) : null) ??
                   service?.durationMinutes ??
@@ -761,7 +794,7 @@ export default function BookingPage() {
               {moving?.professionalName ? ` · com ${moving.professionalName}` : ''}
             </em>
           </span>
-          {!moving && (
+          {!moving && !ownPack && (
             <button type="button" className="ca-link" onClick={() => setAt('service')}>
               Trocar
             </button>
@@ -1164,6 +1197,12 @@ export default function BookingPage() {
               <dt>{pack ? 'Pacote' : 'Serviço'}</dt>
               <dd>{pack ? pack.name : (service?.name ?? moving?.serviceName)}</dd>
             </div>
+            {ownPack && (
+              <div>
+                <dt>Pacote</dt>
+                <dd>{ownPack.name} · sessão já paga</dd>
+              </div>
+            )}
             {(moving?.professionalName ?? team.find((item) => item.id === agenda)?.name) && (
               <div>
                 <dt>Com</dt>

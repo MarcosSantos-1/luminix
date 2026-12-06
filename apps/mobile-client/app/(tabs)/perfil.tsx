@@ -42,6 +42,7 @@ export default function Profile() {
         row('user', 'Meus dados', 'Nome, celular e e-mail', () => setPanel('data')),
         row('clipboard', 'Ficha de anamnese', recordHint, () => router.push('/ficha')),
         row('credit-card', 'Pagamentos', 'Cartões salvos', () => router.push('/pagamentos')),
+        row('gift', 'Presentes', 'Dar um pacote de presente', () => router.push('/presentes')),
         row('clock', 'Histórico', 'Atendimentos e pagamentos', () =>
           router.push('/(tabs)/historico'),
         ),

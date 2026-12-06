@@ -1195,6 +1195,8 @@ type ClientPackage = {
   left: number
   priceCents: number | null
   soldOn: string
+  /** Presente (ADR-049): who paid for it, when someone else did. */
+  giftFrom?: string | null
   expiresOn: string | null
   status: 'active' | 'finished' | 'expired' | 'canceled'
 }
@@ -1868,7 +1870,9 @@ function PackagesTab({
               ) : null}
               <small>
                 {item.left === 1 ? 'Resta' : 'Restam'} {item.left} de {item.sessionsTotal}{' '}
-                {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} · vendido em {dateBr(item.soldOn)}
+                {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} ·{' '}
+                {item.giftFrom ? `presente de ${item.giftFrom}, resgatado em` : 'vendido em'}{' '}
+                {dateBr(item.soldOn)}
                 {item.expiresOn ? ` · vale até ${dateBr(item.expiresOn)}` : ''}
                 {item.priceCents != null ? ` · ${money(item.priceCents)}` : ''}
               </small>

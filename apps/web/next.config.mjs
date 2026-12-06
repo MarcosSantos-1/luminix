@@ -9,6 +9,8 @@ const adminOrigins = [
 const nextConfig = {
   // Shared TypeScript sources (packages/contracts) are compiled by each app.
   transpilePackages: ['@luminix/contracts'],
+  // Fonts of the gift link preview (app/presente/[token]/opengraph-image.tsx).
+  outputFileTracingIncludes: { '/presente/**': ['./assets/og/**'] },
   // Dev only: 127.0.0.1 opens the site with its own storage, signed out, beside a localhost session.
   allowedDevOrigins: ['127.0.0.1'],
   // Google/Apple sign-in served from our own domain (see lib/client-app/firebase.ts, authDomain).

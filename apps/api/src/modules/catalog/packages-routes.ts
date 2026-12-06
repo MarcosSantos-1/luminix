@@ -315,6 +315,12 @@ export async function packageRoutes(
                       AND a.status IN ('completed', 'no_show')) AS done,
                   luminix.clinic_today()::text AS today, cp.payment_plan,
                   luminix.client_package_paid(cp.clinic_id, cp.id) AS paid_cents,
+                  -- Presente (ADR-049): who paid for it, when someone else did.
+                  (SELECT b.display_name FROM luminix.package_gifts g
+                     JOIN luminix.clinic_clients b
+                       ON b.clinic_id = g.clinic_id AND b.id = g.buyer_client_id
+                    WHERE g.clinic_id = cp.clinic_id AND g.id = cp.gift_id
+                      AND g.claimed_client_id = cp.clinic_client_id) AS gift_from,
                   (SELECT coalesce(jsonb_agg(jsonb_build_object(
                       'id', a.id, 'startsAt', a.starts_at, 'status', a.status)
                     ORDER BY a.starts_at, a.id), '[]'::jsonb)
@@ -369,6 +375,7 @@ export async function packageRoutes(
                 startsAt: new Date(String(visit.startsAt)).toISOString(),
                 status: String(visit.status),
               })),
+              giftFrom: row.gift_from ? String(row.gift_from) : null,
               soldOn: String(row.sold_on),
               expiresOn: row.expires_on ? String(row.expires_on) : null,
               status:

@@ -1,0 +1,210 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { CalendarCheck2, Check, Gift, Hourglass } from 'lucide-react'
+import {
+  claimGift,
+  forgetPendingGift,
+  readGift,
+  rememberChosenSpace,
+  rememberPendingGift,
+  takePendingSpace,
+  useClient,
+} from '../../../lib/client-app/store'
+import type { GiftView } from '../../../lib/client-app/types'
+
+type State =
+  { kind: 'loading' } | { kind: 'missing'; message: string } | { kind: 'ready'; gift: GiftView }
+
+const dateLabel = (ymd: string) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString('pt-BR', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  })
+
+function Contents({ gift }: { gift: GiftView }) {
+  const pack = gift.package
+  return (
+    <div className="gift-package">
+      <small>{pack.kind === 'combo' ? 'Combo de tratamentos' : 'Pacote de sessões'}</small>
+      <strong>{pack.name}</strong>
+      <ul>
+        {pack.items.map((item) => (
+          <li key={item.name}>
+            <Check size={16} aria-hidden />
+            {pack.kind === 'combo'
+              ? item.name
+              : `${item.sessions} ${item.sessions === 1 ? 'sessão' : 'sessões'} de ${item.name}`}
+          </li>
+        ))}
+        {pack.kind === 'combo' && (
+          <li>
+            <CalendarCheck2 size={16} aria-hidden />
+            {pack.sessions} {pack.sessions === 1 ? 'visita' : 'visitas'} com tudo junto
+          </li>
+        )}
+      </ul>
+      {pack.validityDays && <p>Depois de resgatar, você tem {pack.validityDays} dias para usar.</p>}
+    </div>
+  )
+}
+
+export function GiftPage({ token }: { token: string }) {
+  const router = useRouter()
+  const { ready, account } = useClient()
+  const [state, setState] = useState<State>({ kind: 'loading' })
+  const [share, setShare] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    void readGift(token, true).then(({ gift, error: problem }) =>
+      setState(gift ? { kind: 'ready', gift } : { kind: 'missing', message: problem ?? '' }),
+    )
+  }, [token])
+
+  const gift = state.kind === 'ready' ? state.gift : null
+  const slug = gift?.clinic.slug ?? null
+  const linked = Boolean(slug && account?.spaces[slug])
+
+  function signUp(path: 'cadastro' | 'entrar') {
+    rememberPendingGift(token)
+    router.push(`/cliente/${path}${slug ? `?espaco=${slug}` : ''}`)
+  }
+
+  async function claim() {
+    setBusy(true)
+    setError('')
+    const result = await claimGift(token, share)
+    setBusy(false)
+    if (result.error || !result.slug) return setError(result.error ?? '')
+    forgetPendingGift()
+    // The space came with the link: no need to pick it in the list.
+    takePendingSpace()
+    rememberChosenSpace(result.slug)
+    router.push('/cliente/servicos?meus-pacotes=1')
+  }
+
+  if (state.kind === 'loading')
+    return (
+      <main className="gift" aria-busy="true">
+        <div className="gift-card gift-card-loading" />
+      </main>
+    )
+
+  if (state.kind === 'missing')
+    return (
+      <main className="gift">
+        <section className="gift-card gift-closed">
+          <Gift size={30} aria-hidden />
+          <h1>Presente não encontrado</h1>
+          <p>{state.message || 'Confira o link com quem enviou.'}</p>
+        </section>
+      </main>
+    )
+
+  const { gift: view } = state
+  const first = view.recipientName.split(' ')[0]
+
+  return (
+    <main className="gift" data-theme={view.clinic.theme ?? 'rosa'}>
+      <header className="gift-hero">
+        {view.clinic.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="gift-logo" src={view.clinic.logoUrl} alt="" width={64} height={64} />
+        ) : (
+          <span className="gift-logo gift-logo-letter" aria-hidden>
+            {view.clinic.name.slice(0, 1)}
+          </span>
+        )}
+        <span className="gift-tag">
+          <Gift size={15} aria-hidden /> Presente
+        </span>
+        <h1>
+          {view.state === 'ready'
+            ? `${first}, você ganhou um presente`
+            : 'Presente de ' + view.buyerName}
+        </h1>
+        <p>
+          de <b>{view.buyerName}</b> · {view.clinic.name}
+        </p>
+      </header>
+
+      <section className="gift-card">
+        {view.message && <blockquote className="gift-message">“{view.message}”</blockquote>}
+        <Contents gift={view} />
+
+        {view.state === 'claimed' && (
+          <div className="gift-closed">
+            <Check size={26} aria-hidden />
+            <h2>Este presente já foi resgatado</h2>
+            <p>Se foi você, ele já está na sua conta do Luminix.</p>
+            <Link className="gift-button" href="/cliente">
+              Abrir minha conta
+            </Link>
+          </div>
+        )}
+
+        {view.state === 'expired' && (
+          <div className="gift-closed">
+            <Hourglass size={26} aria-hidden />
+            <h2>O prazo para resgatar acabou</h2>
+            <p>Peça a {view.buyerName} um link novo.</p>
+          </div>
+        )}
+
+        {view.state === 'ready' && (
+          <div className="gift-claim">
+            {view.claimUntil && (
+              <p className="gift-until">Resgate até {dateLabel(view.claimUntil)}.</p>
+            )}
+            {!ready ? (
+              <div className="gift-button gift-button-wait" aria-busy="true" />
+            ) : !account ? (
+              <>
+                <p>
+                  Para usar, crie sua conta grátis no Luminix. É rápido e o pacote já entra nela.
+                </p>
+                <button type="button" className="gift-button" onClick={() => signUp('cadastro')}>
+                  <Gift size={18} aria-hidden /> Criar conta e resgatar
+                </button>
+                <button type="button" className="gift-link-button" onClick={() => signUp('entrar')}>
+                  Já tenho conta
+                </button>
+              </>
+            ) : (
+              <>
+                {!linked && (
+                  <label className="gift-share">
+                    <input
+                      type="checkbox"
+                      checked={share}
+                      onChange={(event) => setShare(event.target.checked)}
+                    />
+                    <span>
+                      Deixar {view.clinic.name} ver a ficha de saúde da minha conta, para não
+                      preencher de novo.
+                    </span>
+                  </label>
+                )}
+                <button type="button" className="gift-button" disabled={busy} onClick={claim}>
+                  <Gift size={18} aria-hidden /> {busy ? 'Resgatando…' : 'Resgatar presente'}
+                </button>
+                <small className="gift-who">Entrou como {account.email}</small>
+              </>
+            )}
+            {error && (
+              <p className="gift-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+      <footer className="gift-footer">Luminix</footer>
+    </main>
+  )
+}

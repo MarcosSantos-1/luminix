@@ -16,6 +16,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import {
+  peekPendingGift,
   peekPendingSpace,
   resetPassword,
   signIn,
@@ -52,7 +53,10 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
   }
 
   useEffect(() => {
-    if (ready && account) router.replace('/cliente/espacos')
+    if (!ready || !account) return
+    // A gift link opened before signing in goes back to the gift (ADR-049).
+    const gift = peekPendingGift()
+    router.replace(gift ? `/presente/${gift}` : '/cliente/espacos')
   }, [ready, account, router])
 
   useEffect(() => {

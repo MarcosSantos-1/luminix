@@ -5,7 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
 import { groupServices } from '../src/service-order'
 import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
-import { fetchOpenDays, useStore, type Availability, type PaymentMethod } from '../src/store'
+import {
+  fetchOpenDays,
+  fetchOwnPackages,
+  useStore,
+  type Availability,
+  type OwnPackage,
+  type PaymentMethod,
+} from '../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
 import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-search'
@@ -117,7 +124,13 @@ export default function Book() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = usePalette()
-  const params = useLocalSearchParams<{ servico?: string; remarcar?: string; pack?: string }>()
+  const params = useLocalSearchParams<{
+    servico?: string
+    remarcar?: string
+    pack?: string
+    /** A package she already has (0106): the visit uses one of its sessions. */
+    meuPacote?: string
+  }>()
   const { space, appointments, availability, book, reschedule } = useStore()
   const services = useServices(true)
   const moving = appointments?.find((item) => item.id === params.remarcar) ?? null
@@ -146,7 +159,26 @@ export default function Book() {
   const [packId, setPackId] = useState<string | null>(params.pack ?? null)
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
   const pack = packages?.packages.find((item) => item.id === packId)
-  const chosen = moving?.serviceId ?? pack?.items[0]?.serviceId ?? serviceId
+  const [owned, setOwned] = useState<OwnPackage | null>(null)
+  useEffect(() => {
+    if (!slug || !params.meuPacote) return
+    let active = true
+    void fetchOwnPackages(slug)
+      .then((list) => {
+        if (active) setOwned(list.find((item) => item.id === params.meuPacote) ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [slug, params.meuPacote])
+  const ownPack = !moving && owned && owned.id === params.meuPacote ? owned : null
+  const chosen =
+    moving?.serviceId ??
+    pack?.items[0]?.serviceId ??
+    serviceId ??
+    ownPack?.items.find((item) => item.left > 0)?.serviceId ??
+    null
   const allServices = services ?? []
   const bookableServices = bookable(allServices)
   const fold = (value: string) =>
@@ -198,20 +230,24 @@ export default function Book() {
   )?.filter((value) => value >= dayKey(new Date()))
   // Home visit (0095): only for a single service the space also does at the client's home.
   const homeOffer =
-    !pack && !moving && chosen && homeService?.serviceIds.includes(chosen) ? homeService : null
+    !pack && !ownPack && !moving && chosen && homeService?.serviceIds.includes(chosen)
+      ? homeService
+      : null
   const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
   const goesOut = (value: string) =>
     !atHome || !homeService || homeService.days.includes(new Date(`${value}T12:00:00`).getDay())
   const dates = allDates?.filter(goesOut)
   const day = dates?.length && !dates.includes(chosenDay) ? dates[0] : chosenDay
   const key = chosen
-    ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}|${atHome}`
+    ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}|${ownPack?.id ?? ''}|${atHome}`
     : null
 
   useEffect(() => {
     if (!chosen || !key) return
     let active = true
-    void availability(chosen, day, moving?.id, pack?.id, atHome).then((data) => {
+    // A combo she has books with the catalog combo's visit length.
+    const visitPack = pack?.id ?? (ownPack?.kind === 'combo' ? ownPack.catalogId : null)
+    void availability(chosen, day, moving?.id, visitPack ?? undefined, atHome).then((data) => {
       if (active) setResult({ key, data })
     })
     return () => {
@@ -239,11 +275,13 @@ export default function Book() {
       : agenda === ANY && team.length
         ? [...new Set(team.flatMap((item) => current.slots[item.id] ?? []))].sort()
         : (current.slots[agenda] ?? [])
+  // A session of her own package is already paid: nothing to charge.
   const priced =
-    pack ||
-    (service &&
-      service.priceType !== 'quote' &&
-      (service.promoPriceCents ?? service.priceCents) > 0)
+    !ownPack &&
+    (pack ||
+      (service &&
+        service.priceType !== 'quote' &&
+        (service.promoPriceCents ?? service.priceCents) > 0))
   // The travel fee joins the amount of a home visit.
   const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
   const price = pack?.priceCents ?? (service?.promoPriceCents ?? service?.priceCents ?? 0) + homeFee
@@ -251,7 +289,7 @@ export default function Book() {
   // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
   const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
-  const rule = !pack && !moving ? current?.deposit : null
+  const rule = !pack && !moving && !ownPack ? current?.deposit : null
   const deposit = Math.min(
     price,
     rule?.cents ?? Math.max(1, Math.round((price * (rule?.percent ?? 0)) / 100)),
@@ -267,7 +305,7 @@ export default function Book() {
       : selectedMethod
   const payAmount = rule?.online && deposit >= 50 ? amount : 'full'
   const flow: Stage[] = [
-    ...(moving ? [] : (['service'] as Stage[])),
+    ...(moving || ownPack ? [] : (['service'] as Stage[])),
     ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
     'time',
     ...(payInApp ? (['pay'] as Stage[]) : []),
@@ -277,7 +315,7 @@ export default function Book() {
   const view: Stage =
     !moving && !service
       ? 'service'
-      : at === 'service' && moving
+      : at === 'service' && (moving || ownPack)
         ? 'time'
         : (at === 'time' || at === 'pay' || at === 'review') && agenda === null
           ? 'pro'
@@ -399,6 +437,7 @@ export default function Book() {
       method,
       payAmount,
       packageId: pack?.id,
+      ownedPackageId: ownPack?.id,
       homeAddress: atHome && place ? placeText(place) : undefined,
       homePoint: atHome && place ? { lat: place.match.lat, lng: place.match.lng } : undefined,
     })
@@ -1164,6 +1203,7 @@ export default function Book() {
             <Text style={[type.strong, { color: '#fff' }]}>
               {time}
               {priced && !moving ? ` · ${money(price)}` : ''}
+              {ownPack ? ' · sessão do seu pacote' : ''}
             </Text>
           </View>
           <Press

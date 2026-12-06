@@ -10,6 +10,7 @@ import { pixCopyPaste, type PixKeyType } from '../../shared/pix.js'
 import { connectReady, createConnectProvider } from '../payments/stripe-connect.js'
 import { refundDue } from '../payments/refunds.js'
 import { searchAddresses } from '../../shared/integrations/maps.js'
+import { giftRoutes } from './gifts.js'
 import {
   createOnlinePaymentsProvider,
   PixUnavailableError,
@@ -244,6 +245,9 @@ function sqlFailure(error: unknown) {
   if (message.includes('Deposit unavailable')) return { status: 409, error: 'Deposit unavailable' }
   if (message.includes('Appointment closed')) return { status: 409, error: 'Appointment closed' }
   if (message.includes('Package unavailable')) return { status: 409, error: 'Package unavailable' }
+  if (message.includes('Gift unavailable')) return { status: 409, error: 'Gift unavailable' }
+  if (message.includes('Own gift')) return { status: 409, error: 'Own gift' }
+  if (message.includes('Too many open gifts')) return { status: 409, error: 'Too many open gifts' }
   if (message.includes('Proposal not found') || message.includes('Proposal expired'))
     return { status: 409, error: 'Proposal closed' }
   if (message.includes('Pay after approval')) return { status: 409, error: 'Pay after approval' }
@@ -1258,6 +1262,18 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     return row?.duration_minutes == null ? null : Number(row.duration_minutes)
   }
 
+  /** Length of one visit of a combo she already has (null: the service's own). */
+  async function ownedVisitMinutes(connection: SqlConnection, scope: Scope, ownedId: string) {
+    const row = (
+      await connection.query(
+        `SELECT duration_minutes FROM luminix.client_packages
+          WHERE clinic_id = $1 AND id = $2 AND clinic_client_id = $3 AND kind = 'combo'`,
+        [scope.clinicId, ownedId, scope.clientId],
+      )
+    ).rows[0]
+    return row?.duration_minutes == null ? null : Number(row.duration_minutes)
+  }
+
   /** Work minutes of a combo visit already booked (null: not a combo, its own length stays). */
   async function appointmentComboMinutes(
     connection: SqlConnection,
@@ -1725,6 +1741,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       payAmount?: 'full' | 'deposit'
       /** First session of this package (ADR-044); paid in the app or at the space. */
       packageId?: string
+      /** A package she already has (0106): uses one session, nothing charged. */
+      ownedPackageId?: string
       homeAddress?: string
       /** The point picked in the address search (0098). */
       homeLat?: number
@@ -1748,6 +1766,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             deposit: { type: 'string', enum: ['pix'] },
             payAmount: { type: 'string', enum: ['full', 'deposit'] },
             packageId: { type: 'string', pattern: uuid },
+            // A package she already has (0106): the visit uses one of its sessions, no charge.
+            ownedPackageId: { type: 'string', pattern: uuid },
             // Home visit (0095): the address makes it one.
             homeAddress: { type: 'string', minLength: 8, maxLength: 240 },
             homeLat: { type: 'number', minimum: -90, maximum: 90 },
@@ -1763,6 +1783,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       if (online && request.body.homeAddress !== undefined)
         return reply.code(409).send({ error: 'Pay after approval' })
       const packageId = request.body.packageId ?? null
+      const ownedPackageId = request.body.ownedPackageId ?? null
+      // An own package is already paid: booked at the space's agenda, nothing charged now.
+      if (
+        ownedPackageId &&
+        (online || packageId || request.body.homeAddress !== undefined || request.body.payAmount)
+      )
+        return reply.code(400).send({ error: 'Invalid request' })
       const onlineDeposit = online && request.body.payAmount === 'deposit'
       if ((!online || packageId) && request.body.payAmount === 'deposit')
         return reply.code(400).send({ error: 'Payment unavailable' })
@@ -1822,6 +1849,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           // A package is paid as a whole (at the space or in the app): no deposit for it.
           const needsDeposit =
             !packageId &&
+            !ownedPackageId &&
             request.body.homeAddress === undefined &&
             (
               await connection.query('SELECT luminix.service_requires_deposit($1, $2) AS needed', [
@@ -1861,7 +1889,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           }
           const comboMinutes = packageId
             ? await packageVisitMinutes(connection, scope!, packageId)
-            : null
+            : ownedPackageId
+              ? await ownedVisitMinutes(connection, scope!, ownedPackageId)
+              : null
           const visitMinutes = Number(comboMinutes ?? service.duration_minutes)
           const professionals = await professionalsFor(
             connection,
@@ -1937,6 +1967,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               scope!.clientId,
               id,
               packageId,
+            ])
+          if (ownedPackageId)
+            await connection.query('SELECT luminix.client_use_own_package($1, $2, $3, $4)', [
+              scope!.clinicId,
+              scope!.clientId,
+              id,
+              ownedPackageId,
             ])
           if (online) {
             const hold = (
@@ -2360,4 +2397,18 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         return { ok: true }
       }),
   )
+
+  // Presente (ADR-049): buy a package for someone, send the link, she takes it.
+  await giftRoutes(app, {
+    database: dependencies.database,
+    asClient: asClient as never,
+    payments,
+    readyAccount,
+    customerFor: (request, reply, provider, account) =>
+      customerFor(request, reply, provider, account),
+    siteOrigin: () => {
+      const url = paymentReturnUrl()
+      return url ? new URL(url).origin : null
+    },
+  })
 }

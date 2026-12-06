@@ -1,0 +1,45 @@
+# ADR-049 — Presente de pacote
+
+Status: Accepted (migration 0106, rotas `/client/spaces/:slug/gifts*`, `/client/gift-links/*`,
+`/client/spaces/:slug/my-packages`, páginas `/presente/[token]` e `/cliente/presentes`, tela
+`presentes` do app)
+
+Data: 2026-12-06
+
+## Contexto
+
+A cliente quer comprar um pacote e dar de presente. A pessoa presenteada precisa se cadastrar no
+Luminix para usar. O envio de WhatsApp pelo Luminix para números do Brasil continua bloqueado
+(verificação da empresa na Meta pendente), e uma mensagem de um número desconhecido falando de
+"presente grátis" parece golpe.
+
+## Decisão
+
+- **A própria compradora envia o link**, pela conversa que já tem com a pessoa ("Enviar pelo
+  WhatsApp", compartilhar do celular ou copiar). O Luminix monta o texto e uma **prévia bonita**:
+  `app/presente/[token]/opengraph-image.tsx` desenha a imagem que o WhatsApp mostra (cores do
+  espaço, nome de quem ganha, o que tem no pacote, quem deu). Não depende da API da Meta.
+- Compra **à vista pelo app** (Pix ou cartão, na conta Connect do espaço), só quando o espaço vende
+  pacotes pelo app (`package_payment_options.app`). O valor é o do catálogo. Só webhook assinado
+  marca pago (`apply_gift_payment`, chamado quando a sessão não é de um atendimento). O dinheiro
+  entra no Financeiro como "Presente pelo app · Ana para Bia" (categoria Pacotes).
+- Pago, o link vale **90 dias**. Quem abre vê o presente sem login. Para resgatar entra ou cria
+  conta; o resgate vincula a pessoa ao espaço (se ainda não for cliente) e cria o pacote dela já
+  pago (`client_packages.gift_id`, pagamento ligado à mesma receita). Uso único; a compradora não
+  resgata o próprio link.
+- A compradora pode **gerar um link novo** (o anterior para de funcionar; o prazo vai a pelo menos
+  30 dias) e **ficar com o pacote** enquanto ninguém resgatou, inclusive depois dos 90 dias.
+- Ao resgatar, a compradora recebe push "Seu presente foi resgatado". A página marca quando o link
+  foi aberto por uma pessoa (a prévia do WhatsApp não conta).
+- **Pacote próprio agendável**: a cliente agenda sessões de um pacote que já tem
+  (`ownedPackageId`, `client_use_own_package`): a visita fica sem custo e usa uma sessão. Vale para
+  presentes e para qualquer pacote dela. "Seus pacotes" aparece em Serviços (site e app).
+- O link fica guardado em texto (`link_token`) porque a compradora precisa reenviá-lo. Ele só dá
+  direito a resgatar, uma vez, um pacote já pago daquele espaço; `luminix_api` não lê a coluna.
+
+## Consequências
+
+- Estorno de presente não tem botão: a equipe estorna pela Stripe e cancela o pacote à mão.
+- Envio pelo Luminix (a compradora digita o número e escolhe dia e hora) fica para quando o CNPJ e a
+  verificação da Meta saírem, como opção extra.
+- O app abre o link do presente no site; o resgate acontece no site e o pacote aparece no app.

@@ -1,0 +1,300 @@
+/* Gift link page (ADR-049): the space's strong colors, white type, the card over the band. */
+.gift {
+  --gift-deep: #a8105a;
+  --gift-accent: #d6246e;
+  --gift-glow: #ff7fb3;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100dvh;
+  padding: 0 16px 28px;
+  color: #1c1420;
+  background: #f6f2f4;
+  font-family: var(--font-body, Figtree, ui-sans-serif, system-ui, sans-serif);
+}
+.gift[data-theme='grafite'] {
+  --gift-deep: #0d0f13;
+  --gift-accent: #445061;
+  --gift-glow: #8d9bb0;
+}
+.gift[data-theme='violeta'] {
+  --gift-deep: #210a45;
+  --gift-accent: #7144a3;
+  --gift-glow: #b48cf0;
+}
+.gift[data-theme='dourado'] {
+  --gift-deep: #30200b;
+  --gift-accent: #86601e;
+  --gift-glow: #e6b45c;
+}
+.gift[data-theme='esmeralda'] {
+  --gift-deep: #042c26;
+  --gift-accent: #216e58;
+  --gift-glow: #5fd1a8;
+}
+.gift[data-theme='azul'] {
+  --gift-deep: #071e3b;
+  --gift-accent: #2c629d;
+  --gift-glow: #6fb0f2;
+}
+
+/* Band with lines and a glow; the hero text sits on it. */
+.gift::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 360px;
+  border-radius: 0 0 40px 40px;
+  background:
+    radial-gradient(
+      60% 70% at 10% 100%,
+      color-mix(in srgb, var(--gift-glow) 45%, transparent),
+      transparent 70%
+    ),
+    repeating-radial-gradient(
+      circle at 95% -10%,
+      transparent 0 58px,
+      rgb(255 255 255 / 0.12) 59px 60px
+    ),
+    linear-gradient(140deg, var(--gift-accent), var(--gift-deep) 80%);
+  content: '';
+}
+
+.gift-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 460px);
+  padding: 36px 8px 28px;
+  color: #fff;
+  text-align: center;
+}
+.gift-logo {
+  width: 64px;
+  height: 64px;
+  border: 3px solid rgb(255 255 255 / 0.85);
+  border-radius: 20px;
+  object-fit: cover;
+  background: #fff;
+}
+.gift-logo-letter {
+  display: grid;
+  place-items: center;
+  color: var(--gift-deep);
+  font-family: var(--font-display, Outfit, sans-serif);
+  font-size: 28px;
+  font-weight: 700;
+}
+.gift-tag {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 18px;
+  padding: 6px 14px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.gift-hero h1 {
+  margin: 14px 0 8px;
+  font-family: var(--font-display, Outfit, sans-serif);
+  font-size: clamp(30px, 8vw, 40px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.gift-hero p {
+  margin: 0;
+  font-size: 16px;
+  opacity: 0.92;
+}
+
+.gift-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(100%, 460px);
+  padding: 22px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 24px 60px rgb(20 10 20 / 0.16);
+}
+.gift-card-loading {
+  min-height: 360px;
+  margin-top: 120px;
+  animation: gift-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes gift-pulse {
+  to {
+    opacity: 0.6;
+  }
+}
+
+.gift-message {
+  margin: 0;
+  padding: 16px 18px;
+  border-left: 4px solid var(--gift-accent);
+  border-radius: 6px 16px 16px 6px;
+  background: color-mix(in srgb, var(--gift-accent) 8%, #fff);
+  font-size: 17px;
+  font-style: italic;
+  line-height: 1.45;
+}
+
+.gift-package small {
+  color: var(--gift-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gift-package strong {
+  display: block;
+  margin: 4px 0 10px;
+  font-family: var(--font-display, Outfit, sans-serif);
+  font-size: 24px;
+}
+.gift-package ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gift-package li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 15px;
+}
+.gift-package li svg {
+  flex: none;
+  padding: 3px;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(140deg, var(--gift-accent), var(--gift-deep));
+  box-sizing: content-box;
+}
+.gift-package p {
+  margin: 12px 0 0;
+  color: #6b5e66;
+  font-size: 14px;
+}
+
+.gift-claim {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(0 0 0 / 0.08);
+}
+.gift-claim p {
+  margin: 0;
+  color: #4d4249;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.gift-until {
+  font-weight: 700;
+}
+.gift-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
+  border: 0;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(140deg, var(--gift-accent), var(--gift-deep));
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--gift-accent) 35%, transparent);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.gift-button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.gift-button-wait {
+  opacity: 0.4;
+}
+.gift-link-button {
+  min-height: 44px;
+  border: 0;
+  color: var(--gift-deep);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gift-share {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.gift-share input {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--gift-accent);
+}
+.gift-who {
+  color: #7a6f76;
+  text-align: center;
+}
+.gift-error {
+  color: #b3261e !important;
+  font-weight: 700;
+}
+
+.gift-closed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  text-align: center;
+}
+.gift-closed > svg {
+  padding: 12px;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(140deg, var(--gift-accent), var(--gift-deep));
+  box-sizing: content-box;
+}
+.gift-closed h1,
+.gift-closed h2 {
+  margin: 6px 0 0;
+  font-family: var(--font-display, Outfit, sans-serif);
+  font-size: 22px;
+}
+.gift-closed p {
+  margin: 0;
+  color: #5f545b;
+}
+.gift-closed .gift-button {
+  align-self: stretch;
+  margin-top: 8px;
+}
+main.gift > .gift-closed {
+  margin-top: 140px;
+}
+
+.gift-footer {
+  margin-top: 22px;
+  color: #8a7f86;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}

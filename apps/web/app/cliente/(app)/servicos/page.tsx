@@ -16,14 +16,14 @@ import {
   Tag,
   X,
 } from 'lucide-react'
-import { loadPackages, useClient } from '../../../../lib/client-app/store'
+import { loadOwnPackages, loadPackages, useClient } from '../../../../lib/client-app/store'
 import {
   durationLabel,
   effectivePrice,
   formatMoney,
   priceLabel,
 } from '../../../../lib/client-app/format'
-import type { PackagePayment, SpacePackage } from '../../../../lib/client-app/types'
+import type { OwnPackage, PackagePayment, SpacePackage } from '../../../../lib/client-app/types'
 import {
   bookableServices,
   clinicServicePhotos,
@@ -116,6 +116,8 @@ export default function ServicesPage() {
   const [filters, setFilters] = useState(false)
   const [detail, setDetail] = useState<PublicService | null>(null)
   const [pack, setPack] = useState<SpacePackage | null>(null)
+  // Packages she already has (bought, given by someone, or sold by the team) with sessions left.
+  const [own, setOwn] = useState<{ slug: string; list: OwnPackage[] } | null>(null)
 
   // The home search field lands here with ?q=; ?pacotes opens the packages.
   useEffect(() => {
@@ -143,6 +145,18 @@ export default function ServicesPage() {
       active = false
     }
   }, [slug])
+
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void loadOwnPackages(slug).then((list) => {
+      if (active) setOwn({ slug, list: list ?? [] })
+    })
+    return () => {
+      active = false
+    }
+  }, [slug])
+  const ownPackages = own && own.slug === slug ? own.list : []
 
   // Paused and special-agenda services without an open date do not show here (same as Agendar).
   const services = useMemo(() => bookableServices(clinic?.services ?? []), [clinic])
@@ -295,6 +309,57 @@ export default function ServicesPage() {
         </div>
       )}
 
+      {ownPackages.length > 0 && !query && (
+        <section className="ca-section ca-own-packages" aria-label="Seus pacotes">
+          <header>
+            <h2>
+              <span className="ca-section-icon" aria-hidden>
+                <Gift size={18} />
+              </span>
+              Seus pacotes
+            </h2>
+            <small>Sessões já pagas: é só agendar</small>
+          </header>
+          <ul className="ca-own-grid">
+            {ownPackages.map((item) => {
+              const open = item.items.filter((part) => part.left > 0)
+              const choices = item.kind === 'combo' ? open.slice(0, 1) : open
+              return (
+                <li key={item.id} className="ca-own">
+                  {item.giftFrom && (
+                    <span className="ca-own-gift">
+                      <Gift size={13} aria-hidden /> Presente de {item.giftFrom}
+                    </span>
+                  )}
+                  <strong>{item.name}</strong>
+                  <small>
+                    {item.sessionsLeft} de {item.sessionsTotal}{' '}
+                    {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} para usar
+                    {item.expiresOn
+                      ? ` · até ${new Date(`${item.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`
+                      : ''}
+                  </small>
+                  <span className="ca-own-actions">
+                    {choices.map((part) => (
+                      <Link
+                        key={part.serviceId}
+                        className="ca-button small"
+                        href={`/cliente/agendar?meu-pacote=${item.id}&servico=${part.serviceId}`}
+                      >
+                        <CalendarClock size={16} aria-hidden />
+                        {item.kind === 'combo' || choices.length === 1
+                          ? 'Agendar sessão'
+                          : `Agendar ${part.name}`}
+                      </Link>
+                    ))}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
       {status === 'ready' && shownPackages.length > 0 && (
         <section className="ca-section ca-packages" aria-label="Pacotes">
           <header>
@@ -304,7 +369,13 @@ export default function ServicesPage() {
               </span>
               Pacotes
             </h2>
-            <small>Mais sessões, melhor preço</small>
+            {packages?.payment.app ? (
+              <Link className="ca-link" href="/cliente/presentes">
+                Dar de presente
+              </Link>
+            ) : (
+              <small>Mais sessões, melhor preço</small>
+            )}
           </header>
           <ul className="ca-package-grid">
             {shownPackages.map((item, index) => (
@@ -549,6 +620,11 @@ export default function ServicesPage() {
           >
             Agendar com este pacote <ArrowRight size={18} aria-hidden />
           </Link>
+          {packages?.payment.app && (
+            <Link className="ca-button ghost" href={`/cliente/presentes?pacote=${pack.id}`}>
+              <Gift size={18} aria-hidden /> Dar de presente
+            </Link>
+          )}
           {contact ? (
             <a
               className="ca-button ghost"

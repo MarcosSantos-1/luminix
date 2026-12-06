@@ -361,6 +361,75 @@ export function fetchPackages(slug: string) {
   return api<SpacePackages>(`/client/spaces/${encodeURIComponent(slug)}/packages`)
 }
 
+// ---------- Presente (ADR-049) ----------
+
+/** A gift she bought at this space. */
+export type Gift = {
+  id: string
+  status: 'awaiting' | 'ready' | 'claimed' | 'kept' | 'unclaimed' | 'expired'
+  recipientName: string
+  message: string | null
+  amountCents: number
+  packageName: string
+  /** The link to send, while someone can still take it. */
+  url: string | null
+  claimUntil: string | null
+  openedAt: string | null
+  claimedAt: string | null
+  createdAt: string
+}
+
+/** A package she already has, with sessions left to book. */
+export type OwnPackage = {
+  id: string
+  catalogId: string | null
+  name: string
+  kind: 'sessions' | 'combo'
+  sessionsLeft: number
+  sessionsTotal: number
+  expiresOn: string | null
+  giftFrom: string | null
+  items: { serviceId: string; name: string; left: number }[]
+}
+
+const spacePath = (slug: string) => `/client/spaces/${encodeURIComponent(slug)}`
+export const fetchOwnPackages = (slug: string) =>
+  api<{ packages: OwnPackage[] }>(`${spacePath(slug)}/my-packages`).then((data) => data.packages)
+export const fetchGifts = (slug: string) =>
+  api<{ gifts: Gift[] }>(`${spacePath(slug)}/gifts`).then((data) => data.gifts)
+
+/** Wraps a call: the error becomes a message. */
+async function attempt<T>(work: () => Promise<T>) {
+  try {
+    return { value: await work(), error: null }
+  } catch (error) {
+    return { value: null, error: friendly(error) }
+  }
+}
+export const buyGift = (
+  slug: string,
+  input: { packageId: string; recipientName: string; message: string; method: 'pix' | 'card' },
+) =>
+  attempt(() =>
+    api<{ id: string; paymentUrl: string }>(`${spacePath(slug)}/gifts`, {
+      method: 'POST',
+      body: {
+        packageId: input.packageId,
+        recipientName: input.recipientName.trim(),
+        ...(input.message.trim() ? { message: input.message.trim() } : {}),
+        paymentMethod: input.method,
+      },
+    }),
+  )
+export const resumeGiftPayment = (slug: string, id: string) =>
+  attempt(() => api<{ url: string }>(`${spacePath(slug)}/gifts/${id}/payment`, { method: 'POST' }))
+export const renewGiftLink = (slug: string, id: string) =>
+  attempt(() =>
+    api<{ url: string | null }>(`${spacePath(slug)}/gifts/${id}/link`, { method: 'POST' }),
+  )
+export const keepGift = (slug: string, id: string) =>
+  attempt(() => api<{ ok: true }>(`${spacePath(slug)}/gifts/${id}/keep`, { method: 'POST' }))
+
 const messages: Record<string, string> = {
   'Recent sign-in required': 'Confirme sua identidade de novo e tente outra vez.',
   'Account deletion incomplete':
@@ -387,6 +456,9 @@ const messages: Record<string, string> = {
     'Para horários tão próximos, o pagamento é feito no espaço. Escolha "pagar no local".',
   'Payment closed': 'O prazo para pagar este horário acabou. Agende de novo.',
   'Contact the space': 'Este horário já foi pago pelo app. Para cancelar, fale com o espaço.',
+  'Package unavailable': 'Este pacote não está mais disponível. Fale com o espaço.',
+  'Gift unavailable': 'Este presente não está mais disponível.',
+  'Too many open gifts': 'Você tem presentes esperando pagamento. Conclua ou aguarde uma hora.',
 }
 export function friendly(error: unknown) {
   if (error instanceof ApiError)
@@ -652,6 +724,8 @@ type Store = {
     start: string
     method: PaymentMethod
     packageId?: string
+    /** A package she already has (0106): the visit uses one of its sessions. */
+    ownedPackageId?: string
     payAmount?: 'deposit' | 'full'
     homeAddress?: string
     /** The point picked in the address search (0098). */
@@ -1134,6 +1208,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         start,
         method,
         packageId,
+        ownedPackageId,
         payAmount,
         homeAddress,
         homePoint,
@@ -1155,11 +1230,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(homeAddress && homePoint
                 ? { homeLat: homePoint.lat, homeLng: homePoint.lng }
                 : {}),
-              ...(packageId
-                ? { packageId }
-                : method === 'local'
-                  ? { deposit: 'pix' }
-                  : { payAmount: payAmount ?? 'full' }),
+              ...(ownedPackageId
+                ? { ownedPackageId }
+                : packageId
+                  ? { packageId }
+                  : method === 'local'
+                    ? { deposit: 'pix' }
+                    : { payAmount: payAmount ?? 'full' }),
             },
           })
           await loadAppointments(slug)

@@ -43,7 +43,9 @@ export interface OnlinePaymentsProvider {
 
   createCheckout(input: {
     account: string
-    appointmentId: string
+    /** What is paid: a visit, or a gift (ADR-049). Exactly one of them. */
+    appointmentId?: string
+    giftId?: string
     clinicId: string
     method: OnlineMethod
     amountCents: number
@@ -219,6 +221,10 @@ export function createOnlinePaymentsProvider(
   }
 
   async function open(input: CheckoutInput) {
+    if (!input.appointmentId === !input.giftId) throw new Error('Checkout needs one reference')
+    const reference: Record<string, string> = input.giftId
+      ? { luminix_clinic_id: input.clinicId, luminix_gift_id: input.giftId }
+      : { luminix_clinic_id: input.clinicId, luminix_appointment_id: input.appointmentId! }
     const session = await stripe.checkout.sessions.create(
       {
         mode: 'payment',
@@ -266,24 +272,18 @@ export function createOnlinePaymentsProvider(
           : input.email
             ? { customer_email: input.email }
             : {}),
-        client_reference_id: input.appointmentId,
+        client_reference_id: input.giftId ? `gift-${input.giftId}` : input.appointmentId,
         expires_at: Math.floor(input.expiresAt.getTime() / 1000),
         success_url: `${input.returnUrl}?pagamento=ok`,
         cancel_url: `${input.returnUrl}?pagamento=cancelado`,
-        metadata: {
-          luminix_clinic_id: input.clinicId,
-          luminix_appointment_id: input.appointmentId,
-        },
-        payment_intent_data: {
-          metadata: {
-            luminix_clinic_id: input.clinicId,
-            luminix_appointment_id: input.appointmentId,
-          },
-        },
+        metadata: reference,
+        payment_intent_data: { metadata: reference },
       },
       {
         stripeAccount: input.account,
-        idempotencyKey: `luminix-visit-${input.appointmentId}-${input.method}`,
+        idempotencyKey: input.giftId
+          ? `luminix-gift-${input.giftId}-${input.method}`
+          : `luminix-visit-${input.appointmentId}-${input.method}`,
       },
     )
     if (!session.url) throw new Error('Checkout without URL')
@@ -301,7 +301,7 @@ export function createOnlinePaymentsProvider(
       event.type === 'checkout.session.async_payment_failed'
     if (!paid && !expired) return null
     const session = event.data.object as Stripe.Checkout.Session
-    if (!session.metadata?.luminix_appointment_id) return null
+    if (!session.metadata?.luminix_appointment_id && !session.metadata?.luminix_gift_id) return null
     // Pix finishes the checkout first and pays later (async): only "paid" counts.
     if (paid && session.payment_status !== 'paid') return null
     return {
