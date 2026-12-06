@@ -22,7 +22,12 @@ export type EngineDeps = {
   storage: MarketingStorage
   config: MarketingConfig
   log: Pick<FastifyBaseLogger, 'info' | 'warn'>
+  /** Keeps the machine awake while a piece is being made (Fly stops idle machines). */
+  keepAlive?: () => void
 }
+
+/** A job whose process died is taken again after this long; a live one keeps renewing it. */
+const leaseSeconds = 90
 
 type Job = {
   clinicId: string
@@ -67,7 +72,7 @@ async function claim(pool: TenantPool) {
   try {
     const { rows } = await connection.query(
       'SELECT * FROM luminix.claim_marketing_generation($1)',
-      [480],
+      [leaseSeconds],
     )
     return rows[0]
       ? { clinicId: String(rows[0].clinic_id), id: String(rows[0].generation_id) }
@@ -123,7 +128,7 @@ async function save(deps: EngineDeps, job: Job, patch: Record<string, unknown>) 
     connection.query('SELECT luminix.marketing_engine_save($1::uuid, $2::uuid, $3::jsonb)', [
       job.clinicId,
       job.id,
-      JSON.stringify(patch),
+      JSON.stringify({ releaseSeconds: leaseSeconds, ...patch }),
     ]),
   )
 }
@@ -302,7 +307,11 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
     if (!base) {
       await save(deps, job, { status: 'generating' })
       const generated = await generate(deps, job, direction, fix)
-      base = await sharp(generated.bytes).webp({ quality: 93 }).toBuffer()
+      const { format } = await sharp(generated.bytes).metadata()
+      base =
+        format === 'webp'
+          ? generated.bytes
+          : await sharp(generated.bytes).webp({ quality: 93 }).toBuffer()
       baseKey = marketingKey(clinicId, id, retries + 1, 'base.webp')
       await deps.storage.put(baseKey, base, 'image/webp')
       // Saved before anything else: a crash from here on never pays for this image again.
@@ -386,10 +395,16 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
 export async function processNext(deps: EngineDeps) {
   const next = await claim(deps.pool)
   if (!next) return false
+  const job = { clinicId: next.clinicId, id: next.id } as Job
+  const beat = setInterval(() => {
+    deps.keepAlive?.()
+    void save(deps, job, {}).catch(() => undefined)
+  }, 20_000)
   try {
     await runGeneration(deps, next.clinicId, next.id)
     deps.log.info({ event: 'marketing_generation_done', generationId: next.id }, 'Piece done')
   } catch (error) {
+    clearInterval(beat)
     const code = error instanceof AiError ? error.code : 'internal'
     deps.log.warn(
       {
@@ -401,13 +416,14 @@ export async function processNext(deps: EngineDeps) {
       'Piece failed',
     )
     const temporary = code === 'rate_limit' || code === 'unavailable' || code === 'internal'
-    const job = { clinicId: next.clinicId, id: next.id } as Job
     // Temporary problems wait and try again (three claims at most); the rest fail at once.
     await save(
       deps,
       job,
       temporary ? { releaseSeconds: 60, errorCode: code } : { status: 'failed', errorCode: code },
     )
+  } finally {
+    clearInterval(beat)
   }
   return true
 }

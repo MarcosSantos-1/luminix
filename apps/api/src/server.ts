@@ -60,6 +60,13 @@ const stopMarketing =
         storage: r2MarketingStorage,
         config: marketing,
         log: app.log,
+        // A request through Fly's proxy counts as traffic, so the machine is not stopped midway.
+        keepAlive: process.env.FLY_APP_NAME
+          ? () =>
+              void fetch(`https://${process.env.FLY_APP_NAME}.fly.dev/health`, {
+                signal: AbortSignal.timeout(10_000),
+              }).catch(() => undefined)
+          : undefined,
       })
     : undefined
 app.addHook('onClose', async () => {

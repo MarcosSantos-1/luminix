@@ -2,6 +2,8 @@ app = "luminix-api"
 primary_region = "gru"
 kill_signal = "SIGINT"
 kill_timeout = "5s"
+# Sem swap, um pico de memória (imagens do Marketing) trava a máquina de 256 MB em vez de passar.
+swap_size_mb = 512
 
 [build]
   dockerfile = "Dockerfile"

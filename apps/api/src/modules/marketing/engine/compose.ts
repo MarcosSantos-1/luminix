@@ -469,12 +469,61 @@ function grain(W: number, H: number) {
     .toBuffer()
 }
 
-export async function compose(
-  composition: Composition,
-  assets: { photo: Buffer | null; logo?: Buffer | null; qr?: string | null },
-) {
-  const { format, layout, palette, content, typeset } = composition
+type Assets = { photo: Buffer | null; logo?: Buffer | null; qr?: string | null }
+type Overlay = { input: Buffer; left: number; top: number }
+
+/** Logo and QR code are the only things Luminix puts on top of a piece drawn by the model. */
+async function signature(composition: Composition, assets: Assets): Promise<Overlay[]> {
+  const { format, layout } = composition
   const { width: W, height: H, safe } = formats[format]
+  const over: Overlay[] = []
+  if (assets.logo && layout.logo.show) {
+    const size = Math.round(clamp(layout.logo.size, 0.07, 0.24) * Math.min(W, H))
+    const logo = await sharp(assets.logo)
+      .resize(size, size, { fit: 'inside' })
+      .png()
+      .toBuffer({ resolveWithObject: true })
+    const left = Math.round(
+      clamp(layout.logo.x * W, safe.left * W, W - safe.right * W - logo.info.width),
+    )
+    const top = Math.round(
+      clamp(layout.logo.y * H, safe.top * H, H - safe.bottom * H - logo.info.height),
+    )
+    over.push({ input: logo.data, left, top })
+  }
+  if (assets.qr) {
+    const size = Math.round(Math.min(W, H) * 0.15)
+    const code = await QRCode.toBuffer(assets.qr, { width: size, margin: 2 })
+    over.push({
+      input: code,
+      left: Math.round(W - safe.right * W - size),
+      top: Math.round(H - safe.bottom * H - size),
+    })
+  }
+  return over
+}
+
+const thumbnail = (image: Buffer) =>
+  sharp(image).resize(560, 560, { fit: 'inside' }).webp({ quality: 82 }).toBuffer()
+
+/** One light pass (resize and sign): the API machine has little memory. */
+async function finishArtwork(composition: Composition, assets: Assets) {
+  if (!assets.photo) throw new Error('Image missing')
+  const { width, height } = formats[composition.format]
+  const image = await sharp(assets.photo)
+    .resize(width, height, { fit: 'cover' })
+    .composite(await signature(composition, assets))
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+    .toBuffer()
+  const checks: ComposeChecks = { contrast: [], shrunk: false, overlap: false, smallText: false }
+  return { image, thumb: await thumbnail(image), checks }
+}
+
+export async function compose(composition: Composition, assets: Assets) {
+  const { format, layout, palette, content, typeset } = composition
+  const { width: W, height: H } = formats[format]
+  if (!typeset) return finishArtwork(composition, assets)
   const checks: ComposeChecks = { contrast: [], shrunk: false, overlap: false, smallText: false }
   const background = colorOf(palette, layout.background)
   const full = (input: Buffer) => ({ input, left: 0, top: 0 })
@@ -508,8 +557,6 @@ export async function compose(
         .map((shape) => shapeSvg(shape, palette, W, H))
         .join('') + scrimSvg(layout, palette, W, H)
     if (over) under.push(full(svg(W, H, over)))
-  } else if (assets.photo) {
-    under.push(full(await sharp(assets.photo).resize(W, H, { fit: 'cover' }).png().toBuffer()))
   }
 
   const canvas = await sharp({ create: { width: W, height: H, channels: 4, background } })
@@ -570,31 +617,8 @@ export async function compose(
     )
   if (words.length) over.push(full(svg(W, H, words.join(''))))
 
-  if (assets.logo && layout.logo.show) {
-    const size = Math.round(clamp(layout.logo.size, 0.07, 0.24) * Math.min(W, H))
-    const logo = await sharp(assets.logo)
-      .resize(size, size, { fit: 'inside' })
-      .png()
-      .toBuffer({ resolveWithObject: true })
-    const left = Math.round(
-      clamp(layout.logo.x * W, safe.left * W, W - safe.right * W - logo.info.width),
-    )
-    const top = Math.round(
-      clamp(layout.logo.y * H, safe.top * H, H - safe.bottom * H - logo.info.height),
-    )
-    over.push({ input: logo.data, left, top })
-  }
-
-  if (assets.qr) {
-    const size = Math.round(Math.min(W, H) * 0.15)
-    const code = await QRCode.toBuffer(assets.qr, { width: size, margin: 2 })
-    over.push({
-      input: code,
-      left: Math.round(W - safe.right * W - size),
-      top: Math.round(H - safe.bottom * H - size),
-    })
-  }
-  if (typeset && layout.texture === 'grain') over.push(full(await grain(W, H)))
+  over.push(...(await signature(composition, assets)))
+  if (layout.texture === 'grain') over.push(full(await grain(W, H)))
 
   const flat = await sharp(canvas, { raw: { width: W, height: H, channels: 4 } })
     .composite(over)
@@ -602,9 +626,5 @@ export async function compose(
     .png()
     .toBuffer()
   const image = await sharp(flat).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer()
-  const thumb = await sharp(flat)
-    .resize(560, 560, { fit: 'inside' })
-    .webp({ quality: 82 })
-    .toBuffer()
-  return { image, thumb, checks }
+  return { image, thumb: await thumbnail(flat), checks }
 }

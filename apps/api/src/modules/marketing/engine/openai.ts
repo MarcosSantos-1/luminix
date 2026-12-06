@@ -131,7 +131,9 @@ export function createOpenAi(apiKey: string | null): AiClient {
         prompt: request.prompt,
         size: request.size,
         quality: request.quality,
-        output_format: 'png',
+        // Smaller than PNG and stored as it comes: less memory on the API machine.
+        output_format: 'webp',
+        output_compression: 92,
         n: 1,
       }
       let body: string | FormData
