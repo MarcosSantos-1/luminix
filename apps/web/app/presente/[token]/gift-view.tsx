@@ -61,7 +61,13 @@ function Contents({ gift }: { gift: GiftView }) {
           </li>
         )}
       </ul>
-      {pack.validityDays && <p>Depois de resgatar, você tem {pack.validityDays} dias para usar.</p>}
+      {pack.validityDays ? (
+        <p>
+          Depois de resgatar, você tem{' '}
+          {pack.validityMonths ? `${pack.validityMonths} meses` : `${pack.validityDays} dias`} para
+          usar.
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -177,7 +183,9 @@ export function GiftPage({ token }: { token: string }) {
           <Contents gift={view} />
           <p className="gift-validity">
             <Clock size={16} aria-hidden />
-            {until ? `Use até ${until} (${days} dias).` : 'Sem prazo para usar.'}
+            {until
+              ? `Use até ${until} (${view.package.validityMonths ? `${view.package.validityMonths} meses` : `${days} dias`}).`
+              : 'Sem prazo para usar.'}
           </p>
           <div className="gift-claim">
             {needsRecord ? (

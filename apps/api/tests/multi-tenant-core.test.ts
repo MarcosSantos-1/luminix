@@ -222,6 +222,7 @@ describe('versioned core migration', () => {
       { name: '0110_gift_paid_push.sql' },
       { name: '0111_gift_usage.sql' },
       { name: '0112_client_invites.sql' },
+      { name: '0113_service_gift_validity.sql' },
     ])
   })
 

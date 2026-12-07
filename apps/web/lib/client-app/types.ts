@@ -259,6 +259,8 @@ export type GiftView = {
     kind: 'sessions' | 'combo' | 'service'
     sessions: number
     validityDays: number | null
+    /** A treatment given as a gift: months to use it after taking it. */
+    validityMonths?: number | null
     durationMinutes?: number | null
     items: { name: string; sessions: number }[]
   }

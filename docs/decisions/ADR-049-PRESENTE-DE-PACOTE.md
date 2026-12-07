@@ -42,6 +42,8 @@ Luminix para usar. O envio de WhatsApp pelo Luminix para números do Brasil cont
 - Além de pacotes, a cliente presenteia um **serviço de preço fixo**, pelo preço do dia (promoção
   incluída), com as mesmas regras de pagamento, link e resgate. Resgatado, vira um pacote de uma
   sessão já paga (`client_packages` sem `package_id`), agendado sem cobrança em "Seus pacotes".
+- Validade do tratamento de presente: **6 meses a partir do resgate** (migration 0113, decisão do
+  dono em 2026-12-07). Pacotes seguem a validade definida no pacote.
 
 ## Acompanhamento (migration 0111)
 

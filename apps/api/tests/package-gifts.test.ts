@@ -531,6 +531,7 @@ describe('presente de pacote', () => {
       name: 'Limpeza de pele',
       kind: 'service',
       sessions: 1,
+      validityMonths: 6,
     })
 
     await newProfile('lara-gift', 'Lara')
@@ -545,6 +546,10 @@ describe('presente de pacote', () => {
     expect(mine.packages).toEqual([
       expect.objectContaining({ name: 'Limpeza de pele', sessionsLeft: 1, giftFrom: 'Ana' }),
     ])
+    // A single treatment given as a gift is valid for 6 months after it is taken.
+    const until = new Date(`${mine.packages[0].expiresOn}T12:00:00Z`).getTime()
+    expect((until - Date.now()) / 86_400_000).toBeGreaterThan(178)
+    expect((until - Date.now()) / 86_400_000).toBeLessThan(186)
     const booked = await call('lara-gift', 'POST', `/client/spaces/${slug}/appointments`, {
       serviceId: service,
       localStartsAt: `${nextWeekday()}T11:00`,
