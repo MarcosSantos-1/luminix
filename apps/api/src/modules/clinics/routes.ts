@@ -612,6 +612,7 @@ export async function clinicRoutes(
                 bgFit: { type: 'string', enum: ['cover', 'split', 'blur'] },
                 bgFocus: { type: 'string', enum: ['top', 'center', 'bottom'] },
                 linksFeatured: { type: 'boolean' },
+                linksGallery: { type: 'boolean' },
               },
             },
             gallery: { type: 'array', maxItems: 24, items: { type: 'string', format: 'uuid' } },

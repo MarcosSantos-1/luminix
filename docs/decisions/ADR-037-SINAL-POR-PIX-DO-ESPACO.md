@@ -21,27 +21,23 @@ WhatsApp, à mão.
 O Luminix organiza o sinal sem tocar no dinheiro: **a cliente paga no Pix do próprio espaço e a
 equipe confirma**.
 
-1. **Configuração:** em Regras e combinados, o espaço liga "Pedir sinal por Pix" e informa a
-   porcentagem, os serviços com sinal, a chave Pix (CPF, CNPJ, e-mail, celular ou aleatória), um
-   nome opcional e o prazo para pagar (`deposit_hold_minutes`, 15 min a 24 h; padrão 2 h). Sem
-   chave Pix o sinal não é pedido (`service_requires_deposit`).
-2. **Reserva:** quando a cliente agenda um serviço com sinal (preço fixo), o atendimento é criado
-   como `scheduled` com `deposit_status = 'awaiting'`, `deposit_cents` (porcentagem do preço
-   congelado no atendimento, promoção incluída) e `deposit_due_at` (agora + prazo, nunca depois
-   do início). O horário fica ocupado.
-3. **Pagamento:** a API devolve o **Pix copia-e-cola** (BR Code estático do Banco Central com
-   valor, nome, cidade e referência, `src/shared/pix.ts`), gerado na hora a partir da chave, sem
-   PSP. A cliente paga e toca em "Já paguei" (`reported`): a reserva para de expirar.
-4. **Confirmação:** a equipe confere o extrato e toca em "Confirmar sinal recebido"
-   (`staff_confirm_deposit`, permissão `agenda:manage`). O sinal vira um lançamento de entrada
-   Pix do atendimento (abatido do total) e um serviço `instant` passa a `confirmed`. É idempotente.
-5. **Expiração:** sem confirmação nem aviso da cliente até o prazo, o atendimento é cancelado com
-   `cancellation_origin = 'deposit_expired'` e o horário volta a ficar livre. A expiração é
-   preguiçosa (`expire_deposit_holds`), executada antes de ler horários livres, a agenda, o início
-   e antes de a equipe agendar. Não há job agendado.
-6. **Apps antigos:** um agendamento de serviço com sinal sem `deposit: 'pix'` no corpo recebe
-   409 `Deposit required`, para nenhum app que não mostra o código prender um horário que a
-   cliente não consegue pagar. O site já envia o campo; o app Expo ainda não (TD-012).
+1. **Configuração:** em Regras e combinados, o espaço informa a política de sinal, os serviços,
+   a chave Pix e um nome opcional. Sem chave Pix, o sinal depende do pagamento pelo app.
+2. **Reserva:** a cliente confirma que aceita pagar o sinal antes de reservar pelo app. A reserva
+   manual entra como `scheduled`, com `deposit_status = 'awaiting'`, valor congelado e prazo de até
+   uma hora, limitado ao início do atendimento.
+3. **Pagamento:** após agendar, o app abre a confirmação com a chave Pix e o código com valor.
+   “Já paguei” muda o estado para `reported` e mantém o mesmo prazo.
+4. **Confirmação:** a equipe confere o extrato e confirma com permissão `agenda:manage`.
+   A operação é idempotente e gera uma entrada Pix. A migration 0109 bloqueia confirmação
+   após o prazo e as ações de status, cancelamento manual e remarcação enquanto o sinal está
+   pendente. Se o prazo passar e houver um pagamento, a equipe pode criar outro agendamento.
+5. **Expiração:** o banco cancela os estados `awaiting` e `reported` com origem `deposit_expired`.
+   A API varre reservas vencidas a cada minuto enquanto o Fly está ativo e também expira antes das
+   leituras e escritas relevantes. Com a máquina parada, a primeira consulta de agenda ou
+   disponibilidade aplica a expiração antes de devolver horários. O prazo já bloqueia confirmações.
+6. **Apps antigos:** uma reserva manual com sinal sem `deposit: 'pix'` recebe 409. O site e o
+   app Expo declaram suporte ao Pix.
 
 ### Regras aplicadas (TD-009)
 
@@ -79,8 +75,8 @@ vê" acompanha as mudanças.
 - **Esperar o Stripe:** deixaria o recurso parado e cobraria taxa de quem já recebe por Pix.
 - **QR Code dinâmico com conciliação automática:** exige PSP/banco com API e credenciais por
   espaço. Fica como evolução (o Stripe também resolve).
-- **Job de expiração:** a expiração preguiçosa cobre todas as leituras relevantes sem infraestrutura
-  nova. Um job pode ser somado quando houver avisos por e-mail/WhatsApp.
+- **Job externo:** permitiria persistir o cancelamento enquanto o Fly está parado. A varredura
+  no processo e a expiração nas leituras mantêm a política de suspensão do ambiente atual.
 
 ## Consequências e riscos
 
@@ -91,7 +87,6 @@ vê" acompanha as mudanças.
 - A chave Pix do espaço aparece para clientes vinculadas que agendam serviços com sinal.
 - Avisos automáticos (sinal confirmado, horário liberado) ainda não são enviados; a cliente vê o
   estado na área dela.
-- O app Expo recebe `Deposit required` em serviços com sinal até ganhar a tela do Pix (TD-012).
 
 ## Quando revisar
 

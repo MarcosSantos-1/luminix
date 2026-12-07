@@ -283,9 +283,9 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
   return data as T
 }
 
-export function fetchOpenDays(slug: string, serviceId: string) {
-  return api<{ days: string[] }>(
-    `/client/spaces/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId })}`,
+export function fetchOpenDays(slug: string, serviceId: string, atHome: boolean) {
+  return api<{ days: string[]; professionals: Professional[] }>(
+    `/client/spaces/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId, ...(atHome ? { home: '1' } : {}) })}`,
   )
 }
 
@@ -541,6 +541,12 @@ export const startTime = (start: string) => Date.parse(`${start}:00-03:00`)
 
 /** A confirmed time that already ended counts as done; an unanswered request, as lapsed. */
 export function displayStatus(item: Appointment, now = Date.now()): AppointmentStatus {
+  if (
+    item.deposit &&
+    ['awaiting', 'reported'].includes(item.deposit.status) &&
+    Date.parse(item.deposit.dueAt) <= now
+  )
+    return 'cancelled'
   const ended = startTime(item.start) + item.durationMinutes * 60_000 < now
   if (item.status === 'confirmed' && ended) return 'done'
   if (item.status === 'requested' && ended) return 'cancelled'
@@ -742,6 +748,7 @@ type Store = {
     error: string | null
     status?: 'confirmed' | 'scheduled'
     paymentUrl?: string
+    id?: string
     deposit?: Deposit | null
   }>
   reschedule: (id: string, start: string) => Promise<string | null>
@@ -1224,6 +1231,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!slug) return { error: 'Escolha um espaço.' }
         try {
           const result = await api<{
+            id: string
             status: 'confirmed' | 'scheduled'
             deposit?: Deposit | null
             payment?: { url: string } | null
@@ -1253,6 +1261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             error: null,
             status: result.status,
             paymentUrl: result.payment?.url,
+            id: result.id,
             deposit: result.deposit,
           }
         } catch (error) {

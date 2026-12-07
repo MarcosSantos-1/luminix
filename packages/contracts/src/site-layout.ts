@@ -57,6 +57,7 @@ export type SiteLayout = {
   bgFocus?: Ids<'bgFocus'>
   /** "links" page: show the featured services under the buttons (default on). */
   linksFeatured?: boolean
+  linksGallery?: boolean
 }
 
 /** Resolves a saved layout; unknown values fall back to the default of each option. */
@@ -76,5 +77,6 @@ export function siteLayout(value: unknown): Required<SiteLayout> {
     bgFit: pick('bgFit'),
     bgFocus: pick('bgFocus'),
     linksFeatured: raw.linksFeatured !== false,
+    linksGallery: raw.linksGallery !== false,
   }
 }

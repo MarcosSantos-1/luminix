@@ -289,7 +289,7 @@ export function ClinicLinksView({
             </div>
           </section>
         )}
-        {gallery.length > 0 && (
+        {layout.linksGallery && gallery.length > 0 && (
           <section className="clinic-links-featured clinic-links-gallery" aria-label="Galeria">
             <div className="clinic-links-featured-head">
               <strong>Galeria</strong>
@@ -301,9 +301,21 @@ export function ClinicLinksView({
           </section>
         )}
         {address && (
-          <p className="clinic-links-address">
-            <MapPin size={14} aria-hidden /> {address}
-          </p>
+          <a
+            className="clinic-links-address"
+            href={target('location') ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className="clinic-link-icon">
+              <MapPin size={18} aria-hidden />
+            </span>
+            <span>
+              <strong>Localização</strong>
+              <small>{address}</small>
+            </span>
+            <ArrowUpRight size={16} aria-hidden />
+          </a>
         )}
       </main>
       <footer className="clinic-links-foot">

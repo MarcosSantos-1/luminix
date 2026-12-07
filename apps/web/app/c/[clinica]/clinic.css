@@ -1632,12 +1632,28 @@ button.clinic-button {
   background: #ffffff26;
 }
 .clinic-links-address {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
-  margin-top: 22px;
-  font-size: 13px;
-  opacity: 0.8;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  margin: 24px auto 0;
+  padding: 14px;
+  border: 1px solid #ffffff40;
+  border-radius: 18px;
+  color: white;
+  background: #24111d80;
+  text-align: left;
+  text-decoration: none;
+}
+.clinic-links-address:hover {
+  background: #24111db3;
+}
+.clinic-links-address small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
 }
 .clinic-links-foot {
   display: grid;

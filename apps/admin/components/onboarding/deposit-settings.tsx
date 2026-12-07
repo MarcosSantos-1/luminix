@@ -342,12 +342,11 @@ export function DepositSettings({
   const free = payload.services.filter((service) => !serviceNeedsDeposit(service, preferences))
   // Without payments in the app, the deposit goes to the space's own Pix (ADR-037).
   const byPix = enabled && !preferences.acceptInApp
-  const pix = preferences.pix ?? { keyType: null, key: '', holderName: '', holdMinutes: 120 }
+  const pix = preferences.pix ?? { keyType: null, key: '', holderName: '', holdMinutes: 60 }
   const [explain, setExplain] = useState(false)
   const [typeLocked, setTypeLocked] = useState(Boolean(preferences.pix?.keyType))
   const setPix = (patch: Partial<typeof pix>) =>
     setPayload({ ...payload, preferences: { ...preferences, pix: { ...pix, ...patch } } })
-  const holdLabel = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${minutes / 60} h`)
   return (
     <Card className="ob2-panel">
       <Card.Content className="ob2-form">
@@ -392,7 +391,7 @@ export function DepositSettings({
             </Button>
           }
         >
-          <DepositPixExplainer holdLabel={holdLabel(pix.holdMinutes)} />
+          <DepositPixExplainer holdLabel={'1 h'} />
         </BlurDialog>
         {!enabled && special.length > 0 ? (
           <p className="ob2-rule-example">
@@ -471,15 +470,7 @@ export function DepositSettings({
                     placeholder="Opcional: usa o nome do espaço"
                     onChange={(holderName) => setPix({ holderName })}
                   />
-                  <GlassSelect
-                    label="Prazo para pagar"
-                    value={String(pix.holdMinutes)}
-                    options={[30, 60, 120, 360, 1440].map((value) => ({
-                      id: String(value),
-                      label: value === 1440 ? '24 h' : holdLabel(value),
-                    }))}
-                    onChange={(value) => setPix({ holdMinutes: Number(value) })}
-                  />
+                  <p>O espaço tem até 1 hora para confirmar o Pix.</p>
                 </div>
                 <p className="ob2-copy">
                   {pix.key.trim() && pix.keyType

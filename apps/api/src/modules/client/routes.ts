@@ -1387,14 +1387,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   async function openDays(
     connection: SqlConnection,
     scope: Scope,
-    query: { serviceId: string },
+    query: { serviceId: string; home?: '1' },
     reply: FastifyReply,
   ) {
     const service = await serviceFor(connection, scope, query.serviceId)
     if (!service) return reply.code(404).send({ error: 'Service unavailable' })
-    const professionals = (await professionalsFor(connection, scope, String(service.id))).map(
-      (item) => item.id,
-    )
+    const team = await professionalsFor(connection, scope, String(service.id), query.home === '1')
+    const professionals = team.map((item) => item.id)
     const today = localDateTime(new Date(), timezone).date
     const policy = await connection.query(
       'SELECT booking_window_days FROM luminix.booking_policies WHERE clinic_id = $1',
@@ -1472,7 +1471,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       if (professionals.length ? professionals.some(works) : clinicPeriods.length > 0)
         days.push(day)
     }
-    return { today, lastDate: last, days }
+    return { today, lastDate: last, days, professionals: team }
   }
 
   const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay()
@@ -1675,7 +1674,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       ),
   )
 
-  app.get<{ Params: { slug: string }; Querystring: { serviceId: string } }>(
+  app.get<{ Params: { slug: string }; Querystring: { serviceId: string; home?: '1' } }>(
     '/client/spaces/:slug/open-days',
     {
       schema: {
@@ -1684,7 +1683,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           type: 'object',
           additionalProperties: false,
           required: ['serviceId'],
-          properties: { serviceId: { type: 'string', pattern: uuid } },
+          properties: {
+            serviceId: { type: 'string', pattern: uuid },
+            home: { type: 'string', enum: ['1'] },
+          },
         },
       },
     },

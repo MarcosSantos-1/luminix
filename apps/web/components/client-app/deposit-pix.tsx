@@ -68,13 +68,13 @@ export function DepositPix({
       </p>
       {reported ? (
         <p className="ca-deposit-note">
-          <Clock3 size={15} aria-hidden /> Avisamos o espaço. O horário fica guardado até ele
-          conferir o pagamento.
+          <Clock3 size={15} aria-hidden /> Avisamos o espaço. O Pix precisa ser confirmado{' '}
+          {dueLabel(deposit.dueAt)} para manter o horário.
         </p>
       ) : (
         <p className="ca-deposit-note">
-          <Clock3 size={15} aria-hidden /> Pague {dueLabel(deposit.dueAt)} para garantir o horário.
-          O restante você paga no dia.
+          <Clock3 size={15} aria-hidden /> Pague o sinal e aguarde a confirmação do espaço{' '}
+          {dueLabel(deposit.dueAt)}. Sem confirmação, o horário é liberado.
         </p>
       )}
       {deposit.pix ? (

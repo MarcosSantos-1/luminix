@@ -28,6 +28,11 @@ Problema:
    de teste em binários assinados. Validar também o fluxo Apple com uma conta do provedor e
    o retorno após checkout em modo de teste.
 
+10. A varredura periódica do sinal Pix manual roda enquanto a API está ativa. Quando o Fly
+    suspende a máquina, o prazo continua bloqueando confirmações tardias e a próxima consulta
+    relevante aplica o cancelamento antes de devolver horários. Um agendador independente seria
+    necessário para persistir o cancelamento e disparar avisos durante a suspensão.
+
 Impacto atual: baixo (sem clientes reais).
 Risco futuro: custo/tamanho do banco (1), equipe sem a ficha (2), divergência web/app (3).
 Workaround atual: nenhum necessário.

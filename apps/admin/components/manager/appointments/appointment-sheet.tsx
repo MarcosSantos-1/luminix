@@ -373,6 +373,8 @@ function SheetBody({
   }, [api, access.openClients, item.clientId])
 
   const open = isOpen(item.status)
+  const depositPending = item.deposit?.status === 'awaiting' || item.deposit?.status === 'reported'
+  const depositExpired = item.deposit?.status === 'expired'
   const phone = item.phone ?? detail?.client.contact_phone ?? null
   const clientNotes = item.clientNotes ?? detail?.client.notes ?? null
   const birth = detail?.client.birth_date ?? null
@@ -685,7 +687,7 @@ function SheetBody({
           <div>
             <strong>
               {item.deposit.status === 'expired'
-                ? 'Sinal não pago no prazo: horário liberado'
+                ? 'Sinal não confirmado no prazo. Horário liberado.'
                 : item.deposit.status === 'reported'
                   ? `A cliente disse que pagou o sinal de ${money(item.deposit.cents)}`
                   : `Aguardando sinal de ${money(item.deposit.cents)} por Pix`}
@@ -693,12 +695,13 @@ function SheetBody({
             <small>
               {item.deposit.status === 'expired'
                 ? 'Se o Pix chegar depois, combine com a cliente e agende de novo.'
-                : item.deposit.status === 'reported'
-                  ? 'Confira no extrato do banco e confirme. O horário fica guardado até lá.'
-                  : `O horário fica guardado até ${clock(item.deposit.dueAt)} de ${dateBr(localDate(item.deposit.dueAt))}.`}
+                : `Confirme no extrato até ${clock(item.deposit.dueAt)} de ${dateBr(localDate(item.deposit.dueAt))} para manter o horário.`}
             </small>
           </div>
-          {item.deposit.status !== 'expired' && access.manage && open ? (
+          {depositPending &&
+          Date.parse(item.deposit.dueAt) > Date.now() &&
+          access.manage &&
+          open ? (
             <Button
               size="sm"
               isDisabled={busy}
@@ -831,7 +834,7 @@ function SheetBody({
         />
       ) : null}
 
-      {view === 'main' && access.manage && !homePending ? (
+      {view === 'main' && access.manage && !homePending && !depositPending && !depositExpired ? (
         <section className="sh-actions" aria-label="Ações do atendimento">
           {open ? (
             <>

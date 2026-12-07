@@ -1517,6 +1517,15 @@ export function SiteEditor({
               </section>
             ) : (
               <section className="se-section" aria-labelledby="se-gallery">
+                {value.style === 'links' && (
+                  <InfoCard
+                    icon={<Images size={18} />}
+                    title="Galeria na página de links"
+                    description="Mostra uma prévia das fotos abaixo dos botões."
+                    checked={look.linksGallery}
+                    onToggle={(linksGallery) => setLayout({ linksGallery })}
+                  />
+                )}
                 <h2 id="se-gallery">
                   Galeria de fotos ({value.gallery.length}/24)
                   <HelpTip title="Que fotos colocar?">

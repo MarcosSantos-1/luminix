@@ -6,7 +6,8 @@ import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '.
 import { displayStatus, useStore, type Appointment } from '../../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
 import { Button, Enter, Icon, Press, Lines, type } from '../../src/ui'
-import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/ui/space'
+import { PixDeposit } from '../../src/ui/pix-deposit'
+import { EmptyState, StatusBadge, TabPage, usePalette } from '../../src/ui/space'
 
 export default function Agenda() {
   const router = useRouter()
@@ -447,25 +448,12 @@ export default function Agenda() {
                 <Text style={[type.small, { color: palette.muted }]}>{policy.instructions}</Text>
               ) : null}
               {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
-              {open.deposit?.status === 'awaiting' && open.deposit.pix && (
-                <View style={{ gap: 8 }}>
-                  <Text style={type.strong}>Sinal por Pix · {money(open.deposit.cents)}</Text>
-                  <Text selectable style={type.small}>
-                    {open.deposit.pix.code}
-                  </Text>
-                  <Button
-                    label="Já paguei o sinal"
-                    disabled={busy}
-                    palette={palette}
-                    onPress={async () => {
-                      setBusy(true)
-                      const failure = await appointmentAction(open.id, 'deposit-paid')
-                      setBusy(false)
-                      if (failure) return setError(failure)
-                      closeOpen()
-                    }}
-                  />
-                </View>
+              {open.deposit?.pix && (
+                <PixDeposit
+                  key={open.id}
+                  deposit={open.deposit}
+                  onReport={() => appointmentAction(open.id, 'deposit-paid')}
+                />
               )}
               {open.onlinePayment?.status === 'awaiting' && (
                 <Button

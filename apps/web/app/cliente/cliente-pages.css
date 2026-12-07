@@ -1355,10 +1355,20 @@
 @media (min-width: 960px) {
   .ca-home .ca-rail {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .ca-home .ca-rail-card {
     max-width: none;
+  }
+}
+@media (max-width: 1439px), (max-height: 899px) {
+  .ca-home .ca-rail-card:nth-child(n + 7) {
+    display: none;
+  }
+}
+@media (min-width: 1440px) and (min-height: 900px) {
+  .ca-home .ca-rail {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 /* Unread mark on the corner of the notice icon. */

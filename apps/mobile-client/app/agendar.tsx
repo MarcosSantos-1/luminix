@@ -10,11 +10,15 @@ import {
   fetchOwnPackages,
   useStore,
   type Availability,
+  type Deposit,
+  type Professional,
   type OwnPackage,
   type PaymentMethod,
 } from '../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../src/theme'
 import { Button, Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
+import { ConfirmSheet } from '../src/ui/confirm'
+import { PixDeposit } from '../src/ui/pix-deposit'
 import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-search'
 import {
   Avatar,
@@ -131,12 +135,13 @@ export default function Book() {
     /** A package she already has (0106): the visit uses one of its sessions. */
     meuPacote?: string
   }>()
-  const { space, appointments, availability, book, reschedule } = useStore()
+  const { space, appointments, availability, book, reschedule, appointmentAction, policy } =
+    useStore()
   const services = useServices(true)
   const moving = appointments?.find((item) => item.id === params.remarcar) ?? null
   const [serviceId, setServiceId] = useState<string | null>(params.servico ?? null)
   const [professional, setProfessional] = useState<string | null>(null)
-  const [chosenDay, setDay] = useState(() => dayKey(new Date()))
+  const [chosenDay, setDay] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
   const [homeChoice, setHomeChoice] = useState(false)
   // Home visit (0098): the address picked in the Google search, with its map point.
@@ -145,6 +150,7 @@ export default function Book() {
   const placeInput = useRef<TextInput>(null)
   const homeService = useHomeService()
   const [selectedMethod, setMethod] = useState<PaymentMethod>('local')
+  const [slotRetry, setSlotRetry] = useState(0)
   const [result, setResult] = useState<{ key: string; data: Availability | null } | null>(null)
   const [busy, setBusy] = useState(false)
   // One window per step: service → professional → day and time → payment → review.
@@ -152,6 +158,8 @@ export default function Book() {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
+  const [depositDialog, setDepositDialog] = useState(false)
+  const [pixBooking, setPixBooking] = useState<{ id: string; deposit: Deposit } | null>(null)
   const [done, setDone] = useState<{ title: string; body: string } | null>(null)
 
   const slug = space?.summary.slug
@@ -201,49 +209,55 @@ export default function Book() {
   )
   const categories = [...new Set(bookableServices.map((item) => item.category))]
   const service = allServices.find((item) => item.id === chosen) ?? null
-  const [calendar, setCalendar] = useState<{
-    slug: string
-    serviceId: string
-    days: string[]
-  } | null>(null)
-  const [calendarError, setCalendarError] = useState<string | null>(null)
-  const [calendarRetry, setCalendarRetry] = useState(0)
-  useEffect(() => {
-    if (!slug || !chosen) return
-    let active = true
-    void fetchOpenDays(slug, chosen)
-      .then((result) => {
-        if (active) setCalendar({ slug, serviceId: chosen, days: result.days })
-      })
-      .catch(() => {
-        if (active) setCalendarError(`${slug}|${chosen}`)
-      })
-    return () => {
-      active = false
-    }
-  }, [chosen, slug, calendarRetry])
-  const opening =
-    calendar && calendar.slug === slug && calendar.serviceId === chosen ? calendar.days : null
-  const rental = moving?.rentalDates ?? service?.rentalDates
-  const allDates = (
-    opening ? opening.filter((value) => !rental || rental.includes(value)) : rental
-  )?.filter((value) => value >= dayKey(new Date()))
   // Home visit (0095): only for a single service the space also does at the client's home.
   const homeOffer =
     !pack && !ownPack && !moving && chosen && homeService?.serviceIds.includes(chosen)
       ? homeService
       : null
   const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
+  const [calendar, setCalendar] = useState<{
+    slug: string
+    serviceId: string
+    days: string[]
+    professionals: Professional[]
+    atHome: boolean
+  } | null>(null)
+  const [calendarError, setCalendarError] = useState<string | null>(null)
+  const [calendarRetry, setCalendarRetry] = useState(0)
+  useEffect(() => {
+    if (!slug || !chosen) return
+    let active = true
+    void fetchOpenDays(slug, chosen, atHome)
+      .then((result) => {
+        if (active) setCalendar({ slug, serviceId: chosen, ...result, atHome })
+      })
+      .catch(() => {
+        if (active) setCalendarError(`${slug}|${chosen}|${atHome}`)
+      })
+    return () => {
+      active = false
+    }
+  }, [chosen, slug, atHome, calendarRetry])
+  const activeCalendar =
+    calendar?.slug === slug && calendar?.serviceId === chosen && calendar?.atHome === atHome
+      ? calendar
+      : null
+  const opening = activeCalendar?.days
+  const rental = moving?.rentalDates ?? service?.rentalDates
+  const allDates = (
+    opening ? opening.filter((value) => !rental || rental.includes(value)) : rental
+  )?.filter((value) => value >= dayKey(new Date()))
   const goesOut = (value: string) =>
     !atHome || !homeService || homeService.days.includes(new Date(`${value}T12:00:00`).getDay())
   const dates = allDates?.filter(goesOut)
-  const day = dates?.length && !dates.includes(chosenDay) ? dates[0] : chosenDay
-  const key = chosen
-    ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}|${ownPack?.id ?? ''}|${atHome}`
-    : null
+  const day = chosenDay && (!dates || dates.includes(chosenDay)) ? chosenDay : null
+  const key =
+    chosen && day && activeCalendar
+      ? `${slug}|${chosen}|${day}|${moving?.id ?? ''}|${packId ?? ''}|${ownPack?.id ?? ''}|${atHome}|${slotRetry}`
+      : null
 
   useEffect(() => {
-    if (!chosen || !key) return
+    if (!chosen || !key || !day) return
     let active = true
     // A combo she has books with the catalog combo's visit length.
     const visitPack = pack?.id ?? (ownPack?.kind === 'combo' ? ownPack.catalogId : null)
@@ -263,10 +277,11 @@ export default function Book() {
   if (!space) return null
 
   const current = result && result.key === key ? result.data : undefined
-  const team = current?.professionals ?? []
+  const team = current?.professionals ?? activeCalendar?.professionals ?? []
+  const chooseProfessional = team.length > 1
   const agenda = moving
     ? (moving.professionalId ?? ANY)
-    : current && !current.choose
+    : !chooseProfessional
       ? (team[0]?.id ?? ANY)
       : professional
   const slots =
@@ -285,7 +300,7 @@ export default function Book() {
   // The travel fee joins the amount of a home visit.
   const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
   const price = pack?.priceCents ?? (service?.promoPriceCents ?? service?.priceCents ?? 0) + homeFee
-  const start = time ? `${day}T${time}` : null
+  const start = day && time ? `${day}T${time}` : null
   // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
   const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
@@ -306,7 +321,7 @@ export default function Book() {
   const payAmount = rule?.online && deposit >= 50 ? amount : 'full'
   const flow: Stage[] = [
     ...(moving || ownPack ? [] : (['service'] as Stage[])),
-    ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
+    ...(chooseProfessional && !moving ? (['pro'] as Stage[]) : []),
     'time',
     ...(payInApp ? (['pay'] as Stage[]) : []),
     'review',
@@ -316,7 +331,9 @@ export default function Book() {
     !moving && !service
       ? 'service'
       : at === 'service' && (moving || ownPack)
-        ? 'time'
+        ? chooseProfessional && !moving
+          ? 'pro'
+          : 'time'
         : (at === 'time' || at === 'pay' || at === 'review') && agenda === null
           ? 'pro'
           : (at === 'pay' || at === 'review') && !start
@@ -332,13 +349,13 @@ export default function Book() {
       : view === 'pro'
         ? agenda !== null
         : view === 'time'
-          ? Boolean(start)
+          ? Boolean(start && current)
           : true
   const who = moving?.professionalName ?? team.find((item) => item.id === agenda)?.name ?? null
 
   const noDates = Boolean(chosen && service && allDates && allDates.length === 0)
   const failedDates = Boolean(
-    chosen && calendarError === `${slug}|${chosen}` && !opening && !noDates,
+    chosen && calendarError === `${slug}|${chosen}|${atHome}` && !opening && !noDates,
   )
   if (noDates || failedDates) {
     const goBack = () => {
@@ -401,6 +418,28 @@ export default function Book() {
     )
   }
 
+  if (pixBooking)
+    return (
+      <ScrollView
+        style={{ backgroundColor: colors.bg }}
+        contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, gap: 18 }}
+      >
+        <Text style={type.h1}>Confirmação de pagamento</Text>
+        <PixDeposit
+          deposit={pixBooking.deposit}
+          onReport={() => appointmentAction(pixBooking.id, 'deposit-paid')}
+        />
+        <Button
+          label="Acompanhar na agenda"
+          variant="ghost"
+          palette={palette}
+          onPress={() =>
+            router.replace({ pathname: '/agenda', params: { horario: pixBooking.id } })
+          }
+        />
+      </ScrollView>
+    )
+
   if (done)
     return (
       <Done
@@ -412,7 +451,7 @@ export default function Book() {
     )
 
   async function confirm() {
-    if (!start) return
+    if (!start || busy) return
     if (atHome && !moving && !place) {
       setAt('time')
       setPlaceError('Informe seu endereço e escolha uma opção da lista para continuar.')
@@ -444,7 +483,7 @@ export default function Book() {
     setBusy(false)
     if (answer.error) {
       setError(answer.error)
-      setResult(null)
+      setDay(null)
       setTime(null)
       return
     }
@@ -460,11 +499,9 @@ export default function Book() {
           : 'Abra o horário na agenda e toque em Continuar pagamento.',
       })
     }
-    if (answer.deposit?.status === 'awaiting') {
-      return setDone({
-        title: 'Falta o sinal por Pix',
-        body: `Abra o horário na agenda para copiar o Pix de ${money(answer.deposit.cents)} e avisar o espaço quando pagar.`,
-      })
+    if (answer.id && answer.deposit?.status === 'awaiting') {
+      setPixBooking({ id: answer.id, deposit: answer.deposit })
+      return
     }
     const who = team.find((item) => item.id === agenda)?.name
     setDone({
@@ -602,6 +639,7 @@ export default function Book() {
                   palette={palette}
                   onPress={() => {
                     setPackId(item.id)
+                    setDay(null)
                     setTime(null)
                     setProfessional(null)
                     setAt('time')
@@ -675,6 +713,7 @@ export default function Book() {
                     onPress={() => {
                       setPackId(null)
                       setServiceId(item.id)
+                      setDay(null)
                       setHomeChoice(false)
                       setAt('time')
                       setProfessional(null)
@@ -696,6 +735,23 @@ export default function Book() {
                       <Text style={[type.small, { color: palette.muted }]}>
                         {durationLabel(item.durationMinutes)}
                       </Text>
+                      {policy?.deposit?.serviceIds.includes(item.id) && (
+                        <Text
+                          style={[
+                            type.small,
+                            {
+                              alignSelf: 'flex-start',
+                              color: palette.deep,
+                              backgroundColor: palette.light,
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 10,
+                            },
+                          ]}
+                        >
+                          Requer sinal
+                        </Text>
+                      )}
                     </View>
                     <Text
                       style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}
@@ -709,7 +765,7 @@ export default function Book() {
           </Enter>
         )}
 
-        {view === 'pro' && chosen && current?.choose && !moving && (
+        {view === 'pro' && chosen && chooseProfessional && !moving && (
           <Enter key="pro" style={{ gap: 12 }}>
             <StepTitle index={number('pro')}>Profissional</StepTitle>
             <ScrollView
@@ -788,9 +844,7 @@ export default function Book() {
                       ]}
                       numberOfLines={1}
                     >
-                      {item.id === ANY
-                        ? 'Primeira livre'
-                        : (item.role ?? `${current.slots[item.id]?.length ?? 0} horários`)}
+                      {item.id === ANY ? 'Primeira livre' : (item.role ?? 'Profissional')}
                     </Text>
                   </Press>
                 )
@@ -813,6 +867,8 @@ export default function Book() {
                         selected={active}
                         onPress={() => {
                           setHomeChoice(home)
+                          setDay(null)
+                          setProfessional(null)
                           setTime(null)
                         }}
                         style={{
@@ -862,7 +918,7 @@ export default function Book() {
                 define essa condição para o atendimento.
               </Text>
             )}
-            {current && !current.choose && team[0] && !moving && (
+            {!chooseProfessional && team[0] && !moving && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Avatar
                   name={team[0].name}
@@ -878,6 +934,12 @@ export default function Book() {
                 </Text>
               </View>
             )}
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 14 }}>
+              <Text style={[type.strong, { color: palette.deep }]}>
+                Deslize para escolher o dia
+              </Text>
+              <Icon name="arrow-right" size={16} color={palette.deep} />
+            </View>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -934,12 +996,24 @@ export default function Book() {
                   )
                 })}
             </ScrollView>
-            {current === undefined ? (
+            {!day ? (
+              <Text style={[type.small, { color: palette.muted }]}>
+                Escolha um dia para ver os horários.
+              </Text>
+            ) : current === undefined ? (
               <Shimmer />
             ) : current === null ? (
-              <Text style={[type.body, { color: palette.muted }]}>
-                Não foi possível buscar os horários. Tente de novo.
-              </Text>
+              <View style={{ gap: 6 }}>
+                <Text style={[type.body, { color: palette.muted }]}>
+                  Não foi possível buscar os horários.
+                </Text>
+                <Button
+                  label="Tentar novamente"
+                  variant="ghost"
+                  palette={palette}
+                  onPress={() => setSlotRetry((value) => value + 1)}
+                />
+              </View>
             ) : slots.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {slots.map((slot) => {
@@ -1045,7 +1119,7 @@ export default function Book() {
                 ],
                 ...(who
                   ? [['Com', who]]
-                  : agenda === ANY && current?.choose
+                  : agenda === ANY && chooseProfessional
                     ? [['Com', 'Primeira profissional livre']]
                     : []),
                 ['Quando', `${dateLabel(start)} às ${time}`],
@@ -1207,7 +1281,9 @@ export default function Book() {
             </Text>
           </View>
           <Press
-            onPress={() => void confirm()}
+            onPress={() =>
+              rule?.pix && method === 'local' ? setDepositDialog(true) : void confirm()
+            }
             disabled={busy}
             style={{
               flexDirection: 'row',
@@ -1226,6 +1302,19 @@ export default function Book() {
           </Press>
         </Enter>
       )}
+      <ConfirmSheet
+        visible={depositDialog}
+        icon="zap"
+        tone="brand"
+        title={`Sinal de ${money(deposit)} por Pix`}
+        body="Pague o sinal para reservar o horário. A equipe tem até 1 hora para confirmar o Pix. Sem confirmação nesse prazo, a reserva é cancelada e o horário volta a ficar disponível."
+        confirmLabel="Reservar e ver o Pix"
+        onConfirm={() => {
+          setDepositDialog(false)
+          void confirm()
+        }}
+        onCancel={() => setDepositDialog(false)}
+      />
     </View>
   )
 }

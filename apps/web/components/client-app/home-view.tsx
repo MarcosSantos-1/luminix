@@ -358,7 +358,7 @@ export function HomeView({
           </Link>
         </header>
         <div className="ca-rail">
-          {(clinic ? homeServices({ ...clinic, services }, 6, seed) : []).map(
+          {(clinic ? homeServices({ ...clinic, services }, 10, seed) : []).map(
             (service, position) => {
               const image = photos.get(service.id) ?? serviceCategoryArt(service)
               return (

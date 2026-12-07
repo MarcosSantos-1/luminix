@@ -126,16 +126,13 @@ function toBody(payload: Payload, pix: Pix) {
       keyType: pix.key.trim() ? pix.keyType : null,
       key: pix.key.trim(),
       holderName: pix.holderName.trim(),
-      holdMinutes: pix.holdMinutes,
+      holdMinutes: 60,
     },
   }
 }
 
 const hoursLabel = (hours: number) =>
   hours === 0 ? 'Na hora' : hours < 24 || hours % 24 ? `${hours} h` : `${hours / 24} d`
-const holdLabel = (minutes: number) =>
-  minutes < 60 ? `${minutes} min` : minutes % 60 ? `${minutes / 60} h` : `${minutes / 60} h`
-
 /** What this service charges as a deposit, in cents. Null when the percent is not usable. */
 function sinalCents(service: Service, clinicPercent: number) {
   if (service.depositMode === 'fixed' && service.depositCents != null && service.depositCents > 0)
@@ -242,7 +239,7 @@ export function RulesSettings({
       initialPix={
         data.pix
           ? { ...data.pix, key: formatPixKey(data.pix.keyType, data.pix.key) }
-          : { keyType: null, key: '', holderName: '', holdMinutes: 120 }
+          : { keyType: null, key: '', holderName: '', holdMinutes: 60 }
       }
     />
   )
@@ -364,7 +361,7 @@ function RulesEditor({
     !depositOn
       ? 'A reserva segue sem sinal.'
       : example && validPercent
-        ? `${example.name}: ${onlineReady && (estimate(example) ?? 0) < 50 ? 'sem opção de pagar só o sinal pelo app' : `sinal de ${money(estimate(example) ?? 0)} ${onlineReady ? 'pelo app' : `por Pix, com até ${holdLabel(pix.holdMinutes)} para pagar`}`}.`
+        ? `${example.name}: ${onlineReady && (estimate(example) ?? 0) < 50 ? 'sem opção de pagar só o sinal pelo app' : `sinal de ${money(estimate(example) ?? 0)} ${onlineReady ? 'pelo app' : `por Pix, com até 1 hora para confirmação`}`}.`
         : 'Defina o percentual e escolha os serviços para ver uma estimativa.',
   ].filter(Boolean) as string[]
 
@@ -484,9 +481,7 @@ function RulesEditor({
               subtitle="Sem pagamento pelo app, a cliente paga o sinal no Pix do seu espaço e você confirma."
               footer={<Button onPress={() => setExplain(false)}>Entendi</Button>}
             >
-              <DepositPixExplainer
-                holdLabel={pix.holdMinutes === 1440 ? '24 h' : holdLabel(pix.holdMinutes)}
-              />
+              <DepositPixExplainer holdLabel={'1 h'} />
             </QuickModal>
             {depositOn ? (
               <div className="rules-deposit">
@@ -510,18 +505,10 @@ function RulesEditor({
                 ) : null}
                 {onlineReady ? null : (
                   <Line
-                    title="Prazo para pagar"
-                    hint="Sem pagamento, o horário volta a ficar livre."
+                    title="Prazo para confirmar o Pix"
+                    hint="Após o prazo, o agendamento é cancelado e o horário volta a ficar livre."
                   >
-                    <Chips
-                      label="Prazo para pagar o sinal"
-                      value={pix.holdMinutes}
-                      options={[30, 60, 120, 360, 1440].map((value) => ({
-                        value,
-                        label: value === 1440 ? '24 h' : holdLabel(value),
-                      }))}
-                      onChange={(holdMinutes) => changePix({ holdMinutes })}
-                    />
+                    <strong>Até 1 hora</strong>
                   </Line>
                 )}
 

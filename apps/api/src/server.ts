@@ -49,6 +49,22 @@ const app = await buildApp(
     adminOrigin: process.env.ADMIN_APP_ORIGIN,
   },
 )
+// Active instances clear expired manual Pix holds even without an agenda request.
+let expiringPix = false
+async function expirePixHolds() {
+  if (expiringPix) return
+  expiringPix = true
+  try {
+    await database.query('SELECT luminix.expire_pix_deposit_holds(NULL)')
+  } catch (error) {
+    app.log.warn({ err: error }, 'Pix hold expiration failed')
+  } finally {
+    expiringPix = false
+  }
+}
+const pixTimer = setInterval(() => void expirePixHolds(), 60_000)
+pixTimer.unref()
+void expirePixHolds()
 const stopPush = startPushWorker(database, app.log)
 const marketing = marketingConfig()
 // Without a key nothing is queued and nothing runs.
@@ -70,6 +86,7 @@ const stopMarketing =
       })
     : undefined
 app.addHook('onClose', async () => {
+  clearInterval(pixTimer)
   stopPush()
   stopMarketing?.()
   await database.end()
