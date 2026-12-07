@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { ArrowRight, Check, ImagePlay } from 'lucide-react'
+import { CampaignShowcase } from '../../components/landing/campaign-showcase'
 import { LandingHeader } from '../../components/landing/landing-header'
 import { LandingFooter } from '../../components/landing/landing-footer'
 import { SupportFab } from '../../components/landing/support-fab'
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 }
 
 function Media({ feature }: { feature: Feature }) {
+  if (feature.id === 'imagens-ia') return <CampaignShowcase />
   if (!feature.media && !feature.gallery?.length) {
     return (
       <div className="docs-media docs-media-empty">
@@ -51,9 +53,11 @@ export default function FeaturesPage() {
                 <article key={feature.id} id={feature.id} className="docs-article">
                   <div className="docs-article-head">
                     <h2>{feature.title}</h2>
-                    <span className="docs-status" data-status={feature.status}>
-                      {feature.status === 'disponivel' ? 'Disponível' : 'Em breve'}
-                    </span>
+                    {feature.id !== 'imagens-ia' && (
+                      <span className="docs-status" data-status={feature.status}>
+                        {feature.status === 'disponivel' ? 'Disponível' : 'Em breve'}
+                      </span>
+                    )}
                   </div>
                   <p className="docs-summary">{feature.summary}</p>
                   <Media feature={feature} />

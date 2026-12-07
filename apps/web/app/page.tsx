@@ -10,6 +10,7 @@ import {
   CalendarX2,
   Check,
   ClipboardList,
+  Download,
   Globe,
   HandCoins,
   House,
@@ -19,7 +20,6 @@ import {
   Percent,
   PiggyBank,
   Repeat,
-  Send,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -28,6 +28,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
+import { CampaignShowcase } from '../components/landing/campaign-showcase'
 import { LandingHeader } from '../components/landing/landing-header'
 import { LandingFooter } from '../components/landing/landing-footer'
 import { Pricing } from '../components/landing/pricing'
@@ -417,68 +418,28 @@ export default function HomePage() {
         {/* ───────────── Pilar 3: marketing com IA ───────────── */}
         <section className="lp-section hm-pillar" aria-labelledby="p3-title">
           <div className="hm-pillar-copy">
-            <p className="lp-kicker">
-              Marketing com IA <Soon />
-            </p>
-            <h2 id="p3-title">Seu Instagram pronto, sem agência.</h2>
+            <p className="lp-kicker">Marketing com IA</p>
+            <h2 id="p3-title">Posts com a cara do seu espaço.</h2>
             <p className="lp-lead">
-              A IA usa seu logo, seus serviços e seus preços para criar as artes, montar o
-              calendário do mês e escrever as legendas. Você aprova e ela publica.
+              Crie artes e legendas com as cores, os serviços e o tom da sua marca. Transforme uma
+              promoção, uma data especial ou um horário livre em conteúdo para o Instagram.
             </p>
             <ul className="hm-points">
               <li>
-                <Sparkles size={18} aria-hidden /> Artes e campanhas com a cara do seu espaço
+                <Sparkles size={18} aria-hidden /> Artes e campanhas em diferentes formatos
               </li>
               <li>
                 <Megaphone size={18} aria-hidden /> Calendário de posts e datas comemorativas
               </li>
               <li>
-                <Send size={18} aria-hidden /> Publicação no Instagram com a sua aprovação
+                <Download size={18} aria-hidden /> Revise, aprove e baixe suas peças
               </li>
             </ul>
+            <Link className="lp-link hm-campaign-link" href="/funcionalidades#imagens-ia">
+              Conhecer o marketing com IA <ArrowUpRight size={17} aria-hidden />
+            </Link>
           </div>
-          <div className="hm-pillar-visual hm-posts-visual" aria-hidden>
-            <div className="hm-post hm-post-1">
-              <Image
-                src="/landing/foto-estetica.webp"
-                alt=""
-                width={1000}
-                height={1000}
-                sizes="240px"
-              />
-              <span>
-                <b>-20%</b> Limpeza de pele
-              </span>
-            </div>
-            <div className="hm-post hm-post-2">
-              <Image
-                src="/landing/foto-manicure.webp"
-                alt=""
-                width={667}
-                height={1000}
-                sizes="200px"
-              />
-              <span>Unhas de festa ✨</span>
-            </div>
-            <div className="hm-post hm-post-3">
-              <Image
-                src="/landing/foto-salao.webp"
-                alt=""
-                width={1000}
-                height={1000}
-                sizes="200px"
-              />
-              <span>Agenda de sábado aberta</span>
-            </div>
-            <div className="hm-approve">
-              <Sparkles size={16} />
-              <span>
-                <b>3 posts prontos para esta semana</b>
-                Legendas e horários sugeridos
-              </span>
-              <i>Aprovar</i>
-            </div>
-          </div>
+          <CampaignShowcase />
         </section>
 
         {/* ───────────── O dia a dia inteiro ───────────── */}

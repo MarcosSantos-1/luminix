@@ -466,9 +466,13 @@ export const featureGroups: FeatureGroup[] = [
       {
         id: 'imagens-ia',
         title: 'Artes e legendas por IA',
-        status: 'em-breve',
+        status: 'disponivel',
         summary: 'Artes para posts e legendas criadas no estilo do seu espaço, para você aprovar.',
-        points: ['Modelos para datas comemorativas.', 'Tudo entra em Criativos para aprovação.'],
+        points: [
+          'Crie peças para promoções, datas comemorativas e campanhas do seu espaço.',
+          'Use as cores, os serviços e o tom de voz da sua marca.',
+          'Revise, aprove e baixe as artes pela biblioteca de Criativos.',
+        ],
       },
     ],
   },
