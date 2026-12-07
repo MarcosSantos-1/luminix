@@ -1631,7 +1631,7 @@ button.clinic-button {
   border-radius: 12px;
   background: #ffffff26;
 }
-.clinic-links-address {
+.clinic-site .clinic-links-address {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
