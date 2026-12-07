@@ -309,6 +309,7 @@ export async function packageRoutes(
                      FROM luminix.client_package_items i
                     WHERE i.clinic_id = cp.clinic_id AND i.client_package_id = cp.id) AS items,
                   cp.sold_on::text AS sold_on, cp.expires_on::text AS expires_on, cp.status,
+                  luminix.client_package_expired(cp.clinic_id, cp.id, luminix.clinic_today()) AS expired,
                   luminix.client_package_used(cp.clinic_id, cp.id) AS used,
                   (SELECT count(*)::int FROM luminix.appointments a
                     WHERE a.clinic_id = cp.clinic_id AND a.client_package_id = cp.id
@@ -336,7 +337,9 @@ export async function packageRoutes(
           packages: result.rows.map((row) => {
             const used = Number(row.used)
             const total = Number(row.sessions_total)
-            const expired = Boolean(row.expires_on && String(row.expires_on) < String(row.today))
+            // The deadline is to start: once the first session is booked in time it never expires.
+            const expired = row.expired === true
+            const started = Number(row.used) > 0
             return {
               id: String(row.id),
               serviceId: String(row.service_id),
@@ -377,7 +380,7 @@ export async function packageRoutes(
               })),
               giftFrom: row.gift_from ? String(row.gift_from) : null,
               soldOn: String(row.sold_on),
-              expiresOn: row.expires_on ? String(row.expires_on) : null,
+              expiresOn: row.expires_on && !started ? String(row.expires_on) : null,
               status:
                 row.status === 'canceled'
                   ? 'canceled'

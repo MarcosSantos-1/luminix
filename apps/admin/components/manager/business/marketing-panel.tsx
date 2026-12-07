@@ -195,6 +195,14 @@ export function MarketingPanel({
           today={data.today}
           logoUrl={identity.logoUrl}
           onPlan={canManage ? fromPlan : undefined}
+          onCreateArt={canManage ? () => create('art') : undefined}
+          promotions={(catalog.data?.promotions ?? [])
+            .filter((item) => item.status === 'active')
+            .map(({ id, name, startsOn, endsOn }) => ({ id, name, startsOn, endsOn }))}
+          onOpenPromotion={(id) => {
+            setHighlight(id)
+            setTab('campaigns')
+          }}
           services={lowerNames}
         />
       ) : null}

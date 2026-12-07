@@ -11,6 +11,8 @@ export type Post = {
   mediaItemId: string | null
   mediaUrl?: string | null
   variables?: Record<string, string>
+  /** AI art that goes with the post. */
+  creativeId?: string | null
 }
 
 export const channels = [

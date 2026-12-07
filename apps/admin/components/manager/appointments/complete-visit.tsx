@@ -56,6 +56,15 @@ export const methods = [
  */
 export function payment(item: AppointmentView) {
   const pk = item.package
+  const asked = item.requestedPackage
+  // Asked for in the app and not sold yet: the money is the package's, settled at the visit.
+  if (!pk && asked)
+    return {
+      tone: 'pending',
+      label: `Pacote ${asked.sessions} sessões · a combinar`,
+      remaining: 0,
+      headline: asked.priceCents != null ? `Pacote ${money(asked.priceCents)}` : 'Pacote',
+    }
   if (pk) {
     if (pk.remainingCents == null)
       return { tone: 'info', label: 'Pacote', remaining: 0, headline: 'Pacote' }

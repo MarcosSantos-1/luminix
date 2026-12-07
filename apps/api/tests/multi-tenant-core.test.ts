@@ -224,6 +224,7 @@ describe('versioned core migration', () => {
       { name: '0112_client_invites.sql' },
       { name: '0113_service_gift_validity.sql' },
       { name: '0114_whatsapp_pilot.sql' },
+      { name: '0115_package_validity_first_session.sql' },
     ])
   })
 

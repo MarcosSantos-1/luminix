@@ -39,6 +39,8 @@ const postBody = {
     format: { type: 'string', enum: ['post', 'carousel', 'reels', 'stories', 'status'] },
     status: { type: 'string', enum: ['idea', 'planned', 'published'] },
     mediaItemId: { anyOf: [uuidSchema, { type: 'null' }] },
+    /** An art of "Suas artes" (AI) that goes with this post. */
+    creativeId: uuidSchema,
   },
 } as const
 
@@ -198,10 +200,14 @@ export async function marketingRoutes(
           connection.query(
             `SELECT p.id, p.title, p.caption, p.scheduled_on, p.scheduled_time, p.channels,
                     p.format, p.status, p.media_item_id, a.large_object_key AS media_key,
-                    creative.variables
+                    creative.variables, creative.id AS creative_id, creative.art_key
                FROM luminix.marketing_posts p
                LEFT JOIN LATERAL (
-                 SELECT c.variables FROM luminix.marketing_creatives c
+                 SELECT c.id, c.variables,
+                        (SELECT coalesce(g.thumb_key, g.final_key) FROM luminix.marketing_generations g
+                          WHERE g.clinic_id = c.clinic_id AND g.creative_id = c.id
+                          ORDER BY g.created_at DESC LIMIT 1) AS art_key
+                   FROM luminix.marketing_creatives c
                   WHERE c.clinic_id = p.clinic_id AND c.post_id = p.id
                   ORDER BY (c.id = p.id) DESC, c.updated_at DESC LIMIT 1
                ) creative ON true
@@ -233,10 +239,13 @@ export async function marketingRoutes(
               status: String(row.status),
               mediaItemId: row.media_item_id ? String(row.media_item_id) : null,
               variables: textMap(row.variables),
+              creativeId: row.creative_id ? String(row.creative_id) : null,
               mediaUrl:
                 ready && row.media_key
                   ? await privateMediaUrl(String(row.media_key), 900, true)
-                  : null,
+                  : row.art_key && storage.ready()
+                    ? await storage.url(String(row.art_key))
+                    : null,
             })),
           ),
         }
@@ -248,10 +257,43 @@ export async function marketingRoutes(
     { bodyLimit: 16384, schema: { params: clinicItemParams('postId'), body: postBody } },
     async (request, reply) =>
       authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const { creativeId, ...body } = request.body
         await connection.query(
           'SELECT luminix.save_marketing_post($1::uuid, $2::uuid, $3::jsonb, false)',
-          [tenant.clinicId, request.params.postId, JSON.stringify(request.body)],
+          [tenant.clinicId, request.params.postId, JSON.stringify(body)],
         )
+        // The chosen art goes with the post (and shows on its day in the calendar).
+        if (typeof creativeId === 'string') {
+          const found = (
+            await connection.query(
+              `SELECT title, kind, source, status, caption, hashtags, prompt, notes, variables,
+                      media_item_id FROM luminix.marketing_creatives
+                WHERE clinic_id = $1 AND id = $2`,
+              [tenant.clinicId, creativeId],
+            )
+          ).rows[0]
+          if (!found) return reply.code(400).send({ error: 'Invalid creative' })
+          await connection.query(
+            'SELECT luminix.save_marketing_creative($1::uuid, $2::uuid, $3::jsonb, false)',
+            [
+              tenant.clinicId,
+              creativeId,
+              JSON.stringify({
+                title: found.title,
+                kind: found.kind,
+                source: found.source,
+                status: found.status,
+                caption: found.caption ?? '',
+                hashtags: found.hashtags ?? [],
+                prompt: found.prompt ?? '',
+                notes: found.notes ?? '',
+                variables: found.variables ?? {},
+                mediaItemId: found.media_item_id,
+                postId: request.params.postId,
+              }),
+            ],
+          )
+        }
         return { id: request.params.postId }
       }),
   )

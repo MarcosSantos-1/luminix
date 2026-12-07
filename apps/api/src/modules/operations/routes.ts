@@ -1270,7 +1270,9 @@ export async function operationRoutes(
                           AND cp.kind = 'combo') AS combo_name,
                       ${appointmentPackage} AS package,
                       a.online_payment_status, a.online_payment_due_at, a.online_payment_kind,
-                      (SELECT sp.name FROM luminix.service_packages sp
+                      (SELECT jsonb_build_object('name', sp.name, 'sessions', sp.sessions,
+                                'priceCents', sp.price_cents)
+                         FROM luminix.service_packages sp
                         WHERE sp.clinic_id = a.clinic_id AND sp.id = a.requested_package_id
                           AND a.client_package_id IS NULL) AS requested_package,
                       (SELECT op.refund_status FROM luminix.online_payments op
@@ -1390,6 +1392,14 @@ export async function operationRoutes(
               paid: isPaid(row),
               paid_cents: seesMoney ? toNumber(row.paid_cents) : null,
               online_no_show: seesMoney ? row.online_no_show : null,
+              requested_package: row.requested_package
+                ? {
+                    ...(row.requested_package as Record<string, unknown>),
+                    priceCents: seesMoney
+                      ? (row.requested_package as { priceCents?: number }).priceCents
+                      : null,
+                  }
+                : null,
               client_phone: seesClients ? row.client_phone : null,
               client_notes: seesClients ? row.client_notes : null,
               // The client's home address is personal data, like the phone.
@@ -1772,6 +1782,64 @@ export async function operationRoutes(
           request.params.appointmentId,
         ])
         return { confirmed: true }
+      }),
+  )
+
+  // A package the client asked for in the app (ADR-044) becomes hers at the visit: sold with
+  // "paga depois" and this visit as its first session, so the visit asks how it was paid.
+  app.post<{ Params: { clinicId: string; appointmentId: string } }>(
+    '/clinics/:clinicId/appointments/:appointmentId/requested-package',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: {
+            ...clinicParams.properties,
+            appointmentId: { type: 'string', pattern: uuid },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
+        const row = (
+          await connection.query(
+            `SELECT clinic_client_id, requested_package_id FROM luminix.appointments
+              WHERE clinic_id = $1 AND id = $2 AND client_package_id IS NULL
+                AND requested_package_id IS NOT NULL AND online_payment_status IS NULL
+                AND status IN ('scheduled', 'confirmed') FOR UPDATE`,
+            [tenant.clinicId, request.params.appointmentId],
+          )
+        ).rows[0]
+        if (!row) return reply.code(409).send({ error: 'Package unavailable' })
+        const sold = await connection.query(
+          `SELECT luminix.sell_client_package($1, $2, $3, luminix.clinic_today(), NULL) AS id`,
+          [tenant.clinicId, row.clinic_client_id, row.requested_package_id],
+        )
+        const packageId = String(sold.rows[0].id)
+        await connection.query('SELECT luminix.set_client_package_plan($1, $2, $3)', [
+          tenant.clinicId,
+          packageId,
+          'later',
+        ])
+        await connection.query('SELECT luminix.use_client_package($1, $2, $3)', [
+          tenant.clinicId,
+          request.params.appointmentId,
+          packageId,
+        ])
+        const [view, permissions] = await Promise.all([
+          connection.query(
+            `SELECT ${appointmentPackage} AS package FROM luminix.appointments a
+              WHERE a.clinic_id = $1 AND a.id = $2`,
+            [tenant.clinicId, request.params.appointmentId],
+          ),
+          rolePermissions(connection, tenant),
+        ])
+        return {
+          package: packageView(view.rows[0]?.package, permissions.has('finance:manage')),
+        }
       }),
   )
 

@@ -25,6 +25,7 @@ import {
   type PublicClinic,
 } from '../../../lib/public-clinic'
 import { ClinicBookingButton } from './clinic-booking'
+import { ClinicSpaceLink } from './clinic-space-link'
 import { ClinicGalleryGrid } from './clinic-gallery-grid'
 import { WhatsAppIcon } from './clinic-services'
 
@@ -252,6 +253,23 @@ export function ClinicLinksView({
               </li>
             )
           })}
+          {/* The client area is always reachable, even when the owner left it out of the list. */}
+          {links.some((item) => item.kind === 'client') ? null : (
+            <li>
+              <ClinicSpaceLink
+                className="clinic-link-item"
+                href={`/cliente?espaco=${slug}`}
+                name={clinic.name}
+                logoUrl={clinic.logoUrl}
+              >
+                <span className="clinic-link-icon" data-brand="client">
+                  <UserRound size={20} aria-hidden />
+                </span>
+                <span>Acessar Minha área</span>
+                <ArrowUpRight size={17} aria-hidden />
+              </ClinicSpaceLink>
+            </li>
+          )}
         </ul>
         {featured.length > 0 && (
           <section className="clinic-links-featured" aria-label="Serviços em destaque">

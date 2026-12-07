@@ -79,7 +79,7 @@ type Row = {
   online_no_show?: { refundCents: number; keptCents: number } | null
   online_payment_due_at?: string | null
   online_payment_kind?: 'full' | 'deposit' | 'package' | null
-  requested_package?: string | null
+  requested_package?: { name: string; sessions: number; priceCents: number | null } | null
   status_note?: string | null
   client_photo_large_url?: string | null
   account_photo?: boolean

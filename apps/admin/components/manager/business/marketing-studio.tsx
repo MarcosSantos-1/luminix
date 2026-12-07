@@ -44,6 +44,9 @@ export function MarketingStudio({
   initialDate,
   logoUrl,
   onPlan,
+  onCreateArt,
+  promotions = [],
+  onOpenPromotion,
 }: {
   api: ClinicApi
   clinicName: string
@@ -52,6 +55,10 @@ export function MarketingStudio({
   initialDate?: string
   logoUrl?: string | null
   onPlan?: (request: MarketingPlanRequest) => void
+  onCreateArt?: () => void
+  /** Promotions with dates: shown on every day they are on. */
+  promotions?: { id: string; name: string; startsOn: string; endsOn: string | null }[]
+  onOpenPromotion?: (id: string) => void
 }) {
   const [month, setMonth] = useState(() => (initialDate || today).slice(0, 7))
   const range = useMemo(() => {
@@ -84,9 +91,14 @@ export function MarketingStudio({
   const planned = dated.filter((post) => post.status !== 'published').length
   const published = dated.length - planned
   const start = month > today.slice(0, 7) ? `${month}-01` : today
-  const add = (date: string) =>
-    onPlan ? onPlan({ mode: 'single', date }) : setEditing(blankPost(date))
+  // "+" on a day: a post on that day (the art comes from Suas artes or is created with IA).
+  const add = (date: string) => setEditing(blankPost(date))
+  const promosOn = (date: string) =>
+    promotions.filter((item) => item.startsOn <= date && (!item.endsOn || item.endsOn >= date))
   const service = services[0] ?? 'um cuidado especial'
+  const monthPromos = promotions.filter(
+    (item) => item.startsOn <= range.to && (!item.endsOn || item.endsOn >= range.from),
+  )
 
   return (
     <>
@@ -172,6 +184,10 @@ export function MarketingStudio({
                     title={post.title}
                     onClick={() => setEditing(post)}
                   >
+                    {post.mediaUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={post.mediaUrl} alt="" loading="lazy" />
+                    ) : null}
                     <small>
                       {post.scheduledTime ? `${post.scheduledTime} · ` : ''}
                       {formatLabel(post.format)}
@@ -179,10 +195,37 @@ export function MarketingStudio({
                     <span>{post.title}</span>
                   </button>
                 ))}
+                {promosOn(date).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="mk-promo"
+                    title={`Promoção: ${item.name}`}
+                    data-edge={item.startsOn === date || day.getDay() === 1 ? 'start' : 'middle'}
+                    onClick={() => onOpenPromotion?.(item.id)}
+                  >
+                    🏷️ {item.startsOn === date || day.getDay() === 1 ? item.name : ''}
+                  </button>
+                ))}
               </div>
             )
           })}
         </div>
+        {monthPromos.length ? (
+          <div className="mk-month-promos" aria-label="Promoções do mês">
+            {monthPromos.map((item) => (
+              <button key={item.id} type="button" onClick={() => onOpenPromotion?.(item.id)}>
+                🏷️ <strong>{item.name}</strong>
+                <small>
+                  {dayText(item.startsOn, { day: '2-digit', month: 'short' })}
+                  {item.endsOn
+                    ? ` a ${dayText(item.endsOn, { day: '2-digit', month: 'short' })}`
+                    : ' em diante'}
+                </small>
+              </button>
+            ))}
+          </div>
+        ) : null}
         {/* Celular: o mês vira uma lista por dia (a grade fica pequena demais). */}
         <ol className="mk-agenda" aria-label={`Postagens de ${monthLabel(month)}`}>
           {[...new Set(dated.map((post) => post.scheduledOn as string))].sort().map((date) => (
@@ -267,6 +310,14 @@ export function MarketingStudio({
           isNew={!list.some((post) => post.id === editing.id)}
           canManage={canManage}
           logoUrl={logoUrl}
+          onCreateArt={
+            onCreateArt
+              ? () => {
+                  setEditing(null)
+                  onCreateArt()
+                }
+              : undefined
+          }
           onClose={(changed) => {
             setEditing(null)
             if (changed) posts.reload()

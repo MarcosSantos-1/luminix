@@ -48,7 +48,7 @@ export type AppointmentView = {
   /** Session of a client package (price 0 on the visit; the money lives in the package). */
   package?: AppointmentPackage | null
   /** The client booked this as the first session of a package not sold yet (ADR-044). */
-  requestedPackage?: string | null
+  requestedPackage?: RequestedPackage | null
   /** Sinal por Pix do espaço (ADR-037), when the client booked a service with deposit. */
   deposit?: AppointmentDeposit | null
   /** Confirmation link (ADR-038): opened and/or answered by whoever received it. */
@@ -80,6 +80,9 @@ export type AppointmentDeposit = {
   reportedAt: string | null
 }
 
+/** Package the client asked for in the app, still to be sold at the visit (price null = no money access). */
+export type RequestedPackage = { name: string; sessions: number; priceCents: number | null }
+
 /** Package of a visit; money fields are null for who does not see money. */
 export type AppointmentPackage = {
   id: string
@@ -107,7 +110,14 @@ export const packagePlanLabel: Record<AppointmentPackage['plan'], string> = {
 }
 
 /** "Cobertura de Tatuagem (1/4)". */
-export function serviceTitle(item: Pick<AppointmentView, 'service' | 'package'>) {
+export function serviceTitle(
+  item: Pick<AppointmentView, 'service' | 'package'> & {
+    requestedPackage?: RequestedPackage | string | null
+  },
+) {
+  const asked = item.requestedPackage
+  if (!item.package && asked && typeof asked === 'object')
+    return `${item.service} (1/${asked.sessions})`
   return item.package?.session
     ? `${item.service} (${Math.min(item.package.session, item.package.total)}/${item.package.total})`
     : item.service

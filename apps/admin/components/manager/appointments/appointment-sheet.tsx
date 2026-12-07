@@ -351,6 +351,11 @@ function SheetBody({
     time: clock(item.startsAt),
   })
   const [warnings, setWarnings] = useState<BookingWarning[]>([])
+  // A package asked for in the app is sold when the visit is completed (it becomes session 1).
+  const [sold, setSold] = useState<AppointmentView['package']>(null)
+  const visit: AppointmentView = sold
+    ? { ...item, package: sold, priceCents: 0, requestedPackage: null }
+    : item
   const paid = payment(item)
   // "Registrar pagamento" at any time (also before the visit), when there is money to settle.
   const canRegisterPay =
@@ -397,6 +402,24 @@ function SheetBody({
     access.charge && needsAgreedPrice(item)
       ? setView('checkin')
       : void run(() => api.put(`appointments/${item.id}/check-in`, {}), `${item.client} chegou.`)
+
+  async function startComplete() {
+    if (!item.requestedPackage || item.package || sold) return setView('complete')
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api.post<{ package: AppointmentView['package'] }>(
+        `appointments/${item.id}/requested-package`,
+        {},
+      )
+      setSold(result.package)
+      setView('complete')
+    } catch {
+      setError('Não foi possível registrar o pacote agora. Tente de novo.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function run(work: () => Promise<unknown>, message: string) {
     setBusy(true)
@@ -502,7 +525,7 @@ function SheetBody({
     return (
       <CompleteVisit
         api={api}
-        item={item}
+        item={visit}
         access={access}
         today={today}
         back={back}
@@ -724,10 +747,16 @@ function SheetBody({
             <Gift size={20} />
           </span>
           <div>
-            <strong>Primeira sessão do pacote {item.requestedPackage}</strong>
+            <strong>
+              Primeira sessão do pacote {item.requestedPackage.name} (1/
+              {item.requestedPackage.sessions})
+            </strong>
             <small>
-              A cliente quer o pacote e vai pagar no espaço. Venda o pacote no atendimento e use
-              esta sessão nele.
+              {item.requestedPackage.priceCents != null
+                ? `${money(item.requestedPackage.priceCents)} em ${item.requestedPackage.sessions} sessões. `
+                : ''}
+              A cliente pediu pelo app e acerta no espaço. Ao concluir, o pacote é registrado e você
+              escolhe como ela pagou: à vista, parcelado ou a cada sessão.
             </small>
           </div>
         </section>
@@ -849,7 +878,8 @@ function SheetBody({
               ) : (
                 <Button
                   className="sh-primary"
-                  onPress={() => (later ? setEarly('complete') : setView('complete'))}
+                  isDisabled={busy}
+                  onPress={() => (later ? setEarly('complete') : void startComplete())}
                 >
                   <Check size={20} aria-hidden /> Concluir atendimento
                 </Button>
@@ -1082,7 +1112,7 @@ function SheetBody({
                 const action = early
                 setEarly(null)
                 if (action === 'checkin') checkIn()
-                else setView('complete')
+                else void startComplete()
               }}
             >
               {early === 'checkin' ? 'Confirmar check-in' : 'Continuar e concluir'}
