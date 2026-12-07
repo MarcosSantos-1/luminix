@@ -38,6 +38,7 @@ export async function settleRefunds(
   log: FastifyBaseLogger,
 ) {
   let refunded = 0
+  let processing = 0
   for (const row of rows) {
     let refundId: string | null = null
     try {
@@ -49,6 +50,11 @@ export async function settleRefunds(
         session: String(row.session_id),
         ...(amount > 0 ? { amount } : {}),
       })
+      // Not confirmed yet: stays "pending" and the queue checks it again later.
+      if (!refundId) {
+        processing += 1
+        continue
+      }
     } catch {
       log.warn({ event: 'online_refund_failed' })
     }
@@ -60,7 +66,7 @@ export async function settleRefunds(
     ])
     if (refundId) refunded += 1
   }
-  return refunded
+  return { refunded, processing }
 }
 
 /** Refunds every canceled or late paid visit of one clinic (id or space code). */
@@ -74,7 +80,7 @@ export async function refundDue(
   try {
     const due = await database.query('SELECT * FROM luminix.claim_due_refunds($1)', [clinicRef])
     if (!due.rows.length) return 0
-    return await settleRefunds(database, provider, due.rows as RefundRow[], log)
+    return (await settleRefunds(database, provider, due.rows as RefundRow[], log)).refunded
   } catch {
     log.warn({ event: 'online_refund_queue_unavailable' })
     return 0

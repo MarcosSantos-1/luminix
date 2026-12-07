@@ -843,7 +843,7 @@ function SheetBody({
               onPress={() =>
                 void run(
                   () => api.post(`appointments/${item.id}/refund`, {}),
-                  `Dinheiro de ${item.client} devolvido.`,
+                  `Devolução para ${item.client} enviada à Stripe.`,
                 )
               }
             >

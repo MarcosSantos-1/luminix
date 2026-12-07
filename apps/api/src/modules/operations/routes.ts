@@ -1967,14 +1967,14 @@ export async function operationRoutes(
           ).rows,
       )
       if (reply.sent || !Array.isArray(rows)) return rows
-      const refunded = await settleRefunds(
+      const { refunded, processing } = await settleRefunds(
         refundDatabase,
         provider,
         rows as RefundRow[],
         request.log,
       )
-      if (!refunded) return reply.code(502).send({ error: 'Refund failed' })
-      return { refunded: true }
+      if (!refunded && !processing) return reply.code(502).send({ error: 'Refund failed' })
+      return { refunded: refunded > 0 }
     },
   )
 

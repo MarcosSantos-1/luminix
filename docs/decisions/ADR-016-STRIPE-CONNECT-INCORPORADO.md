@@ -168,3 +168,11 @@ Requisito que aguarda a Stripe não conta como dado que a clínica precisa envia
 existem chaves de teste, esse estado libera o avanço do cadastro. Os indicadores de pagamento e
 repasse continuam desligados, e o mesmo estado com `testMode=false` não libera. Conta restrita,
 requisito do usuário ou capacidade inativa por outro motivo continua bloqueando.
+
+## Chaves reais — 2026-12-07
+
+O bloqueio `sk_test_` passou a ser um interruptor: chaves live só valem com
+`STRIPE_LIVE_PAYMENTS=true` e chave pública do mesmo modo. Os vínculos Connect já são separados por
+`livemode`. A devolução só é gravada como feita quando a Stripe responde `succeeded`; em
+processamento fica `pending` e é consultada de novo quando a fila de devoluções roda (sem evento
+de devolução ainda; ver TD-018).

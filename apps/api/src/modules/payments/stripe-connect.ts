@@ -1,5 +1,5 @@
 import type Stripe from 'stripe'
-import { createStripeClient } from '../../shared/integrations/stripe/client.js'
+import { createStripeClient, stripeMode } from '../../shared/integrations/stripe/client.js'
 
 export type ConnectPurpose = 'onboarding' | 'management' | 'payments' | 'payouts'
 export type ConnectStatus = {
@@ -67,17 +67,15 @@ export function accountStatus(account: Stripe.V2.Core.Account): ConnectStatus {
 export function connectReady(status: ConnectStatus): boolean {
   if (status.requirementsDue !== 0) return false
   if (status.state === 'active' && status.chargesEnabled && status.payoutsEnabled) return true
-  // Live onboarding is unavailable. A test review with nothing left to submit does not finish.
+  // A live account must be approved. A test review with nothing left to submit does not finish.
   return status.testMode && status.state === 'reviewing'
 }
 
 export function createConnectProvider(environment = process.env): ConnectProvider {
-  // Live onboarding requires a separate launch review; NODE_ENV production is not live money.
-  if (
-    !environment.STRIPE_SECRET_KEY?.startsWith('sk_test_') ||
-    !environment.STRIPE_PUBLISHABLE_KEY?.startsWith('pk_test_')
-  ) {
-    throw new Error('Connect test configuration unavailable')
+  // NODE_ENV production is not live money: see stripeMode. Both keys must be of the same mode.
+  const mode = stripeMode(environment)
+  if (!mode || !environment.STRIPE_PUBLISHABLE_KEY?.startsWith(`pk_${mode}_`)) {
+    throw new Error('Connect configuration unavailable')
   }
   const stripe = createStripeClient(environment)
   const publishableKey = environment.STRIPE_PUBLISHABLE_KEY
@@ -91,7 +89,7 @@ export function createConnectProvider(environment = process.env): ConnectProvide
           platform = undefined
           throw error
         })
-      return { platformAccountId: await platform, livemode: false, publishableKey }
+      return { platformAccountId: await platform, livemode: mode === 'live', publishableKey }
     },
     async create(clinicId, creationKey) {
       // Stable body on retries: mutable draft fields must never change an idempotent request.

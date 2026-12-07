@@ -1,5 +1,5 @@
 import type Stripe from 'stripe'
-import { createStripeClient } from '../../shared/integrations/stripe/client.js'
+import { createStripeClient, stripeMode } from '../../shared/integrations/stripe/client.js'
 
 // Client pays the visit in the app (ADR-040): Stripe Checkout created ON the clinic's connected
 // account (direct charge). Luminix takes no fee; Stripe's fee is charged to the clinic.
@@ -67,14 +67,14 @@ export interface OnlinePaymentsProvider {
     intent: string | null
   }): Promise<string | null>
   readEvent(rawBody: Buffer, signature: string): ConnectPaymentEvent | null
-  /** Refund on the clinic's account. `amount` omitted refunds whatever is left. Idempotent per payment and amount. */
+  /** Refund on the clinic's account. `amount` omitted refunds whatever is left. Idempotent per payment and amount. Null while Stripe is still processing it. */
   refund(input: {
     account: string
     paymentId: string
     intent: string | null
     session: string
     amount?: number
-  }): Promise<string>
+  }): Promise<string | null>
 }
 
 const intentId = (value: string | { id: string } | null | undefined) =>
@@ -88,12 +88,12 @@ export function onlinePaymentsOf(dependencies: { onlinePayments?: OnlinePayments
   return shared.get(dependencies) ?? null
 }
 
-/** Stripe in test mode for Connect, or null while the Connect webhook secret is missing. */
+/** Stripe Connect payments, or null while the mode is off or the webhook secret is missing. */
 export function createOnlinePaymentsProvider(
   environment: NodeJS.ProcessEnv = process.env,
 ): OnlinePaymentsProvider | null {
   const webhookSecret = environment.STRIPE_CONNECT_WEBHOOK_SECRET
-  if (!environment.STRIPE_SECRET_KEY?.startsWith('sk_test_') || !webhookSecret) return null
+  if (!stripeMode(environment) || !webhookSecret) return null
   const stripe = createStripeClient(environment)
   type CheckoutInput = Parameters<OnlinePaymentsProvider['createCheckout']>[0]
   const pixError = (input: CheckoutInput, error: unknown) =>
@@ -205,6 +205,19 @@ export function createOnlinePaymentsProvider(
         paymentIntent = intentId(found.payment_intent)
       }
       if (!paymentIntent) throw new Error('Payment without intent')
+      // A refund still processing is read again instead of being created twice.
+      const previous = await stripe.refunds.list(
+        { payment_intent: paymentIntent, limit: 20 },
+        { stripeAccount: account },
+      )
+      const existing = previous.data.find(
+        (item) =>
+          item.metadata?.luminix_payment_id === paymentId &&
+          item.status !== 'failed' &&
+          item.status !== 'canceled' &&
+          (!amount || item.amount === amount),
+      )
+      if (existing) return existing.status === 'succeeded' ? existing.id : null
       const refund = await stripe.refunds.create(
         {
           payment_intent: paymentIntent,
@@ -216,7 +229,9 @@ export function createOnlinePaymentsProvider(
           idempotencyKey: `luminix-refund-${paymentId}-${amount ?? 'full'}`,
         },
       )
-      return refund.id
+      if (refund.status === 'failed' || refund.status === 'canceled')
+        throw new Error('Refund refused')
+      return refund.status === 'succeeded' ? refund.id : null
     },
   }
 
