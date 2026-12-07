@@ -218,6 +218,7 @@ describe('versioned core migration', () => {
       { name: '0106_package_gifts.sql' },
       { name: '0107_service_gifts.sql' },
       { name: '0108_links_site_default.sql' },
+      { name: '0109_pix_deposit_confirmation_deadline.sql' },
     ])
   })
 
