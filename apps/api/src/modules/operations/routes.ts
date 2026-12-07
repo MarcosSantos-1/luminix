@@ -1659,6 +1659,7 @@ export async function operationRoutes(
     Body: {
       status: 'scheduled' | 'confirmed' | 'completed' | 'canceled' | 'no_show'
       note?: string
+      byClient?: boolean
     }
   }>(
     '/clinics/:clinicId/appointments/:appointmentId/status',
@@ -1684,18 +1685,25 @@ export async function operationRoutes(
             },
             // Why it was canceled; only with status "canceled".
             note: { type: 'string', maxLength: 300 },
+            // The client asked the team to cancel: the late retention rule applies.
+            byClient: { type: 'boolean' },
           },
         },
       },
     },
     async (request, reply) =>
       authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
-        if (request.body.status === 'canceled')
+        if (request.body.status === 'canceled') {
           await connection.query(
             'SELECT luminix.cancel_appointment($1::uuid, $2::uuid, $3::text)',
             [tenant.clinicId, request.params.appointmentId, request.body.note ?? null],
           )
-        else
+          if (request.body.byClient)
+            await connection.query(
+              'SELECT luminix.mark_client_requested_cancel($1::uuid, $2::uuid)',
+              [tenant.clinicId, request.params.appointmentId],
+            )
+        } else
           await connection.query(
             'SELECT luminix.set_appointment_status($1::uuid, $2::uuid, $3::text)',
             [tenant.clinicId, request.params.appointmentId, request.body.status],

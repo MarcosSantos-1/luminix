@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, Text, View } from 'react-native'
-import { durationLabel, visitPrice } from '../../src/api'
+import { durationLabel, formatMoney, visitPrice } from '../../src/api'
 import { addDays, dateLabel, dayKey, monthLong, parseDay, weekdayShort } from '../../src/format'
-import { displayStatus, useStore, type Appointment } from '../../src/store'
+import { cancelMoneyNote, type CancelPreview } from '../../src/cancel-note'
+import { displayStatus, fetchCancelPreview, useStore, type Appointment } from '../../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
 import { Button, Enter, Icon, Press, Lines, type } from '../../src/ui'
 import { PixDeposit } from '../../src/ui/pix-deposit'
@@ -47,6 +48,21 @@ export default function Agenda() {
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  // What canceling does with the money, asked when she taps cancel. Undefined: still checking.
+  const [money, setMoney] = useState<{ id: string; preview: CancelPreview | null }>()
+  const askingId = asking ? open?.id : undefined
+  const slug = space?.summary.slug
+  useEffect(() => {
+    if (!askingId || !slug) return
+    let live = true
+    setMoney(undefined)
+    fetchCancelPreview(slug, askingId)
+      .catch(() => null)
+      .then((preview) => live && setMoney({ id: askingId, preview }))
+    return () => {
+      live = false
+    }
+  }, [askingId, slug])
 
   const list = useMemo(
     () => [...(appointments ?? [])].sort((a, b) => a.start.localeCompare(b.start)),
@@ -552,7 +568,10 @@ export default function Agenda() {
                         Cancelar este horário?
                       </Text>
                       <Text style={[type.small, { color: '#8a1236' }]}>
-                        O espaço é avisado e o horário volta a ficar livre.
+                        {money?.id === open.id
+                          ? (cancelMoneyNote(money.preview, formatMoney) ??
+                            'O espaço é avisado e o horário volta a ficar livre.')
+                          : 'Conferindo o valor…'}
                       </Text>
                       <View style={{ flexDirection: 'row', gap: 10 }}>
                         <View style={{ flex: 1 }}>
@@ -573,7 +592,7 @@ export default function Agenda() {
                         </View>
                         <View style={{ flex: 1 }}>
                           <Press
-                            disabled={busy}
+                            disabled={busy || money?.id !== open.id || money.preview?.closed}
                             label="Sim, cancelar"
                             onPress={async () => {
                               setBusy(true)

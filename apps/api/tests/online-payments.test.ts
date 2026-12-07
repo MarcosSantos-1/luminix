@@ -605,6 +605,17 @@ describe('pagamento do atendimento pelo app', () => {
       `/client/spaces/${slug}/appointments/${id}/receipt`,
     )
     expect(receipt.json().url).toContain('receipts/cs_test_')
+    const preview = await call(
+      'ana-online',
+      'GET',
+      `/client/spaces/${slug}/appointments/${id}/cancel`,
+    )
+    expect(preview.json()).toEqual({
+      paidCents: 14800,
+      refundCents: 14800,
+      package: false,
+      closed: false,
+    })
     const canceled = await call(
       'ana-online',
       'POST',
@@ -695,6 +706,7 @@ describe('pagamento do atendimento pelo app', () => {
         await call('dona-online', 'PUT', `/clinics/${clinic}/appointments/${fullId}/status`, {
           status: 'canceled',
           note: 'Em cima da hora',
+          byClient: true,
         })
       ).statusCode,
     ).toBe(200)
@@ -710,6 +722,35 @@ describe('pagamento do atendimento pelo app', () => {
       paid: 5000,
     })
     expect(refunds.slice(before).some((item) => item.endsWith(':15000'))).toBe(true)
+
+    // The space's own late cancel returns everything: it was not the client's choice.
+    const own = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
+      serviceId: priced,
+      localStartsAt: `${nextWeekday()}T11:00`,
+      paymentMethod: 'card',
+    })
+    expect(own.statusCode).toBe(201)
+    await hook({ id: 'evt_space_late', session: `cs_test_${sessions}` })
+    const ownId = own.json().id
+    await asOwner(() =>
+      sql(
+        `UPDATE luminix.appointments
+            SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours'
+          WHERE clinic_id = $1 AND id = $2`,
+        [clinic, ownId],
+      ),
+    )
+    await call('dona-online', 'PUT', `/clinics/${clinic}/appointments/${ownId}/status`, {
+      status: 'canceled',
+      note: 'Imprevisto do espaço',
+    })
+    for (
+      let tries = 0;
+      tries < 20 && (await visit(ownId)).online_payment_status !== 'refunded';
+      tries++
+    )
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(await visit(ownId)).toMatchObject({ online_payment_status: 'refunded', paid: 0 })
 
     const missedDay = nextWeekday()
     const missed = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {

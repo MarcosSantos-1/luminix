@@ -28,6 +28,7 @@ import {
 } from '@luminix/contracts/anamnesis'
 import { loadSpace, type SpaceSummary } from './api'
 import { clientAuth } from './firebase'
+import type { CancelPreview } from './cancel-note'
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://luminix-api.fly.dev').replace(
   /\/$/,
@@ -327,6 +328,9 @@ export type Cards = {
   cards: { id: string; brand: string; last4: string; expMonth: number; expYear: number }[]
 }
 const cardsPath = (slug: string) => `/client/spaces/${encodeURIComponent(slug)}/cards`
+export const fetchCancelPreview = (slug: string, id: string) =>
+  api<CancelPreview>(`/client/spaces/${encodeURIComponent(slug)}/appointments/${id}/cancel`)
+
 export const fetchCards = (slug: string) => api<Cards>(cardsPath(slug))
 /** Stripe's page that saves a card without charging. */
 export const addCard = (slug: string) => api<{ url: string }>(cardsPath(slug), { method: 'POST' })

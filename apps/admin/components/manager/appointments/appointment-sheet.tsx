@@ -29,7 +29,13 @@ import { ClientAvatar } from '../client-photo'
 import { AnamnesisAlerts } from '../clients/anamnesis'
 import { ConfirmationLink } from './confirmation-link'
 import { HomeVisitCard } from './home-visit-card'
-import { DateInputField, SelectField, TextAreaField, TimeInputField } from '@/components/ui/fields'
+import {
+  CheckboxField,
+  DateInputField,
+  SelectField,
+  TextAreaField,
+  TimeInputField,
+} from '@/components/ui/fields'
 import { formatBrPhone } from '@/lib/phone'
 import { appointmentStatus, dateBr, money } from '../business/format'
 import { whatsapp } from '../business/format'
@@ -449,12 +455,14 @@ function SheetBody({
     }
   }
 
+  const [byClient, setByClient] = useState(false)
   const setStatus = (next: string, message: string, note?: string) =>
     run(
       () =>
         api.put(`appointments/${item.id}/status`, {
           status: next,
           ...(note?.trim() ? { note: note.trim() } : {}),
+          ...(next === 'canceled' && byClient ? { byClient: true } : {}),
         }),
       message,
     )
@@ -1060,6 +1068,18 @@ function SheetBody({
             value={cancelNote}
             onChange={setCancelNote}
           />
+          {refundsOnNoShow ? (
+            <CheckboxField
+              label="Foi a cliente que pediu para cancelar"
+              description={
+                byClient
+                  ? 'Vale a sua regra: se o prazo já passou, o sinal pode ficar com o espaço.'
+                  : 'O valor pago pelo app volta inteiro para a cliente.'
+              }
+              isSelected={byClient}
+              onChange={setByClient}
+            />
+          ) : null}
           <div className="apt-step-foot">
             <Button className="sh-move" variant="secondary" onPress={() => setView('move')}>
               <CalendarClock size={16} aria-hidden />{' '}

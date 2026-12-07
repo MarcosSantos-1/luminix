@@ -27,6 +27,7 @@ import {
   type Level,
 } from '@luminix/contracts/anamnesis'
 import { clientAuth } from './firebase'
+import type { CancelPreview } from './cancel-note'
 import type {
   Account,
   Anamnesis,
@@ -1180,6 +1181,16 @@ export async function reportDeposit(slug: string, appointmentId: string) {
     return null
   } catch (error) {
     return friendly(error)
+  }
+}
+
+export async function previewCancel(slug: string, appointmentId: string) {
+  try {
+    return await api<CancelPreview>(
+      `/client/spaces/${encodeURIComponent(slug)}/appointments/${appointmentId}/cancel`,
+    )
+  } catch {
+    return null
   }
 }
 

@@ -7,10 +7,12 @@ import {
   answerHomeProposal,
   cancelAppointment,
   confirmPresence,
+  previewCancel,
   refreshSpace,
   resumePayment,
   useClient,
 } from '../../../../lib/client-app/store'
+import { cancelMoneyNote, type CancelPreview } from '../../../../lib/client-app/cancel-note'
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
 import { toast } from '../../../../components/client-app/toast'
 import {
@@ -43,7 +45,17 @@ export default function AgendaPage() {
   )
   const [open, setOpenState] = useState<Appointment | null>(null)
   const [busy, setBusy] = useState(false)
-  const setOpen = (value: Appointment | null) => setOpenState(value)
+  // Canceling asks first, saying what happens to the money. Preview undefined: still checking.
+  const [asking, setAsking] = useState<{ id: string; preview?: CancelPreview | null } | null>(null)
+  const setOpen = (value: Appointment | null) => {
+    setAsking(null)
+    setOpenState(value)
+  }
+  const askCancel = async (spaceSlug: string, id: string) => {
+    setAsking({ id })
+    const preview = await previewCancel(spaceSlug, id)
+    setAsking((current) => (current?.id === id ? { id, preview } : current))
+  }
   // Arriving from a visit or a day elsewhere (?horario= or ?dia=): that day opens and the visit
   // shines for a moment above the others.
   const [focus, setFocus] = useState<string | null>(null)
@@ -501,21 +513,51 @@ export default function AgendaPage() {
               <Link className="ca-button" href={`/cliente/agendar?remarcar=${open.id}`}>
                 Remarcar
               </Link>
-              <button
-                type="button"
-                className="ca-button danger"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true)
-                  const failure = await cancelAppointment(space.summary.slug, open.id)
-                  setBusy(false)
-                  if (failure) return toast.error('Não foi possível cancelar', failure)
-                  toast.success('Horário cancelado', open.serviceName)
-                  setOpen(null)
-                }}
-              >
-                Cancelar horário
-              </button>
+              {asking?.id === open.id ? (
+                <div className="ca-pay-due" role="alertdialog" aria-label="Cancelar este horário?">
+                  <p>
+                    <strong>Cancelar este horário?</strong>
+                  </p>
+                  <p>
+                    {asking.preview === undefined
+                      ? 'Conferindo o valor…'
+                      : (cancelMoneyNote(asking.preview, formatMoney) ??
+                        'O espaço é avisado e o horário volta a ficar livre.')}
+                  </p>
+                  <button
+                    type="button"
+                    className="ca-button danger"
+                    disabled={busy || asking.preview === undefined || asking.preview?.closed}
+                    onClick={async () => {
+                      setBusy(true)
+                      const failure = await cancelAppointment(space.summary.slug, open.id)
+                      setBusy(false)
+                      if (failure) return toast.error('Não foi possível cancelar', failure)
+                      toast.success('Horário cancelado', open.serviceName)
+                      setOpen(null)
+                    }}
+                  >
+                    {busy ? 'Cancelando…' : 'Sim, cancelar'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ca-button ghost"
+                    disabled={busy}
+                    onClick={() => setAsking(null)}
+                  >
+                    Manter horário
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="ca-button danger"
+                  disabled={busy}
+                  onClick={() => void askCancel(space.summary.slug, open.id)}
+                >
+                  Cancelar horário
+                </button>
+              )}
             </>
           ) : (
             <Link className="ca-button" href={`/cliente/agendar?servico=${open.serviceId}`}>

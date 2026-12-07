@@ -2310,6 +2310,50 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       }),
   )
 
+  // What canceling now would return, told before she decides. Same math as claim_due_refunds.
+  app.get<{ Params: { slug: string; appointmentId: string } }>(
+    '/client/spaces/:slug/appointments/:appointmentId/cancel',
+    { schema: { params: appointmentParams } },
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection, scope) => {
+        const row = (
+          await connection.query(
+            `SELECT a.client_package_id IS NOT NULL AS package, op.amount_cents,
+                    -- Same condition that makes client_cancel_appointment refuse.
+                    a.deposit_status IS DISTINCT FROM 'awaiting' AND b.clinic_id IS NOT NULL AND (
+                      NOT b.allow_client_cancellation
+                      OR a.starts_at - make_interval(mins =>
+                           luminix.client_change_deadline_minutes(a.clinic_id, a.service_id)) < now()
+                    ) AS closed,
+                    CASE WHEN now() <= a.starts_at - make_interval(
+                           mins => luminix.client_change_deadline_minutes(a.clinic_id, a.service_id))
+                      THEN op.amount_cents
+                      ELSE op.amount_cents - least(op.deposit_cap_cents,
+                        round(op.amount_cents * op.late_retention_percent / 100.0)::integer)
+                    END AS refund_cents
+               FROM luminix.appointments a
+               LEFT JOIN luminix.booking_policies b ON b.clinic_id = a.clinic_id
+               LEFT JOIN LATERAL (
+                 SELECT o.amount_cents, o.deposit_cap_cents, o.late_retention_percent
+                   FROM luminix.online_payments o
+                  WHERE o.clinic_id = a.clinic_id AND o.appointment_id = a.id
+                    AND o.status = 'paid' AND o.kind <> 'package' AND o.refund_status IS NULL
+                  ORDER BY o.created_at DESC LIMIT 1) op ON true
+              WHERE a.clinic_id = $1 AND a.id = $2 AND a.clinic_client_id = $3`,
+            [scope!.clinicId, request.params.appointmentId, scope!.clientId],
+          )
+        ).rows[0]
+        if (!row) return reply.code(404).send({ error: 'Appointment not found' })
+        const paid = row.amount_cents == null ? null : Number(row.amount_cents)
+        return {
+          paidCents: paid,
+          refundCents: paid == null ? null : Number(row.refund_cents),
+          package: Boolean(row.package),
+          closed: Boolean(row.closed),
+        }
+      }),
+  )
+
   app.post<{ Params: { slug: string; appointmentId: string } }>(
     '/client/spaces/:slug/appointments/:appointmentId/cancel',
     { schema: { params: appointmentParams } },
