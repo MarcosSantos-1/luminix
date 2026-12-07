@@ -1,0 +1,260 @@
+import type { FastifyInstance } from 'fastify'
+import type { SqlConnection } from '../../shared/database/migrations.js'
+import {
+  createAuthorizedRoute,
+  clinicRefParams,
+  type Authenticate,
+} from '../../shared/tenant/authorized-route.js'
+import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
+import { uuidSchema } from '../../shared/tenant/route-helpers.js'
+import { r2MarketingStorage } from '../marketing/engine/storage.js'
+import { channels, digest, matches, type Channel, type Message } from './provider.js'
+
+async function dispatch(db: SqlConnection, channel: Channel, key: string, message: Message) {
+  const reference = digest(JSON.stringify([channel.clinicId ?? 'support', key])).toString('hex')
+  const result = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+    reference,
+  ])
+  if (!result.rows[0]?.claimed) return 'already_claimed'
+  await channel.send(message, reference)
+  await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
+  return 'accepted'
+}
+
+type Event = {
+  token?: string
+  EventType?: string
+  message?: {
+    id?: string
+    chatid?: string
+    fromMe?: boolean
+    isGroup?: boolean
+    wasSentByApi?: boolean
+    text?: string
+  }
+}
+
+export function incoming(event: Event) {
+  const m = event?.message
+  if (
+    event?.EventType !== 'messages' ||
+    m?.fromMe !== false ||
+    m.isGroup ||
+    m.wasSentByApi ||
+    typeof m.id !== 'string' ||
+    !m.id ||
+    typeof m.text !== 'string' ||
+    !m.text.trim()
+  )
+    return null
+  const number = /^([1-9]\d{7,14})@s\.whatsapp\.net$/.exec(m.chatid ?? '')?.[1]
+  return number ? { number, id: m.id, text: m.text.toLowerCase() } : null
+}
+
+export function whatsappRoutes(
+  app: FastifyInstance,
+  db: SqlConnection,
+  pool: TenantPool | undefined,
+  authenticate: Authenticate,
+) {
+  const configured = channels()
+  if (!pool || !configured.length) return
+  const authorized = createAuthorizedRoute(authenticate, pool)
+  app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
+    const channel = configured.find((c) => matches(c.token, req.body?.token))
+    if (!channel) return reply.code(401).send()
+    const m = incoming(req.body)
+    if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
+    let text = /stripe|pagamento|sinal/.test(m.text)
+      ? 'No painel do Luminix, abra Pagamentos para consultar a situação da conta Stripe e as pendências do cadastro.'
+      : 'Olá! Sou o suporte automático do Luminix. Para configurar recebimentos, escreva “Stripe”. Para consultar atendimentos, abra Agenda no painel. Para falar com a equipe, descreva sua dúvida nesta conversa.'
+    if (channel.clinicId && channel.identityId) {
+      const slug = await withClinicTransaction(
+        pool,
+        channel.identityId,
+        channel.clinicId,
+        'client:read',
+        async (conn, tenant) => {
+          const result = await conn.query(
+            'SELECT c.slug FROM luminix.clinics c JOIN luminix.clinic_profiles p ON p.clinic_id=c.id WHERE c.id=$1 AND p.public_enabled',
+            [tenant.clinicId],
+          )
+          return result.rows[0]?.slug
+        },
+      )
+      text = slug
+        ? `Olá! Consulte os serviços e horários e conclua sua reserva na página do espaço: https://luminix.beauty/c/${encodeURIComponent(String(slug))}/servicos`
+        : 'Olá! O agendamento online deste espaço está indisponível. Escreva aqui o serviço e o dia que procura para a equipe atender.'
+      if (slug) {
+        const path = encodeURIComponent(String(slug))
+        const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + path })
+        if (catalog.statusCode === 200) {
+          const services = (catalog.json().clinic?.services ?? []) as { id: string; name: string }[]
+          const menu = services.slice(0, 10)
+          const choice = /^(\d{1,2})\s+(\d{2})\/(\d{2})\/(\d{4})$/.exec(m.text.trim())
+          const service = choice && menu[Number(choice[1]) - 1]
+          if (choice && service) {
+            const date = choice[4] + '-' + choice[3] + '-' + choice[2]
+            const available = await app.inject({
+              method: 'GET',
+              url: '/client/public/' + path + '/availability',
+              query: { serviceId: service.id, date },
+            })
+            const times =
+              available.statusCode === 200
+                ? [...new Set(Object.values(available.json().slots ?? {}).flat())]
+                    .sort()
+                    .slice(0, 12)
+                : []
+            text =
+              (times.length
+                ? service.name +
+                  ' em ' +
+                  choice[2] +
+                  '/' +
+                  choice[3] +
+                  ': ' +
+                  times.join(', ') +
+                  '. '
+                : 'Nenhum horário encontrado para essa consulta. ') + text
+          } else if (menu.length) {
+            text +=
+              '\n' +
+              menu.map((s, i) => i + 1 + '. ' + s.name).join('\n') +
+              '\nPara consultar horários aqui, envie o número do serviço e a data no formato 1 DD/MM/AAAA.'
+          }
+        }
+      }
+    }
+    await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })
+    return reply.code(204).send()
+  })
+  app.post<{
+    Params: { clinicId: string }
+    Body: { clientId: string; generationId: string; requestKey: string }
+  }>(
+    '/clinics/:clinicId/whatsapp/creative',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clientId', 'generationId', 'requestKey'],
+          properties: { clientId: uuidSchema, generationId: uuidSchema, requestKey: uuidSchema },
+        },
+      },
+    },
+    async (req, reply) => {
+      let delivery: { channel: Channel; message: Message } | undefined
+      const result = await authorized(req, reply, 'marketing:manage', async (conn, tenant) => {
+        const channel = configured.find((c) => c.clinicId === tenant.clinicId)
+        const row = (
+          await conn.query(
+            `SELECT c.contact_phone,g.final_key,art.caption FROM luminix.clinic_clients c
+          JOIN luminix.marketing_generations g ON g.clinic_id=c.clinic_id
+          JOIN luminix.marketing_creatives art ON art.clinic_id=g.clinic_id AND art.id=g.creative_id AND art.status='approved'
+          WHERE c.clinic_id=$1 AND c.id=$2 AND c.status='active' AND c.marketing_opt_in
+          AND g.id=$3 AND g.status='ready'`,
+            [tenant.clinicId, req.body.clientId, req.body.generationId],
+          )
+        ).rows[0]
+        const number = String(row?.contact_phone ?? '').replace(/^\+/, '')
+        const key = String(row?.final_key ?? '')
+        if (!channel?.phones.includes(number) || !key.startsWith(tenant.clinicId + '/marketing/'))
+          throw Object.assign(new Error('Cliente ou criativo indisponível para envio'), {
+            statusCode: 409,
+          })
+        delivery = {
+          channel,
+          message: {
+            number,
+            text:
+              String(row?.caption ?? '').slice(0, 1000) ||
+              'Uma novidade do nosso espaço para você.',
+            imageUrl: await r2MarketingStorage.url(key),
+          },
+        }
+        return null
+      })
+      if (!delivery || reply.sent) return result
+      return {
+        status: await dispatch(
+          db,
+          delivery.channel,
+          'creative:' + req.body.requestKey,
+          delivery.message,
+        ),
+      }
+    },
+  )
+  async function remindClinic(
+    channel: Channel,
+    pool: TenantPool,
+    clinicId: string,
+    identityId: string,
+  ) {
+    const rows = await withClinicTransaction(
+      pool,
+      identityId,
+      clinicId,
+      'agenda:read',
+      async (conn, tenant) =>
+        (
+          await conn.query(
+            `SELECT a.id,a.starts_at,c.contact_phone FROM luminix.appointments a
+            JOIN luminix.clinic_clients c ON c.clinic_id=a.clinic_id AND c.id=a.clinic_client_id
+            WHERE a.clinic_id=$1 AND c.status='active' AND c.contact_phone=ANY($2::text[])
+            AND a.status IN ('scheduled','confirmed') AND a.starts_at BETWEEN now()+interval '15 minutes' AND now()+interval '24 hours'
+            ORDER BY a.starts_at`,
+            [tenant.clinicId, channel.phones.map((n) => '+' + n)],
+          )
+        ).rows,
+      { guardWrites: true },
+    )
+    for (const row of rows) {
+      const start = new Date(String(row.starts_at))
+      const when = start.toLocaleString('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+      await dispatch(db, channel, 'reminder:' + row.id + ':' + start.toISOString(), {
+        number: String(row.contact_phone).slice(1),
+        text: 'Lembrete do seu atendimento em ' + when + ' (horário de Brasília).',
+      })
+    }
+  }
+  let running = false
+  async function reminders() {
+    if (running || !pool) return
+    running = true
+    try {
+      for (const channel of configured) {
+        if (!channel.identityId || !channel.clinicId || !channel.phones.length) continue
+        try {
+          await remindClinic(channel, pool, channel.clinicId, channel.identityId)
+        } catch {
+          app.log.warn({
+            event: 'whatsapp_clinic_reminders_unavailable',
+            clinicId: channel.clinicId,
+          })
+        }
+      }
+    } finally {
+      running = false
+    }
+  }
+  const tick = () =>
+    void reminders().catch(() => app.log.warn({ event: 'whatsapp_reminders_unavailable' }))
+  app.post('/internal/whatsapp/reminders', async (req, reply) => {
+    const secret = process.env.WHATSAPP_TIMER_SECRET
+    if (!secret || secret.length < 32 || !matches('Bearer ' + secret, req.headers.authorization))
+      return reply.code(403).send()
+    await reminders()
+    return reply.code(204).send()
+  })
+  const timer = setInterval(tick, 60000)
+  timer.unref()
+  app.addHook('onClose', async () => clearInterval(timer))
+}

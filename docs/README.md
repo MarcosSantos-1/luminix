@@ -63,6 +63,8 @@ Confirmar presença pela área da cliente e pacotes visíveis: [ADR-043](decisio
 Pacotes agendáveis (pago no espaço, à vista pelo app ou à escolha da cliente): [ADR-044](decisions/ADR-044-PACOTES-AGENDAVEIS.md).
 Marketing: memória da marca (IA) e biblioteca de criativos, abas Hoje/Calendário/Criativos/Promoções/Marca e IA: [ADR-045](decisions/ADR-045-MARCA-E-CRIATIVOS-DO-MARKETING.md).
 
+WhatsApp para agendamento, lembretes, Marketing e suporte: [ADR-051 — configuração do piloto](decisions/ADR-051-WHATSAPP-PILOTO.md).
+
 ## Diretórios
 
 Núcleo multi-tenant: [ADR-009](decisions/ADR-009-NUCLEO-MULTI-TENANT.md) e

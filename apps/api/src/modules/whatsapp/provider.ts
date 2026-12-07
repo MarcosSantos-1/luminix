@@ -1,0 +1,72 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+
+export type Message = { number: string; text: string; imageUrl?: string }
+export type Sender = (message: Message, reference: string) => Promise<void>
+export type Channel = {
+  token: string
+  clinicId?: string
+  identityId?: string
+  phones: string[]
+  send: Sender
+}
+
+export const digest = (s: string) => createHash('sha256').update(s).digest()
+export const matches = (a: string, b: unknown) =>
+  typeof b === 'string' && timingSafeEqual(digest(a), digest(b))
+
+export function channels(env = process.env): Channel[] {
+  if (!env.UAZAPI_CHANNELS) return []
+  const url = new URL(env.UAZAPI_ORIGIN ?? '')
+  if (url.protocol !== 'https:' || url.origin !== env.UAZAPI_ORIGIN)
+    throw new Error('Invalid Uazapi origin')
+  let entries
+  try {
+    entries = JSON.parse(env.UAZAPI_CHANNELS)
+  } catch {
+    throw new Error('Invalid Uazapi channels JSON')
+  }
+  if (!Array.isArray(entries)) throw new Error('Invalid Uazapi channels')
+  const tokens = new Set<string>()
+  const clinics = new Set<string>()
+  const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+  return entries.map(({ token, clinicId, identityId, phones }) => {
+    if (
+      typeof token !== 'string' ||
+      token.length < 16 ||
+      tokens.has(token) ||
+      clinics.has(clinicId ?? 'support') ||
+      !Array.isArray(phones) ||
+      !phones.every((p) => typeof p === 'string' && /^[1-9]\d{7,14}$/.test(p)) ||
+      (clinicId === undefined
+        ? identityId !== undefined
+        : !uuid.test(clinicId) || !uuid.test(identityId))
+    )
+      throw new Error('Invalid or duplicate Uazapi channel')
+    tokens.add(token)
+    clinics.add(clinicId ?? 'support')
+    return {
+      token,
+      clinicId,
+      identityId,
+      phones,
+      async send(message: Message, reference: string) {
+        if (!phones.includes(message.number)) throw new Error('Recipient outside pilot')
+        const media = message.imageUrl
+        const response = await fetch(new URL(media ? '/send/media' : '/send/text', url), {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          headers: { token, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            number: message.number,
+            text: message.text,
+            track_id: reference,
+            ...(media ? { type: 'image', file: media } : {}),
+          }),
+        })
+        await response.body?.cancel()
+        if (!response.ok) throw new Error('WhatsApp submission failed')
+      },
+    }
+  })
+}

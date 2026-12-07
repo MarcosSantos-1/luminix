@@ -1,3 +1,4 @@
+import { whatsappRoutes } from '../whatsapp/routes.js'
 import { pushRoutes } from '../push/routes.js'
 import type { FastifyInstance } from 'fastify'
 import { createStaffAuthenticator, type AuthDependencies } from '../../shared/auth/staff-session.js'
@@ -69,6 +70,7 @@ export async function authRoutes(app: FastifyInstance, dependencies: AuthDepende
   await inventoryRoutes(app, authenticate, dependencies.tenantPool)
   await insightsRoutes(app, authenticate, dependencies.tenantPool)
   await marketingRoutes(app, authenticate, dependencies.tenantPool, dependencies.marketing?.storage)
+  whatsappRoutes(app, dependencies.database, dependencies.tenantPool, authenticate)
   await marketingAiRoutes(app, authenticate, dependencies.tenantPool, dependencies.marketing)
   await workspaceRoutes(app, authenticate, dependencies.tenantPool)
   await pushRoutes(app, authenticate, dependencies.tenantPool)

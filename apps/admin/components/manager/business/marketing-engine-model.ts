@@ -1,5 +1,6 @@
 /** Estúdio IA: tipos e rótulos das rotas marketing/ai (ADR-048). */
 export type AiInfo = {
+  whatsappEnabled?: boolean
   enabled: boolean
   canManage: boolean
   identity: VisualIdentity

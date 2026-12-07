@@ -1,0 +1,21 @@
+# ADR-051 — WhatsApp no piloto
+
+Usar Uazapi com instâncias independentes para cada clínica e para o suporte Luminix. A API de agenda continua responsável pela disponibilidade, reserva, identidade e sinal. O telefone recebido identifica a conversa. O vínculo com a ficha continua pelo fluxo autenticado da ADR-050.
+
+## Ativação
+
+1. Conectar o número do espaço à instância Uazapi por QR e publicar o catálogo. Identificar o UUID da clínica e a identidade de um membro ativo com leitura de clientes e agenda.
+2. Configurar no Fly os secrets `UAZAPI_ORIGIN` (origem HTTPS do servidor, sem barra final) e `UAZAPI_CHANNELS` (array JSON). Uma entrada por clínica tem o formato `{"clinicId":"UUID","identityId":"UUID","phones":["5511999999999"],"token":"TOKEN_DA_INSTANCIA"}`. Para suporte usar uma entrada só com token e phones. Incluir apenas números que concordaram com o piloto. Remover um número da lista interrompe os novos envios. O número da própria instância é conectado no provedor.
+3. Em cada instância configurar webhook para `https://luminix-api.fly.dev/webhooks/uazapi`, evento `messages`, exclusão `wasSentByApi`, sem sufixos por evento/tipo. O receptor autentica o token do envelope e usa a associação do servidor. Grupos e mensagens da própria conta são descartados.
+4. Para acordar a Machine durante períodos ociosos, cadastrar o mesmo secret aleatório de pelo menos 32 caracteres em Fly e GitHub Actions como `WHATSAPP_TIMER_SECRET` e ativar a variável de repositório `WHATSAPP_TIMERS_ENABLED=true`. O workflow consulta lembretes a cada 15 minutos, sujeito a atraso do GitHub. A Machine ativa também consulta a cada minuto.
+5. De um telefone autorizado, enviar “Olá”, escolher um serviço e enviar seu número e uma data. Conferir horários contra o portal, concluir a reserva no site e conferir na agenda. Para validar um lembrete, usar uma reserva entre 15 minutos e 24 horas no futuro, com o telefone internacional na ficha ativa. Conferir a conversa após duas execuções do timer.
+6. Para um criativo final do motor de Marketing, o consumidor autenticado chama `POST /clinics/:clinicId/whatsapp/creative` com `clientId`, `generationId` e `requestKey` (UUID reutilizado nas tentativas da mesma ação). Exige gestão de marketing, ficha ativa, opt-in, número liberado e imagem pronta da clínica. A URL assinada do R2 é gerada no servidor. No painel, abra a peça aprovada em Marketing, escolha Enviar por WhatsApp e confirme a cliente.
+7. Para suporte, testar “Stripe” e “Agenda” com a instância dedicada. A equipe acompanha a conversa pelo número conectado.
+
+## Entrega e migração
+
+A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. Um aceite HTTP marca a submissão. Em falha ambígua, conferir o histórico da instância pelo track_id antes de qualquer reenvio. Uma chave já reservada retorna already_claimed. O registro guarda datas de tentativa e aceite; o conteúdo das conversas fica fora da tabela. Lembretes usam o identificador da reserva e seu início, permitindo outro lembrete após remarcação. Reservas canceladas são excluídas na consulta.
+
+O contrato Sender concentra a submissão de texto e imagem. Para adotar a Cloud API, implementar o transporte e a autenticação do webhook da Meta, mapear números por clínica e cadastrar templates aprovados para lembretes e Marketing conforme as regras vigentes. Antes de trocar, suspender o canal Uazapi da clínica e reconciliar os envios em aberto. O piloto não acompanha recibos de entrega/leitura.
+
+Referências do provedor: [início rápido](https://docs.uazapi.com/docs/getting-started) e [evento de mensagens](https://docs.uazapi.com/webhook/messages).

@@ -32,6 +32,7 @@ import { AnalyzingImage } from '@/components/ui/analyzing-image'
 import { SearchInput, SelectField, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
+import { ClientPicker, type ClientChoice } from '../clients/client-picker'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { useWorkspaceSignals } from '../workspace/workspace-signals'
@@ -407,6 +408,7 @@ export function MarketingEngine({
 
       {campaign && piece ? (
         <PieceModal
+          whatsappEnabled={Boolean(info.data?.whatsappEnabled)}
           key={`${piece.id}-${piece.version}-${piece.appBanner}`}
           api={api}
           campaign={campaign}
@@ -746,6 +748,7 @@ const reasons = [
 type Creative = Record<string, unknown> & { id: string }
 
 function PieceModal({
+  whatsappEnabled,
   api,
   campaign,
   piece,
@@ -754,6 +757,7 @@ function PieceModal({
   onChanged,
   onRedo,
 }: {
+  whatsappEnabled: boolean
   api: ClinicApi
   campaign: Campaign
   piece: Piece
@@ -762,6 +766,33 @@ function PieceModal({
   onChanged: () => void
   onRedo: () => void
 }) {
+  const [picking, setPicking] = useState(false)
+  const [recipient, setRecipient] = useState<{ client: ClientChoice; key: string }>()
+  async function sendCreative() {
+    if (!recipient || busy) return
+    setBusy(true)
+    try {
+      const result = await api.post<{ status: string }>('whatsapp/creative', {
+        clientId: recipient.client.id,
+        generationId: piece.id,
+        requestKey: recipient.key,
+      })
+      showToast(
+        result.status === 'accepted'
+          ? 'Envio aceito pelo WhatsApp.'
+          : 'Envio já registrado. Confira a conversa antes de repetir.',
+      )
+      setPicking(false)
+      setRecipient(undefined)
+    } catch {
+      showToast(
+        'Confira se a cliente está habilitada para o piloto e se o canal está conectado.',
+        'error',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
   const [editing, setEditing] = useState(false)
   const [content, setContent] = useState<Record<string, string>>(piece.content ?? {})
   const [color, setColor] = useState(piece.palette?.primary ?? '')
@@ -896,6 +927,36 @@ function PieceModal({
           <img src={piece.imageUrl!} alt={`${campaign.title}, ${formatOf(piece.format).label}`} />
         </div>
         <div className="mk-form">
+          {whatsappEnabled && canManage && piece.approval === 'approved' && (
+            <div>
+              <Button variant="secondary" onPress={() => setPicking(!picking)}>
+                Enviar por WhatsApp
+              </Button>
+              {picking && (
+                <>
+                  <ClientPicker
+                    api={api}
+                    onPick={(client) => setRecipient({ client, key: crypto.randomUUID() })}
+                  />
+                  {recipient && (
+                    <Button
+                      isDisabled={
+                        busy ||
+                        !recipient.client.contact_phone ||
+                        !recipient.client.marketing_opt_in
+                      }
+                      onPress={() => void sendCreative()}
+                    >
+                      Enviar para {recipient.client.display_name}
+                    </Button>
+                  )}
+                  {recipient && !recipient.client.marketing_opt_in && (
+                    <p>Esta cliente não autorizou mensagens de Marketing.</p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {piece.issues.length ? (
             <ul className="mke-issues">
               {piece.issues.map((issue) => (

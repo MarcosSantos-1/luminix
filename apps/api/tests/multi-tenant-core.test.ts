@@ -223,7 +223,15 @@ describe('versioned core migration', () => {
       { name: '0111_gift_usage.sql' },
       { name: '0112_client_invites.sql' },
       { name: '0113_service_gift_validity.sql' },
+      { name: '0114_whatsapp_pilot.sql' },
     ])
+  })
+
+  it('claims a WhatsApp dispatch only once across independent calls', async () => {
+    const key = 'a'.repeat(64)
+    const claim = () => db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [key])
+    expect((await claim()).rows).toEqual([{ claimed: true }])
+    expect((await claim()).rows).toEqual([{ claimed: false }])
   })
 
   it('rejects modified migrations and rolls back the migration transaction', async () => {

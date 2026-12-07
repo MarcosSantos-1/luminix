@@ -1,0 +1,16 @@
+name: WhatsApp pilot reminders
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  reminders:
+    if: vars.WHATSAPP_TIMERS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Process due reminders
+        env:
+          TIMER_SECRET: ${{ secrets.WHATSAPP_TIMER_SECRET }}
+        run: curl --fail --silent --show-error --max-time 120 -X POST -H "Authorization:Bearer ${TIMER_SECRET}" https://luminix-api.fly.dev/internal/whatsapp/reminders

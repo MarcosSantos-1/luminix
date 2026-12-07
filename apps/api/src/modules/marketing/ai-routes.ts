@@ -1,3 +1,4 @@
+import { channels } from '../whatsapp/provider.js'
 import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
@@ -189,6 +190,7 @@ export async function marketingAiRoutes(
         const ready = storage.ready()
         return {
           enabled: enabled(),
+          whatsappEnabled: channels().some((c) => c.clinicId === tenant.clinicId),
           canManage: permissions.has('marketing:manage'),
           business: context.business,
           identity: context.identity,
