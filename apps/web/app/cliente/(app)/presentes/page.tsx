@@ -111,6 +111,9 @@ export default function GiftsPage() {
     }
   }, [returned, waiting, refresh])
 
+  // Back from Stripe: the newest gift (the list comes newest first), once it is paid.
+  const justPaid = gifts?.[0]?.status === 'ready' ? gifts[0] : null
+
   // What can be given: the packages and the fixed-price treatments (paid in the app).
   type Option = {
     kind: 'package' | 'service'
@@ -217,6 +220,14 @@ export default function GiftsPage() {
     <div className="ca-page ca-gifts">
       <PageHeader kicker={spaceName} title="Presentes" />
 
+      {returned && !waiting && justPaid && (
+        <p className="ca-gift-paid" role="status">
+          <Check size={18} aria-hidden />
+          <span>
+            Pagamento confirmado! Agora envie o link para {justPaid.recipientName.split(' ')[0]}.
+          </span>
+        </p>
+      )}
       {returned && waiting && (
         <p className="ca-flag-note is-strong" role="status">
           <Hourglass size={16} aria-hidden />

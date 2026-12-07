@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { visitPrice } from '../../src/api'
 import { dateLabel } from '../../src/format'
-import { displayStatus, useStore } from '../../src/store'
+import { displayStatus, fetchGifts, useStore, type Gift } from '../../src/store'
 import { colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Icon, Press, Lines, type, type IconName } from '../../src/ui'
 import { EmptyState, StatusBadge, TabPage, money, usePalette } from '../../src/ui/space'
@@ -15,7 +15,25 @@ const paymentLabel = { paid: 'Pago', pending: 'A pagar', refunded: 'Estornado' }
 export default function History() {
   const router = useRouter()
   const palette = usePalette()
-  const { appointments, payments, appointmentAction } = useStore()
+  const { appointments, payments, appointmentAction, space } = useStore()
+  const slug = space?.summary.slug
+  // Gifts she bought (ADR-049) also count as payments she made.
+  const [gifts, setGifts] = useState<{ slug: string; list: Gift[] } | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void fetchGifts(slug)
+      .then((list) => {
+        if (active) setGifts({ slug, list })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [slug, appointments])
+  const paidGifts = (gifts && gifts.slug === slug ? gifts.list : []).filter(
+    (item) => item.status !== 'expired',
+  )
   const [tab, setTab] = useState<'visits' | 'payments'>('visits')
   const visits = (appointments ?? [])
     .filter((item) => ['done', 'cancelled'].includes(displayStatus(item)))
@@ -247,6 +265,49 @@ export default function History() {
             body="Os valores dos seus atendimentos aparecem aqui."
           />
         ))}
+      {tab === 'payments' && paidGifts.length > 0 && (
+        <View style={{ gap: 10, marginTop: 6 }}>
+          <Text style={type.strong}>Presentes</Text>
+          {paidGifts.map((gift) => (
+            <Press
+              key={gift.id}
+              label={`Presente para ${gift.recipientName}`}
+              onPress={() => router.push('/presentes')}
+              style={[
+                {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 14,
+                  borderRadius: 20,
+                  backgroundColor: colors.card,
+                },
+                shadow,
+              ]}
+            >
+              <Icon name="gift" size={20} color={palette.deep} />
+              <View style={{ flex: 1 }}>
+                <Text style={type.strong}>Para {gift.recipientName}</Text>
+                <Text style={[type.small, { color: palette.muted }]}>{gift.packageName}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <Text style={{ fontFamily: fonts.bodyBold, color: colors.ink }}>
+                  {money(gift.amountCents)}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 11,
+                    color: gift.status === 'awaiting' ? palette.deep : colors.ok,
+                  }}
+                >
+                  {gift.status === 'awaiting' ? 'A pagar' : 'Pago'}
+                </Text>
+              </View>
+            </Press>
+          ))}
+        </View>
+      )}
     </TabPage>
   )
 }

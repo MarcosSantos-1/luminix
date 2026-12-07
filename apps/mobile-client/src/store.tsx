@@ -1,4 +1,5 @@
 import { devicePushToken } from './push'
+import { openPayment } from './payment-browser'
 import { AppState, Linking } from 'react-native'
 // Client state backed by Firebase Authentication and the Luminix API (`/client/*`, ADR-029).
 // Same account as the site: whatever is saved on one appears on the other. The phone keeps only
@@ -423,6 +424,8 @@ export const buyGift = (
         ...(input.item.kind === 'service'
           ? { serviceId: input.item.id }
           : { packageId: input.item.id }),
+        // Stripe sends her back into the app (/app-retorno on the site).
+        returnTo: 'app',
         recipientName: input.recipientName.trim(),
         ...(input.message.trim() ? { message: input.message.trim() } : {}),
         paymentMethod: input.method,
@@ -1242,6 +1245,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(professionalId ? { professionalId } : {}),
               localStartsAt: start,
               paymentMethod: method,
+              ...(method !== 'local' ? { returnTo: 'app' } : {}),
               ...(homeAddress ? { homeAddress } : {}),
               ...(homeAddress && homePoint
                 ? { homeLat: homePoint.lat, homeLng: homePoint.lng }
@@ -1288,7 +1292,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             `/client/spaces/${encodeURIComponent(slug)}/appointments/${encodeURIComponent(id)}/${action}`,
             { method: action === 'receipt' ? 'GET' : 'POST' },
           )
-          if (result.url) await Linking.openURL(result.url)
+          // Paying opens Stripe inside the app; a receipt opens in the browser.
+          if (result.url) {
+            if (action === 'payment') await openPayment(result.url)
+            else await Linking.openURL(result.url)
+          }
           await loadAppointments(slug)
           return null
         } catch (error) {

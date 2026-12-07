@@ -2614,3 +2614,23 @@
   color: #fff;
   background: var(--deep-grad, linear-gradient(140deg, var(--accent), var(--deep)));
 }
+.ca-gift-paid {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  color: #fff;
+  background: linear-gradient(140deg, #22a861, #127a45);
+  font-weight: 700;
+  box-shadow: 0 12px 26px rgb(18 122 69 / 0.28);
+}
+.ca-gift-top > span:first-child:not(.ca-gift-avatar) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.ca-gift-top > span:first-child:not(.ca-gift-avatar) small {
+  color: var(--muted);
+}

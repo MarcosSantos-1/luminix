@@ -313,6 +313,7 @@ describe('presente de pacote', () => {
     expect(gift.paymentUrl).toContain('acct_clinic1')
     expect(lastCheckout).toMatchObject({ giftId: gift.id, amountCents: 45000, method: 'pix' })
     expect(lastCheckout.appointmentId).toBeUndefined()
+    expect(String(lastCheckout.returnUrl)).toMatch(/\/cliente\/presentes$/)
 
     let listed = (await gifts()).json().gifts
     expect(listed[0]).toMatchObject({ id: gift.id, status: 'awaiting', url: null })
@@ -395,10 +396,13 @@ describe('presente de pacote', () => {
     })
     expect(again.statusCode).toBe(409)
     expect((await gifts()).json().gifts[0]).toMatchObject({ status: 'claimed', url: null })
-    const [push] = await asOwner(() =>
-      sql("SELECT title FROM luminix.push_outbox WHERE url = '/cliente/presentes'"),
+    const pushes = await asOwner(() =>
+      sql("SELECT title FROM luminix.push_outbox WHERE url = '/cliente/presentes' ORDER BY id"),
     )
-    expect(push.title).toBe('Seu presente foi resgatado')
+    expect(pushes.map((row) => row.title)).toEqual([
+      'Pagamento do presente confirmado',
+      'Seu presente foi resgatado',
+    ])
   })
 
   it('books a session from her own package without charging it', async () => {
@@ -482,9 +486,11 @@ describe('presente de pacote', () => {
       serviceId: service,
       recipientName: 'Lara',
       paymentMethod: 'card',
+      returnTo: 'app',
     })
     expect(created.statusCode).toBe(201)
     expect(created.json().amountCents).toBe(18000)
+    expect(String(lastCheckout.returnUrl)).toMatch(/\/app-retorno\/presentes$/)
     expect(lastCheckout).toMatchObject({
       amountCents: 18000,
       description: 'Presente · Limpeza de pele',

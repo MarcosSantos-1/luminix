@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { openPayment } from '../src/payment-browser'
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Linking, ScrollView, Share, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -77,7 +78,7 @@ export default function GiftsScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = usePalette()
-  const params = useLocalSearchParams<{ pacote?: string; servico?: string }>()
+  const params = useLocalSearchParams<{ pacote?: string; servico?: string; pagamento?: string }>()
   const { space } = useStore()
   const slug = space?.summary.slug
   const catalog = usePackages()
@@ -96,6 +97,8 @@ export default function GiftsScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [keeping, setKeeping] = useState<string | null>(null)
+  // Back from Stripe (or the push): show "confirming" and then the green "paid".
+  const [returned, setReturned] = useState(params.pagamento === 'ok')
 
   const load = useCallback(async () => {
     if (!slug) return
@@ -167,7 +170,11 @@ export default function GiftsScreen() {
     setName('')
     setMessage('')
     await load()
-    await Linking.openURL(result.value.paymentUrl)
+    // Stripe opens inside the app; when it closes, the list shows the payment.
+    const outcome = await openPayment(result.value.paymentUrl)
+    if (outcome === 'failed') await Linking.openURL(result.value.paymentUrl)
+    setReturned(true)
+    await load()
   }
 
   async function send(gift: Gift) {
@@ -190,8 +197,11 @@ export default function GiftsScreen() {
 
   async function resume(gift: Gift) {
     const result = await resumeGiftPayment(slug!, gift.id)
-    if (result.value) await Linking.openURL(result.value.url)
-    else {
+    if (result.value) {
+      await openPayment(result.value.url)
+      setReturned(true)
+      await load()
+    } else {
       setError(result.error ?? '')
       await load()
     }
@@ -233,6 +243,32 @@ export default function GiftsScreen() {
         </Press>
         <Text style={type.h2}>Presentes</Text>
       </View>
+
+      {returned && waiting && (
+        <View style={[card, { flexDirection: 'row', alignItems: 'center' }]}>
+          <Icon name="clock" size={20} color={palette.deep} />
+          <Text style={[type.body, { flex: 1 }]}>
+            Confirmando o pagamento. O link para enviar aparece aqui em instantes.
+          </Text>
+        </View>
+      )}
+      {returned && !waiting && gifts?.[0]?.status === 'ready' && (
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 10,
+            alignItems: 'center',
+            padding: 16,
+            borderRadius: 18,
+            backgroundColor: '#1a9a57',
+          }}
+        >
+          <Icon name="check-circle" size={20} color="#fff" />
+          <Text style={{ flex: 1, color: '#fff', fontFamily: fonts.bodyBold }}>
+            Pagamento confirmado! Agora envie o link para {gifts[0].recipientName.split(' ')[0]}.
+          </Text>
+        </View>
+      )}
 
       {catalog && !catalog.payment.app && (
         <View style={card}>

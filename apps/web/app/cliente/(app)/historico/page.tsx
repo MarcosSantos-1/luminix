@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   CalendarCheck,
   CalendarX,
@@ -14,7 +14,8 @@ import {
   Store,
   X,
 } from 'lucide-react'
-import { paymentReceipt, useClient } from '../../../../lib/client-app/store'
+import { loadGifts, paymentReceipt, useClient } from '../../../../lib/client-app/store'
+import type { Gift as GiftItem } from '../../../../lib/client-app/types'
 import { toast } from '../../../../components/client-app/toast'
 import { dateLabel, formatMoney, timeLabel, visitPrice } from '../../../../lib/client-app/format'
 import { Empty, PageHeader, StatusBadge, displayStatus } from '../../../../components/client-app/ui'
@@ -46,6 +47,22 @@ export default function HistoryPage() {
   const { space } = useClient()
   const today = useMemo(() => new Date(), [])
   const [tab, setTab] = useState<'visits' | 'payments'>('visits')
+  // Gifts she bought (ADR-049) are payments too.
+  const giftSlug = space?.summary.slug ?? null
+  const [gifts, setGifts] = useState<{ slug: string; list: GiftItem[] } | null>(null)
+  useEffect(() => {
+    if (!giftSlug) return
+    let active = true
+    void loadGifts(giftSlug).then((list) => {
+      if (active && list) setGifts({ slug: giftSlug, list })
+    })
+    return () => {
+      active = false
+    }
+  }, [giftSlug])
+  const boughtGifts = (gifts && gifts.slug === giftSlug ? gifts.list : []).filter(
+    (item) => item.status !== 'expired',
+  )
   const [opening, setOpening] = useState<string | null>(null)
   // Default: the current month. null = the whole period.
   const [month, setMonth] = useState<string | null>(() => monthKey(today))
@@ -335,6 +352,33 @@ export default function HistoryPage() {
             ) : null}
           </Empty>
         ))}
+      {tab === 'payments' && boughtGifts.length > 0 && (
+        <section className="ca-section" aria-label="Presentes">
+          <header>
+            <h2>Presentes</h2>
+            <Link className="ca-link" href="/cliente/presentes">
+              Ver presentes
+            </Link>
+          </header>
+          <ul className="ca-gift-list">
+            {boughtGifts.map((gift) => (
+              <li key={gift.id} className="ca-gift" data-status={gift.status}>
+                <div className="ca-gift-top">
+                  <span>
+                    <strong>Para {gift.recipientName}</strong>
+                    <small>
+                      {gift.packageName} · {formatMoney(gift.amountCents)}
+                    </small>
+                  </span>
+                  <b className="ca-gift-status">
+                    {gift.status === 'awaiting' ? 'A pagar' : 'Pago'}
+                  </b>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

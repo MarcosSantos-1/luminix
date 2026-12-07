@@ -1745,6 +1745,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       packageId?: string
       /** A package she already has (0106): uses one session, nothing charged. */
       ownedPackageId?: string
+      /** The phone app: Stripe sends her back into the app, not to the site. */
+      returnTo?: 'app'
       homeAddress?: string
       /** The point picked in the address search (0098). */
       homeLat?: number
@@ -1770,6 +1772,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             packageId: { type: 'string', pattern: uuid },
             // A package she already has (0106): the visit uses one of its sessions, no charge.
             ownedPackageId: { type: 'string', pattern: uuid },
+            returnTo: { type: 'string', enum: ['app'] },
             // Home visit (0095): the address makes it one.
             homeAddress: { type: 'string', minLength: 8, maxLength: 240 },
             homeLat: { type: 'number', minimum: -90, maximum: 90 },
@@ -2082,7 +2085,11 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           ])
           return true
         })
-      const returnUrl = paymentReturnUrl()
+      const siteReturn = paymentReturnUrl()
+      const returnUrl =
+        siteReturn && request.body.returnTo === 'app'
+          ? new URL('/app-retorno/agenda', siteReturn).toString()
+          : siteReturn
       // Stripe needs at least 30 minutes to pay; a visit sooner than that is paid at the space.
       if (!returnUrl || hold.dueAt.getTime() - Date.now() < 31 * 60_000) {
         await release()

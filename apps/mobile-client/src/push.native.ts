@@ -19,6 +19,7 @@ function route(url: unknown) {
   const path = typeof url === 'string' ? url : ''
   if (path.includes('agenda')) return '/(tabs)/agenda'
   if (path.includes('historico')) return '/(tabs)/historico'
+  if (path.includes('presentes')) return '/presentes'
   return '/(tabs)'
 }
 

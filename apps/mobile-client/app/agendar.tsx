@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
+import { openPayment } from '../src/payment-browser'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Linking, ScrollView, Text, TextInput, View } from 'react-native'
+import { Animated, Easing, ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
 import { groupServices } from '../src/service-order'
@@ -488,15 +489,14 @@ export default function Book() {
       return
     }
     if (answer.paymentUrl) {
-      const opened = await Linking.openURL(answer.paymentUrl).then(
-        () => true,
-        () => false,
-      )
+      // Stripe opens inside the app and closes by itself when she is done.
+      const outcome = await openPayment(answer.paymentUrl)
       return setDone({
-        title: 'Horário reservado para pagamento',
-        body: opened
-          ? 'Acompanhe a confirmação do pagamento na agenda.'
-          : 'Abra o horário na agenda e toque em Continuar pagamento.',
+        title: outcome === 'paid' ? 'Pagamento enviado' : 'Horário reservado para pagamento',
+        body:
+          outcome === 'paid'
+            ? 'A confirmação aparece na agenda em instantes.'
+            : 'Se não terminou de pagar, abra o horário na agenda e toque em Continuar pagamento.',
       })
     }
     if (answer.id && answer.deposit?.status === 'awaiting') {

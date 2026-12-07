@@ -133,6 +133,8 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
       recipientName: string
       message?: string
       paymentMethod: 'pix' | 'card'
+      /** The phone app: Stripe sends her back into the app, not to the site. */
+      returnTo?: 'app'
     }
   }>(
     '/client/spaces/:slug/gifts',
@@ -150,6 +152,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
             recipientName: { type: 'string', minLength: 1, maxLength: 60 },
             message: { type: 'string', maxLength: 280 },
             paymentMethod: { type: 'string', enum: ['pix', 'card'] },
+            returnTo: { type: 'string', enum: ['app'] },
           },
         },
       },
@@ -238,7 +241,10 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           email: null,
           customer,
           expiresAt: started.dueAt,
-          returnUrl: new URL('/cliente/presentes', site).toString(),
+          returnUrl: new URL(
+            request.body.returnTo === 'app' ? '/app-retorno/presentes' : '/cliente/presentes',
+            site,
+          ).toString(),
         })
       } catch (error) {
         await release()
