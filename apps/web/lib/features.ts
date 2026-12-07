@@ -4,8 +4,10 @@
  * preencha `media` com uma imagem, um clipe curto (MP4 sem som, em loop), um GIF ou um vídeo
  * incorporado; `gallery` mostra imagens extras em miniatura logo abaixo.
  * As capturas em /public/funcionalidades saem do painel real com dados fictícios.
- * `status` controla o selo "Disponível" / "Em breve" — revise conforme os lançamentos.
+ * `status`: só "em-breve" mostra selo na página (lista do que ainda falta lançar).
  */
+
+import { TRIAL_DAYS } from './site'
 
 export type FeatureStatus = 'disponivel' | 'em-breve'
 
@@ -56,17 +58,30 @@ export const featureGroups: FeatureGroup[] = [
         title: 'Visão geral',
         status: 'disponivel',
         summary:
-          'O Luminix é o painel de gestão para negócios de beleza e bem-estar: organiza o dia, cuida do dinheiro, atende seus clientes e ajuda a divulgar o seu trabalho.',
+          'O Luminix é o ecossistema de gestão para negócios de beleza e bem-estar: organiza o dia, cuida do dinheiro, atende as clientes e divulga o seu trabalho com IA.',
         points: [
           'Início com os clientes do dia, os próximos dias e as atividades recentes da equipe.',
           'Atalhos de um toque: novo agendamento, agenda semanal e adicionar cliente.',
           'Agenda, clientes, serviços, financeiro, estoque, marketing, relatórios e mídia no mesmo lugar.',
+          'Site do espaço e app para as clientes, ligados ao painel em tempo real.',
           'Funciona no navegador do computador e do celular, e pode ser instalado como app.',
         ],
         media: shot(
           'inicio',
           'Tela Início do Luminix com os clientes do dia e as atividades recentes',
         ),
+        faq: [
+          {
+            question: 'Preciso instalar alguma coisa?',
+            answer:
+              'Não. O painel abre no navegador. Se quiser, instale como app no celular ou no computador pelo botão de instalar do próprio navegador.',
+          },
+          {
+            question: 'Serve para o meu tipo de negócio?',
+            answer:
+              'Foi feito para clínicas de estética, salões, studios, spas, barbearias, estúdios de tatuagem e espaços de bem-estar. Os textos do painel se ajustam ao tipo do espaço.',
+          },
+        ],
       },
       {
         id: 'primeiros-passos',
@@ -75,15 +90,44 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'O cadastro é guiado: uma etapa por vez, e você pode parar e continuar depois. Depois, um tour rápido mostra onde fica cada coisa.',
         points: [
-          'Crie a conta com e-mail e senha — sem cartão.',
-          'Informe o tipo do espaço, serviços, equipe, horários e regras.',
+          `Crie a conta e teste por ${TRIAL_DAYS} dias, sem cartão.`,
+          'Informe o tipo do espaço, o tema de cores, serviços, equipe, horários e regras.',
           'Sugestões prontas de serviços e produtos para o seu tipo de negócio.',
-          'Tour guiado pelo painel na primeira entrada.',
+          'Tour guiado pelo painel na primeira entrada e uma lista de primeiros passos no Início.',
         ],
         faq: [
           {
             question: 'Quanto tempo leva?',
             answer: 'Com serviços e horários em mãos, poucos minutos.',
+          },
+          {
+            question: 'Posso mudar o que escolhi no cadastro?',
+            answer:
+              'Sim. Tudo fica em Configurações: nome, tipo do espaço, tema, horários, serviços e regras.',
+          },
+        ],
+      },
+      {
+        id: 'tema-do-espaco',
+        title: 'Tema do espaço',
+        status: 'disponivel',
+        summary:
+          'O tema escolhido no cadastro é a base de tudo: painel, site, área do cliente e artes do Marketing já nascem nessas cores.',
+        points: [
+          'Temas Rosa, Grafite, Violeta, Dourado, Esmeralda e Azul.',
+          'Troque quando quiser em Configurações → Identidade do espaço.',
+          'Cada lugar pode ganhar cor própria: site rosa, área do cliente preta e artes verdes, por exemplo.',
+          'O que você já personalizou não muda quando o tema do espaço muda.',
+        ],
+        media: clip(
+          'temas',
+          'Troca de tema do painel entre rosa, violeta, esmeralda, dourado e grafite',
+        ),
+        faq: [
+          {
+            question: 'Se eu trocar o tema, meu site muda de cor?',
+            answer:
+              'Só se você nunca escolheu uma cor própria para o site. Depois de personalizar o site, a área do cliente ou as artes, eles ficam como você deixou.',
           },
         ],
       },
@@ -99,6 +143,13 @@ export const featureGroups: FeatureGroup[] = [
           'Botão + para criar agendamento, cliente, produto ou lançamento de qualquer lugar.',
         ],
         media: clip('busca', 'Busca rápida do Luminix encontrando a página de Estoque'),
+        faq: [
+          {
+            question: 'A busca acha configurações também?',
+            answer:
+              'Sim. Digite, por exemplo, "horário", "logo" ou "sinal" e ela leva direto ao ajuste.',
+          },
+        ],
       },
       {
         id: 'avisos',
@@ -107,11 +158,19 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'O sino reúne o que precisa da sua atenção e o que a equipe fez, para nada passar batido.',
         points: [
-          'Atendimentos sem conclusão, produtos acabando e aniversários do dia.',
+          'Atendimentos sem conclusão, produtos acabando, sinais a conferir e aniversários do dia.',
           'Atividades da equipe: agendamentos, lançamentos, cadastros e estoque.',
-          'Avisos no navegador e no celular, mesmo com o Luminix fechado.',
+          'Avisos de artes prontas e de banners do app aguardando aprovação.',
+          'Notificações no navegador e no celular, mesmo com o Luminix fechado.',
         ],
         media: shot('notificacoes', 'Painel de notificações com avisos e atividades novas'),
+        faq: [
+          {
+            question: 'Como ligo as notificações no celular?',
+            answer:
+              'Em Configurações → Personalização e idioma, toque em ativar avisos neste aparelho e permita as notificações.',
+          },
+        ],
       },
     ],
   },
@@ -127,10 +186,17 @@ export const featureGroups: FeatureGroup[] = [
         points: [
           'Visualização por semana e por mês, com o dia de hoje em destaque.',
           'Status claros: agendado, confirmado, chegou, concluído, faltou, cancelado e remarcado.',
-          'Ficha do atendimento com serviço, profissional, valor e situação do pagamento.',
+          'Ficha do atendimento com serviço, profissional, valor, pacote (1/8) e situação do pagamento.',
           'Horários de funcionamento e pausas respeitados automaticamente.',
         ],
         media: clip('agenda', 'Agenda semanal, ficha de um atendimento e visão do mês'),
+        faq: [
+          {
+            question: 'Cada profissional vê só a própria agenda?',
+            answer:
+              'Depende do nível de acesso. Você decide em Equipe quem vê a agenda de todos e quem vê só a sua.',
+          },
+        ],
       },
       {
         id: 'novo-agendamento',
@@ -145,6 +211,13 @@ export const featureGroups: FeatureGroup[] = [
           'Horários disponíveis, fora do expediente e ocupados indicados na hora.',
         ],
         media: clip('novo-agendamento', 'Passo a passo de um novo agendamento no Luminix'),
+        faq: [
+          {
+            question: 'Consigo encaixar alguém fora do horário?',
+            answer:
+              'Sim. O Luminix avisa que está fora do expediente ou em cima de outro horário e pede para você confirmar.',
+          },
+        ],
       },
       {
         id: 'confirmacao',
@@ -153,15 +226,61 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'Do lembrete à conclusão: confirme presença, faça o check-in e registre o pagamento sem planilha paralela.',
         points: [
-          'Link de confirmação para a cliente, enviado por WhatsApp ou e-mail.',
+          'Link de confirmação para a cliente, enviado por WhatsApp ou e-mail — ela confirma sem login.',
           'Check-in na chegada, remarcar, "não veio" e cancelar em um toque.',
           'Registro de pagamento antes, durante ou depois do atendimento.',
-          'Ao concluir, o estoque usado é baixado sozinho.',
+          'Cancelamento com recado para a cliente e regras de prazo aplicadas sozinhas.',
         ],
         media: shot(
           'confirmacao',
           'Ficha de atendimento com check-in, remarcar, não veio e cancelar',
         ),
+        faq: [
+          {
+            question: 'O que a cliente vê no link de confirmação?',
+            answer:
+              'Dia, horário e serviço, com botões para confirmar, pedir para remarcar ou avisar que não é ela.',
+          },
+        ],
+      },
+      {
+        id: 'concluir-atendimento',
+        title: 'Concluir atendimento',
+        status: 'disponivel',
+        summary:
+          'Ao terminar, o Luminix pergunta só o necessário: como foi pago, o que foi usado do estoque e as fotos do atendimento.',
+        points: [
+          'Pagamento total, parcial ou depois, com a forma de pagamento.',
+          'Produtos usados baixados do estoque automaticamente.',
+          'Fotos de antes e depois guardadas na pasta da cliente.',
+          'Se fechar no meio, ele continua de onde você parou.',
+        ],
+        faq: [
+          {
+            question: 'E se for uma sessão de pacote?',
+            answer:
+              'O valor é o do pacote. Na primeira sessão você escolhe se a cliente pagou à vista, parcelado no cartão ou por sessão; nas próximas, o Luminix mostra quanto falta.',
+          },
+        ],
+      },
+      {
+        id: 'atendimento-em-casa',
+        title: 'Atendimento em casa',
+        status: 'disponivel',
+        summary:
+          'Para quem atende a domicílio: a cliente pede pelo app, você vê a distância no mapa e aprova, recusa ou sugere outro horário.',
+        points: [
+          'Taxa de deslocamento e raio de atendimento definidos por você.',
+          'Endereço com mapa e distância até o espaço.',
+          'A cliente só paga depois da sua aprovação.',
+          'Sugestão de outro horário, aceita pela cliente no app.',
+        ],
+        faq: [
+          {
+            question: 'Posso atender em casa só alguns serviços?',
+            answer: 'Sim. Você escolhe quais serviços aceitam atendimento em casa.',
+          },
+        ],
       },
       {
         id: 'feriados',
@@ -176,6 +295,13 @@ export const featureGroups: FeatureGroup[] = [
         ],
         media: shot('agenda-feriados', 'Aviso de feriados chegando com opções de fechar ou abrir'),
         gallery: [thumb('agenda-mes', 'Agenda em visão de mês com feriados e férias da equipe')],
+        faq: [
+          {
+            question: 'Feriados da minha cidade aparecem?',
+            answer:
+              'Os nacionais aparecem sozinhos. Feriados locais e dias de folga você marca no calendário.',
+          },
+        ],
       },
       {
         id: 'rotina',
@@ -208,6 +334,13 @@ export const featureGroups: FeatureGroup[] = [
           'Vouchers para presentear ou recompensar clientes.',
         ],
         media: shot('clientes', 'Lista de clientes com resumo de novas, sumidas e aniversariantes'),
+        faq: [
+          {
+            question: 'Consigo trazer minhas clientes de outra planilha?',
+            answer:
+              'Sim, cadastrando pelo painel. Se tiver muitas, fale com o suporte pelo WhatsApp.',
+          },
+        ],
       },
       {
         id: 'ficha-do-cliente',
@@ -217,11 +350,18 @@ export const featureGroups: FeatureGroup[] = [
           'Tudo de uma cliente em uma tela: resumo, dados, histórico, pacotes e próximos horários.',
         points: [
           'Atendimentos, total gasto, última visita e cliente desde quando.',
-          'Pacotes em andamento com as sessões que faltam.',
-          'Atalhos para agendar, chamar no WhatsApp e dar voucher.',
-          'Histórico completo de atendimentos.',
+          'Pacotes em andamento com as sessões que faltam e o que ainda deve.',
+          'Atalhos para agendar, chamar no WhatsApp, dar voucher e convidar para o app.',
+          'Histórico completo de atendimentos e fotos.',
         ],
         media: shot('cliente-ficha', 'Ficha de uma cliente com resumo, pacote e alertas'),
+        faq: [
+          {
+            question: 'Quem da equipe vê o CPF e o histórico?',
+            answer:
+              'Só quem tem permissão de ver clientes. Você controla isso nos níveis de acesso da equipe.',
+          },
+        ],
       },
       {
         id: 'anamnese',
@@ -236,20 +376,72 @@ export const featureGroups: FeatureGroup[] = [
           'Validade da ficha controlada automaticamente.',
         ],
         media: shot('agenda-ficha', 'Atendimento com alertas da anamnese: gestante e alergia'),
+        faq: [
+          {
+            question: 'Posso pedir para a cliente atualizar a ficha?',
+            answer:
+              'Sim. Pela ficha da cliente você envia o pedido e ela responde pelo app ou pelo link.',
+          },
+        ],
       },
       {
         id: 'area-do-cliente',
-        title: 'Área do cliente',
+        title: 'Área do cliente e app',
         status: 'disponivel',
         summary:
           'Suas clientes agendam, confirmam presença e acompanham pacotes pelo site do seu espaço ou pelo app.',
         points: [
           'Agendamento online seguindo as suas regras e horários.',
           'Confirmar presença, remarcar e cancelar dentro do prazo que você definir.',
+          'Pacotes com as sessões usadas e as que faltam, e banners das suas campanhas.',
           'Uma conta para todos os espaços Luminix que a pessoa frequenta.',
-          'Cor e destaques da área do cliente escolhidos por você, com prévia na hora.',
+          'Cor e destaques escolhidos por você, com prévia na hora.',
         ],
         media: shot('vitrine', 'Configurações de Vitrine e site com o editor da área do cliente'),
+        faq: [
+          {
+            question: 'Como a cliente encontra o meu espaço no app?',
+            answer:
+              'Pelo código do espaço, pelo link do seu site ou pelo convite que você manda da ficha dela.',
+          },
+        ],
+      },
+      {
+        id: 'convite-app',
+        title: 'Convite para o app',
+        status: 'disponivel',
+        summary:
+          'Chame a cliente que você já atende para usar o app: ela entra com a ficha que você já tem.',
+        points: [
+          'Convite pela ficha da cliente, por WhatsApp ou link.',
+          'Ao entrar, ela já encontra o histórico e os pacotes dela.',
+        ],
+        faq: [
+          {
+            question: 'A cliente precisa preencher tudo de novo?',
+            answer: 'Não. A conta dela é ligada à ficha que já existe no seu espaço.',
+          },
+        ],
+      },
+      {
+        id: 'presentes',
+        title: 'Presentes',
+        status: 'disponivel',
+        summary:
+          'A cliente compra um pacote ou tratamento de presente pelo app e manda o link para quem vai ganhar.',
+        points: [
+          'Pagamento pelo app, com o valor caindo na sua conta.',
+          'Quem ganha resgata pelo link, faz o cadastro e agenda pelo pacote dela.',
+          'Quem deu o presente acompanha quando a pessoa agendou e usou.',
+          'O presente vale 6 meses depois do resgate.',
+        ],
+        faq: [
+          {
+            question: 'O espaço precisa fazer alguma coisa?',
+            answer:
+              'Não. O pacote aparece na ficha de quem ganhou e as sessões entram na agenda como qualquer pacote.',
+          },
+        ],
       },
       {
         id: 'whatsapp-ia',
@@ -259,7 +451,14 @@ export const featureGroups: FeatureGroup[] = [
         points: [
           'Agendamento direto pela conversa.',
           'Confirmações e lembretes automáticos.',
-          'Mensagem para aniversariantes.',
+          'Mensagem para aniversariantes e clientes sumidas.',
+        ],
+        faq: [
+          {
+            question: 'Vai usar o meu número?',
+            answer:
+              'Sim, o número do seu espaço. A configuração será guiada quando a função for liberada.',
+          },
         ],
       },
     ],
@@ -279,19 +478,39 @@ export const featureGroups: FeatureGroup[] = [
           'Tabela de preços pronta para compartilhar.',
         ],
         media: shot('servicos', 'Catálogo de serviços com promoções e categorias'),
+        faq: [
+          {
+            question: 'Como funciona o "a combinar"?',
+            answer:
+              'O site mostra que o valor é combinado e a equipe define o preço no atendimento. A cliente nunca paga esse serviço pelo app.',
+          },
+        ],
       },
       {
         id: 'pacotes',
         title: 'Pacotes e combos',
         status: 'disponivel',
         summary:
-          'Venda várias sessões de um tratamento ou combos de serviços, e acompanhe cada sessão usada.',
+          'Venda várias sessões de um tratamento ou combos de serviços, e acompanhe cada sessão usada e cada parcela paga.',
         points: [
           'Preço do pacote, valor por sessão e quanto a cliente economiza.',
-          'Validade em dias e quantas vendas estão em uso.',
+          'Pagamento à vista, parcelado no cartão ou por sessão (a cliente paga um pouco a cada visita).',
+          'A cliente pode pedir o pacote pelo app; na primeira sessão ele é registrado para ela.',
           'Registrar venda e agendar sessões direto da ficha da cliente.',
         ],
         media: shot('pacotes', 'Pacotes de sessões com preço, validade e vendas'),
+        faq: [
+          {
+            question: 'Como funciona a validade?',
+            answer:
+              'A validade é o prazo para começar. Se a primeira sessão for marcada dentro do prazo, o pacote não vence mais e as outras sessões podem ser feitas quando a cliente quiser.',
+          },
+          {
+            question: 'E se a cliente pagar por sessão?',
+            answer:
+              'A cada atendimento o Luminix já sugere o valor da parcela (preço do pacote dividido pelas sessões), e você pode mudar se ela pagar outro valor.',
+          },
+        ],
       },
       {
         id: 'aparelhos',
@@ -303,8 +522,16 @@ export const featureGroups: FeatureGroup[] = [
           'Cadastre aparelhos, fornecedor e valor do aluguel.',
           'Marque os dias de locação para liberar os serviços na agenda.',
           'Serviços que dependem de aparelho só aparecem nos dias disponíveis.',
+          'Ao liberar a locação, a IA cria um banner limpo para o app avisando que a agenda abriu.',
         ],
         media: shot('aparelhos', 'Aparelhos alugados com datas de locação e serviços ligados'),
+        faq: [
+          {
+            question: 'O banner aparece sozinho para as clientes?',
+            answer:
+              'Não. Ele fica aguardando a sua aprovação em Marketing e só depois aparece no app.',
+          },
+        ],
       },
       {
         id: 'estoque',
@@ -319,6 +546,13 @@ export const featureGroups: FeatureGroup[] = [
           'Sugestões de produtos para o seu tipo de espaço e histórico de movimentações.',
         ],
         media: shot('estoque', 'Estoque com produtos acabando, validade e valor em estoque'),
+        faq: [
+          {
+            question: 'Como a baixa automática sabe o que foi usado?',
+            answer:
+              'Você liga os produtos a cada serviço com a quantidade usada. Ao concluir o atendimento, dá para ajustar antes de baixar.',
+          },
+        ],
       },
     ],
   },
@@ -333,13 +567,19 @@ export const featureGroups: FeatureGroup[] = [
         points: [
           'Entradas, saídas, saldo do mês e previsão do que vai entrar.',
           'Atendimentos a receber, prontos para lançar com a forma de pagamento.',
-          'Avisos de contas atrasadas ou vencendo.',
-          'Lançamentos manuais de entrada e saída.',
+          'Parcelas de pacotes acompanhadas até a última.',
+          'Avisos de contas atrasadas ou vencendo e lançamentos manuais.',
         ],
         media: shot(
           'financeiro',
           'Financeiro com entradas, saídas, saldo e atendimentos a receber',
         ),
+        faq: [
+          {
+            question: 'O que recebo pelo app entra sozinho?',
+            answer: 'Sim. Pagamentos feitos pelo app são lançados no Financeiro automaticamente.',
+          },
+        ],
       },
       {
         id: 'contas-e-equipe',
@@ -353,6 +593,13 @@ export const featureGroups: FeatureGroup[] = [
           'Salário, benefícios e comissão sobre os atendimentos de cada profissional.',
         ],
         media: shot('contas-fixas', 'Gráficos de despesas e contas fixas do mês'),
+        faq: [
+          {
+            question: 'A comissão é calculada sozinha?',
+            answer:
+              'Sim, a partir dos atendimentos concluídos de cada profissional e da porcentagem que você definir.',
+          },
+        ],
       },
       {
         id: 'relatorios',
@@ -367,6 +614,12 @@ export const featureGroups: FeatureGroup[] = [
           'Resultado por profissional e planilha para baixar.',
         ],
         media: shot('relatorios', 'Relatórios com indicadores do mês e gráfico dia a dia'),
+        faq: [
+          {
+            question: 'Consigo levar os números para o contador?',
+            answer: 'Sim. Baixe a planilha do período direto da página de Relatórios.',
+          },
+        ],
       },
       {
         id: 'sinal',
@@ -382,13 +635,33 @@ export const featureGroups: FeatureGroup[] = [
         ],
         media: shot('regras', 'Regras de agendamento, cancelamento e remarcação'),
         gallery: [thumb('regras-sinal', 'Configuração do sinal por Pix')],
+        faq: [
+          {
+            question: 'E se a cliente não pagar o sinal?',
+            answer:
+              'O horário fica reservado só até o prazo do sinal. Depois disso ele é liberado para outras clientes.',
+          },
+        ],
       },
       {
         id: 'pagamento-online',
         title: 'Pagamento online pelo app',
-        status: 'em-breve',
-        summary: 'Cobrança com cartão e Pix direto pelo app, com o dinheiro caindo na sua conta.',
-        points: ['Sinal e atendimento pagos online.', 'Acompanhamento dos recebimentos no painel.'],
+        status: 'disponivel',
+        summary:
+          'A cliente paga atendimento, sinal, pacote ou presente com cartão ou Pix dentro do app, e o dinheiro cai na sua conta.',
+        points: [
+          'Conta de recebimentos ligada ao espaço, em Configurações → Recebimentos.',
+          'Atendimento, sinal, pacotes e presentes pagos online.',
+          'Reembolso de falta e cancelamento seguindo as suas regras.',
+          'Tudo lançado no Financeiro sozinho.',
+        ],
+        faq: [
+          {
+            question: 'Quanto tempo o dinheiro leva para cair?',
+            answer:
+              'Segue o prazo da conta de recebimentos. Você acompanha cada pagamento pelo painel.',
+          },
+        ],
       },
     ],
   },
@@ -400,17 +673,82 @@ export const featureGroups: FeatureGroup[] = [
         title: 'Marketing do dia',
         status: 'disponivel',
         summary:
-          'O que postar hoje e amanhã, quem está fazendo aniversário e quem sumiu — tudo pronto para agir.',
+          'A semana de postagens, quem está fazendo aniversário, quem sumiu e o seu site — tudo pronto para agir.',
         points: [
-          'Postagens do dia com legenda para copiar e botão "Publiquei".',
+          'Postagens da semana com legenda para copiar e botão "Publiquei".',
           'Aniversariantes do mês e clientes sumidas há mais de 60 dias.',
           'Mensagem pronta para mandar pelo WhatsApp em um toque.',
-          'Link do seu site para divulgar.',
+          'Link do seu site para colocar na bio.',
         ],
-        media: shot(
-          'mk-hoje',
-          'Marketing com postagens do dia, aniversariantes e clientes sumidas',
-        ),
+        faq: [
+          {
+            question: 'O Luminix publica nas minhas redes?',
+            answer:
+              'Ainda não. Você baixa a arte, copia a legenda e publica; depois toca em "Publiquei" para acompanhar.',
+          },
+        ],
+      },
+      {
+        id: 'imagens-ia',
+        title: 'Criar com IA',
+        status: 'disponivel',
+        summary:
+          'Artes e legendas criadas pela IA no estilo do seu espaço, em poucas perguntas — ou do jeito que você descrever.',
+        points: [
+          'Arte para postar, legendas e textos, campanha completa e banner do app.',
+          'Perguntas simples em etapas: o que criar, sobre o quê e os últimos detalhes.',
+          '"Criar livre": escreva o que quer e pronto.',
+          'Ideias prontas a partir das promoções no ar, datas que vendem e seus serviços.',
+          'A IA desenha a peça inteira, com os textos, nas cores da sua Marca.',
+        ],
+        faq: [
+          {
+            question: 'Alguma coisa é publicada sem eu ver?',
+            answer: 'Não. Toda arte fica em Suas artes para você revisar, aprovar e baixar.',
+          },
+          {
+            question: 'Tem limite de artes?',
+            answer: 'Sim, um número de artes por mês. O painel mostra quantas ainda restam.',
+          },
+        ],
+      },
+      {
+        id: 'suas-artes',
+        title: 'Suas artes',
+        status: 'disponivel',
+        summary:
+          'Todas as artes criadas, no jeito de um post de rede social: imagem, legenda e os outros formatos agrupados.',
+        points: [
+          'Busca, filtro por mês, por situação (prontas, aprovadas, no app) e por formato.',
+          'Baixar, copiar a legenda e mandar no WhatsApp em um toque.',
+          '"Refazer": diga o que mudar e a IA cria outra versão, guardando a anterior.',
+          'Gere a mesma campanha em feed, story, quadrado ou banner.',
+        ],
+        faq: [
+          {
+            question: 'Refazer gasta uma arte do mês?',
+            answer: 'Sim, cada nova versão conta como uma arte criada.',
+          },
+        ],
+      },
+      {
+        id: 'antes-e-depois',
+        title: 'Antes e depois com IA',
+        status: 'disponivel',
+        summary:
+          'Escolha a foto de antes e a de depois e a IA monta a arte em volta delas, sem retocar o resultado.',
+        points: [
+          'Use fotos da pasta Antes e depois ou da pasta da cliente.',
+          'As duas fotos ficam fiéis, lado a lado, com os rótulos Antes e Depois.',
+          'Sem promessa de resultado no texto.',
+        ],
+        faq: [
+          {
+            question: 'Preciso da autorização da cliente?',
+            answer:
+              'Sim. Peça a autorização antes de guardar as fotos; só use as fotos de quem permitiu.',
+          },
+        ],
       },
       {
         id: 'calendario-de-postagens',
@@ -418,24 +756,19 @@ export const featureGroups: FeatureGroup[] = [
         status: 'disponivel',
         summary: 'Planeje o que postar, onde e quando. Constância é o que faz o perfil crescer.',
         points: [
-          'Calendário do mês com o que está planejado e o que já foi publicado.',
+          'Nova postagem em 3 passos: a arte, quando e onde, e a legenda.',
+          'A arte e a legenda vêm de Suas artes; é só escolher o dia e a hora.',
+          'Promoções aparecem nos dias em que estão valendo.',
           'Ideias guardadas, prontas para ganhar uma data.',
-          'Datas comemorativas do setor para não perder nenhuma.',
         ],
         media: shot('mk-calendario', 'Calendário mensal de postagens'),
-      },
-      {
-        id: 'criativos',
-        title: 'Criativos',
-        status: 'disponivel',
-        summary:
-          'Artes, legendas, hashtags e prompts guardados em um só lugar, prontos para reaproveitar.',
-        points: [
-          'Situações: rascunho, aprovado, publicado e arquivado.',
-          'Busca por título, legenda ou hashtag.',
-          'Separação entre o que foi feito pela equipe e o que foi gerado por IA.',
+        faq: [
+          {
+            question: 'Vou ser lembrada de postar?',
+            answer:
+              'As postagens do dia aparecem em Marketing → Hoje com a legenda pronta para copiar.',
+          },
         ],
-        media: shot('mk-criativos', 'Biblioteca de criativos com artes e legendas'),
       },
       {
         id: 'promocoes',
@@ -445,33 +778,29 @@ export const featureGroups: FeatureGroup[] = [
           'Desconto em porcentagem ou valor, por serviço e por período. O site mostra o preço riscado.',
         points: [
           'Início e fim definidos; a promoção sai do ar sozinha.',
-          'Preço com desconto no site e na agenda.',
-          'Texto pronto para copiar e mandar no WhatsApp.',
+          'Preço com desconto no site, no app e na agenda.',
+          'Campanha com IA para divulgar a promoção em um toque.',
         ],
         media: shot('mk-promocoes', 'Promoção ativa com desconto e período'),
       },
       {
         id: 'marca-e-ia',
-        title: 'Marca e IA',
+        title: 'Marca',
         status: 'disponivel',
         summary:
-          'A memória da sua marca: tom de voz, público, palavras e hashtags. Guia a equipe hoje e a IA amanhã.',
+          'As cores e o jeito de falar que a IA usa em todas as artes e legendas do seu espaço.',
         points: [
-          'Jeito de falar, para quem você fala e palavras que usa ou evita.',
-          'Hashtags fixas e serviços em destaque.',
-          'Identidade visual puxada da sua vitrine: logo, cores e fotos.',
+          'Cores a partir do tema do espaço, ou personalizadas com o código exato.',
+          'Tom de voz e para quem você fala.',
+          'Avançado (opcional): letra, fotos, estilos, hashtags, palavras e regras da marca.',
+          'Mudar as cores das artes não muda o site nem o app.',
         ],
-        media: shot('mk-marca', 'Aba Marca e IA com identidade visual e tom de voz'),
-      },
-      {
-        id: 'imagens-ia',
-        title: 'Artes e legendas por IA',
-        status: 'disponivel',
-        summary: 'Artes para posts e legendas criadas no estilo do seu espaço, para você aprovar.',
-        points: [
-          'Crie peças para promoções, datas comemorativas e campanhas do seu espaço.',
-          'Use as cores, os serviços e o tom de voz da sua marca.',
-          'Revise, aprove e baixe as artes pela biblioteca de Criativos.',
+        faq: [
+          {
+            question: 'Preciso preencher tudo?',
+            answer:
+              'Não. As artes já saem com o tema do espaço. Quanto mais você contar, mais elas parecem suas.',
+          },
         ],
       },
     ],
@@ -486,12 +815,19 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'Um site próprio com serviços, fotos, horários e contato — editado clicando direto na página.',
         points: [
-          'Formatos de página prontos e fundo à sua escolha.',
+          'Formato de página completa ou de links (como um link na bio).',
           'Capa, informações, serviços e galeria editáveis com prévia na hora.',
-          'Botões para agendar e para a área do cliente.',
+          'Botões para agendar e para a Minha área da cliente.',
           'Publique ou tire do ar quando quiser; o endereço é seu.',
         ],
         media: shot('editor-site', 'Editor do site público do espaço com prévia ao vivo'),
+        faq: [
+          {
+            question: 'Posso usar meu próprio domínio?',
+            answer:
+              'O site fica no endereço do Luminix com o nome do seu espaço. Fale com o suporte se quiser usar um domínio seu.',
+          },
+        ],
       },
       {
         id: 'midia',
@@ -506,6 +842,13 @@ export const featureGroups: FeatureGroup[] = [
           'Privado: só a sua equipe vê.',
         ],
         media: shot('midia', 'Acervo de fotos com pastas de clientes, antes e depois e marketing'),
+        faq: [
+          {
+            question: 'As fotos vão para o site?',
+            answer:
+              'Só as que você escolher para a galeria do site. O resto fica privado para a equipe.',
+          },
+        ],
       },
       {
         id: 'equipe',
@@ -516,7 +859,7 @@ export const featureGroups: FeatureGroup[] = [
           'Níveis de acesso: quem gerencia, quem atende, quem recepciona.',
           'Convite por e-mail ou link de acesso, sem senha para decorar.',
           'Horários, serviços e comissões por profissional.',
-          'Você decide quem vê o quê.',
+          'Você decide quem vê o quê, inclusive valores e dados das clientes.',
         ],
         media: shot('equipe', 'Equipe com profissionais, cargos e níveis de acesso'),
       },
@@ -527,15 +870,17 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'Deixe o painel com a sua cara: cores, efeito de vidro e modo leve para celulares simples.',
         points: [
-          'Temas Padrão, Grafite, Violeta, Dourado, Esmeralda e Azul.',
+          'Cores do tema do espaço no painel inteiro.',
           'Ajuste de opacidade, desfoque, saturação e cor do vidro.',
           'Modo leve com menos efeitos, mais rápido em aparelhos simples.',
         ],
-        media: clip(
-          'temas',
-          'Troca de tema do painel entre rosa, violeta, esmeralda, dourado e grafite',
-        ),
-        gallery: [thumb('personalizacao', 'Configurações de personalização e avisos no navegador')],
+        media: shot('personalizacao', 'Configurações de personalização e avisos no navegador'),
+        faq: [
+          {
+            question: 'O ajuste de vidro muda para toda a equipe?',
+            answer: 'Não. Ele vale só para o aparelho em que você ajustou.',
+          },
+        ],
       },
     ],
   },

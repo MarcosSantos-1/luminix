@@ -41,8 +41,8 @@ export default function FeaturesPage() {
             <p className="lp-kicker">Funcionalidades</p>
             <h1>O que o Luminix faz, tópico por tópico.</h1>
             <p className="lp-lead">
-              Explicações curtas de cada parte do sistema. O que ainda está chegando aparece marcado
-              como “em breve”.
+              Explicações curtas de cada parte do sistema, com imagens do painel e as dúvidas mais
+              comuns. O que ainda está chegando aparece marcado como “em breve”.
             </p>
           </header>
 
@@ -53,11 +53,11 @@ export default function FeaturesPage() {
                 <article key={feature.id} id={feature.id} className="docs-article">
                   <div className="docs-article-head">
                     <h2>{feature.title}</h2>
-                    {feature.id !== 'imagens-ia' && (
-                      <span className="docs-status" data-status={feature.status}>
-                        {feature.status === 'disponivel' ? 'Disponível' : 'Em breve'}
+                    {feature.status === 'em-breve' ? (
+                      <span className="docs-status" data-status="em-breve">
+                        Em breve
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className="docs-summary">{feature.summary}</p>
                   <Media feature={feature} />
