@@ -1428,25 +1428,29 @@ export async function claimGift(token: string, shareAnamnesis: boolean) {
   }
 }
 
-/** A gift link opened before signing in, taken up again after it. */
+/**
+ * A gift link opened before signing in, taken up again after it. Kept on the device (not only
+ * this tab): signing up can take a while, a social sign-in reloads the page, and she may come
+ * back another day.
+ */
 const PENDING_GIFT = 'luminix.cliente.presente'
 export function rememberPendingGift(token: string) {
   try {
-    sessionStorage.setItem(PENDING_GIFT, token)
+    localStorage.setItem(PENDING_GIFT, token)
   } catch {
     // Without storage she opens the link again after signing in.
   }
 }
 export function peekPendingGift() {
   try {
-    return sessionStorage.getItem(PENDING_GIFT)
+    return localStorage.getItem(PENDING_GIFT)
   } catch {
     return null
   }
 }
 export function forgetPendingGift() {
   try {
-    sessionStorage.removeItem(PENDING_GIFT)
+    localStorage.removeItem(PENDING_GIFT)
   } catch {
     // Nothing to forget.
   }

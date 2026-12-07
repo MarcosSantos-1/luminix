@@ -338,24 +338,30 @@ export default function ServicesPage() {
                     </span>
                   )}
                   <strong>{item.name}</strong>
-                  <small>
-                    {item.sessionsLeft} de {item.sessionsTotal}{' '}
-                    {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} para usar
-                    {item.expiresOn
-                      ? ` · até ${new Date(`${item.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`
-                      : ''}
-                  </small>
+                  <span className="ca-own-facts">
+                    <span>
+                      <CalendarClock size={14} aria-hidden />
+                      {item.sessionsLeft} de {item.sessionsTotal}{' '}
+                      {item.sessionsTotal === 1 ? 'sessão para usar' : 'sessões para usar'}
+                    </span>
+                    <span>
+                      <Clock size={14} aria-hidden />
+                      {item.expiresOn
+                        ? `Use até ${new Date(`${item.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`
+                        : 'Sem prazo para usar'}
+                    </span>
+                  </span>
                   <span className="ca-own-actions">
                     {choices.map((part) => (
                       <Link
                         key={part.serviceId}
-                        className="ca-button small"
+                        className="ca-own-book"
                         href={`/cliente/agendar?meu-pacote=${item.id}&servico=${part.serviceId}`}
                       >
-                        <CalendarClock size={16} aria-hidden />
                         {item.kind === 'combo' || choices.length === 1
                           ? 'Agendar sessão'
                           : `Agendar ${part.name}`}
+                        <ArrowRight size={16} aria-hidden />
                       </Link>
                     ))}
                   </span>

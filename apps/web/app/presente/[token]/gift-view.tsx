@@ -2,13 +2,15 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { CalendarCheck2, Check, Gift, Hourglass } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { recordState } from '@luminix/contracts/anamnesis'
+import { CalendarCheck2, Check, ClipboardList, Clock, Gift, Hourglass } from 'lucide-react'
 import {
   claimGift,
   forgetPendingGift,
   readGift,
   rememberChosenSpace,
+  peekPendingGift,
   rememberPendingGift,
   takePendingSpace,
   useClient,
@@ -72,12 +74,14 @@ export function GiftPage({ token }: { token: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   // Taken just now: the page says so before anything else happens.
-  const [claimedNow, setClaimedNow] = useState(false)
+  const [claimedNow, setClaimedNow] = useState<number | null>(null)
 
   useEffect(() => {
-    void readGift(token, true).then(({ gift, error: problem }) =>
-      setState(gift ? { kind: 'ready', gift } : { kind: 'missing', message: problem ?? '' }),
-    )
+    void readGift(token, true).then(({ gift, error: problem }) => {
+      // A gift that can no longer be taken is not waited for after sign-in.
+      if ((!gift || gift.state !== 'ready') && peekPendingGift() === token) forgetPendingGift()
+      setState(gift ? { kind: 'ready', gift } : { kind: 'missing', message: problem ?? '' })
+    })
   }, [token])
 
   const gift = state.kind === 'ready' ? state.gift : null
@@ -89,18 +93,33 @@ export function GiftPage({ token }: { token: string }) {
     router.push(`/cliente/${path}${slug ? `?espaco=${slug}` : ''}`)
   }
 
-  async function claim() {
+  async function claim(shareRecord = share) {
     setBusy(true)
     setError('')
-    const result = await claimGift(token, share)
+    const result = await claimGift(token, shareRecord)
     setBusy(false)
-    if (result.error || !result.slug) return setError(result.error ?? '')
+    // One try per return: a failure stays on screen, and sign-ins later do not come back here.
     forgetPendingGift()
+    if (result.error || !result.slug) return setError(result.error ?? '')
     // The space came with the link: no need to pick it in the list.
     takePendingSpace()
     rememberChosenSpace(result.slug)
-    setClaimedNow(true)
+    setClaimedNow(Date.now())
   }
+
+  // Back from creating the account (the gift was waiting on this device): take it at once. A
+  // brand-new account has no health record yet, so "share" only means the record she fills next
+  // serves this space. An account that already has a record still chooses on the screen.
+  const autoTried = useRef(false)
+  const freshAccount = Boolean(account && !account.anamnesis)
+  useEffect(() => {
+    if (autoTried.current || !ready || !account || !gift || gift.state !== 'ready') return
+    if (peekPendingGift() !== token || !freshAccount) return
+    autoTried.current = true
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one claim, started by the return
+    void claim(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- claim reads the latest state itself
+  }, [ready, account, gift, token, freshAccount])
 
   if (state.kind === 'loading')
     return (
@@ -123,7 +142,26 @@ export function GiftPage({ token }: { token: string }) {
   const { gift: view } = state
   const first = view.recipientName.split(' ')[0]
 
-  if (claimedNow)
+  if (claimedNow !== null) {
+    const linkedSpace = slug ? (account?.spaces[slug] ?? null) : null
+    const record = linkedSpace
+      ? linkedSpace.shareAnamnesis
+        ? account?.anamnesis
+        : linkedSpace.anamnesis
+      : account?.anamnesis
+    const needsRecord =
+      !record ||
+      (linkedSpace
+        ? recordState(record, linkedSpace.requiredLevel, linkedSpace.rules) !== 'ok'
+        : false)
+    const days = view.package.validityDays
+    const until = days
+      ? new Date(claimedNow + days * 86_400_000).toLocaleDateString('pt-BR', {
+          day: 'numeric',
+          month: 'long',
+          timeZone: 'America/Sao_Paulo',
+        })
+      : null
     return (
       <main className="gift" data-theme={view.clinic.theme ?? 'rosa'}>
         <header className="gift-hero">
@@ -137,30 +175,56 @@ export function GiftPage({ token }: { token: string }) {
         </header>
         <section className="gift-card">
           <Contents gift={view} />
+          <p className="gift-validity">
+            <Clock size={16} aria-hidden />
+            {until ? `Use até ${until} (${days} dias).` : 'Sem prazo para usar.'}
+          </p>
           <div className="gift-claim">
-            <p>
-              As sessões já estão pagas. Escolha o dia e o horário em <b>Serviços → Seus pacotes</b>
-              .
-            </p>
-            <button
-              type="button"
-              className="gift-button"
-              onClick={() => router.push('/cliente/servicos?meus-pacotes=1')}
-            >
-              <CalendarCheck2 size={18} aria-hidden /> Agendar minha sessão
-            </button>
-            <button
-              type="button"
-              className="gift-link-button"
-              onClick={() => router.push('/cliente')}
-            >
-              Ir para minha conta
-            </button>
+            {needsRecord ? (
+              <>
+                <p>
+                  Falta só uma coisa: a sua ficha para {view.clinic.name}. Ela é pedida antes do
+                  primeiro atendimento e leva poucos minutos.
+                </p>
+                <button
+                  type="button"
+                  className="gift-button"
+                  onClick={() => router.push(`/cliente/anamnese?espaco=${slug ?? ''}&entrar=1`)}
+                >
+                  <ClipboardList size={18} aria-hidden /> Preencher minha ficha
+                </button>
+                <small className="gift-who">
+                  Depois é só agendar. O presente fica guardado no início do app até você usar.
+                </small>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="gift-button"
+                  onClick={() => router.push('/cliente/servicos?meus-pacotes=1')}
+                >
+                  <CalendarCheck2 size={18} aria-hidden /> Agendar agora
+                </button>
+                <button
+                  type="button"
+                  className="gift-link-button"
+                  onClick={() => router.push('/cliente')}
+                >
+                  Deixar para depois
+                </button>
+                <small className="gift-who">
+                  O presente fica guardado no início do app e em Serviços → Seus pacotes
+                  {until ? `, até ${until}` : ''}.
+                </small>
+              </>
+            )}
           </div>
         </section>
         <footer className="gift-footer">Luminix</footer>
       </main>
     )
+  }
 
   return (
     <main className="gift" data-theme={view.clinic.theme ?? 'rosa'}>
@@ -243,7 +307,12 @@ export function GiftPage({ token }: { token: string }) {
                     </span>
                   </label>
                 )}
-                <button type="button" className="gift-button" disabled={busy} onClick={claim}>
+                <button
+                  type="button"
+                  className="gift-button"
+                  disabled={busy}
+                  onClick={() => void claim()}
+                >
                   <Gift size={18} aria-hidden /> {busy ? 'Resgatando…' : 'Resgatar presente'}
                 </button>
                 <small className="gift-who">Entrou como {account.email}</small>

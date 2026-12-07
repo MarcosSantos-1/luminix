@@ -18,7 +18,7 @@ import { durationLabel, loadSpace, priceLabel, type Banner, type Service } from 
 import { serviceArt } from '../../src/service-art'
 import { homeServices } from '../../src/service-order'
 import { firstName, relativeDay } from '../../src/format'
-import { displayStatus, useStore } from '../../src/store'
+import { displayStatus, fetchOwnPackages, useStore, type OwnPackage } from '../../src/store'
 import { deepFill, colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
 import {
   Enter,
@@ -142,6 +142,21 @@ export default function Home() {
   } | null>(null)
   // A new draw each time the app opens, the same while moving around in it.
   const [seed] = useState(() => 1 + Math.floor(Math.random() * 1_000_000))
+  // Gifts she got with sessions left (ADR-049): their own banner, first in the carousel.
+  const [gifts, setGifts] = useState<{ slug: string; list: OwnPackage[] } | null>(null)
+  useEffect(() => {
+    const slug = space?.summary.slug
+    if (!slug) return
+    let active = true
+    void fetchOwnPackages(slug)
+      .then((list) => {
+        if (active) setGifts({ slug, list: list.filter((item) => item.giftFrom) })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [space?.summary.slug, appointments])
   useEffect(() => {
     const slug = space?.summary.slug
     if (!slug) return
@@ -179,8 +194,135 @@ export default function Home() {
   const next = upcoming[0]
   const promos = (services ?? []).filter((item: Service) => item.promoPercent)
   const light = 'rgba(255,255,255,0.74)'
+  const giftList = gifts && gifts.slug === space.summary.slug ? gifts.list : []
+  const gift = giftList[0]
+  const giftService = gift?.items.find((part) => part.left > 0)
+  const openGift = () =>
+    router.push(
+      giftList.length > 1 || !giftService
+        ? '/servicos'
+        : `/agendar?meuPacote=${encodeURIComponent(gift!.id)}&servico=${encodeURIComponent(giftService.serviceId)}`,
+    )
+  const giftSlides: Slide[] = gift
+    ? [
+        {
+          key: 'gift',
+          tone: 'accent',
+          onPress: openGift,
+          node: (
+            <>
+              {/* A gift box drawn with blocks, floating on the right. */}
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  right: 18,
+                  bottom: 26,
+                  width: 92,
+                  height: 92,
+                  transform: [{ rotate: '-8deg' }],
+                }}
+              >
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: 26,
+                    top: 0,
+                    width: 40,
+                    height: 20,
+                    borderRadius: 10,
+                    borderWidth: 6,
+                    borderColor: '#fff',
+                  }}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: 20,
+                    height: 20,
+                    borderRadius: 8,
+                    backgroundColor: '#fff',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{ width: 14, height: 20, backgroundColor: palette.deep }} />
+                </View>
+                <View
+                  style={{
+                    position: 'absolute',
+                    left: 7,
+                    right: 7,
+                    top: 44,
+                    bottom: 0,
+                    borderRadius: 8,
+                    backgroundColor: 'rgba(255,255,255,0.94)',
+                    alignItems: 'center',
+                  }}
+                >
+                  <View style={{ width: 14, height: '100%', backgroundColor: palette.accent }} />
+                </View>
+              </View>
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: radius.pill,
+                  backgroundColor: 'rgba(255,255,255,0.2)',
+                }}
+              >
+                <Icon name="gift" size={13} color="#fff" />
+                <Text style={{ fontFamily: fonts.bodyBold, fontSize: 12, color: '#fff' }}>
+                  {giftList.length > 1
+                    ? `${giftList.length} presentes para você`
+                    : `Presente de ${gift.giftFrom}`}
+                </Text>
+              </View>
+              <View style={{ gap: 4, maxWidth: '64%' }}>
+                <Text style={[type.h2, { color: '#fff', fontSize: 22 }]}>
+                  {giftList.length > 1 ? 'Seus presentes estão esperando' : `${gift.name} é seu`}
+                </Text>
+                <Text style={[type.body, { color: '#fff', fontFamily: fonts.bodySemi }]}>
+                  {gift.sessionsLeft}{' '}
+                  {gift.sessionsLeft === 1 ? 'sessão já paga' : 'sessões já pagas'}
+                  {' · '}
+                  {gift.expiresOn
+                    ? `use até ${new Date(`${gift.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`
+                    : 'sem prazo para usar'}
+                </Text>
+              </View>
+              <Press
+                onPress={openGift}
+                style={{
+                  alignSelf: 'flex-start',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: radius.pill,
+                  backgroundColor: '#fff',
+                }}
+              >
+                <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}>
+                  {giftList.length > 1 ? 'Ver presentes' : 'Agendar meu presente'}
+                </Text>
+                <Icon name="arrow-right" size={16} color={palette.deep} />
+              </Press>
+            </>
+          ),
+        },
+      ]
+    : []
 
   const slides: Slide[] = [
+    // A gift waiting to be used comes first: it is hers and already paid.
+    ...giftSlides,
     // What the space is announcing comes first.
     ...(announced?.slug === space.summary.slug ? announced.banners : []).map((banner): Slide => ({
       key: `banner-${banner.id}`,
@@ -201,70 +343,78 @@ export default function Home() {
         />
       ),
     })),
-    {
-      key: 'next',
-      tone: 'deep',
-      onPress: next
-        ? () => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)
-        : undefined,
-      node: next ? (
-        <>
-          <Text style={[type.kicker, { color: light }]}>Seu próximo horário</Text>
-          <View style={{ gap: 6 }}>
-            <Text style={[type.h2, { color: '#fff', fontSize: 23 }]}>{next.serviceName}</Text>
-            <Text style={[type.body, { color: light }]}>
-              {relativeDay(next.start)} · {next.start.slice(11, 16)} ·{' '}
-              {durationLabel(next.durationMinutes)}
-              {next.professionalName ? `\ncom ${next.professionalName}` : ''}
-            </Text>
-          </View>
-          <View
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-          >
-            <StatusBadge appointment={next} />
-            <Press
-              onPress={() => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)}
-              label="Ver na agenda"
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 21,
-                backgroundColor: '#fff',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="arrow-right" size={18} color={palette.deep} />
-            </Press>
-          </View>
-        </>
-      ) : (
-        <>
-          <Text style={[type.kicker, { color: light }]}>Nenhum horário marcado</Text>
-          <Text style={[type.h2, { color: '#fff', fontSize: 23, maxWidth: 250 }]}>
-            Que tal reservar um tempo para você?
-          </Text>
-          <Press
-            onPress={() => router.push('/agendar')}
-            style={{
-              alignSelf: 'flex-start',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: radius.pill,
-              backgroundColor: '#fff',
-            }}
-          >
-            <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13.5, color: palette.deep }}>
-              Agendar agora
-            </Text>
-            <Icon name="arrow-right" size={16} color={palette.deep} />
-          </Press>
-        </>
-      ),
-    },
+    ...(next || !gift
+      ? [
+          {
+            key: 'next',
+            tone: 'deep' as const,
+            onPress: next
+              ? () => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)
+              : undefined,
+            node: next ? (
+              <>
+                <Text style={[type.kicker, { color: light }]}>Seu próximo horário</Text>
+                <View style={{ gap: 6 }}>
+                  <Text style={[type.h2, { color: '#fff', fontSize: 23 }]}>{next.serviceName}</Text>
+                  <Text style={[type.body, { color: light }]}>
+                    {relativeDay(next.start)} · {next.start.slice(11, 16)} ·{' '}
+                    {durationLabel(next.durationMinutes)}
+                    {next.professionalName ? `\ncom ${next.professionalName}` : ''}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <StatusBadge appointment={next} />
+                  <Press
+                    onPress={() => router.push(`/agenda?horario=${encodeURIComponent(next.id)}`)}
+                    label="Ver na agenda"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      backgroundColor: '#fff',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="arrow-right" size={18} color={palette.deep} />
+                  </Press>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[type.kicker, { color: light }]}>Nenhum horário marcado</Text>
+                <Text style={[type.h2, { color: '#fff', fontSize: 23, maxWidth: 250 }]}>
+                  Que tal reservar um tempo para você?
+                </Text>
+                <Press
+                  onPress={() => router.push('/agendar')}
+                  style={{
+                    alignSelf: 'flex-start',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: radius.pill,
+                    backgroundColor: '#fff',
+                  }}
+                >
+                  <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13.5, color: palette.deep }}>
+                    Agendar agora
+                  </Text>
+                  <Icon name="arrow-right" size={16} color={palette.deep} />
+                </Press>
+              </>
+            ),
+          },
+        ]
+      : []),
     ...promos.slice(0, 1).map((service: Service): Slide => ({
       key: `promo-${service.id}`,
       tone: 'accent',

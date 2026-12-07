@@ -298,3 +298,14 @@ main.gift > .gift-closed {
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+.gift-validity {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: var(--gift-deep);
+  background: color-mix(in srgb, var(--gift-accent) 9%, #fff);
+  font-weight: 700;
+}

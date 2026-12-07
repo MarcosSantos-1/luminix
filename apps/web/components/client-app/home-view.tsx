@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CalendarPlus,
   ChevronDown,
+  Gift,
   Clock,
   History,
   MapPin,
@@ -33,12 +34,12 @@ import {
 import { serviceCategoryArt } from '../../lib/clinic-categories'
 import Image from 'next/image'
 import type { PublicClinic } from '../../lib/public-clinic'
-import type { Appointment, SpaceSummary } from '../../lib/client-app/types'
+import type { Appointment, OwnPackage, SpaceSummary } from '../../lib/client-app/types'
 import { Avatar, Lines, SpaceLogo, StatusBadge, displayStatus } from './ui'
 
 type Slide = {
   key: string
-  kind: 'banner' | 'next' | 'promo' | 'notice' | 'app'
+  kind: 'banner' | 'next' | 'promo' | 'notice' | 'app' | 'gift'
   node: React.ReactNode
 }
 
@@ -129,6 +130,8 @@ export type HomeViewProps = {
   clinic: PublicClinic | null
   /** Draw of the services rail (homeServices). */
   seed: number
+  /** Gifts she got with sessions left (ADR-049): a banner of their own, first. */
+  gifts?: OwnPackage[]
 }
 
 /**
@@ -143,6 +146,7 @@ export function HomeView({
   unread,
   clinic,
   seed,
+  gifts = [],
 }: HomeViewProps) {
   const space = { summary, appointments }
   const account = { name }
@@ -158,7 +162,55 @@ export function HomeView({
   const photos = clinic ? clinicServicePhotos(clinic) : new Map<string, string>()
   const address = [space.summary.address, space.summary.city].filter(Boolean).join(' · ')
 
+  const gift = gifts[0]
+  const giftSlide: Slide[] = gift
+    ? [
+        {
+          key: 'gift',
+          kind: 'gift',
+          node: (
+            <>
+              <span className="ca-gift-art" aria-hidden>
+                <span className="ca-gift-bow" />
+                <span className="ca-gift-lid" />
+                <span className="ca-gift-box" />
+              </span>
+              <p className="ca-slide-kicker">
+                <Gift size={14} aria-hidden />{' '}
+                {gifts.length > 1
+                  ? `${gifts.length} presentes para você`
+                  : `Presente de ${gift.giftFrom}`}
+              </p>
+              <h2>{gifts.length > 1 ? 'Seus presentes estão esperando' : `${gift.name} é seu`}</h2>
+              <p className="ca-slide-meta">
+                {gift.sessionsLeft}{' '}
+                {gift.sessionsLeft === 1 ? 'sessão já paga' : 'sessões já pagas'} ·{' '}
+                {gift.expiresOn
+                  ? `use até ${new Date(`${gift.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`
+                  : 'sem prazo para usar'}
+              </p>
+              <div className="ca-slide-foot">
+                <Link
+                  href={
+                    gifts.length > 1 || !gift.items.find((part) => part.left > 0)
+                      ? '/cliente/servicos?meus-pacotes=1'
+                      : `/cliente/agendar?meu-pacote=${gift.id}&servico=${gift.items.find((part) => part.left > 0)!.serviceId}`
+                  }
+                  className="ca-chip-button"
+                >
+                  {gifts.length > 1 ? 'Ver presentes' : 'Agendar meu presente'}{' '}
+                  <ArrowRight size={16} aria-hidden />
+                </Link>
+              </div>
+            </>
+          ),
+        },
+      ]
+    : []
+
   const slides: Slide[] = [
+    // A gift waiting to be used comes first: it is hers and already paid.
+    ...giftSlide,
     // What the space is announcing comes first.
     ...(clinic?.banners ?? []).map((banner): Slide => ({
       key: `banner-${banner.id}`,
@@ -177,44 +229,48 @@ export function HomeView({
         </Link>
       ),
     })),
-    {
-      key: 'next',
-      kind: 'next',
-      node: next ? (
-        <>
-          <p className="ca-slide-kicker">Seu próximo horário</p>
-          <h2>{next.serviceName}</h2>
-          <p className="ca-slide-meta">
-            <span>
-              <CalendarDays size={15} aria-hidden /> {relativeDay(next.start)}
-            </span>
-            <span>
-              <Clock size={15} aria-hidden /> {timeLabel(next.start)} · {visitLength(next)}
-            </span>
-          </p>
-          <div className="ca-slide-foot">
-            <StatusBadge appointment={next} />
-            <Link
-              href={`/cliente/agenda?horario=${next.id}`}
-              className="ca-round"
-              aria-label="Ver na agenda"
-            >
-              <ArrowRight size={18} aria-hidden />
-            </Link>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="ca-slide-kicker">Nenhum horário marcado</p>
-          <h2>Que tal reservar um tempo para você?</h2>
-          <div className="ca-slide-foot">
-            <Link href="/cliente/agendar" className="ca-chip-button">
-              Agendar agora <ArrowRight size={16} aria-hidden />
-            </Link>
-          </div>
-        </>
-      ),
-    },
+    ...(next || !gift
+      ? [
+          {
+            key: 'next',
+            kind: 'next' as const,
+            node: next ? (
+              <>
+                <p className="ca-slide-kicker">Seu próximo horário</p>
+                <h2>{next.serviceName}</h2>
+                <p className="ca-slide-meta">
+                  <span>
+                    <CalendarDays size={15} aria-hidden /> {relativeDay(next.start)}
+                  </span>
+                  <span>
+                    <Clock size={15} aria-hidden /> {timeLabel(next.start)} · {visitLength(next)}
+                  </span>
+                </p>
+                <div className="ca-slide-foot">
+                  <StatusBadge appointment={next} />
+                  <Link
+                    href={`/cliente/agenda?horario=${next.id}`}
+                    className="ca-round"
+                    aria-label="Ver na agenda"
+                  >
+                    <ArrowRight size={18} aria-hidden />
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="ca-slide-kicker">Nenhum horário marcado</p>
+                <h2>Que tal reservar um tempo para você?</h2>
+                <div className="ca-slide-foot">
+                  <Link href="/cliente/agendar" className="ca-chip-button">
+                    Agendar agora <ArrowRight size={16} aria-hidden />
+                  </Link>
+                </div>
+              </>
+            ),
+          },
+        ]
+      : []),
     // One promotion card (ADR-044): opens the services filtered to the ones on sale.
     ...(promos.length
       ? [

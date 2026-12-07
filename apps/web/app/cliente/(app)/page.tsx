@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { HomeView } from '../../../components/client-app/home-view'
 import { useClinic } from '../../../components/client-app/use-clinic'
-import { useClient } from '../../../lib/client-app/store'
+import { loadOwnPackages, useClient } from '../../../lib/client-app/store'
+import type { OwnPackage } from '../../../lib/client-app/types'
 
 export default function HomePage() {
   const { account, space, anamnesis } = useClient()
@@ -11,6 +12,20 @@ export default function HomePage() {
   // New mix of services on every visit. The server renders nothing here (no account yet), so a
   // random seed cannot cause a hydration mismatch.
   const [seed] = useState(() => 1 + Math.floor(Math.random() * 1_000_000))
+  // Gifts she got and has not used up (ADR-049): the home shows them first.
+  const slug = space?.summary.slug ?? null
+  const appointments = space?.appointments
+  const [gifts, setGifts] = useState<{ slug: string; list: OwnPackage[] } | null>(null)
+  useEffect(() => {
+    if (!slug) return
+    let active = true
+    void loadOwnPackages(slug).then((list) => {
+      if (active) setGifts({ slug, list: (list ?? []).filter((item) => item.giftFrom) })
+    })
+    return () => {
+      active = false
+    }
+  }, [slug, appointments])
   if (!account || !space) return null
   return (
     <HomeView
@@ -21,6 +36,7 @@ export default function HomePage() {
       unread={space.notices.filter((item) => !item.read).length}
       clinic={clinic}
       seed={seed}
+      gifts={gifts && gifts.slug === slug ? gifts.list : []}
     />
   )
 }
