@@ -11,6 +11,7 @@ import { connectReady, createConnectProvider } from '../payments/stripe-connect.
 import { refundDue } from '../payments/refunds.js'
 import { searchAddresses } from '../../shared/integrations/maps.js'
 import { giftRoutes } from './gifts.js'
+import { inviteRoutes } from './invites.js'
 import {
   createOnlinePaymentsProvider,
   PixUnavailableError,
@@ -247,6 +248,8 @@ function sqlFailure(error: unknown) {
   if (message.includes('Package unavailable')) return { status: 409, error: 'Package unavailable' }
   if (message.includes('Gift unavailable')) return { status: 409, error: 'Gift unavailable' }
   if (message.includes('Own gift')) return { status: 409, error: 'Own gift' }
+  if (message.includes('Invite unavailable')) return { status: 409, error: 'Invite unavailable' }
+  if (message.includes('Already client')) return { status: 409, error: 'Already client' }
   if (message.includes('Too many open gifts')) return { status: 409, error: 'Too many open gifts' }
   if (message.includes('Proposal not found') || message.includes('Proposal expired'))
     return { status: 409, error: 'Proposal closed' }
@@ -2406,6 +2409,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         return { ok: true }
       }),
   )
+
+  // Convite da ficha (ADR-050): she takes the record the space created for her.
+  await inviteRoutes(app, { database: dependencies.database, asClient: asClient as never })
 
   // Presente (ADR-049): buy a package for someone, send the link, she takes it.
   await giftRoutes(app, {

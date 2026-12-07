@@ -424,6 +424,34 @@ describe('presente de pacote', () => {
     const after = (await call('bia-gift', 'GET', `/client/spaces/${slug}/my-packages`)).json()
     expect(after.packages[0].sessionsLeft).toBe(2)
 
+    // The buyer sees it was booked, and hears about it.
+    const followed = (await gifts())
+      .json()
+      .gifts.find((item: { recipientName: string }) => item.recipientName === 'Bia')
+    expect(followed.usage).toMatchObject({ sessionsTotal: 3, sessionsBooked: 1, sessionsDone: 0 })
+    expect(followed.usage.nextVisit).not.toBeNull()
+    const [booked_push] = await asOwner(() =>
+      sql("SELECT body FROM luminix.push_outbox WHERE title = 'Seu presente foi agendado'"),
+    )
+    expect(String(booked_push.body)).toContain('Bia marcou 3 limpezas')
+
+    // Canceling gives the session back to the gift.
+    const canceled = await call(
+      'bia-gift',
+      'POST',
+      `/client/spaces/${slug}/appointments/${booked.json().id}/cancel`,
+    )
+    expect(canceled.statusCode).toBe(200)
+    expect(
+      (await call('bia-gift', 'GET', `/client/spaces/${slug}/my-packages`)).json().packages[0]
+        .sessionsLeft,
+    ).toBe(3)
+    expect(
+      (await gifts())
+        .json()
+        .gifts.find((item: { recipientName: string }) => item.recipientName === 'Bia').usage,
+    ).toMatchObject({ sessionsBooked: 0, nextVisit: null })
+
     // Not someone else's package, and never paid in the app.
     const stranger = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
       serviceId: service,
@@ -536,5 +564,80 @@ describe('presente de pacote', () => {
       paymentMethod: 'pix',
     })
     expect(both.statusCode).toBe(400)
+  })
+})
+
+describe('convite da ficha para o app (ADR-050)', () => {
+  it('the person who opens the link takes the record the space created', async () => {
+    const created = await call('dona-online', 'POST', `/clinics/${clinic}/clients`, {
+      name: 'Rita Convidada',
+      phone: '+5511966665555',
+    })
+    expect(created.statusCode).toBe(201)
+    const record = String(created.json().client.id)
+
+    const invite = await call('dona-online', 'POST', `/clinics/${clinic}/clients/${record}/invite`)
+    expect(invite.statusCode).toBe(200)
+    const url = String(invite.json().url)
+    expect(url).toMatch(/\/convite\/[A-Za-z0-9_-]{43}$/)
+    // Sending again gives the same link; other clients cannot ask for it.
+    expect(
+      (await call('dona-online', 'POST', `/clinics/${clinic}/clients/${record}/invite`)).json().url,
+    ).toBe(url)
+    expect(
+      (await call('ana-online', 'POST', `/clinics/${clinic}/clients/${record}/invite`)).statusCode,
+    ).toBe(403)
+
+    const token = url.split('/convite/')[1]
+    const view = await call('', 'GET', `/client/invites/${token}?open=1`)
+    expect(view.json()).toMatchObject({
+      state: 'open',
+      firstName: 'Rita',
+      clinic: { name: 'Studio Online', slug },
+    })
+
+    // Already a client of this space with another record: refused, nothing changes.
+    expect(
+      (
+        await call('ana-online', 'POST', `/client/invites/${token}/accept`, {
+          shareAnamnesis: true,
+        })
+      ).json().error,
+    ).toBe('Already client')
+
+    await newProfile('rita-app', 'Rita')
+    const accepted = await call('rita-app', 'POST', `/client/invites/${token}/accept`, {
+      shareAnamnesis: true,
+    })
+    expect(accepted.statusCode).toBe(200)
+    expect(accepted.json()).toEqual({ ok: true, slug })
+    const [row] = await asOwner(() =>
+      sql(
+        `SELECT client_profile_id IS NOT NULL AS linked, anamnesis_shared, display_name,
+                (SELECT count(*)::int FROM luminix.clinic_clients x
+                  WHERE x.clinic_id = c.clinic_id AND x.client_profile_id = c.client_profile_id) AS records
+           FROM luminix.clinic_clients c WHERE c.id = $1`,
+        [record],
+      ),
+    )
+    expect(row).toMatchObject({
+      linked: true,
+      anamnesis_shared: true,
+      display_name: 'Rita Convidada',
+      records: 1,
+    })
+    expect((await call('', 'GET', `/client/invites/${token}`)).json().state).toBe('accepted')
+    // Opening it again as her is harmless; the space now sees a linked record.
+    expect(
+      (await call('rita-app', 'POST', `/client/invites/${token}/accept`, { shareAnamnesis: true }))
+        .statusCode,
+    ).toBe(200)
+    expect(
+      (await call('dona-online', 'POST', `/clinics/${clinic}/clients/${record}/invite`)).json()
+        .error,
+    ).toBe('Already linked')
+    expect((await call('rita-app', 'GET', `/client/spaces/${slug}/my-packages`)).statusCode).toBe(
+      200,
+    )
   })
 })

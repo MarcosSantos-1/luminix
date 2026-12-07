@@ -157,6 +157,12 @@ export default function ServicesPage() {
     }
   }, [slug])
   const ownPackages = own && own.slug === slug ? own.list : []
+  // Coming from a gift just taken (?meus-pacotes): straight to "Seus pacotes".
+  const hasOwn = ownPackages.length > 0
+  useEffect(() => {
+    if (!hasOwn || !new URLSearchParams(window.location.search).has('meus-pacotes')) return
+    document.getElementById('seus-pacotes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [hasOwn])
 
   // Paused and special-agenda services without an open date do not show here (same as Agendar).
   const services = useMemo(() => bookableServices(clinic?.services ?? []), [clinic])
@@ -310,7 +316,7 @@ export default function ServicesPage() {
       )}
 
       {ownPackages.length > 0 && !query && (
-        <section className="ca-section ca-own-packages" aria-label="Seus pacotes">
+        <section className="ca-section ca-own-packages" id="seus-pacotes" aria-label="Seus pacotes">
           <header>
             <h2>
               <span className="ca-section-icon" aria-hidden>

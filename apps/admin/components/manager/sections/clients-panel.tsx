@@ -35,6 +35,7 @@ import { isValidBrazilianTaxId } from '@/lib/tax-id'
 import { CheckboxField, SearchInput } from '@/components/ui/fields'
 import { ClientAvatar } from '../appointments/appointment-sheet'
 import { BookingModal } from '../appointments/booking-modal'
+import { InviteClientActions } from '../clients/invite-client'
 import { dateBr, money, whatsapp } from '../business/format'
 import {
   AnamnesisBadge,
@@ -1498,6 +1499,19 @@ function ClientProfile({
               {showAnamnesis ? 'Ocultar anamnese' : 'Ver anamnese'}
             </Button>
           </div>
+          {!client.linked && client.status === 'active' ? (
+            <div className="invite-box">
+              <strong>Convidar para o app</strong>
+              <small>Ela cria a conta pelo link e já entra neste cadastro, sem duplicar.</small>
+              <InviteClientActions
+                api={api}
+                clientId={client.id}
+                name={client.display_name}
+                phone={client.contact_phone}
+                compact
+              />
+            </div>
+          ) : null}
           <div className="cli-quiet-actions">
             {!client.photo_url && !client.account_photo ? (
               <button type="button" className="team-link" disabled={photoBusy} onClick={onPhoto}>

@@ -118,6 +118,17 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
             openedAt: iso(row.opened_at),
             claimedAt: iso(row.claimed_at),
             createdAt: iso(row.created_at),
+            // Once taken: how much of it was booked and used (the buyer follows it).
+            usage:
+              row.sessions_total == null
+                ? null
+                : {
+                    sessionsTotal: Number(row.sessions_total),
+                    sessionsBooked: Number(row.sessions_booked ?? 0),
+                    sessionsDone: Number(row.sessions_done ?? 0),
+                    nextVisit: iso(row.next_visit),
+                    expiresOn: day(row.expires_on),
+                  },
           })),
         }
       }),

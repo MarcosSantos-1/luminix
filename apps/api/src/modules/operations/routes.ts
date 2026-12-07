@@ -1,4 +1,6 @@
 import { appointmentRentalDates } from './rental-calendar.js'
+import { newGiftToken } from '../client/gifts.js'
+import { inviteLinkUrl } from '../client/invites.js'
 import { appointmentPackage, lockPackagePayment, packageView } from '../catalog/package-money.js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
@@ -1060,6 +1062,28 @@ export async function operationRoutes(
           JSON.stringify(record),
         ])
         return { anamnesis: { level, answeredAt: record.answeredAt, by: 'staff' } }
+      }),
+  )
+
+  // Invite link of a record not yet linked to an account (ADR-050). Same link when sent again.
+  app.post<{ Params: { clinicId: string; clientId: string } }>(
+    '/clinics/:clinicId/clients/:clientId/invite',
+    { schema: { params: clientParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        // 'Already linked' (55000) becomes 409 in `authorized`.
+        const token = String(
+          (
+            await connection.query('SELECT luminix.staff_invite_client($1, $2, $3) AS token', [
+              tenant.clinicId,
+              request.params.clientId,
+              newGiftToken(),
+            ])
+          ).rows[0]?.token,
+        )
+        const url = inviteLinkUrl(token)
+        if (!url) return reply.code(503).send({ error: 'Invite unavailable' })
+        return { url }
       }),
   )
 

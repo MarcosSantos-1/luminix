@@ -74,6 +74,47 @@ function Chip({
   )
 }
 
+/** How the person who got it is using the gift (claimed or kept). */
+function usageText(gift: {
+  status: string
+  recipientName: string
+  usage?: {
+    sessionsTotal: number
+    sessionsBooked: number
+    sessionsDone: number
+    nextVisit: string | null
+    expiresOn: string | null
+  } | null
+}) {
+  const usage = gift.usage
+  if (!usage) return null
+  const who = gift.status === 'kept' ? 'Você' : gift.recipientName.split(' ')[0]
+  const total = `${usage.sessionsTotal} ${usage.sessionsTotal === 1 ? 'sessão' : 'sessões'}`
+  const parts: string[] = []
+  if (usage.nextVisit) {
+    const when = new Date(usage.nextVisit).toLocaleString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Sao_Paulo',
+    })
+    parts.push(`${who} agendou para ${when.replace(',', ' às')}`)
+  }
+  if (usage.sessionsDone > 0) parts.push(`usou ${usage.sessionsDone} de ${total}`)
+  else if (!usage.nextVisit) parts.push(`${who} ainda não agendou`)
+  if (usage.expiresOn && usage.sessionsDone < usage.sessionsTotal)
+    parts.push(
+      `vale até ${new Date(`${usage.expiresOn}T12:00:00Z`).toLocaleDateString('pt-BR', {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+      })}`,
+    )
+  const text = parts.join(' · ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 export default function GiftsScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
@@ -502,6 +543,11 @@ export default function GiftsScreen() {
               {gift.status === 'claimed' && gift.claimedAt && (
                 <Text style={[type.small, { color: '#1f7a4d', fontFamily: fonts.bodyBold }]}>
                   {gift.recipientName.split(' ')[0]} resgatou em {shortDate(gift.claimedAt)}
+                </Text>
+              )}
+              {usageText(gift) && (
+                <Text style={[type.small, { color: palette.deep, fontFamily: fonts.bodyBold }]}>
+                  {usageText(gift)}
                 </Text>
               )}
             </View>

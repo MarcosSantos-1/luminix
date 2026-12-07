@@ -239,6 +239,9 @@ const messages: Record<string, string> = {
   'Own gift': 'Este presente é seu. Envie o link para quem vai ganhar ou fique com ele.',
   'Too many open gifts': 'Você tem presentes esperando pagamento. Conclua ou aguarde uma hora.',
   'Gift not found': 'Este link de presente não existe ou foi trocado por um novo.',
+  'Invite unavailable': 'Este convite não está mais disponível. Peça um novo ao espaço.',
+  'Already client':
+    'Você já é cliente deste espaço com outra ficha. Avise o espaço para juntar os cadastros.',
 }
 
 function friendly(error: unknown) {
@@ -1444,6 +1447,68 @@ export function peekPendingGift() {
 export function forgetPendingGift() {
   try {
     sessionStorage.removeItem(PENDING_GIFT)
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+// ---------- Convite da ficha (ADR-050) ----------
+
+export type InviteView = {
+  state: 'open' | 'accepted'
+  firstName: string
+  clinic: { name: string; slug: string | null; theme: string | null; logoUrl: string | null }
+}
+
+/** What an invite link shows (no login). `open` marks that a person opened it. */
+export async function readInvite(token: string, open: boolean) {
+  try {
+    const response = await fetch(
+      `${API_URL}/client/invites/${encodeURIComponent(token)}${open ? '?open=1' : ''}`,
+      { cache: 'no-store', referrerPolicy: 'no-referrer' },
+    )
+    if (response.status === 404) return { invite: null, error: 'Este convite não existe.' }
+    if (!response.ok) throw new Error('unavailable')
+    return { invite: (await response.json()) as InviteView, error: null }
+  } catch {
+    return { invite: null, error: 'Sem conexão com o Luminix. Tente de novo.' }
+  }
+}
+
+/** Takes the record the space created: her account now uses it. */
+export async function acceptInvite(token: string, shareAnamnesis: boolean) {
+  try {
+    const result = await api<{ slug: string }>(
+      `/client/invites/${encodeURIComponent(token)}/accept`,
+      { method: 'POST', body: { shareAnamnesis } },
+    )
+    savePrefs({ activeSlug: result.slug })
+    await refreshMe()
+    return { slug: result.slug, error: null }
+  } catch (error) {
+    return { slug: null, error: friendly(error) }
+  }
+}
+
+/** An invite opened before signing in, taken up again after it. */
+const PENDING_INVITE = 'luminix.cliente.convite'
+export function rememberPendingInvite(token: string) {
+  try {
+    sessionStorage.setItem(PENDING_INVITE, token)
+  } catch {
+    // Without storage she opens the link again after signing in.
+  }
+}
+export function peekPendingInvite() {
+  try {
+    return sessionStorage.getItem(PENDING_INVITE)
+  } catch {
+    return null
+  }
+}
+export function forgetPendingInvite() {
+  try {
+    sessionStorage.removeItem(PENDING_INVITE)
   } catch {
     // Nothing to forget.
   }

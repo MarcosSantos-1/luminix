@@ -37,6 +37,7 @@ import { dateBr, initials, money, shortDateBr } from '../business/format'
 import { ClientAvatar } from '../client-photo'
 import { voucherDiscount, type ClientVoucher } from '../clients/voucher-modal'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
+import { InviteClientActions } from '../clients/invite-client'
 import { QuickModal } from '../quick-modal'
 import { clock, localDate, type BookingWarning } from './model'
 import { PackageProgress, type ClientPackage } from '../business/package-progress'
@@ -1298,14 +1299,18 @@ export function QuickClientModal({
   onOpenChange,
   onCreated,
   onOpenFull,
+  offerInvite = false,
 }: {
   api: ClinicApi
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   onCreated: (message: string, client: BookingClient) => void
   onOpenFull?: () => void
+  /** After saving, offer the app invite (ADR-050) instead of closing. */
+  offerInvite?: boolean
 }) {
   const formId = useId()
+  const [created, setCreated] = useState<BookingClient | null>(null)
   const [form, setForm] = useState({ name: '', phone: '', birthDate: '', notes: '' })
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null)
   const [saving, setSaving] = useState(false)
@@ -1317,6 +1322,7 @@ export function QuickClientModal({
     setForm({ name: '', phone: '', birthDate: '', notes: '' })
     setDuplicates(null)
     setError('')
+    setCreated(null)
   }, [isOpen])
 
   async function save(event?: FormEvent, confirmDuplicatePhone = false) {
@@ -1335,8 +1341,9 @@ export function QuickClientModal({
         notes: form.notes,
         confirmDuplicatePhone,
       })
-      onOpenChange(false)
       onCreated(`${form.name.trim()} cadastrada.`, client)
+      if (offerInvite) setCreated(client)
+      else onOpenChange(false)
     } catch (caught) {
       const body =
         caught instanceof ClinicApiError ? (caught.body as { duplicates?: Duplicate[] }) : null
@@ -1347,6 +1354,24 @@ export function QuickClientModal({
       setSaving(false)
     }
   }
+
+  if (created)
+    return (
+      <QuickModal
+        isOpen={isOpen}
+        onOpenChange={onOpenChange}
+        title={`${created.display_name.split(' ')[0]} cadastrada`}
+        subtitle="Convide para o app: ela cria a conta e já entra neste cadastro, sem duplicar."
+        footer={<Button onPress={() => onOpenChange(false)}>Concluir</Button>}
+      >
+        <InviteClientActions
+          api={api}
+          clientId={created.id}
+          name={created.display_name}
+          phone={created.contact_phone ?? null}
+        />
+      </QuickModal>
+    )
 
   return (
     <QuickModal

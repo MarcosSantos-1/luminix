@@ -3009,3 +3009,31 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Convite da ficha para o app (ADR-050). */
+.invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.invite-actions > button:first-child {
+  color: #fff;
+  background: linear-gradient(140deg, #25d366, #128c4a);
+}
+.invite-status {
+  flex-basis: 100%;
+  color: var(--muted, #6d6d78);
+  font-weight: 600;
+}
+.invite-box {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1.5px solid color-mix(in srgb, #25d366 35%, transparent);
+  border-radius: 18px;
+}
+.invite-box > small {
+  color: var(--muted, #6d6d78);
+}

@@ -222,6 +222,14 @@ export type Gift = {
   openedAt: string | null
   claimedAt: string | null
   createdAt: string
+  /** Once taken: booked and used sessions of the gift. */
+  usage?: {
+    sessionsTotal: number
+    sessionsBooked: number
+    sessionsDone: number
+    nextVisit: string | null
+    expiresOn: string | null
+  } | null
 }
 
 /** A package the client already has, with what is left to book. */

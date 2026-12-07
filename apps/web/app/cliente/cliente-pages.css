@@ -2634,3 +2634,7 @@
 .ca-gift-top > span:first-child:not(.ca-gift-avatar) small {
   color: var(--muted);
 }
+.ca-gift-meta.ca-gift-usage {
+  color: var(--deep);
+  font-weight: 700;
+}

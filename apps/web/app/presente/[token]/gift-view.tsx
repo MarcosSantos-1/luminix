@@ -71,6 +71,8 @@ export function GiftPage({ token }: { token: string }) {
   const [share, setShare] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Taken just now: the page says so before anything else happens.
+  const [claimedNow, setClaimedNow] = useState(false)
 
   useEffect(() => {
     void readGift(token, true).then(({ gift, error: problem }) =>
@@ -97,7 +99,7 @@ export function GiftPage({ token }: { token: string }) {
     // The space came with the link: no need to pick it in the list.
     takePendingSpace()
     rememberChosenSpace(result.slug)
-    router.push('/cliente/servicos?meus-pacotes=1')
+    setClaimedNow(true)
   }
 
   if (state.kind === 'loading')
@@ -120,6 +122,45 @@ export function GiftPage({ token }: { token: string }) {
 
   const { gift: view } = state
   const first = view.recipientName.split(' ')[0]
+
+  if (claimedNow)
+    return (
+      <main className="gift" data-theme={view.clinic.theme ?? 'rosa'}>
+        <header className="gift-hero">
+          <span className="gift-tag">
+            <Check size={15} aria-hidden /> Presente resgatado
+          </span>
+          <h1>Pronto, {first}! O presente é seu.</h1>
+          <p>
+            Já está na sua conta do Luminix, em <b>{view.clinic.name}</b>.
+          </p>
+        </header>
+        <section className="gift-card">
+          <Contents gift={view} />
+          <div className="gift-claim">
+            <p>
+              As sessões já estão pagas. Escolha o dia e o horário em <b>Serviços → Seus pacotes</b>
+              .
+            </p>
+            <button
+              type="button"
+              className="gift-button"
+              onClick={() => router.push('/cliente/servicos?meus-pacotes=1')}
+            >
+              <CalendarCheck2 size={18} aria-hidden /> Agendar minha sessão
+            </button>
+            <button
+              type="button"
+              className="gift-link-button"
+              onClick={() => router.push('/cliente')}
+            >
+              Ir para minha conta
+            </button>
+          </div>
+        </section>
+        <footer className="gift-footer">Luminix</footer>
+      </main>
+    )
 
   return (
     <main className="gift" data-theme={view.clinic.theme ?? 'rosa'}>

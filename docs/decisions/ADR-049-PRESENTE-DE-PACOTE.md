@@ -43,6 +43,14 @@ Luminix para usar. O envio de WhatsApp pelo Luminix para números do Brasil cont
   incluída), com as mesmas regras de pagamento, link e resgate. Resgatado, vira um pacote de uma
   sessão já paga (`client_packages` sem `package_id`), agendado sem cobrança em "Seus pacotes".
 
+## Acompanhamento (migration 0111)
+
+- A compradora vê se quem ganhou já agendou ("agendou para 12/12 às 10:00"), quantas sessões usou
+  e a validade, e recebe push quando a pessoa agenda. Sessão cancelada volta ao presente (só contam
+  agendadas, confirmadas, feitas e faltas) enquanto o pacote estiver na validade.
+- Depois de resgatar, a página do presente confirma ("Pronto! O presente é seu") e leva a
+  "Seus pacotes" para agendar.
+
 ## Consequências
 
 - Estorno de presente não tem botão: a equipe estorna pela Stripe e cancela o pacote à mão.
