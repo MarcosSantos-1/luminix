@@ -2,6 +2,14 @@
 
 Usar Uazapi com instâncias independentes para cada clínica e para o suporte Luminix. A API de agenda continua responsável pela disponibilidade, reserva, identidade e sinal. O telefone recebido identifica a conversa. O vínculo com a ficha continua pelo fluxo autenticado da ADR-050.
 
+## Fluxo de produto definido em 7 de dezembro de 2026
+
+O destino é operar dois números compartilhados do Luminix. A configuração abaixo descreve o piloto implementado, que ainda associa uma instância a cada clínica.
+
+- **Central Luminix** (nome provisório) conversa com gestores. É o canal de suporte e relacionamento para avisos, novidades, relatórios mensais em PDF e entrega de criativos. Gerar arte dentro da conversa continua em avaliação. Para acessar conteúdo privado, o gestor precisa estar autenticado e autorizado para o espaço.
+- **Luminix Clientes** envia, em nome do espaço identificado na mensagem, o convite da ficha, confirmações, lembretes e comunicações autorizadas de Marketing. Em Adicionar cliente, a equipe cadastra a ficha e confirma o envio do convite. O link leva à área autenticada para preencher a anamnese e consultar o histórico. Se a equipe já preencheu a ficha, o convite vincula a conta à ficha existente da mesma clínica (ADR-050). CPF isolado não autoriza o acesso.
+- Uma resposta a lembrete ou convite deve carregar uma referência verificada pelo servidor para o espaço e, quando aplicável, o agendamento. Numa conversa iniciada pela cliente, perguntar qual espaço ela deseja quando houver ambiguidade. Confirmar, remarcar e cancelar passam pelas regras da agenda, com nova confirmação antes de efetivar uma alteração. O número do remetente sozinho não seleciona a clínica nem dá acesso a histórico ou anamnese.
+
 ## Ativação
 
 1. Conectar o número do espaço à instância Uazapi por QR e publicar o catálogo. Identificar o UUID da clínica e a identidade de um membro ativo com leitura de clientes e agenda.

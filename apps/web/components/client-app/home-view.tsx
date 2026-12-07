@@ -416,7 +416,8 @@ export function HomeView({
         <div className="ca-rail">
           {(clinic ? homeServices({ ...clinic, services }, 10, seed) : []).map(
             (service, position) => {
-              const image = photos.get(service.id) ?? serviceCategoryArt(service)
+              const photo = photos.get(service.id)
+              const image = photo ?? serviceCategoryArt(service)
               return (
                 <Link
                   key={service.id}
@@ -426,7 +427,14 @@ export function HomeView({
                 >
                   <span className="ca-rail-art" aria-hidden>
                     {image ? (
-                      <Image src={image} alt="" width={160} height={110} unoptimized />
+                      <Image
+                        src={image}
+                        alt=""
+                        width={160}
+                        height={110}
+                        data-category-art={photo ? undefined : true}
+                        unoptimized
+                      />
                     ) : (
                       <b>{service.name.slice(0, 1)}</b>
                     )}
