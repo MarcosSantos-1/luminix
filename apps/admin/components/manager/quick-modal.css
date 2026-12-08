@@ -818,3 +818,90 @@
     display: none;
   }
 }
+
+/* ---------- Telas baixas no computador (720p/768p) ---------- */
+/* Cabeçalho, rodapé e margens encolhem para sobrar altura ao conteúdo. */
+@media (min-width: 651px) and (max-height: 760px) {
+  .qm-back .qm-container {
+    padding-block: 12px;
+  }
+  .manager-dialog.qm .qm-head {
+    padding: 14px 60px 6px 22px;
+    gap: 0;
+  }
+  .manager-dialog.qm .qm-head .modal__heading {
+    font-size: 18px;
+  }
+  .manager-dialog.qm .qm-sub {
+    margin: 0;
+    font-size: 13px;
+  }
+  .manager-dialog.qm .modal__close-trigger {
+    top: 10px;
+    width: 32px;
+    height: 32px;
+  }
+  .manager-dialog.qm .qm-body {
+    margin-top: 4px;
+    padding: 6px 22px 10px;
+    gap: 10px;
+  }
+  .manager-dialog.qm .qm-foot {
+    margin-top: 0;
+    padding: 10px 22px 12px;
+  }
+  .manager-dialog.qm .qm-foot .button {
+    min-height: 40px;
+    height: 40px;
+    padding-inline: 18px;
+  }
+  .manager-dialog.qm .lx-field :is(.input-group, .date-input-group, .select__trigger) {
+    min-height: 42px;
+  }
+  .manager-dialog.qm .manager-form-grid {
+    row-gap: 10px;
+  }
+  .manager-dialog.qm .bk-progress {
+    margin-top: 2px;
+  }
+  .manager-dialog.qm .bk-progress span {
+    font-size: 13px;
+  }
+  .manager-dialog.qm .bk-step {
+    gap: 10px;
+  }
+  .manager-dialog.qm .bk-review {
+    gap: 6px;
+  }
+  .manager-dialog.qm .bk-review > button {
+    min-height: 52px;
+    padding-block: 6px;
+    border-radius: 14px;
+  }
+  .manager-dialog.qm .bk-review :is(.bk-face, .bk-icon) {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .manager-dialog.qm .manager-warning-box {
+    gap: 4px;
+    margin-top: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .manager-dialog.qm .ag.is-embedded {
+    gap: 8px;
+  }
+  .manager-dialog.qm .ag.is-embedded .ag-day {
+    gap: 6px;
+    min-height: 160px;
+    padding: 8px;
+  }
+  .manager-dialog.qm .ag.is-embedded .ag-day-head strong {
+    font-size: 20px;
+  }
+  .manager-dialog.qm .ag.is-embedded .manager-agenda-toolbar :is(.button) {
+    min-height: 36px;
+    height: 36px;
+  }
+}

@@ -57,6 +57,7 @@ import {
 import { useKeyboardAwareSheet, useNoKeyboardOnOpen } from '../quick-modal'
 import { FilterMenu, KpiCards, type FilterValue } from '../data-kit'
 import { QuickModal } from '../quick-modal'
+import { useRevealWarning } from '../use-reveal-warning'
 import { VoucherModal } from '../clients/voucher-modal'
 import {
   ClinicApiError,
@@ -219,6 +220,7 @@ export function ClientsPanel({
   const [editing, setEditing] = useState<{ id: string; status: 'active' | 'archived' } | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null)
+  const { attach: showRepeated, ready: repeatedSeen } = useRevealWarning(duplicates)
   const [fieldErrors, setFieldErrors] = useState<{ taxId?: string; email?: string }>({})
   const [saving, setSaving] = useState(false)
   const [mountedAt] = useState(() => Date.now())
@@ -868,7 +870,7 @@ export function ClientsPanel({
                 </p>
               )}
               {duplicates && (
-                <div className="manager-duplicate-box" role="alert">
+                <div ref={showRepeated} className="manager-duplicate-box" role="alert">
                   <strong>Já existe cadastro com este telefone</strong>
                   <ul>
                     {duplicates.map((item) => (
@@ -886,7 +888,10 @@ export function ClientsPanel({
                     <Button variant="secondary" onPress={() => setDuplicates(null)}>
                       Revisar
                     </Button>
-                    <Button isDisabled={saving} onPress={() => void submit(undefined, true)}>
+                    <Button
+                      isDisabled={saving || !repeatedSeen}
+                      onPress={() => void submit(undefined, true)}
+                    >
                       Salvar mesmo assim
                     </Button>
                   </div>

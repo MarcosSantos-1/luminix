@@ -83,8 +83,21 @@ it('sends the morning agenda in the space slot and answers only the owner', asyn
     ownerAgenda(pool, spaces, { number, text }, at(slot))
   // Meta and some providers report the number without the ninth digit.
   expect((await ask('551191111111', 'agenda'))?.text).toContain('14:00')
-  expect((await ask('5511991111111', 'agenda amanhã'))?.text).toContain('Nenhum atendimento')
-  expect((await ask('5511991111111', 'agenda da semana'))?.text).toContain('Total: 1 atendimento')
+  expect((await ask('5511991111111', 'agenda amanhã'))?.text).toContain('não tem atendimentos')
+  expect((await ask('5511991111111', 'agenda da semana'))?.text).toContain(
+    '7 dias o *Studio Agenda* tem 1 atendimento',
+  )
   expect(await ask('5511987654321', 'agenda')).toBeNull()
+  // With a team, each line says who attends.
+  expect((await ask('5511991111111', 'agenda'))?.text).not.toContain(' · com ')
+  const { id: professional } = await one(
+    "INSERT INTO luminix.professionals (clinic_id, display_name) VALUES ($1, 'Jackson') RETURNING id",
+    [clinic],
+  )
+  await db.query("INSERT INTO luminix.professionals (clinic_id, display_name) VALUES ($1, 'Bia')", [
+    clinic,
+  ])
+  await db.query('UPDATE luminix.appointments SET professional_id = $1', [professional])
+  expect((await ask('5511991111111', 'agenda'))?.text).toContain('Serviço · com Jackson')
   await db.close()
 }, 60_000)

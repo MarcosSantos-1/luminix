@@ -81,10 +81,15 @@ async function readAgenda(
         `SELECT to_char(a.starts_at AT TIME ZONE '${zone}', 'YYYY-MM-DD') AS day,
                   to_char(a.starts_at AT TIME ZONE '${zone}', 'HH24:MI') AS time,
                   c.display_name AS client, s.name AS service, a.at_home,
-                  a.deposit_status = 'awaiting' AS awaiting_deposit
+                  a.deposit_status = 'awaiting' AS awaiting_deposit,
+                  -- Named only when more than one person attends there.
+                  CASE WHEN (SELECT count(*) FROM luminix.professionals t
+                              WHERE t.clinic_id = $1 AND t.status = 'active' AND t.attends) > 1
+                       THEN p.display_name END AS professional
              FROM luminix.appointments a
              JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
              JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+            LEFT JOIN luminix.professionals p ON p.clinic_id = a.clinic_id AND p.id = a.professional_id
             WHERE a.clinic_id = $1 AND a.status IN ('scheduled', 'confirmed', 'completed')
               AND a.starts_at >= $2::date::timestamp AT TIME ZONE '${zone}'
               AND a.starts_at < ($3::date + 1)::timestamp AT TIME ZONE '${zone}'
@@ -105,7 +110,7 @@ async function readAgenda(
 type Row = Record<string, unknown>
 
 const line = (row: Row) =>
-  `• *${row.time}* ${row.client} · ${row.service}${row.at_home ? ' 🏠' : ''}${
+  `• *${row.time}* ${row.client} · ${row.service}${row.professional ? ' · com ' + row.professional : ''}${row.at_home ? ' 🏠' : ''}${
     row.awaiting_deposit ? ' (aguardando sinal)' : ''
   }`
 
@@ -138,29 +143,32 @@ export async function ownerAgenda(
   const { date: today } = localNow(now)
   const first = period === 'tomorrow' ? addDays(today, 1) : today
   const last = period === 'week' ? addDays(today, 6) : first
-  const title =
-    period === 'week'
-      ? 'Próximos 7 dias'
-      : `${period === 'tomorrow' ? 'Amanhã' : 'Hoje'}, ${label(first)}`
-  const parts: string[] = []
+  const day = period === 'tomorrow' ? 'Amanhã' : 'Hoje'
+  const found: NonNullable<Awaited<ReturnType<typeof readAgenda>>>[] = []
   for (const space of spaces) {
-    let agenda
     try {
-      agenda = await readAgenda(pool, space, recordPhone(input.number), first, last)
+      const agenda = await readAgenda(pool, space, recordPhone(input.number), first, last)
+      if (agenda) found.push(agenda)
     } catch {
       // The configured identity cannot read that agenda: the space is simply not offered.
-      continue
     }
-    if (!agenda) continue
-    parts.push(
-      `🗓️ *${agenda.space}*\n${title}\n\n${
-        agenda.rows.length
-          ? `${list(agenda.rows, period === 'week')}\n\nTotal: ${count(agenda.rows.length)}.`
-          : 'Nenhum atendimento marcado.'
-      }`,
-    )
   }
-  return parts.length ? { number: input.number, text: parts.join('\n\n———\n\n') } : null
+  if (!found.length) return null
+  // One space (the usual case): a plain greeting. More than one: a block for each.
+  const single = found.length === 1
+  const parts = found.map((agenda) => {
+    const total = agenda.rows.length
+    const when = period === 'week' ? 'Nos próximos 7 dias' : `${day}, ${label(first)},`
+    const space = single ? `o *${agenda.space}*` : `🗓️ *${agenda.space}*:`
+    return total
+      ? `${when} ${single ? space + ' tem' : 'em ' + space} ${count(total)}:\n\n${list(agenda.rows, period === 'week')}`
+      : `${when} ${single ? space + ' não tem' : 'em ' + space + ' não há'} atendimentos marcados.`
+  })
+  const owner = found[0]!.owner
+  return {
+    number: input.number,
+    text: `Olá${owner ? ', ' + owner : ''}! ${parts.join('\n\n———\n\n')}`,
+  }
 }
 
 /** Due from the space's own minute until noon; the dispatch key keeps it to one a day. */

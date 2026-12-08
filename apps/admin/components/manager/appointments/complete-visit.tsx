@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MoneyField } from '@/components/ui/fields'
 import { amount, unitShort } from '@/lib/stock'
 import { dateBr, money, moneyInput, parseMoney } from '../business/format'
+import { useRevealWarning } from '../use-reveal-warning'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import {
   isFree,
@@ -255,6 +256,9 @@ export function CompleteVisit({
   )
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  // Raised again on each try to go on without saying how the payment went.
+  const [unpaid, setUnpaid] = useState<object | null>(null)
+  const { attach: showPayWarning, ready: payWarningSeen } = useRevealWarning(error ? unpaid : null)
   const uploads = useRef(new Map<string, Promise<void>>())
   const latest = useRef<Photo[]>([])
   useEffect(() => {
@@ -395,6 +399,7 @@ export function CompleteVisit({
   function forward() {
     if (step === 'pay' && payError) {
       setError(payError)
+      setUnpaid({})
       return
     }
     go(steps[position + 1])
@@ -456,6 +461,7 @@ export function CompleteVisit({
     if (payError) {
       go('pay')
       setError(payError)
+      setUnpaid({})
       return
     }
     setError('')
@@ -1026,7 +1032,7 @@ export function CompleteVisit({
         ) : null}
 
         {error ? (
-          <p className="apt-error" role="alert">
+          <p ref={showPayWarning} className="apt-error" role="alert">
             {error}
           </p>
         ) : null}
@@ -1045,7 +1051,7 @@ export function CompleteVisit({
           {step === 'review' ? (
             <Button
               className="sh-primary cv-finish"
-              isDisabled={Boolean(busy)}
+              isDisabled={Boolean(busy) || !payWarningSeen}
               onPress={() => void finish()}
             >
               {busy ? (
@@ -1059,7 +1065,7 @@ export function CompleteVisit({
               )}
             </Button>
           ) : (
-            <Button className="cv-next" onPress={forward}>
+            <Button className="cv-next" isDisabled={!payWarningSeen} onPress={forward}>
               {step === 'photos' && !photos.length ? 'Pular fotos' : 'Continuar'}
               <ChevronRight size={17} aria-hidden />
             </Button>

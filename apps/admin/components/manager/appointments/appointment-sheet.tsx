@@ -41,6 +41,7 @@ import { appointmentStatus, dateBr, money } from '../business/format'
 import { whatsapp } from '../business/format'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { QuickModal } from '../quick-modal'
+import { useRevealWarning } from '../use-reveal-warning'
 import { ChargeVisit } from './charge-visit'
 import { CompleteVisit, payment } from './complete-visit'
 import {
@@ -357,6 +358,9 @@ function SheetBody({
     time: clock(item.startsAt),
   })
   const [warnings, setWarnings] = useState<BookingWarning[]>([])
+  const { attach: showMoveWarning, ready: moveWarningSeen } = useRevealWarning(
+    warnings.length ? warnings : null,
+  )
   // A package asked for in the app is sold when the visit is completed (it becomes session 1).
   const [sold, setSold] = useState<AppointmentView['package']>(null)
   const visit: AppointmentView = sold
@@ -981,7 +985,7 @@ function SheetBody({
             />
           </div>
           {warnings.length ? (
-            <div className="manager-warning-box" role="alert">
+            <div ref={showMoveWarning} className="manager-warning-box" role="alert">
               <div>
                 <AlertTriangle size={20} />
                 <strong>Confira antes de remarcar</strong>
@@ -994,7 +998,10 @@ function SheetBody({
             </div>
           ) : null}
           <div className="apt-step-foot">
-            <Button isDisabled={busy} onPress={() => submitMove(warnings.length > 0)}>
+            <Button
+              isDisabled={busy || !moveWarningSeen}
+              onPress={() => submitMove(warnings.length > 0)}
+            >
               {busy
                 ? 'Salvando…'
                 : item.atHome

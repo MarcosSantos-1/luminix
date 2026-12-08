@@ -39,6 +39,7 @@ import { voucherDiscount, type ClientVoucher } from '../clients/voucher-modal'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { InviteClientActions } from '../clients/invite-client'
 import { QuickModal } from '../quick-modal'
+import { useRevealWarning } from '../use-reveal-warning'
 import { clock, localDate, type BookingWarning } from './model'
 import { PackageProgress, type ClientPackage } from '../business/package-progress'
 import { BookingPackageSale } from './booking-package-sale'
@@ -300,6 +301,9 @@ export function BookingModal({
   const [newClients, setNewClients] = useState<BookingClient[]>([])
   const [agendaWindow, setAgendaWindow] = useState<{ key: string; data: WindowData } | null>(null)
   const [warnings, setWarnings] = useState<BookingWarning[]>([])
+  const { attach: showOverride, ready: overrideSeen } = useRevealWarning(
+    warnings.length ? warnings : null,
+  )
   // Active packages of the chosen client for the chosen service; one session can pay the visit.
   const [packs, setPacks] = useState<PackOption[]>([])
   const [packsRound, setPacksRound] = useState(0)
@@ -644,7 +648,10 @@ export function BookingModal({
           )}
           {step === 'review' ? (
             warnings.length ? (
-              <Button isDisabled={saving} onPress={() => void save(undefined, true)}>
+              <Button
+                isDisabled={saving || !overrideSeen}
+                onPress={() => void save(undefined, true)}
+              >
                 {saving ? 'Confirmando…' : 'Entendi, agendar mesmo assim'}
               </Button>
             ) : (
@@ -1211,7 +1218,7 @@ export function BookingModal({
         </p>
       ) : null}
       {warnings.length > 0 && (
-        <div className="manager-warning-box" role="alert">
+        <div ref={showOverride} className="manager-warning-box" role="alert">
           <div>
             <AlertTriangle size={20} />
             <strong>Você está usando a chave mestra</strong>
@@ -1313,6 +1320,7 @@ export function QuickClientModal({
   const [created, setCreated] = useState<BookingClient | null>(null)
   const [form, setForm] = useState({ name: '', phone: '', birthDate: '', notes: '' })
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null)
+  const { attach: showRepeated, ready: repeatedSeen } = useRevealWarning(duplicates)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -1397,7 +1405,7 @@ export function QuickClientModal({
             Cancelar
           </Button>
           {duplicates ? (
-            <Button isDisabled={saving} onPress={() => void save(undefined, true)}>
+            <Button isDisabled={saving || !repeatedSeen} onPress={() => void save(undefined, true)}>
               {saving ? 'Salvando…' : 'Cadastrar mesmo assim'}
             </Button>
           ) : (
@@ -1443,7 +1451,7 @@ export function QuickClientModal({
         />
       </form>
       {duplicates ? (
-        <div className="manager-warning-box" role="alert">
+        <div ref={showRepeated} className="manager-warning-box" role="alert">
           <div>
             <AlertTriangle size={20} />
             <strong>Este WhatsApp já está em outro cadastro</strong>
