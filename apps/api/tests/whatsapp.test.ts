@@ -195,3 +195,55 @@ it('answers only signed Meta callbacks from pilot phones, once', async () => {
     vi.unstubAllEnvs()
   }
 })
+
+it('answers support with AI until a person takes over the chat', async () => {
+  const { default: Fastify } = await import('fastify')
+  const { whatsappRoutes } = await import('../src/modules/whatsapp/routes.js')
+  const app = Fastify()
+  const token = 'synthetic-support-token'
+  const number = '5511987654321'
+  vi.stubEnv('UAZAPI_CHANNELS', JSON.stringify([{ token, phones: [number] }]))
+  vi.stubEnv('UAZAPI_ORIGIN', 'https://test.invalid')
+  vi.stubEnv('OPENAI_API_KEY', 'synthetic-key')
+  const paused = new Set<unknown>()
+  const db = {
+    async query(sql: string, values?: unknown[]) {
+      if (sql.includes('pause_whatsapp_chat')) paused.add(values?.[0])
+      if (sql.includes('whatsapp_chat_paused'))
+        return { rows: [{ paused: paused.has(values?.[0]) }] }
+      return { rows: [{ claimed: true }] }
+    },
+  }
+  const sent: string[] = []
+  vi.stubGlobal('fetch', async (url: unknown, init: { body: string }) => {
+    if (!String(url).includes('openai')) {
+      sent.push(JSON.parse(init.body).text)
+      return new Response(null, { status: 200 })
+    }
+    const text = JSON.stringify({ reply: 'São 12 dias grátis.', handoff: false })
+    return Response.json({
+      output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
+    })
+  })
+  try {
+    whatsappRoutes(app, db, { connect: async () => Promise.reject(new Error()) }, async () => null)
+    const post = (id: string, fromMe: boolean) =>
+      app.inject({
+        method: 'POST',
+        url: '/webhooks/uazapi',
+        payload: {
+          token,
+          EventType: 'messages',
+          message: { id, fromMe, text: 'teste', chatid: number + '@s.whatsapp.net' },
+        },
+      })
+    await post('1', false)
+    await post('2', true)
+    await post('3', false)
+    expect(sent).toEqual(['São 12 dias grátis.'])
+  } finally {
+    await app.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

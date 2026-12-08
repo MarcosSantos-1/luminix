@@ -41,6 +41,15 @@ Business e não é registrado na API. A Uazapi fica como alternativa se a verifi
 - Ainda não implementado: confirmação de agendamento, convite da ficha pelo número oficial,
   confirmar/remarcar pela conversa e recibos de entrega.
 
+## IA no suporte (2026-12-08)
+
+Na instância sem clínica (suporte), com `OPENAI_API_KEY`, a resposta vem do modelo de texto, só com
+informações públicas do produto. O texto da conversa é enviado à OpenAI (`store: false`); o
+contexto fica em memória por até uma hora. Mensagem digitada no próprio celular, pedido de atendente
+ou assunto de conta pausam a IA nessa conversa por 12 horas (migration 0117, chave opaca). O webhook
+precisa excluir apenas `wasSentByApi`, para receber o que é digitado no celular. O piloto continua
+limitado aos telefones da lista.
+
 ## Entrega e migração
 
 A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. Um aceite HTTP marca a submissão. Em falha ambígua, conferir o histórico da instância pelo track_id antes de qualquer reenvio. Uma chave já reservada retorna already_claimed. O registro guarda datas de tentativa e aceite; o conteúdo das conversas fica fora da tabela. Lembretes usam o identificador da reserva e seu início, permitindo outro lembrete após remarcação. Reservas canceladas são excluídas na consulta.

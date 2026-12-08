@@ -226,6 +226,7 @@ describe('versioned core migration', () => {
       { name: '0114_whatsapp_pilot.sql' },
       { name: '0115_package_validity_first_session.sql' },
       { name: '0116_space_cancel_refunds_all.sql' },
+      { name: '0117_whatsapp_pauses.sql' },
     ])
   })
 

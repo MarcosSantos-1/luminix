@@ -11,9 +11,9 @@ export const TRIAL_DAYS = 12
  */
 export const DEMO_VIDEO_EMBED_URL: string = ''
 
-/** PENDENTE: trocar pelo número real de atendimento (formato wa.me/55DDDNUMERO). */
+/** Número de suporte e relacionamento (formato wa.me/55DDDNUMERO). */
 export const SUPPORT_WHATSAPP_URL =
-  'https://wa.me/5500000000000?text=' + encodeURIComponent('Oi! Tenho uma dúvida sobre o Luminix.')
+  'https://wa.me/5511991703410?text=' + encodeURIComponent('Oi! Tenho uma dúvida sobre o Luminix.')
 
 /** PENDENTE: confirmar o e-mail de atendimento. */
 export const SUPPORT_EMAIL = 'contato@luminix.beauty'

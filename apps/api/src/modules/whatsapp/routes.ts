@@ -9,15 +9,21 @@ import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clin
 import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
+import { supportAi } from './support-ai.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
-async function dispatch(db: SqlConnection, channel: Channel, key: string, message: Message) {
+async function dispatch(
+  db: SqlConnection,
+  channel: Channel,
+  key: string,
+  message: Message | (() => Promise<Message>),
+) {
   const reference = digest(JSON.stringify([channel.clinicId ?? 'support', key])).toString('hex')
   const result = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
     reference,
   ])
   if (!result.rows[0]?.claimed) return 'already_claimed'
-  await channel.send(message, reference)
+  await channel.send(typeof message === 'function' ? await message() : message, reference)
   await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
   return 'accepted'
 }
@@ -52,6 +58,16 @@ export function incoming(event: Event) {
   return number ? { number, id: m.id, text: m.text.toLowerCase() } : null
 }
 
+// A message typed on the phone itself (not sent by the API): a person took over the chat.
+export function takenOver(event: Event) {
+  const m = event?.message
+  if (event?.EventType !== 'messages' || m?.fromMe !== true || m.wasSentByApi || m.isGroup)
+    return null
+  return /^([1-9]\d{7,14})@s\.whatsapp\.net$/.exec(m.chatid ?? '')?.[1] ?? null
+}
+
+const chatKey = (number: string) => digest('support-chat:' + number).toString('hex')
+
 export function whatsappRoutes(
   app: FastifyInstance,
   db: SqlConnection,
@@ -69,9 +85,12 @@ export function whatsappRoutes(
     throw new Error('Clinic configured on two WhatsApp providers')
   if (!pool || (!official && !configured.length)) return
   const authorized = createAuthorizedRoute(authenticate, pool)
+  const ai = supportAi()
   app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
     const channel = unofficial.find((c) => matches(c.token!, req.body?.token))
     if (!channel) return reply.code(401).send()
+    const human = !channel.clinicId && takenOver(req.body)
+    if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
     const m = incoming(req.body)
     if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
     let text = /stripe|pagamento|sinal/.test(m.text)
@@ -134,6 +153,22 @@ export function whatsappRoutes(
           }
         }
       }
+    }
+    if (!channel.clinicId && ai) {
+      const chat = chatKey(m.number)
+      const state = await db.query('SELECT luminix.whatsapp_chat_paused($1) AS paused', [chat])
+      if (state.rows[0]?.paused) return reply.code(204).send()
+      await dispatch(db, channel, 'in:' + m.id, async () => {
+        try {
+          const answer = await ai(chat, m.text)
+          if (answer.handoff) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chat])
+          return { number: m.number, text: answer.reply }
+        } catch {
+          app.log.warn({ event: 'whatsapp_support_ai_unavailable' })
+          return { number: m.number, text }
+        }
+      })
+      return reply.code(204).send()
     }
     await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })
     return reply.code(204).send()
