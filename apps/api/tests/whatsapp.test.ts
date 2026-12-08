@@ -247,3 +247,42 @@ it('answers support with AI until a person takes over the chat', async () => {
     vi.unstubAllEnvs()
   }
 })
+
+it('receives and answers through Zapster only on the secret address', async () => {
+  const { default: Fastify } = await import('fastify')
+  const { whatsappRoutes } = await import('../src/modules/whatsapp/routes.js')
+  const app = Fastify()
+  const hook = 'synthetic-hook-secret-0123456789abcdef'
+  const number = '5511987654321'
+  vi.stubEnv(
+    'ZAPSTER_CHANNELS',
+    JSON.stringify([{ token: 't', instanceId: 'i', hook, phones: [number] }]),
+  )
+  const send = vi.fn(async () => new Response(null, { status: 200 }))
+  vi.stubGlobal('fetch', send)
+  const db = { query: async () => ({ rows: [{ claimed: true }] }) }
+  try {
+    whatsappRoutes(app, db, { connect: async () => Promise.reject(new Error()) }, async () => null)
+    const payload = {
+      type: 'message.received',
+      data: {
+        id: 'z1',
+        sender: { id: '551187654321' },
+        recipient: { type: 'chat' },
+        content: { text: 'Oi' },
+      },
+    }
+    const post = (path: string) =>
+      app.inject({ method: 'POST', url: '/webhooks/zapster/' + path, payload })
+    expect((await post('wrong')).statusCode).toBe(401)
+    expect((await post(hook)).statusCode).toBe(204)
+    expect(send).toHaveBeenCalledWith(
+      'https://api.zapsterapi.com/v1/wa/messages',
+      expect.objectContaining({ body: expect.stringContaining('"recipient":"' + number + '"') }),
+    )
+  } finally {
+    await app.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

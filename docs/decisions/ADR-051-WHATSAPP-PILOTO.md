@@ -50,6 +50,15 @@ ou assunto de conta pausam a IA nessa conversa por 12 horas (migration 0117, cha
 precisa excluir apenas `wasSentByApi`, para receber o que é digitado no celular. O piloto continua
 limitado aos telefones da lista.
 
+## Zapster (2026-12-08)
+
+Alternativa à Uazapi, que bloqueou novas assinaturas. Secret `ZAPSTER_CHANNELS`, com `token` e
+`instanceId` da instância, `hook` (32 a 90 caracteres aleatórios), `phones` e, para um espaço,
+`clinicId` e `identityId`. Cadastrar `https://luminix-api.fly.dev/webhooks/zapster/<hook>` com os
+eventos `message.received` e `message.sent`. A documentação lida não descreve assinatura do
+webhook, por isso o endereço é secreto e essa rota não entra no log. Formatos de envio e de evento
+vieram da documentação e ainda precisam ser confirmados com uma instância real.
+
 ## Entrega e migração
 
 A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. Um aceite HTTP marca a submissão. Em falha ambígua, conferir o histórico da instância pelo track_id antes de qualquer reenvio. Uma chave já reservada retorna already_claimed. O registro guarda datas de tentativa e aceite; o conteúdo das conversas fica fora da tabela. Lembretes usam o identificador da reserva e seu início, permitindo outro lembrete após remarcação. Reservas canceladas são excluídas na consulta.

@@ -12,6 +12,8 @@ export type Channel = {
   // Uazapi instance credential; absent on the shared official number.
   token?: string
   official?: boolean
+  // Secret webhook path segment of a Zapster instance.
+  hook?: string
   clinicId?: string
   identityId?: string
   phones: string[]

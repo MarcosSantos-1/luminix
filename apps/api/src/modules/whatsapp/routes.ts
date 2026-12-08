@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import {
   createAuthorizedRoute,
@@ -9,6 +9,7 @@ import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clin
 import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
+import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
 import { supportAi } from './support-ai.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
@@ -76,7 +77,8 @@ export function whatsappRoutes(
 ) {
   const official = cloud()
   const unofficial = channels()
-  const configured = [...unofficial, ...(official?.channels ?? [])]
+  const zap = zapster()
+  const configured = [...unofficial, ...zap, ...(official?.channels ?? [])]
   if (
     configured.some(
       (c, i) => c.clinicId && configured.findIndex((o) => o.clinicId === c.clinicId) !== i,
@@ -86,12 +88,10 @@ export function whatsappRoutes(
   if (!pool || (!official && !configured.length)) return
   const authorized = createAuthorizedRoute(authenticate, pool)
   const ai = supportAi()
-  app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
-    const channel = unofficial.find((c) => matches(c.token!, req.body?.token))
-    if (!channel) return reply.code(401).send()
-    const human = !channel.clinicId && takenOver(req.body)
+  const handle = async (channel: Channel, event: Event, reply: FastifyReply) => {
+    const human = !channel.clinicId && takenOver(event)
     if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
-    const m = incoming(req.body)
+    const m = incoming(event)
     if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
     let text = /stripe|pagamento|sinal/.test(m.text)
       ? 'No painel do Luminix, abra Pagamentos para consultar a situação da conta Stripe e as pendências do cadastro.'
@@ -172,7 +172,22 @@ export function whatsappRoutes(
     }
     await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })
     return reply.code(204).send()
+  }
+  app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
+    const channel = unofficial.find((c) => matches(c.token!, req.body?.token))
+    return channel ? handle(channel, req.body, reply) : reply.code(401).send()
   })
+  app.post<{ Params: { hook: string }; Body: ZapsterEvent }>(
+    '/webhooks/zapster/:hook',
+    // The path is the credential: keep it out of the request log.
+    { bodyLimit: 256000, logLevel: 'silent' },
+    async (req, reply) => {
+      const channel = zap.find((c) => matches(c.hook!, req.params.hook))
+      if (!channel) return reply.code(401).send()
+      const event = fromZapster(req.body ?? {}, channel.phones)
+      return event ? handle(channel, event, reply) : reply.code(204).send()
+    },
+  )
   if (official)
     cloudWebhook(app, official, async (m) => {
       const allowed = official.channels.filter((c) =>
