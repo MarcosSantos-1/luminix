@@ -36,6 +36,10 @@ export function SiteFooter() {
       </div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Luminix</span>
+        <span>
+          KOMMITE DESENVOLVIMENTO DE SOFTWARE NAO CUSTOMIZAVEL LTDA · CNPJ 70.483.681/0001-71 · Rua
+          Pais Leme, 215, conj. 1713, Pinheiros, São Paulo/SP, 05424-150
+        </span>
         <span>Em preparação, com cuidado em cada detalhe.</span>
         <a href="#topo">Voltar ao topo ↑</a>
       </div>
