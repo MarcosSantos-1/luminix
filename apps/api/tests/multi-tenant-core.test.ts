@@ -231,6 +231,7 @@ describe('versioned core migration', () => {
       { name: '0119_payment_links_and_whatsapp_consent.sql' },
       { name: '0120_whatsapp_booking_chat.sql' },
       { name: '0121_whatsapp_art_requests.sql' },
+      { name: '0122_instagram_publishing.sql' },
     ])
   })
 

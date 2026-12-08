@@ -66,6 +66,8 @@ Marketing: memória da marca (IA) e biblioteca de criativos, abas Hoje/Calendár
 WhatsApp para agendamento, lembretes, Marketing e suporte: [ADR-051 — configuração do piloto](decisions/ADR-051-WHATSAPP-PILOTO.md).
 WhatsApp em escala (fila de envio, configuração no banco, API oficial; proposta): [ADR-052](decisions/ADR-052-WHATSAPP-EM-ESCALA.md).
 
+Publicação no Instagram do espaço: [ADR-053](decisions/ADR-053-PUBLICACAO-NO-INSTAGRAM.md).
+
 ## Diretórios
 
 Núcleo multi-tenant: [ADR-009](decisions/ADR-009-NUCLEO-MULTI-TENANT.md) e

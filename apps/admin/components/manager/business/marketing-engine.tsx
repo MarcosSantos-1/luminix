@@ -32,6 +32,7 @@ import { AnalyzingImage } from '@/components/ui/analyzing-image'
 import { SearchInput, SelectField, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
+import { InstagramGlyph, InstagramPublishModal } from './instagram'
 import { ClientPicker, type ClientChoice } from '../clients/client-picker'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
@@ -766,6 +767,7 @@ function PieceModal({
   onChanged: () => void
   onRedo: () => void
 }) {
+  const [posting, setPosting] = useState(false)
   const [picking, setPicking] = useState(false)
   const [recipient, setRecipient] = useState<{ client: ClientChoice; key: string }>()
   async function sendCreative() {
@@ -880,6 +882,11 @@ function PieceModal({
           <Button variant="secondary" onPress={() => void share()}>
             Compartilhar
           </Button>
+          {canManage && piece.format !== 'banner' ? (
+            <Button variant="secondary" onPress={() => setPosting(true)}>
+              <InstagramGlyph /> Publicar
+            </Button>
+          ) : null}
           {canManage ? (
             <Button variant="secondary" onPress={onRedo}>
               <RefreshCw size={16} aria-hidden /> Refazer
@@ -921,6 +928,16 @@ function PieceModal({
         </>
       }
     >
+      {posting ? (
+        <InstagramPublishModal
+          api={api}
+          generationId={piece.id}
+          format={piece.format}
+          imageUrl={piece.imageUrl!}
+          caption={caption}
+          onClose={() => setPosting(false)}
+        />
+      ) : null}
       <div className="mke-view">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

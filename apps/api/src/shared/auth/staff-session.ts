@@ -28,6 +28,8 @@ export type AuthDependencies = {
   tenantPool?: TenantPool
   /** Marketing engine overrides (tests). Absent: environment, R2 and OpenAI. */
   marketing?: import('../../modules/marketing/ai-routes.js').MarketingAiDeps
+  /** Instagram publishing (ADR-053); absent reads env. */
+  instagram?: import('../../modules/marketing/instagram.js').Instagram
 }
 
 export function createStaffAuthenticator(

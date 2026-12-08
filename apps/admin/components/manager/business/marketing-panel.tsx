@@ -11,6 +11,7 @@ import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { promotionState, type Catalog } from './catalog-model'
 import { MarketingAiStudio, type AiKind, type AiPrefill } from './marketing-ai'
 import { MarketingBrand } from './marketing-brand'
+import { InstagramButton } from './instagram'
 import { MarketingCampaigns } from './marketing-campaigns'
 import { MarketingHome, type MarketingData } from './marketing-home'
 import {
@@ -120,9 +121,12 @@ export function MarketingPanel({
           ))}
         </div>
         {canManage ? (
-          <Button onPress={() => create(null)}>
-            <Wand size={16} aria-hidden /> Criar com IA
-          </Button>
+          <div className="mk-nav-actions">
+            <InstagramButton api={api} />
+            <Button onPress={() => create(null)}>
+              <Wand size={16} aria-hidden /> Criar com IA
+            </Button>
+          </div>
         ) : null}
       </div>
 
