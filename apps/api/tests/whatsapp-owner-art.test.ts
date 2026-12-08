@@ -2,7 +2,12 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { marketingConfig } from '../src/modules/marketing/engine/config.js'
 import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
-import { artDeliveries, ownerArt, type OwnerArtDeps } from '../src/modules/whatsapp/owner-art.js'
+import {
+  artDeliveries,
+  artRequest,
+  ownerArt,
+  type OwnerArtDeps,
+} from '../src/modules/whatsapp/owner-art.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 
 // ADR-052 §8: the owner asks for art and the app banner by WhatsApp. No AI call here: the piece
@@ -118,6 +123,27 @@ const finish = () =>
   })
 
 describe('arte pelo WhatsApp', () => {
+  it('understands the usual ways of asking and leaves questions to support', () => {
+    for (const text of [
+      'criar arte',
+      'gera uma imagem pra mim',
+      'pode criar uma arte de natal',
+      'eu queria um post novo',
+      'preciso de um banner',
+      'faz um flyer',
+      'story',
+    ])
+      expect(artRequest(text), text).not.toBeNull()
+    for (const text of [
+      'como faco uma arte',
+      'quero ver a arte que gerei',
+      'nao recebi a imagem',
+      'quanto custa o marketing',
+      'oi',
+    ])
+      expect(artRequest(text), text).toBeNull()
+  })
+
   it('only answers the phone of the space profile, and only to a request', async () => {
     expect(await say('criar arte', '5511888880000')).toBeNull()
     expect(await say('como faço uma arte?')).toBeNull()

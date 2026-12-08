@@ -188,6 +188,7 @@ lembretes se perderem com o celular desligado, definir validade maior por modelo
 - Banner é o de atendimento especial (data de aparelho liberada); só aparece no app e na área da
   cliente depois de `PUBLICAR <referência>`.
 - A peça pronta volta pela conversa uma vez, no timer atual (a máquina precisa estar ligada).
+- Arte feita no painel também vai para a dona assim que fica pronta (antes só depois de aprovada).
 - `whatsapp/owner-art.ts` é o primeiro comando da dona; financeiro e agenda entram como outros
   comandos no mesmo ponto, com a mesma autorização. Dados financeiros pelo WhatsApp pedem antes
   uma confirmação mais forte que o número do telefone.

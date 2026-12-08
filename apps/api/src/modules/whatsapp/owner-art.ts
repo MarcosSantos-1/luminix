@@ -55,9 +55,20 @@ const kinds: Record<Kind, string> = {
   banner: 'Banner do app',
 }
 
-// Anchored at the start, so a question ("como faço uma arte?") still goes to support.
-const TRIGGER =
-  /^(?:(?:oi|ola)[, ]+)?(?:(?:quero|preciso(?: de)?|pode|vamos|me)\s+)?(?:(?:criar?|cria|fazer?|faz|gerar?|gera)\s+)?(?:uma?\s+|um\s+)?(arte|banner|story|stories|post)\b/
+// A bare "arte"/"banner", or a verb of asking or making followed closely by one of those words.
+// How-to questions and "see/send me the art" stay with support.
+const NOUN = '(arte|artes|banner|story|stories|post|imagem|flyer|panfleto)'
+const ASK =
+  '(?:criar?|crie|fazer?|faz|faca|gerar?|gera|gere|montar?|monta|monte|quero|queria|preciso|gostaria)'
+const BARE = new RegExp(`^(?:(?:oi|ola)[, ]+)?(?:uma?\\s+)?${NOUN}\\b`)
+const REQUEST = new RegExp(`\\b${ASK}\\b(?:\\s+\\S+){0,4}?\\s+${NOUN}\\b`)
+const NOT_A_REQUEST =
+  /^(como|onde|quanto|qual|o que|por ?que)\b|\b(ver|receber|enviar|envia|cade|nao)\b/
+
+export function artRequest(text: string) {
+  const asked = BARE.exec(text) ?? (NOT_A_REQUEST.test(text) ? null : REQUEST.exec(text))
+  return asked?.[1] ?? null
+}
 const EXIT = /^(sair|cancelar|parar|encerrar)$/
 const DECIDE = /^(publicar|descartar) ([a-f0-9]{8})$/
 
@@ -123,7 +134,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
   const state = (await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [key])).rows[0]
     ?.chat as State | null
   const decision = DECIDE.exec(text)
-  const trigger = TRIGGER.exec(text)
+  const trigger = artRequest(text)
   // Cheap exit before touching any space.
   if (!state && !decision && !trigger) return null
   if (state?.data.last === input.messageId) return null
@@ -298,7 +309,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
   const spaceOf = (id: string | null) => owned.find((s) => s.clinicId === id)
 
   if (trigger) {
-    const word = trigger[1]!
+    const word = trigger
     const kind: Kind | undefined =
       word === 'banner'
         ? 'banner'

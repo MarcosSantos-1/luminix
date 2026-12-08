@@ -290,7 +290,8 @@ export async function depositChecks(
   )
 }
 
-// Approved art goes to the space owner, through the support number.
+// Art made in the panel goes to the space owner as soon as it is ready, through the support
+// number. Sending it to her is not publishing it: approval stays in the panel.
 export async function artNotices(
   pool: TenantPool,
   support: Channel,
@@ -309,8 +310,8 @@ export async function artNotices(
         await conn.query(
           `SELECT g.id, g.final_key, art.title, art.caption FROM luminix.marketing_creatives art
            JOIN luminix.marketing_generations g ON g.clinic_id = art.clinic_id AND g.creative_id = art.id
-           WHERE art.clinic_id = $1 AND art.status = 'approved' AND g.status = 'ready'
-             AND art.updated_at > now() - interval '24 hours'
+           WHERE art.clinic_id = $1 AND art.status <> 'archived' AND g.status IN ('ready', 'attention')
+             AND g.updated_at > now() - interval '24 hours'
              -- Asked by WhatsApp: it already came back there.
              AND NOT EXISTS (SELECT 1 FROM luminix.whatsapp_art_requests w
                WHERE w.clinic_id = g.clinic_id AND w.generation_id = g.id)`,
@@ -323,7 +324,7 @@ export async function artNotices(
           key: `art:${tenant.clinicId}:${row.id}`,
           message: async () => ({
             number,
-            text: `🎨 Sua arte "${row.title}" está pronta!\n\n${String(row.caption).slice(0, 900)}`.trim(),
+            text: `🎨 Sua arte "${row.title}" está pronta!\n\n${String(row.caption ?? '').slice(0, 900)}\n\nAjuste ou aprove em Marketing no painel.`,
             imageUrl: await r2MarketingStorage.url(String(row.final_key)),
           }),
         }))
