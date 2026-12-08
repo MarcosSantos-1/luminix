@@ -20,6 +20,8 @@ import {
 } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
+import { artDeliveries, ownerArt, type OwnerArtDeps, type OwnerSpace } from './owner-art.js'
+import { marketingConfig } from '../marketing/engine/config.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
 async function dispatch(
@@ -65,7 +67,7 @@ export function incoming(event: Event) {
   )
     return null
   const number = /^([1-9]\d{7,14})@s\.whatsapp\.net$/.exec(m.chatid ?? '')?.[1]
-  return number ? { number, id: m.id, text: m.text.toLowerCase() } : null
+  return number ? { number, id: m.id, text: m.text.toLowerCase(), raw: m.text } : null
 }
 
 // A message typed on the phone itself (not sent by the API): a person took over the chat.
@@ -99,6 +101,22 @@ export function whatsappRoutes(
   const ai = supportAi()
   // Booking by chat reads the public catalog and free times like the site, each conversation
   // with its own rate budget.
+  const marketing = marketingConfig()
+  const artDeps: OwnerArtDeps = {
+    db,
+    pool,
+    config: marketing,
+    storage: r2MarketingStorage,
+    enabled: Boolean(marketing.apiKey) && r2MarketingStorage.ready(),
+    log: app.log,
+  }
+  /** Spaces configured for this sender; the owner check happens against each profile. */
+  const spacesFor = (number: string, list: Channel[]): OwnerSpace[] =>
+    list.flatMap((c) =>
+      c.clinicId && c.identityId && c.phones.some((p) => phoneKey(p) === phoneKey(number))
+        ? [{ clinicId: c.clinicId, identityId: c.identityId }]
+        : [],
+    )
   const chatDeps: BookingChatDeps = {
     db,
     get: async (url, query, chat) => {
@@ -126,6 +144,19 @@ export function whatsappRoutes(
         const also = outcome.also
         if (also && space.phones.includes(also.number))
           await dispatch(db, space, 'also:' + m.id, also)
+        return reply.code(204).send()
+      }
+    }
+    // The support number: the space's owner asks for art and banners.
+    if (!channel.clinicId) {
+      const art = await ownerArt(artDeps, {
+        spaces: spacesFor(m.number, configured),
+        number: m.number,
+        text: m.raw,
+        messageId: m.id,
+      })
+      if (art) {
+        await dispatch(db, channel, 'in:' + m.id, art)
         return reply.code(204).send()
       }
     }
@@ -244,6 +275,36 @@ export function whatsappRoutes(
         c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
       )
       if (!allowed.length) return
+      const answerOnce = async (message: Message) => {
+        const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+        const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+          ref,
+        ])
+        if (!claimed.rows[0]?.claimed) return
+        await official.reply(message)
+        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
+      }
+      // Replies to notices (SIM, REMARCAR, RECEBI): before anything that would start a menu.
+      const action = parseAction(m.text)
+      if (action) {
+        for (const space of allowed) {
+          if (!space.clinicId || !space.identityId) continue
+          const outcome = await runAction(pool, space.clinicId, space.identityId, m.number, action)
+          if (!outcome) continue
+          await answerOnce({ number: m.number, text: outcome.reply })
+          const also = outcome.also
+          if (also && space.phones.includes(also.number))
+            await dispatch(db, space, 'also:' + m.id, also)
+          return
+        }
+      }
+      const art = await ownerArt(artDeps, {
+        spaces: spacesFor(m.number, official.channels),
+        number: m.number,
+        text: m.raw,
+        messageId: m.id,
+      })
+      if (art) return answerOnce(art)
       // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
       const chat = await bookingChat(chatDeps, {
         clinics: official.channels.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
@@ -252,16 +313,7 @@ export function whatsappRoutes(
         text: m.text,
         messageId: m.id,
       })
-      if (chat) {
-        const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
-        const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
-          ref,
-        ])
-        if (!claimed.rows[0]?.claimed) return
-        await official.reply(chat)
-        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
-        return
-      }
+      if (chat) return answerOnce(chat)
       // The shared number never picks a space from the sender's phone: the message must name it.
       let text =
         'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
@@ -363,7 +415,15 @@ export function whatsappRoutes(
           { via: channel, build: welcomeNotices },
         ]
         if (support)
-          jobs.push({ via: support, build: artNotices }, { via: support, build: reportNotices })
+          jobs.push(
+            { via: support, build: artNotices },
+            { via: support, build: reportNotices },
+            {
+              via: support,
+              build: (p, c, clinic, identity) =>
+                artDeliveries(p, r2MarketingStorage, c, clinic, identity),
+            },
+          )
         for (const { via, build } of jobs) {
           if (!via.phones.length) continue
           try {

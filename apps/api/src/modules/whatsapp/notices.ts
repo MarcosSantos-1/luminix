@@ -310,7 +310,10 @@ export async function artNotices(
           `SELECT g.id, g.final_key, art.title, art.caption FROM luminix.marketing_creatives art
            JOIN luminix.marketing_generations g ON g.clinic_id = art.clinic_id AND g.creative_id = art.id
            WHERE art.clinic_id = $1 AND art.status = 'approved' AND g.status = 'ready'
-             AND art.updated_at > now() - interval '24 hours'`,
+             AND art.updated_at > now() - interval '24 hours'
+             -- Asked by WhatsApp: it already came back there.
+             AND NOT EXISTS (SELECT 1 FROM luminix.whatsapp_art_requests w
+               WHERE w.clinic_id = g.clinic_id AND w.generation_id = g.id)`,
           [tenant.clinicId],
         )
       ).rows

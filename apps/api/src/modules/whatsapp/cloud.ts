@@ -171,17 +171,16 @@ export function cloudIncoming(body: Envelope, phoneId: string) {
     .filter((c) => c.value?.metadata?.phone_number_id === phoneId)
     .flatMap((c) => c.value?.messages ?? [])
     .flatMap((m) => {
-      const text = (
+      const raw = (
         m.text?.body ??
         m.button?.text ??
         m.interactive?.list_reply?.id ??
         m.interactive?.button_reply?.id ??
         ''
-      )
-        .trim()
-        .toLowerCase()
+      ).trim()
+      const text = raw.toLowerCase()
       return m.id && /^[1-9]\d{7,14}$/.test(m.from ?? '') && text
-        ? [{ id: m.id, number: m.from!, text }]
+        ? [{ id: m.id, number: m.from!, text, raw }]
         : []
     })
 }
@@ -189,7 +188,7 @@ export function cloudIncoming(body: Envelope, phoneId: string) {
 export function cloudWebhook(
   app: FastifyInstance,
   config: Cloud,
-  answer: (message: { id: string; number: string; text: string }) => Promise<void>,
+  answer: (message: { id: string; number: string; text: string; raw: string }) => Promise<void>,
 ) {
   // Encapsulated so the raw-body parser, required by the signature, stays on these routes.
   app.register(async (scope) => {

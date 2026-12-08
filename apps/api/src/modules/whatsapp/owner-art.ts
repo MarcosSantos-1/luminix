@@ -1,0 +1,493 @@
+import { randomUUID } from 'node:crypto'
+import type { FastifyBaseLogger } from 'fastify'
+import type { SqlConnection } from '../../shared/database/migrations.js'
+import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
+import { invalidatePublicClinic } from '../clinics/public-cache.js'
+import type { MarketingConfig } from '../marketing/engine/config.js'
+import type { MarketingStorage } from '../marketing/engine/storage.js'
+import { createPiece, createRentalBanner } from '../marketing/requests.js'
+import { recordPhone } from './booking-chat.js'
+import type { Notice } from './notices.js'
+import { digest, type Message } from './provider.js'
+
+// A dona do espaço pede arte e banner pela conversa (ADR-052 §8). Fixed short questions; the
+// creative engine does the art. Only the phone in the space's own profile, on a channel
+// configured for that space, reaches this: the same rule as the deposit replies.
+
+export type OwnerSpace = { clinicId: string; identityId: string }
+
+export type OwnerArtDeps = {
+  db: SqlConnection
+  pool: TenantPool
+  config: MarketingConfig
+  storage: MarketingStorage
+  enabled: boolean
+  log: FastifyBaseLogger
+}
+
+export type OwnerArtInput = {
+  spaces: OwnerSpace[]
+  number: string
+  text: string
+  messageId: string
+}
+
+type Kind = 'portrait' | 'story' | 'banner'
+type Step = 'art_space' | 'art_kind' | 'art_about' | 'art_rental' | 'art_confirm'
+type Owned = OwnerSpace & { name: string }
+type Rental = { id: string; label: string }
+type State = {
+  clinicId: string | null
+  step: Step
+  data: {
+    spaces?: { id: string; name: string }[]
+    kind?: Kind
+    about?: string
+    rentals?: Rental[]
+    rental?: Rental
+    last?: string
+  }
+}
+
+const kinds: Record<Kind, string> = {
+  portrait: 'Arte para o feed e WhatsApp',
+  story: 'Story',
+  banner: 'Banner do app',
+}
+
+// Anchored at the start, so a question ("como faço uma arte?") still goes to support.
+const TRIGGER =
+  /^(?:(?:oi|ola)[, ]+)?(?:(?:quero|preciso(?: de)?|pode|vamos|me)\s+)?(?:(?:criar?|cria|fazer?|faz|gerar?|gera)\s+)?(?:uma?\s+|um\s+)?(arte|banner|story|stories|post)\b/
+const EXIT = /^(sair|cancelar|parar|encerrar)$/
+const DECIDE = /^(publicar|descartar) ([a-f0-9]{8})$/
+
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[*.!?]/g, '')
+    .trim()
+
+const day = (date: unknown) => {
+  const iso = date instanceof Date ? date.toISOString() : String(date)
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+}
+
+const choose = (number: string, intro: string, options: string[], button: string): Message => ({
+  number,
+  text: `${intro}\n\n${options.map((o, i) => `*${i + 1}.* ${o}`).join('\n')}\n\nResponda com o número. Para sair, escreva *sair*.`,
+  list: { button, rows: options.map((title, i) => ({ id: String(i + 1), title })) },
+})
+
+const picked = (text: string, size: number) => {
+  const n = /^(\d{1,2})$/.exec(text)?.[1]
+  const index = n ? Number(n) - 1 : -1
+  return index >= 0 && index < size ? index : -1
+}
+
+/** The spaces whose profile phone is this sender, among those the channel is configured for. */
+async function ownedSpaces(pool: TenantPool, spaces: OwnerSpace[], number: string) {
+  const phone = recordPhone(number)
+  const owned: Owned[] = []
+  for (const space of spaces) {
+    try {
+      const row = await withClinicTransaction(
+        pool,
+        space.identityId,
+        space.clinicId,
+        'marketing:manage',
+        async (conn, tenant) =>
+          (
+            await conn.query(
+              `SELECT c.name, coalesce(p.whatsapp_phone, p.contact_phone) AS phone
+                 FROM luminix.clinics c JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
+                WHERE c.id = $1`,
+              [tenant.clinicId],
+            )
+          ).rows[0],
+      )
+      if (row?.phone === phone) owned.push({ ...space, name: String(row.name) })
+    } catch {
+      // The configured identity cannot manage marketing there: the space is simply not offered.
+    }
+  }
+  return owned
+}
+
+export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promise<Message | null> {
+  const { db, pool } = deps
+  const number = input.number
+  const text = plain(input.text)
+  const key = digest('owner-art:' + recordPhone(number)).toString('hex')
+  const state = (await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [key])).rows[0]
+    ?.chat as State | null
+  const decision = DECIDE.exec(text)
+  const trigger = TRIGGER.exec(text)
+  // Cheap exit before touching any space.
+  if (!state && !decision && !trigger) return null
+  if (state?.data.last === input.messageId) return null
+  const owned = await ownedSpaces(pool, input.spaces, number)
+  if (!owned.length) return null
+
+  const save = (clinicId: string | null, step: Step, data: State['data']) =>
+    db.query('SELECT luminix.save_whatsapp_chat($1, $2, $3, $4)', [
+      key,
+      clinicId,
+      step,
+      JSON.stringify({ ...data, last: input.messageId }),
+    ])
+  const clear = () => db.query('SELECT luminix.clear_whatsapp_chat($1)', [key])
+  const say = (message: string): Message => ({ number, text: message })
+
+  if (decision) return decide(deps, owned, number, decision[1] === 'publicar', decision[2]!)
+  if (EXIT.test(text)) {
+    await clear()
+    return say('Tudo bem! Quando quiser criar, é só escrever *arte* ou *banner*. 🎨')
+  }
+  if (!deps.enabled) {
+    await clear()
+    return say('A criação de artes está indisponível agora. Tente pelo painel mais tarde.')
+  }
+
+  async function askKind(space: Owned, kind?: Kind, about?: string): Promise<Message> {
+    if (kind === 'banner') return askRental(space)
+    if (kind && about) return confirm(space, { kind, about })
+    if (kind) {
+      await save(space.clinicId, 'art_about', { kind })
+      return say(
+        `${kinds[kind]} ✨ Sobre o que é? Escreva do seu jeito.\nEx.: _20% em design de sobrancelhas até sexta_`,
+      )
+    }
+    await save(space.clinicId, 'art_kind', { about })
+    return choose(
+      number,
+      `O que vamos criar para o *${space.name}*? 🎨`,
+      Object.values(kinds),
+      'Escolher',
+    )
+  }
+
+  async function askRental(space: Owned): Promise<Message> {
+    const rows = await withClinicTransaction(
+      pool,
+      space.identityId,
+      space.clinicId,
+      'marketing:manage',
+      async (conn, tenant) =>
+        (
+          await conn.query(
+            `SELECT r.id, e.name, r.starts_on, r.ends_on
+               FROM luminix.resource_rentals r
+               JOIN luminix.resources e ON e.clinic_id = r.clinic_id AND e.id = r.resource_id
+              WHERE r.clinic_id = $1 AND r.available AND r.ends_on >= luminix.clinic_today()
+              ORDER BY r.starts_on LIMIT 8`,
+            [tenant.clinicId],
+          )
+        ).rows,
+    )
+    if (!rows.length) {
+      await clear()
+      return say(
+        'O banner do app anuncia um atendimento especial, e não há nenhuma data liberada. Libere o dia do aparelho no painel (Aparelhos) e peça o *banner* de novo.',
+      )
+    }
+    const rentals = rows.map((r) => ({
+      id: String(r.id),
+      label: `${String(r.name).slice(0, 30)} ${day(r.starts_on)}${String(r.starts_on) === String(r.ends_on) ? '' : ` a ${day(r.ends_on)}`}`,
+    }))
+    await save(space.clinicId, 'art_rental', { kind: 'banner', rentals })
+    return choose(
+      number,
+      'Banner de qual atendimento especial?',
+      rentals.map((r) => r.label),
+      'Ver datas',
+    )
+  }
+
+  async function confirm(space: Owned, data: State['data']): Promise<Message> {
+    await save(space.clinicId, 'art_confirm', data)
+    const what =
+      data.kind === 'banner'
+        ? `o banner do app de *${data.rental!.label}*`
+        : `${kinds[data.kind!].toLowerCase()} sobre “${data.about}”`
+    return {
+      number,
+      text: `Vou criar ${what} para o *${space.name}*. Leva alguns minutos e conta no limite do mês.\n\nResponda *1* para criar ou *2* para mudar.`,
+      buttons: [
+        { id: '1', label: 'Criar ✨' },
+        { id: '2', label: 'Mudar' },
+      ],
+    }
+  }
+
+  async function create(space: Owned, data: State['data']): Promise<Message> {
+    await clear()
+    try {
+      const made = await withClinicTransaction(
+        pool,
+        space.identityId,
+        space.clinicId,
+        'marketing:manage',
+        async (conn, tenant) => {
+          const requestKey = randomUUID()
+          let piece: { generationId: string } | null
+          if (data.kind === 'banner')
+            piece = await createRentalBanner(
+              conn,
+              tenant.clinicId,
+              data.rental!.id,
+              requestKey,
+              deps.config,
+            )
+          else {
+            const services = (
+              await conn.query(
+                "SELECT id, name FROM luminix.services WHERE clinic_id = $1 AND status = 'active'",
+                [tenant.clinicId],
+              )
+            ).rows
+            const about = plain(data.about!)
+            const service = services
+              .filter((s) => about.includes(plain(String(s.name))))
+              .sort((a, b) => String(b.name).length - String(a.name).length)[0]
+            piece = await createPiece(
+              conn,
+              tenant.clinicId,
+              requestKey,
+              {
+                objective: /promo|desconto|%/.test(about) ? 'promotion' : 'booking',
+                formats: [data.kind!],
+                family: 'auto',
+                mode: 'auto',
+                instructions: data.about,
+                serviceId: service ? String(service.id) : null,
+              },
+              deps.config,
+            )
+          }
+          if (piece)
+            await conn.query('SELECT luminix.request_whatsapp_art($1, $2)', [
+              tenant.clinicId,
+              piece.generationId,
+            ])
+          return piece
+        },
+        { guardWrites: true },
+      )
+      if (!made)
+        return say(
+          'Esse atendimento já tem um banner. Veja em *Marketing* no painel para publicar ou refazer.',
+        )
+      return say('Pedido feito! 🎨 Estou criando e mando aqui quando ficar pronto.')
+    } catch (error) {
+      const failure = error as { code?: string; statusCode?: number; message?: string }
+      if (failure.statusCode === 402)
+        return say('Seu plano está em modo leitura. Regularize no painel para criar artes.')
+      if (failure.code === '55000')
+        return say('O limite de artes deste mês foi atingido. Veja em *Marketing* no painel.')
+      deps.log.warn({
+        event: 'whatsapp_art_failed',
+        code: failure.code,
+        status: failure.statusCode,
+      })
+      return say('Não consegui criar agora. Tente de novo em instantes ou crie pelo painel.')
+    }
+  }
+
+  const spaceOf = (id: string | null) => owned.find((s) => s.clinicId === id)
+
+  if (trigger) {
+    const word = trigger[1]!
+    const kind: Kind | undefined =
+      word === 'banner'
+        ? 'banner'
+        : word.startsWith('stor')
+          ? 'story'
+          : word === 'post'
+            ? 'portrait'
+            : undefined
+    // "arte sobre X": the subject already came with the request (kept as typed).
+    const about = /\bsobre\s+(.{4,300})$/i.exec(input.text.trim())?.[1]
+    if (owned.length > 1) {
+      await save(null, 'art_space', {
+        spaces: owned.map((s) => ({ id: s.clinicId, name: s.name })),
+        kind,
+        about,
+      })
+      return choose(
+        number,
+        'Para qual espaço?',
+        owned.map((s) => s.name),
+        'Ver espaços',
+      )
+    }
+    return askKind(owned[0]!, kind, about)
+  }
+
+  const data = state!.data
+  if (state!.step === 'art_space') {
+    const index = picked(text, data.spaces?.length ?? 0)
+    const space = index >= 0 ? spaceOf(data.spaces![index]!.id) : undefined
+    if (!space)
+      return choose(
+        number,
+        'Para qual espaço?',
+        (data.spaces ?? []).map((s) => s.name),
+        'Ver espaços',
+      )
+    return askKind(space, data.kind, data.about)
+  }
+  const space = spaceOf(state!.clinicId)
+  if (!space) return null
+  switch (state!.step) {
+    case 'art_kind': {
+      const index = picked(text, 3)
+      if (index < 0) return askKind(space, undefined, data.about)
+      return askKind(space, (Object.keys(kinds) as Kind[])[index]!, data.about)
+    }
+    case 'art_about': {
+      const about = input.text.trim().slice(0, 300)
+      if (about.length < 4) return askKind(space, data.kind)
+      return confirm(space, { kind: data.kind, about })
+    }
+    case 'art_rental': {
+      const index = picked(text, data.rentals?.length ?? 0)
+      if (index < 0) return askRental(space)
+      return confirm(space, { kind: 'banner', rental: data.rentals![index]! })
+    }
+    case 'art_confirm': {
+      if (text === '1' || text === 'sim' || text === 'criar') return create(space, data)
+      return askKind(space, data.kind)
+    }
+    default:
+      return null
+  }
+}
+
+/** PUBLICAR / DESCARTAR <referência>: the owner decides the banner clients will see. */
+async function decide(
+  deps: OwnerArtDeps,
+  owned: Owned[],
+  number: string,
+  publish: boolean,
+  code: string,
+): Promise<Message | null> {
+  for (const space of owned) {
+    const banner = await withClinicTransaction(
+      deps.pool,
+      space.identityId,
+      space.clinicId,
+      'marketing:manage',
+      async (conn, tenant) =>
+        (
+          await conn.query(
+            `SELECT b.generation_id, g.final_key, c.slug
+               FROM luminix.marketing_app_banners b
+               JOIN luminix.marketing_generations g
+                 ON g.clinic_id = b.clinic_id AND g.id = b.generation_id
+               JOIN luminix.clinics c ON c.id = b.clinic_id
+              WHERE b.clinic_id = $1 AND b.status = 'pending' AND g.final_key IS NOT NULL
+                AND left(b.generation_id::text, 8) = $2`,
+            [tenant.clinicId, code],
+          )
+        ).rows[0],
+    )
+    if (!banner) continue
+    const generation = String(banner.generation_id)
+    let publicKey: string | null = null
+    if (publish) {
+      publicKey = `${space.clinicId}/marketing-banners/${generation}-${randomUUID().slice(0, 8)}.jpg`
+      await deps.storage.publish(
+        publicKey,
+        await deps.storage.get(String(banner.final_key)),
+        'image/jpeg',
+      )
+    }
+    await withClinicTransaction(
+      deps.pool,
+      space.identityId,
+      space.clinicId,
+      'marketing:manage',
+      async (conn, tenant) =>
+        conn.query('SELECT luminix.decide_marketing_app_banner($1, $2, $3, $4)', [
+          tenant.clinicId,
+          generation,
+          publish ? 'approved' : 'removed',
+          publicKey,
+        ]),
+      { guardWrites: true },
+    )
+    if (publish && banner.slug) await invalidatePublicClinic(String(banner.slug), deps.log)
+    return {
+      number,
+      text: publish
+        ? 'Publicado! 🎉 O banner já aparece no app e na área da cliente.'
+        : 'Descartado. Se quiser outro, escreva *banner*.',
+    }
+  }
+  return { number, text: 'Não encontrei um banner esperando essa resposta.' }
+}
+
+/** Pieces asked by WhatsApp that finished: sent back once (the dispatch key). */
+export async function artDeliveries(
+  pool: TenantPool,
+  storage: MarketingStorage,
+  channel: { phones: string[] },
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  return withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'marketing:manage',
+    async (conn, tenant) => {
+      const profile = (
+        await conn.query(
+          'SELECT coalesce(whatsapp_phone, contact_phone) AS phone FROM luminix.clinic_profiles WHERE clinic_id = $1',
+          [tenant.clinicId],
+        )
+      ).rows[0]
+      const number = channel.phones.find((p) => recordPhone(p) === profile?.phone)
+      if (!number) return []
+      const rows = (
+        await conn.query(
+          `SELECT g.id, g.status, g.final_key, b.generation_id IS NOT NULL AS banner
+             FROM luminix.whatsapp_art_requests w
+             JOIN luminix.marketing_generations g
+               ON g.clinic_id = w.clinic_id AND g.id = w.generation_id
+             LEFT JOIN luminix.marketing_app_banners b
+               ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
+            WHERE w.clinic_id = $1 AND g.status IN ('ready', 'attention', 'failed')
+              AND w.created_at > now() - interval '24 hours'`,
+          [tenant.clinicId],
+        )
+      ).rows
+      return rows.map((row): Notice => {
+        const key = `art-request:${row.id}`
+        const final = String(row.final_key ?? '')
+        if (row.status === 'failed' || !final.startsWith(tenant.clinicId + '/marketing/'))
+          return {
+            key,
+            message: {
+              number,
+              text: 'Não consegui criar a sua arte desta vez. 😕 Tente pedir de novo ou crie pelo painel.',
+            },
+          }
+        const code = String(row.id).slice(0, 8)
+        const check = row.status === 'attention' ? '\n\n⚠️ Confira o texto antes de usar.' : ''
+        return {
+          key,
+          message: async () => ({
+            number,
+            imageUrl: await storage.url(final),
+            text: row.banner
+              ? `Seu banner ficou pronto! 🎨${check}\n\nResponda *PUBLICAR ${code}* para aparecer no app e na área da cliente, ou *DESCARTAR ${code}*.`
+              : `Sua arte ficou pronta! 🎨${check}\n\nEla também está em *Marketing* no painel.`,
+          }),
+        }
+      })
+    },
+  )
+}

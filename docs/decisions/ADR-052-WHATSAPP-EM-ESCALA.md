@@ -178,6 +178,24 @@ aviso). No código, trocar `sinal_recebido` por `sinal_confirmado` e `pedido_de_
 `pagamento_do_sinal`. A tela de modelos avisa validade padrão de 10 minutos para utilidade: se os
 lembretes se perderem com o celular desligado, definir validade maior por modelo.
 
+### 8. Arte e banner pela conversa da dona (2026-12-08, migration 0121)
+
+- Só o telefone do perfil do espaço, num canal configurado para ele, e identidade com
+  `marketing:manage`. Vale no número de suporte (Zapster) e no oficial.
+- Começa por `arte`, `post`, `story` ou `banner` no início da mensagem (perguntas como "como faço
+  uma arte?" continuam no suporte). Perguntas fixas: o que criar, sobre o que, confirmar. A IA
+  fica na criação da peça (motor da ADR-048, mesmos limites de custo do painel).
+- Banner é o de atendimento especial (data de aparelho liberada); só aparece no app e na área da
+  cliente depois de `PUBLICAR <referência>`.
+- A peça pronta volta pela conversa uma vez, no timer atual (a máquina precisa estar ligada).
+- `whatsapp/owner-art.ts` é o primeiro comando da dona; financeiro e agenda entram como outros
+  comandos no mesmo ponto, com a mesma autorização. Dados financeiros pelo WhatsApp pedem antes
+  uma confirmação mais forte que o número do telefone.
+- Também em 2026-12-08: o número oficial passou a tratar `SIM`, `REMARCAR` e `RECEBI` (antes só
+  os outros provedores tratavam).
+- Pendente: modelo `novidade_do_espaco` não foi criado na Meta, então o envio de arte para
+  clientes pelo número oficial não funciona; fotos e arquivos recebidos são ignorados.
+
 ## Fora da primeira entrega (fase 2)
 
 - Número próprio de cada espaço, conectado pelo cadastro incorporado da Meta, com limite e
