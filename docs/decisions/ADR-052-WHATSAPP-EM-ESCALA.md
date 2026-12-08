@@ -141,7 +141,7 @@ Usar o mesmo padrão do push (migration 0080): **evento no banco → fila → wo
 do link no momento do envio do aviso de sinal (`pagamento_do_sinal` no número oficial; link no
 texto na Zapster), consentimento `whatsapp_opt_in_at` na ficha (opção no cadastro do painel) e
 boas-vindas `boas_vindas_espaco` com o link do convite para fichas consentidas nas últimas 24 h e
-ainda sem conta. Ainda pelo timer atual e só para os telefones do piloto; a fila desta ADR
+ainda sem conta. Também ligados: `horario_cancelado` (só cancelamento pelo espaço ou automático), `horario_remarcado` (com o horário anterior), `domicilio_aprovado` (uma vez por atendimento) e `proposta_de_horario`. Ainda pelo timer atual e só para os telefones do piloto; a fila desta ADR
 continua pendente. Agendamento pela conversa: pendente.
 
 ### 7. Modelos enviados à Meta (2026-12-08, conta de mensagens "Luminix Agenda")

@@ -59,7 +59,16 @@ export async function clientNotices(
              a.deposit_status = 'awaiting' AND a.deposit_due_at > now() AS deposit_pending,
              a.deposit_status = 'confirmed' AND a.deposit_confirmed_at > now() - interval '24 hours' AS deposit_paid,
              a.deposit_status IS NULL AND a.booking_source <> 'import'
-               AND a.created_at > now() - interval '24 hours' AS just_booked,
+               AND a.created_at > now() - interval '24 hours'
+               -- A home visit the client asked for waits for the space: it gets "aprovado" instead.
+               AND NOT (a.at_home AND a.booking_source = 'client' AND a.status = 'scheduled') AS just_booked,
+             a.status = 'canceled' AS canceled,
+             a.previous_starts_at,
+             a.previous_starts_at IS NOT NULL
+               AND a.rescheduled_at > now() - interval '24 hours' AS just_rescheduled,
+             a.at_home AND a.booking_source = 'client' AND a.status = 'confirmed'
+               AND a.updated_at > now() - interval '24 hours' AS home_approved,
+             a.proposed_starts_at,
              s.name AS service, c.display_name AS client,
              a.booking_source = 'manager' AND a.client_confirmed_at IS NULL
                AND NOT EXISTS (SELECT 1 FROM luminix.appointment_links l WHERE l.clinic_id = a.clinic_id
@@ -71,7 +80,11 @@ export async function clientNotices(
            JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
            JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
            WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone = ANY($2::text[])
-             AND a.status IN ('scheduled', 'confirmed') AND a.starts_at > now()
+             AND a.starts_at > now()
+             -- Canceled by the space or automatically (never by the client herself), in the last day.
+             AND (a.status IN ('scheduled', 'confirmed')
+               OR (a.status = 'canceled' AND a.cancellation_origin IS NOT NULL
+                 AND a.canceled_at > now() - interval '24 hours'))
            ORDER BY a.starts_at`,
           [tenant.clinicId, channel.phones.map((n) => '+' + n)],
         )
@@ -101,6 +114,52 @@ export async function clientNotices(
       },
     })
     const list: Notice[] = []
+    if (row.canceled) {
+      list.push(
+        notice(
+          'canceled',
+          `❌ *${space}*\n\nSeu horário foi cancelado:\n\n💆 ${service}\n📅 ${start}\n\nPara marcar outro, é só responder esta mensagem ou acessar https://luminix.beauty/cliente`,
+          'horario_cancelado',
+          [space, service, start],
+        ),
+      )
+      return list
+    }
+    if (row.just_rescheduled) {
+      const before = when(row.previous_starts_at)
+      list.push(
+        notice(
+          'rescheduled',
+          `🔁 *${space}*\n\nSeu horário foi remarcado:\n\n💆 ${service}\n📅 Novo horário: ${start}\n🕘 Antes: ${before}\n\nSe o novo horário não servir, fale com o espaço.`,
+          'horario_remarcado',
+          [space, service, start, before],
+        ),
+      )
+    }
+    // Once per visit: a later reschedule of the approved visit has its own notice.
+    if (row.home_approved)
+      list.push({
+        ...notice(
+          'home-approved',
+          `🏠 *${space}*\n\nSeu atendimento em casa foi aprovado!\n\n💆 ${service}\n📅 ${start}`,
+          'domicilio_aprovado',
+          [space, service, start],
+        ),
+        key: `home-approved:${row.id}`,
+      })
+    if (row.proposed_starts_at) {
+      const proposed = when(row.proposed_starts_at)
+      list.push({
+        key: `home-proposal:${row.id}:${new Date(String(row.proposed_starts_at)).toISOString()}`,
+        message: {
+          number,
+          text: `🏠 *${space}*\n\nO espaço propôs outro horário para seu atendimento em casa:\n\n💆 ${service}\n📅 ${proposed}\n\nPara aceitar ou recusar: https://luminix.beauty/cliente/agenda`,
+          ...(channel.official && {
+            template: { name: 'proposta_de_horario', params: [space, service, proposed] },
+          }),
+        },
+      })
+    }
     if (row.deposit_pending) {
       const value = money(row.deposit_cents)
       // The link is issued only when the message goes out (after the dispatch claim): issuing

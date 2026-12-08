@@ -277,3 +277,77 @@ describe('boas-vindas pelo WhatsApp', () => {
     expect(await welcomeNotices(pool(), channel, clinic, identity)).toEqual([])
   })
 })
+
+describe('avisos de agenda pelo WhatsApp', () => {
+  const channel = { phones: ['5511912345678'], send: async () => {}, official: true }
+  const keysFor = async (appointment: string) =>
+    (await clientNotices(pool(), channel, clinic, identity))
+      .filter((n) => n.key.includes(appointment))
+      .map((n) => n.key.split(':')[0])
+  const set = (text: string, values: unknown[]) => asOwner(() => sql(text, values))
+
+  it('tells the client when the space cancels, but not when she canceled herself', async () => {
+    const bySpace = await visit(null)
+    await set(
+      `UPDATE luminix.appointments SET status = 'canceled', cancellation_origin = 'clinic',
+         canceled_at = now() WHERE id = $1`,
+      [bySpace],
+    )
+    expect(await keysFor(bySpace)).toEqual(['canceled'])
+    const notice = (await clientNotices(pool(), channel, clinic, identity)).find((n) =>
+      n.key.includes(bySpace),
+    )!
+    if (typeof notice.message === 'function') throw new Error('expected a ready message')
+    expect(notice.message.template).toMatchObject({ name: 'horario_cancelado' })
+
+    const byClient = await visit(null)
+    await set(
+      "UPDATE luminix.appointments SET status = 'canceled', canceled_at = now() WHERE id = $1",
+      [byClient],
+    )
+    expect(await keysFor(byClient)).toEqual([])
+  })
+
+  it('sends the new and the previous time after a reschedule, once per new time', async () => {
+    const appointment = await visit(null, 72)
+    await set(
+      `UPDATE luminix.appointments SET previous_starts_at = starts_at,
+         starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day',
+         rescheduled_at = now(), created_at = now() - interval '3 days' WHERE id = $1`,
+      [appointment],
+    )
+    const notice = (await clientNotices(pool(), channel, clinic, identity)).find(
+      (n) => n.key.startsWith('rescheduled:') && n.key.includes(appointment),
+    )!
+    if (typeof notice.message === 'function') throw new Error('expected a ready message')
+    expect(notice.message.template?.name).toBe('horario_remarcado')
+    expect(notice.message.template?.params).toHaveLength(4)
+    expect(notice.message.text).toContain('Antes:')
+  })
+
+  it('approves a home visit once and offers the time the space proposed', async () => {
+    const appointment = await visit(null, 96)
+    await set(
+      `UPDATE luminix.appointments SET at_home = true, home_address = 'Rua A, 1',
+         created_at = now() - interval '3 days', booking_source = 'client' WHERE id = $1`,
+      [appointment],
+    )
+    // Waiting for the space: neither "marcado" nor "aprovado".
+    expect(await keysFor(appointment)).toEqual([])
+    await set(
+      `UPDATE luminix.appointments SET proposed_starts_at = starts_at + interval '2 hours',
+         proposed_ends_at = ends_at + interval '2 hours' WHERE id = $1`,
+      [appointment],
+    )
+    expect(await keysFor(appointment)).toEqual(['home-proposal'])
+    await set(
+      `UPDATE luminix.appointments SET status = 'confirmed', proposed_starts_at = NULL,
+         proposed_ends_at = NULL, updated_at = now() WHERE id = $1`,
+      [appointment],
+    )
+    const approved = (await clientNotices(pool(), channel, clinic, identity)).filter((n) =>
+      n.key.includes(appointment),
+    )
+    expect(approved.map((n) => n.key)).toEqual([`home-approved:${appointment}`])
+  })
+})
