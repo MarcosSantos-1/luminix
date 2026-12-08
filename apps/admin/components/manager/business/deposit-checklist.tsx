@@ -81,7 +81,7 @@ export function DepositChecklist({
                     </>
                   ) : (
                     <>
-                      <Clock3 size={13} aria-hidden /> Aguardando até {clock(item.dueAt)}
+                      <Clock3 size={13} aria-hidden /> Aguardando pagamento
                     </>
                   )}
                 </span>

@@ -718,7 +718,7 @@ function SheetBody({
           <div>
             <strong>
               {item.deposit.status === 'expired'
-                ? 'Sinal não confirmado no prazo. Horário liberado.'
+                ? 'Sinal não confirmado. Horário liberado.'
                 : item.deposit.status === 'reported'
                   ? `A cliente disse que pagou o sinal de ${money(item.deposit.cents)}`
                   : `Aguardando sinal de ${money(item.deposit.cents)} por Pix`}
@@ -726,13 +726,10 @@ function SheetBody({
             <small>
               {item.deposit.status === 'expired'
                 ? 'Se o Pix chegar depois, combine com a cliente e agende de novo.'
-                : `Confirme no extrato até ${clock(item.deposit.dueAt)} de ${dateBr(localDate(item.deposit.dueAt))} para manter o horário.`}
+                : 'Confira no extrato. O horário fica reservado até você confirmar ou cancelar.'}
             </small>
           </div>
-          {depositPending &&
-          Date.parse(item.deposit.dueAt) > Date.now() &&
-          access.manage &&
-          open ? (
+          {depositPending && access.manage && open ? (
             <Button
               size="sm"
               isDisabled={busy}

@@ -4279,3 +4279,19 @@ button.sh-client-link:focus-visible {
   background: #ffffff14;
   font-size: 13.5px;
 }
+
+/* Presença pelo WhatsApp: amarelo até a cliente confirmar. */
+.apt-wa {
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 999px;
+  color: #3d2c00;
+  background: #ffc107;
+}
+.apt-wa.is-confirmed {
+  color: #fff;
+  background: #128c4a;
+}

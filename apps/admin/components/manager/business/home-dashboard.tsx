@@ -13,6 +13,7 @@ import {
   EllipsisVertical,
   Package,
   Plus,
+  MessageCircle,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useClinicApi, useClinicResource, type ClinicApi } from '../settings/clinic-api'
@@ -34,6 +35,8 @@ import {
   serviceTitle,
   visitBadge,
   type AppointmentView,
+  isOpen,
+  presenceConfirmed,
 } from '../appointments/model'
 import { AddClientIcon, NewBookingIcon, WeekAgendaIcon } from '../appointments/quick-icons'
 import { QuickModal } from '../quick-modal'
@@ -139,6 +142,18 @@ function AppointmentRow({
           {needsAttention(item) ? (
             <span className="apt-flag" title="Tem observações importantes">
               <AlertTriangle size={15} aria-hidden />
+            </span>
+          ) : null}
+          {isOpen(item.status) ? (
+            <span
+              className={`apt-wa${presenceConfirmed(item) ? ' is-confirmed' : ''}`}
+              role="img"
+              aria-label={
+                presenceConfirmed(item) ? 'Presença confirmada' : 'Presença não confirmada'
+              }
+              title={presenceConfirmed(item) ? 'Presença confirmada' : 'Ainda não confirmou'}
+            >
+              <MessageCircle size={16} aria-hidden />
             </span>
           ) : null}
         </span>

@@ -37,10 +37,15 @@ export async function clientNotices(
              a.deposit_status = 'confirmed' AND a.deposit_confirmed_at > now() - interval '24 hours' AS deposit_paid,
              a.deposit_status IS NULL AND a.booking_source <> 'import'
                AND a.created_at > now() - interval '24 hours' AS just_booked,
+             s.name AS service, c.display_name AS client,
+             a.booking_source = 'manager' AND a.client_confirmed_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM luminix.appointment_links l WHERE l.clinic_id = a.clinic_id
+                 AND l.appointment_id = a.id AND l.answer = 'confirmed') AS unconfirmed,
              a.created_at < now() - interval '2 hours'
                AND a.starts_at BETWEEN now() + interval '15 minutes' AND now() + interval '24 hours' AS due_reminder
            FROM luminix.appointments a
            JOIN luminix.clinics cl ON cl.id = a.clinic_id
+           JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
            JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
            WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone = ANY($2::text[])
              AND a.status IN ('scheduled', 'confirmed') AND a.starts_at > now()
@@ -55,27 +60,39 @@ export async function clientNotices(
     const space = String(row.space)
     const start = when(row.starts_at)
     const id = `${row.id}:${new Date(String(row.starts_at)).toISOString()}`
-    const notice = (key: string, text: string, name: string, params: string[]): Notice => ({
+    const service = String(row.service)
+    const code = String(row.id).slice(0, 8)
+    const notice = (
+      key: string,
+      text: string,
+      name: string,
+      params: string[],
+      buttons?: Message['buttons'],
+    ): Notice => ({
       key: `${key}:${id}`,
-      message: { number, text, ...(channel.official && { template: { name, params } }) },
+      message: {
+        number,
+        text,
+        ...(buttons && { buttons }),
+        ...(channel.official && { template: { name, params } }),
+      },
     })
     const list: Notice[] = []
     if (row.deposit_pending) {
       const value = money(row.deposit_cents)
-      const due = when(row.deposit_due_at)
       list.push(
         notice(
           'deposit-due',
-          `${space}: para garantir seu horário de ${start}, pague o sinal de ${value} até ${due}. Veja em https://luminix.beauty/cliente`,
+          `💳 *${space}*\n\nPara garantir seu horário, falta o sinal.\n\n✨ ${service}\n📅 ${start}\n💰 ${value}\n\nPague e avise em https://luminix.beauty/cliente`,
           'pedido_de_sinal',
-          [space, start, value, due],
+          [space, service, start, value],
         ),
       )
     } else if (row.deposit_paid)
       list.push(
         notice(
           'deposit-paid',
-          `${space}: recebemos seu sinal de ${money(row.deposit_cents)}. Seu horário de ${start} está garantido.`,
+          `💖 *${space}*\n\nSinal de ${money(row.deposit_cents)} recebido!\n📅 ${start} está garantido. Até lá!`,
           'sinal_recebido',
           [space, money(row.deposit_cents), start],
         ),
@@ -84,18 +101,31 @@ export async function clientNotices(
       list.push(
         notice(
           'booked',
-          `${space}: seu horário foi marcado para ${start}.`,
+          `✨ *${space}*\n\nSeu horário está marcado!\n\n💆 ${service}\n📅 ${start}`,
           'agendamento_marcado',
-          [space, start],
+          [space, service, start],
         ),
       )
-    if (row.due_reminder)
+    if (row.due_reminder && row.unconfirmed)
       list.push(
         notice(
           'reminder',
-          `${space}: lembrete do seu atendimento em ${start} (horário de Brasília).`,
+          `⏰ *${space}*\n\nVocê vem? Confirme seu horário:\n\n💆 ${service}\n📅 ${start}\n\nResponda *SIM ${code}* para confirmar ou *REMARCAR ${code}*.`,
+          'confirme_presenca',
+          [space, service, start, code],
+          [
+            { id: `sim ${code}`, label: 'Vou, sim ✅' },
+            { id: `remarcar ${code}`, label: 'Quero remarcar' },
+          ],
+        ),
+      )
+    else if (row.due_reminder)
+      list.push(
+        notice(
+          'reminder',
+          `⏰ *${space}*\n\nLembrete do seu atendimento:\n\n💆 ${service}\n📅 ${start}\n\nAté já! 💕`,
           'lembrete_atendimento',
-          [space, start],
+          [space, service, start],
         ),
       )
     return list
@@ -112,6 +142,58 @@ async function ownerPhone(conn: SqlConnection, clinicId: string, allowed: string
   ).rows[0]
   const number = String(row?.phone ?? '').slice(1)
   return allowed.includes(number) ? number : undefined
+}
+
+// A manual Pix the client says she paid: the space checks the bank and answers here.
+export async function depositChecks(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  return withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:manage',
+    async (conn, tenant) => {
+      const number = await ownerPhone(conn, tenant.clinicId, channel.phones)
+      if (!number) return []
+      const rows = (
+        await conn.query(
+          `SELECT a.id, a.starts_at, a.deposit_cents, s.name AS service, c.display_name AS client
+         FROM luminix.appointments a
+         JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+         JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+         WHERE a.clinic_id = $1 AND a.deposit_status = 'reported'
+           AND a.status IN ('scheduled', 'confirmed') AND a.starts_at > now()`,
+          [tenant.clinicId],
+        )
+      ).rows
+      return rows.map((row) => {
+        const code = String(row.id).slice(0, 8)
+        const params = [
+          String(row.client),
+          String(row.service),
+          when(row.starts_at),
+          money(row.deposit_cents),
+          code,
+        ]
+        return {
+          key: `deposit-reported:${row.id}`,
+          message: {
+            number,
+            text: `💰 *Novo pagamento informado*\n\n${params[0]} informou o pagamento do sinal.\n\n*Serviço:* ${params[1]}\n*Data:* ${params[2]}\n*Valor do sinal:* ${params[3]}\n\nConfira na sua conta e responda:\n✅ *RECEBI ${code}*\n❌ *NAO RECEBI ${code}* (cancela o horário)`,
+            buttons: [
+              { id: `recebi ${code}`, label: 'Recebi ✅' },
+              { id: `nao recebi ${code}`, label: 'Não localizado' },
+            ],
+            ...(channel.official && { template: { name: 'sinal_informado', params } }),
+          },
+        }
+      })
+    },
+  )
 }
 
 // Approved art goes to the space owner, through the support number.
@@ -144,7 +226,7 @@ export async function artNotices(
           key: `art:${tenant.clinicId}:${row.id}`,
           message: async () => ({
             number,
-            text: `Sua arte "${row.title}" está pronta.\n\n${String(row.caption).slice(0, 900)}`.trim(),
+            text: `🎨 Sua arte "${row.title}" está pronta!\n\n${String(row.caption).slice(0, 900)}`.trim(),
             imageUrl: await r2MarketingStorage.url(String(row.final_key)),
           }),
         }))
@@ -188,12 +270,12 @@ export async function reportNotices(
       ).rows[0]
       if (!row?.due) return []
       const text = [
-        `${row.space}: resumo de ${row.month}`,
-        `Atendimentos concluídos: ${row.completed}`,
-        `Entradas: ${money(row.income)}`,
-        `Saídas: ${money(row.expense)}`,
-        `Resultado: ${money(Number(row.income) - Number(row.expense))}`,
-        `Clientes novas: ${row.clients}`,
+        `📊 *${row.space}* · resumo de ${row.month}`,
+        `✅ Atendimentos concluídos: ${row.completed}`,
+        `📈 Entradas: ${money(row.income)}`,
+        `📉 Saídas: ${money(row.expense)}`,
+        `💰 Resultado: ${money(Number(row.income) - Number(row.expense))}`,
+        `💕 Clientes novas: ${row.clients}`,
         'Detalhes em https://app.luminix.beauty',
       ].join('\n')
       return [{ key: `report:${tenant.clinicId}:${row.month}`, message: { number, text } }]

@@ -1,7 +1,13 @@
 import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
-import { artNotices, clientNotices, reportNotices } from '../src/modules/whatsapp/notices.js'
+import { parseAction, runAction } from '../src/modules/whatsapp/actions.js'
+import {
+  artNotices,
+  clientNotices,
+  depositChecks,
+  reportNotices,
+} from '../src/modules/whatsapp/notices.js'
 
 it('derives client and owner notices from stored state', async () => {
   const db = new PGlite()
@@ -60,6 +66,25 @@ it('derives client and owner notices from stored state', async () => {
   )
   const due = await clientNotices(pool, agenda, clinic, identity)
   expect(due.map((n) => n.key.split(':')[0])).toEqual(['deposit-due'])
+
+  await db.query("UPDATE luminix.appointments SET deposit_status = 'reported'")
+  const [check] = await depositChecks(pool, support, clinic, identity)
+  const message = check!.message
+  if (typeof message === 'function') throw new Error('unexpected')
+  const received = parseAction(message.buttons![0]!.id)!
+  // Only the space's own phone may confirm a deposit.
+  expect(await runAction(pool, clinic, identity, phones[0]!, received)).toBeNull()
+  expect((await runAction(pool, clinic, identity, support.phones[0]!, received))?.reply).toContain(
+    'confirmado',
+  )
+
+  expect(parseAction('Não recebi 0a1b2c3d')?.kind).toBe('missing')
+  const yes = parseAction('Sim!')!
+  expect(await runAction(pool, clinic, identity, support.phones[0]!, yes)).toBeNull()
+  await db.query(
+    "UPDATE luminix.appointments SET starts_at = now() + interval '5 hours', ends_at = now() + interval '6 hours'",
+  )
+  expect((await runAction(pool, clinic, identity, phones[0]!, yes))?.reply).toContain('Presença')
 
   expect(await artNotices(pool, support, clinic, identity)).toEqual([])
   const report = await reportNotices(pool, support, clinic, identity)

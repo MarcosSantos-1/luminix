@@ -4,6 +4,8 @@ export type Message = {
   number: string
   text: string
   imageUrl?: string
+  // Quick replies; the text must also say what to type, for channels without buttons.
+  buttons?: { id: string; label: string }[]
   // Business-initiated messages on the official API must use an approved template.
   template?: { name: string; params: string[] }
 }

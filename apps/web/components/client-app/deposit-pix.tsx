@@ -17,17 +17,8 @@ const keyLabels: Record<string, string> = {
   random: 'Chave aleatória',
 }
 
-function dueLabel(iso: string) {
-  const due = new Date(iso)
-  const today = new Date().toDateString() === due.toDateString()
-  const clock = due.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-  return today
-    ? `hoje até ${clock}`
-    : `até ${due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${clock}`
-}
-
 /**
- * Sinal por Pix do espaço (ADR-037): the code to paste in the bank app, the deadline and
+ * Sinal por Pix do espaço (ADR-037): the code to paste in the bank app, and
  * "Já paguei". The space confirms after checking its statement; Luminix never holds the money.
  */
 export function DepositPix({
@@ -55,7 +46,7 @@ export function DepositPix({
   if (deposit.status === 'expired')
     return (
       <div className="ca-deposit is-expired">
-        <p className="ca-deposit-title">O prazo do sinal acabou e o horário foi liberado.</p>
+        <p className="ca-deposit-title">Este horário foi cancelado sem a confirmação do sinal.</p>
         <small>Se você pagou, fale com o espaço com o comprovante.</small>
       </div>
     )
@@ -66,17 +57,12 @@ export function DepositPix({
       <p className="ca-deposit-title">
         <QrCode size={18} aria-hidden /> Sinal de {money(deposit.cents)} por Pix
       </p>
-      {reported ? (
-        <p className="ca-deposit-note">
-          <Clock3 size={15} aria-hidden /> Avisamos o espaço. O Pix precisa ser confirmado{' '}
-          {dueLabel(deposit.dueAt)} para manter o horário.
-        </p>
-      ) : (
-        <p className="ca-deposit-note">
-          <Clock3 size={15} aria-hidden /> Pague o sinal e aguarde a confirmação do espaço{' '}
-          {dueLabel(deposit.dueAt)}. Sem confirmação, o horário é liberado.
-        </p>
-      )}
+      <p className="ca-deposit-note">
+        <Clock3 size={15} aria-hidden />{' '}
+        {reported
+          ? 'Avisamos o espaço. Assim que o Pix for conferido, você recebe a confirmação.'
+          : 'Pague o sinal e toque em “Já paguei” para o espaço conferir.'}
+      </p>
       {deposit.pix ? (
         <>
           <code className="ca-deposit-code">{deposit.pix.code}</code>

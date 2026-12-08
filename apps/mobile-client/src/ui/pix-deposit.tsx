@@ -17,8 +17,7 @@ export function PixDeposit({
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [expired, setExpired] = useState(false)
-  const deadline = new Date(deposit.dueAt)
-  const deadlineMs = deadline.getTime()
+  const deadlineMs = new Date(deposit.dueAt).getTime()
 
   useEffect(() => {
     const remaining = deadlineMs - Date.now()
@@ -40,7 +39,7 @@ export function PixDeposit({
   if (expired || deadlineMs <= Date.now()) {
     return (
       <Text style={[type.strong, { color: colors.danger }]}>
-        Prazo do sinal encerrado. Confira o agendamento na agenda.
+        Este horário já passou. Confira o agendamento na agenda.
       </Text>
     )
   }
@@ -51,15 +50,7 @@ export function PixDeposit({
       <View style={{ gap: 6, borderRadius: 18, padding: 16, backgroundColor: palette.light }}>
         <Icon name="zap" size={22} color={palette.deep} />
         <Text style={[type.h2, { color: palette.deep }]}>Sinal de {money(deposit.cents)}</Text>
-        <Text style={type.strong}>
-          Confirmação até{' '}
-          {deadline.toLocaleString('pt-BR', {
-            timeZone: 'America/Sao_Paulo',
-            dateStyle: 'short',
-            timeStyle: 'short',
-          })}
-        </Text>
-        <Text style={type.small}>Sem confirmação do espaço, o horário é liberado.</Text>
+        <Text style={type.small}>O espaço confere o Pix e confirma seu horário.</Text>
       </View>
       {reported ? (
         <Text style={[type.strong, { color: palette.deep }]}>

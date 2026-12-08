@@ -1084,7 +1084,7 @@ describe('notificações push', () => {
     const batch = (await connection.query('SELECT * FROM luminix.claim_push_batch(50)')).rows
     expect(batch).toContainEqual(
       expect.objectContaining({
-        title: 'Novo agendamento',
+        title: '📅 Novo agendamento',
         endpoint: device.endpoint,
         kind: 'web',
       }),

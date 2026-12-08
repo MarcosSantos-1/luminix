@@ -639,7 +639,7 @@ export const featureGroups: FeatureGroup[] = [
           {
             question: 'E se a cliente não pagar o sinal?',
             answer:
-              'O horário fica reservado só até o prazo do sinal. Depois disso ele é liberado para outras clientes.',
+              'O horário fica reservado enquanto o espaço confere o Pix. A equipe confirma o recebimento ou cancela, pelo painel ou pelo WhatsApp.',
           },
         ],
       },

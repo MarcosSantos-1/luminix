@@ -10,7 +10,8 @@ import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
 import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
-import { artNotices, clientNotices, reportNotices } from './notices.js'
+import { parseAction, runAction } from './actions.js'
+import { artNotices, clientNotices, depositChecks, reportNotices } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
@@ -94,6 +95,19 @@ export function whatsappRoutes(
     if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
     const m = incoming(event)
     if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
+    const action = parseAction(m.text)
+    if (action) {
+      for (const space of configured) {
+        if (!space.clinicId || !space.identityId || !space.phones.includes(m.number)) continue
+        const outcome = await runAction(pool, space.clinicId, space.identityId, m.number, action)
+        if (!outcome) continue
+        await dispatch(db, channel, 'in:' + m.id, { number: m.number, text: outcome.reply })
+        const also = outcome.also
+        if (also && space.phones.includes(also.number))
+          await dispatch(db, space, 'also:' + m.id, also)
+        return reply.code(204).send()
+      }
+    }
     let text = /stripe|pagamento|sinal/.test(m.text)
       ? 'No painel do Luminix, abra Pagamentos para consultar a situação da conta Stripe e as pendências do cadastro.'
       : 'Olá! Sou o suporte automático do Luminix. Para configurar recebimentos, escreva “Stripe”. Para consultar atendimentos, abra Agenda no painel. Para falar com a equipe, descreva sua dúvida nesta conversa.'
@@ -290,7 +304,10 @@ export function whatsappRoutes(
       for (const channel of configured) {
         const { clinicId, identityId } = channel
         if (!identityId || !clinicId) continue
-        const jobs = [{ via: channel, build: clientNotices }]
+        const jobs = [
+          { via: channel, build: clientNotices },
+          { via: channel, build: depositChecks },
+        ]
         if (support)
           jobs.push({ via: support, build: artNotices }, { via: support, build: reportNotices })
         for (const { via, build } of jobs) {

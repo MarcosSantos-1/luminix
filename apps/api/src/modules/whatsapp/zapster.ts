@@ -35,20 +35,29 @@ export function zapster(env = process.env): Channel[] {
       clinicId,
       identityId,
       phones,
-      async send({ number, text, imageUrl }: Message) {
+      async send({ number, text, imageUrl, buttons }: Message) {
         if (!phones.includes(number)) throw new Error('Recipient outside pilot')
-        const response = await fetch('https://api.zapsterapi.com/v1/wa/messages', {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(10000),
-          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            instance_id: instanceId,
-            recipient: number,
-            ...(imageUrl ? { media: { url: imageUrl, caption: text } } : { text }),
-          }),
-        })
-        await response.body?.cancel()
+        const post = async (extra: object) => {
+          const response = await fetch('https://api.zapsterapi.com/v1/wa/messages', {
+            method: 'POST',
+            redirect: 'error',
+            signal: AbortSignal.timeout(10000),
+            headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+              instance_id: instanceId,
+              recipient: number,
+              ...(imageUrl ? { media: { url: imageUrl, caption: text } } : { text }),
+              ...extra,
+            }),
+          })
+          await response.body?.cancel()
+          return response
+        }
+        let response = await post(
+          buttons ? { buttons: buttons.map((b) => ({ ...b, type: 'reply' })) } : {},
+        )
+        // Buttons are a beta feature there: a rejected request goes again as plain text.
+        if (buttons && response.status >= 400 && response.status < 500) response = await post({})
         if (!response.ok) throw new Error('WhatsApp submission failed')
       },
     }
@@ -62,7 +71,7 @@ export type ZapsterEvent = {
     origin?: string
     sender?: { id?: string }
     recipient?: { id?: string; type?: string }
-    content?: { text?: string }
+    content?: { text?: string; button_reply?: { id?: string } }
   }
 }
 
@@ -81,7 +90,7 @@ export function fromZapster({ type, data }: ZapsterEvent, phones: string[]) {
       // Only what was typed on the phone counts as a person taking over.
       wasSentByApi: !received && data.origin !== 'whatsapp',
       chatid: number + '@s.whatsapp.net',
-      text: data.content?.text,
+      text: data.content?.button_reply?.id ?? data.content?.text,
     },
   }
 }

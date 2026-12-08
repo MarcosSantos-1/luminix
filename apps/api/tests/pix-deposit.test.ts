@@ -147,7 +147,6 @@ describe('sinal por Pix', () => {
   })
 
   it('holds the slot awaiting the deposit, with the Pix code of the space', async () => {
-    const beforeBooking = Date.now()
     const booked = await call('ana-pix', 'POST', `/client/spaces/${slug}/appointments`, {
       serviceId: laser,
       localStartsAt: `${nextWeekday()}T09:00`,
@@ -160,17 +159,16 @@ describe('sinal por Pix', () => {
     expect(body.deposit).toMatchObject({ cents: 4500, status: 'awaiting' })
     expect(body.deposit.pix.code).toContain('pix@studio.com')
     expect(body.deposit.pix.code).toContain('540545.00')
-    expect(Date.parse(body.deposit.dueAt)).toBeGreaterThanOrEqual(beforeBooking + 3_600_000)
-    expect(Date.parse(body.deposit.dueAt)).toBeLessThanOrEqual(Date.now() + 3_600_000)
-    const cancel = await call(
+    // No payment window: the hold lasts until the visit unless the space cancels it.
+    expect(Date.parse(body.deposit.dueAt)).toBeGreaterThan(Date.now() + 3_600_000)
+    // Canceling is allowed now; finishing the visit still waits for the deposit.
+    const finish = await call(
       'dona-pix',
       'PUT',
       `/clinics/${clinic}/appointments/${body.id}/status`,
-      {
-        status: 'canceled',
-      },
+      { status: 'completed' },
     )
-    expect(cancel.statusCode).toBe(409)
+    expect(finish.statusCode).toBe(409)
 
     // Nobody else can take it while it is held.
     const clash = await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments`, {
@@ -207,7 +205,7 @@ describe('sinal por Pix', () => {
   })
 
   it.each(['awaiting', 'reported'])(
-    'frees the slot when a %s signal is never confirmed',
+    'keeps a %s signal until the space confirms or cancels',
     async (state) => {
       const date = nextWeekday(state === 'awaiting' ? 3 : 4)
       const booked = (
@@ -231,29 +229,20 @@ describe('sinal por Pix', () => {
         "UPDATE luminix.appointments SET deposit_due_at = now() - interval '1 minute' WHERE id = $1",
         [booked.id],
       )
+      const [sweep] = await sql('SELECT luminix.expire_pix_deposit_holds(NULL) AS expired')
+      expect(sweep.expired).toBe(0)
       await db.exec('SET ROLE luminix_api')
-      const late = await call(
-        'dona-pix',
-        'POST',
-        `/clinics/${clinic}/appointments/${booked.id}/deposit/confirm`,
-      )
-      expect(late.statusCode).toBe(409)
       if (state === 'reported') {
-        const [sweep] = await sql('SELECT luminix.expire_pix_deposit_holds(NULL) AS expired')
-        expect(sweep.expired).toBe(1)
-      }
-      const slots = (
-        await call(
-          'ana-pix',
-          'GET',
-          `/client/spaces/${slug}/availability?serviceId=${brush}&date=${date}`,
+        const late = await call(
+          'dona-pix',
+          'POST',
+          `/clinics/${clinic}/appointments/${booked.id}/deposit/confirm`,
         )
-      ).json()
-      expect(JSON.stringify(slots)).toContain('10:00')
+        expect(late.statusCode).toBe(200)
+      }
       const mine = (await call('bia-pix', 'GET', `/client/spaces/${slug}/appointments`)).json()
-      const expired = mine.appointments.find((item: { id: string }) => item.id === booked.id)
-      expect(expired.status).toBe('canceled')
-      expect(expired.deposit).toMatchObject({ status: 'expired', pix: null })
+      const kept = mine.appointments.find((item: { id: string }) => item.id === booked.id)
+      expect(kept.status).not.toBe('canceled')
     },
   )
 

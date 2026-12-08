@@ -80,3 +80,13 @@ A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. 
 O contrato Sender concentra a submissão de texto e imagem. Para adotar a Cloud API, implementar o transporte e a autenticação do webhook da Meta, mapear números por clínica e cadastrar templates aprovados para lembretes e Marketing conforme as regras vigentes. Antes de trocar, suspender o canal Uazapi da clínica e reconciliar os envios em aberto. O piloto não acompanha recibos de entrega/leitura.
 
 Referências do provedor: [início rápido](https://docs.uazapi.com/docs/getting-started) e [evento de mensagens](https://docs.uazapi.com/webhook/messages).
+
+## Respostas pelo WhatsApp (2026-12-08)
+
+- `RECEBI <código>` / `NAO RECEBI <código>`: só do telefone do perfil do espaço, para sinal
+  informado. O segundo cancela o horário e avisa a cliente.
+- `SIM` / `REMARCAR` (código opcional se houver um único horário): só do telefone da ficha, para
+  horário marcado pela equipe nas próximas 48 h. Remarcar apenas avisa o espaço.
+- Botões existem só na Zapster (recurso beta do provedor); sem eles vale a resposta escrita.
+- Na API oficial, aprovar também `sinal_informado` e `confirme_presenca`; os parâmetros atuais
+  estão em `notices.ts`.

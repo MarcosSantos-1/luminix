@@ -91,3 +91,10 @@ vê" acompanha as mudanças.
 ## Quando revisar
 
 Ao ativar pagamento pelo Stripe, notificações por e-mail/WhatsApp ou um job de tarefas agendadas.
+
+## Revisão 2026-12-08 — sem prazo e conferência pelo WhatsApp (migration 0118)
+
+O sinal por Pix manual não vence: o horário fica reservado até o espaço confirmar ou cancelar (pelo
+painel ou pelo WhatsApp). Substitui os itens 2 a 5 acima quanto ao prazo. `deposit_due_at` passa a
+ser o início do atendimento. Cancelar com sinal pendente é permitido. Risco aceito: uma reserva
+nunca paga ocupa o horário até alguém cancelar. O prazo do pagamento pela Stripe não mudou.

@@ -1084,7 +1084,7 @@ describe('área do cliente', () => {
     }
     const status = `/clinics/${clinicA}/appointments/${visit.id}/status`
     expect((await call('owner-a', 'PUT', status, { status: 'confirmed' })).statusCode).toBe(200)
-    expect((await outbox()).map((row) => row.title)).toContain('Atendimento em casa aprovado 🏠')
+    expect((await outbox()).map((row) => row.title)).toContain('🏠 Atendimento em casa aprovado')
     // The space suggests another time; nothing changes until the client answers (0099).
     const propose = (confirmedWarnings: string[] = []) =>
       call('owner-a', 'PUT', `/clinics/${clinicA}/appointments/${visit.id}/home-proposal`, {
