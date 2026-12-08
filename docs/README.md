@@ -64,6 +64,7 @@ Pacotes agendáveis (pago no espaço, à vista pelo app ou à escolha da cliente
 Marketing: memória da marca (IA) e biblioteca de criativos, abas Hoje/Calendário/Criativos/Promoções/Marca e IA: [ADR-045](decisions/ADR-045-MARCA-E-CRIATIVOS-DO-MARKETING.md).
 
 WhatsApp para agendamento, lembretes, Marketing e suporte: [ADR-051 — configuração do piloto](decisions/ADR-051-WHATSAPP-PILOTO.md).
+WhatsApp em escala (fila de envio, configuração no banco, API oficial; proposta): [ADR-052](decisions/ADR-052-WHATSAPP-EM-ESCALA.md).
 
 ## Diretórios
 
