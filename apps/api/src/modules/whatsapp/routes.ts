@@ -266,7 +266,14 @@ export function whatsappRoutes(
       const channel = zap.find((c) => matches(c.hook!, req.params.hook))
       if (!channel) return reply.code(401).send()
       const event = fromZapster(req.body ?? {}, channel.phones)
-      return event ? handle(channel, event, reply) : reply.code(204).send()
+      if (!event) return reply.code(204).send()
+      try {
+        return await handle(channel, event, reply)
+      } catch (error) {
+        // The route's own log is silent (the URL is a secret): say here that a reply failed.
+        app.log.warn({ event: 'whatsapp_reply_failed', error: (error as Error).message })
+        throw error
+      }
     },
   )
   if (official)
@@ -429,8 +436,13 @@ export function whatsappRoutes(
           try {
             for (const notice of await build(pool, via, clinicId, identityId))
               await dispatch(db, via, notice.key, notice.message)
-          } catch {
-            app.log.warn({ event: 'whatsapp_notices_unavailable', clinicId, job: build.name })
+          } catch (error) {
+            app.log.warn({
+              event: 'whatsapp_notices_unavailable',
+              clinicId,
+              job: build.name,
+              error: (error as Error).message,
+            })
           }
         }
       }

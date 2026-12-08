@@ -58,7 +58,7 @@ export function zapster(env = process.env): Channel[] {
         )
         // Buttons are a beta feature there: a rejected request goes again as plain text.
         if (buttons && response.status >= 400 && response.status < 500) response = await post({})
-        if (!response.ok) throw new Error('WhatsApp submission failed')
+        if (!response.ok) throw new Error(`WhatsApp submission failed (${response.status})`)
       },
     }
   })
