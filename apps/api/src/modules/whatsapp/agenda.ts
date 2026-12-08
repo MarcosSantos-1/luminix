@@ -1,0 +1,212 @@
+import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
+import { recordPhone } from './booking-chat.js'
+import type { Notice } from './notices.js'
+import { digest, type Channel, type Message } from './provider.js'
+
+// The owner's agenda on the Luminix (support) number (ADR-052 §9): a good morning once a day and
+// the answer to "agenda". Only the phone in the space's own profile receives it.
+
+export type Period = 'today' | 'tomorrow' | 'week'
+type Space = { clinicId: string; identityId: string }
+
+const zone = 'America/Sao_Paulo'
+// Good mornings are spread from 07:00 to 08:29, never all at once; none after noon.
+const FIRST_MINUTE = 7 * 60
+const SPREAD_MINUTES = 90
+const LAST_MINUTE = 12 * 60
+
+export const morningMinute = (clinicId: string) =>
+  FIRST_MINUTE + (digest('agenda-slot:' + clinicId).readUInt32BE(0) % SPREAD_MINUTES)
+
+function localNow(now: Date) {
+  const [date, time] = now.toLocaleString('sv-SE', { timeZone: zone }).split(' ') as [
+    string,
+    string,
+  ]
+  return { date, minute: Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) }
+}
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10)
+
+const label = (date: string) =>
+  new Date(date + 'T12:00:00Z').toLocaleDateString('pt-BR', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+  })
+
+const count = (n: number) => (n === 1 ? '1 atendimento' : `${n} atendimentos`)
+
+// Short commands only: "como abro a agenda?" stays with support.
+const COMMAND =
+  /^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[, ]+)?(?:(?:quais(?: sao)?|qual(?: e)?|como (?:esta|ta)|me (?:manda|mande)|manda|mostra|ver|quero ver)\s+)?(?:(?:a|as|os|o)\s+)?(?:(?:minha|meus|minhas)\s+)?(agenda|agendamentos|atendimentos|clientes|horarios)(?:\s+(?:de|da|do|para|pra|dessa|desta))?(?:\s+(?:essa |esta )?(hoje|dia|amanha|semana))?$/
+
+export function agendaRequest(text: string): Period | null {
+  const clean = text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[*.!?]/g, '')
+    .trim()
+  const match = COMMAND.exec(clean)
+  if (!match) return null
+  const [, noun, period] = match
+  // "clientes" or "horários" alone may be a question about the product.
+  if (!period && noun !== 'agenda' && noun !== 'agendamentos') return null
+  return period === 'semana' ? 'week' : period === 'amanha' ? 'tomorrow' : 'today'
+}
+
+/** The space's visits between two local dates, only for the owner whose phone this is. */
+async function readAgenda(
+  pool: TenantPool,
+  { clinicId, identityId }: Space,
+  phone: string,
+  first: string,
+  last: string,
+) {
+  return withClinicTransaction(pool, identityId, clinicId, 'agenda:read', async (conn, tenant) => {
+    const profile = (
+      await conn.query(
+        `SELECT c.name, p.owner_name, coalesce(p.whatsapp_phone, p.contact_phone) AS phone
+             FROM luminix.clinics c JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
+            WHERE c.id = $1`,
+        [tenant.clinicId],
+      )
+    ).rows[0]
+    if (profile?.phone !== phone) return null
+    const rows = (
+      await conn.query(
+        `SELECT to_char(a.starts_at AT TIME ZONE '${zone}', 'YYYY-MM-DD') AS day,
+                  to_char(a.starts_at AT TIME ZONE '${zone}', 'HH24:MI') AS time,
+                  c.display_name AS client, s.name AS service, a.at_home,
+                  a.deposit_status = 'awaiting' AS awaiting_deposit
+             FROM luminix.appointments a
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+            WHERE a.clinic_id = $1 AND a.status IN ('scheduled', 'confirmed', 'completed')
+              AND a.starts_at >= $2::date::timestamp AT TIME ZONE '${zone}'
+              AND a.starts_at < ($3::date + 1)::timestamp AT TIME ZONE '${zone}'
+            ORDER BY a.starts_at`,
+        [tenant.clinicId, first, last],
+      )
+    ).rows
+    return {
+      space: String(profile.name),
+      owner: String(profile.owner_name ?? '')
+        .trim()
+        .split(/\s+/)[0],
+      rows,
+    }
+  })
+}
+
+type Row = Record<string, unknown>
+
+const line = (row: Row) =>
+  `• *${row.time}* ${row.client} · ${row.service}${row.at_home ? ' 🏠' : ''}${
+    row.awaiting_deposit ? ' (aguardando sinal)' : ''
+  }`
+
+/** One line per visit, grouped by day when it is the week; long agendas are cut for WhatsApp. */
+function list(rows: Row[], byDay: boolean) {
+  const lines: string[] = []
+  let day = ''
+  for (const [index, row] of rows.entries()) {
+    if (lines.join('\n').length > 3000) {
+      lines.push(`… e mais ${count(rows.length - index)} no painel.`)
+      break
+    }
+    if (byDay && row.day !== day) {
+      day = String(row.day)
+      lines.push(`${lines.length ? '\n' : ''}📅 *${label(day)}*`)
+    }
+    lines.push(line(row))
+  }
+  return lines.join('\n')
+}
+
+export async function ownerAgenda(
+  pool: TenantPool,
+  spaces: Space[],
+  input: { number: string; text: string },
+  now = new Date(),
+): Promise<Message | null> {
+  const period = agendaRequest(input.text)
+  if (!period) return null
+  const { date: today } = localNow(now)
+  const first = period === 'tomorrow' ? addDays(today, 1) : today
+  const last = period === 'week' ? addDays(today, 6) : first
+  const title =
+    period === 'week'
+      ? 'Próximos 7 dias'
+      : `${period === 'tomorrow' ? 'Amanhã' : 'Hoje'}, ${label(first)}`
+  const parts: string[] = []
+  for (const space of spaces) {
+    let agenda
+    try {
+      agenda = await readAgenda(pool, space, recordPhone(input.number), first, last)
+    } catch {
+      // The configured identity cannot read that agenda: the space is simply not offered.
+      continue
+    }
+    if (!agenda) continue
+    parts.push(
+      `🗓️ *${agenda.space}*\n${title}\n\n${
+        agenda.rows.length
+          ? `${list(agenda.rows, period === 'week')}\n\nTotal: ${count(agenda.rows.length)}.`
+          : 'Nenhum atendimento marcado.'
+      }`,
+    )
+  }
+  return parts.length ? { number: input.number, text: parts.join('\n\n———\n\n') } : null
+}
+
+/** Due from the space's own minute until noon; the dispatch key keeps it to one a day. */
+export async function agendaNotices(
+  pool: TenantPool,
+  support: Channel,
+  clinicId: string,
+  identityId: string,
+  now = new Date(),
+): Promise<Notice[]> {
+  const { date, minute } = localNow(now)
+  if (minute < morningMinute(clinicId) || minute >= LAST_MINUTE) return []
+  const phone = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:read',
+    async (conn, tenant) =>
+      String(
+        (
+          await conn.query(
+            `SELECT coalesce(whatsapp_phone, contact_phone) AS phone FROM luminix.clinic_profiles
+              WHERE clinic_id = $1`,
+            [tenant.clinicId],
+          )
+        ).rows[0]?.phone ?? '',
+      ),
+  )
+  const number = phone.slice(1)
+  if (!support.phones.includes(number)) return []
+  return [
+    {
+      key: `agenda:${clinicId}:${date}`,
+      // Read only when it is really going out, with the agenda of that moment.
+      message: async () => {
+        const agenda = await readAgenda(pool, { clinicId, identityId }, phone, date, date)
+        if (!agenda) throw new Error('Owner phone changed')
+        const hello = `☀️ Bom dia${agenda.owner ? ', ' + agenda.owner : ''}!`
+        const body = agenda.rows.length
+          ? `Hoje, ${label(date)}, o *${agenda.space}* tem ${count(agenda.rows.length)}:\n\n${list(agenda.rows, false)}`
+          : `Hoje, ${label(date)}, a agenda do *${agenda.space}* está livre. 💕`
+        return {
+          number,
+          text: `${hello}\n\n${body}\n\nQuando quiser, escreva *agenda*, *agenda amanhã* ou *agenda da semana*.`,
+        }
+      },
+    },
+  ]
+}

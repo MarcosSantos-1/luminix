@@ -197,6 +197,17 @@ lembretes se perderem com o celular desligado, definir validade maior por modelo
 - Pendente: modelo `novidade_do_espaco` não foi criado na Meta, então o envio de arte para
   clientes pelo número oficial não funciona; fotos e arquivos recebidos são ignorados.
 
+### 9. Agenda do dia para a gestora (2026-12-08)
+
+- Só no número **Luminix** (suporte, conversa com o espaço). O **Luminix Agenda** fica com as
+  clientes: boas-vindas, lembretes, solicitações, cadastro e sinal.
+- Bom dia uma vez por dia com os atendimentos de hoje (ou agenda livre), para o telefone do perfil
+  que esteja em `phones` do suporte. Cada espaço tem um minuto fixo entre 7h00 e 8h29, no máximo 8
+  envios por rodada, e nada depois do meio-dia.
+- Consulta pela conversa: `agenda`, `agenda amanhã`, `agenda da semana` e variações curtas.
+- Depende do timer: com a Machine parada, só sai se o cron do GitHub a acordar.
+- Pendente: opção para desligar o bom dia; na API oficial, exigiria modelo aprovado.
+
 ## Fora da primeira entrega (fase 2)
 
 - Número próprio de cada espaço, conectado pelo cadastro incorporado da Meta, com limite e

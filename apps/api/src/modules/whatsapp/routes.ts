@@ -11,6 +11,7 @@ import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
 import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
 import { parseAction, runAction } from './actions.js'
+import { agendaNotices, ownerAgenda } from './agenda.js'
 import {
   artNotices,
   clientNotices,
@@ -147,8 +148,16 @@ export function whatsappRoutes(
         return reply.code(204).send()
       }
     }
-    // The support number: the space's owner asks for art and banners.
+    // The support number: the space's owner asks for the agenda, art and banners.
     if (!channel.clinicId) {
+      const agenda = await ownerAgenda(pool, spacesFor(m.number, configured), {
+        number: m.number,
+        text: m.raw,
+      })
+      if (agenda) {
+        await dispatch(db, channel, 'in:' + m.id, agenda)
+        return reply.code(204).send()
+      }
       const art = await ownerArt(artDeps, {
         spaces: spacesFor(m.number, configured),
         number: m.number,
@@ -413,6 +422,8 @@ export function whatsappRoutes(
     running = true
     try {
       const support = configured.find((c) => !c.clinicId)
+      // Even after the machine was off, good mornings leave a few per pass, never all at once.
+      let mornings = 0
       for (const channel of configured) {
         const { clinicId, identityId } = channel
         if (!identityId || !clinicId) continue
@@ -421,6 +432,7 @@ export function whatsappRoutes(
           { via: channel, build: depositChecks },
           { via: channel, build: welcomeNotices },
         ]
+        if (support && mornings < 8) jobs.push({ via: support, build: agendaNotices })
         if (support)
           jobs.push(
             { via: support, build: artNotices },
@@ -434,8 +446,10 @@ export function whatsappRoutes(
         for (const { via, build } of jobs) {
           if (!via.phones.length) continue
           try {
-            for (const notice of await build(pool, via, clinicId, identityId))
-              await dispatch(db, via, notice.key, notice.message)
+            for (const notice of await build(pool, via, clinicId, identityId)) {
+              const status = await dispatch(db, via, notice.key, notice.message)
+              if (build === agendaNotices && status === 'accepted') mornings++
+            }
           } catch (error) {
             app.log.warn({
               event: 'whatsapp_notices_unavailable',
