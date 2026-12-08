@@ -1,7 +1,7 @@
 # ADR-052 — WhatsApp em escala (fila de envio, configuração no banco e API oficial)
 
 - Data: 2026-12-08
-- Estado: proposto (primeira entrega planejada; não implementado)
+- Estado: proposto (primeira entrega planejada; modelos enviados à Meta em 2026-12-08; código não implementado)
 - Substitui, quando implementado: a configuração por secrets e o timer de varredura da ADR-051
 
 ## Contexto
@@ -112,12 +112,62 @@ Usar o mesmo padrão do push (migration 0080): **evento no banco → fila → wo
 - O número compartilhado envia **só avisos de agenda (utilidade)**. Marketing fica no
   compartilhamento manual (`wa.me`) e no app até a fase 2, para não queimar a qualidade de todos.
 
+### 6. Boas-vindas, pagamento pelo link e agendamento pela conversa (decidido em 2026-12-08)
+
+- **Boas-vindas:** ao salvar uma cliente com celular e com o consentimento marcado pela equipe
+  ("a cliente autorizou receber avisos pelo WhatsApp"), sai `boas_vindas_espaco` com o botão
+  "Acessar minha área" para o convite da ficha (`/convite/<código>`, ADR-050). Sem
+  consentimento, nada sai. A resposta da cliente abre a janela de 24 h da conversa.
+- **Pagar sem login:** nova página `/pagar/<código>` no site, com código aleatório de uso só
+  daquele atendimento, guardado como hash (mesmo padrão de `/confirmar`, ADR-038). Mostra o Pix
+  do espaço com "Já paguei" ou abre o pagamento pela Stripe. O botão "Pagar sinal" de
+  `pagamento_do_sinal` aponta para ela.
+- **Vários espaços na mesma conversa:** o número compartilhado atende todos. A conversa só
+  conhece os espaços que já falaram com aquela cliente por esse número (boas-vindas ou avisos).
+  Quando ela escreve sem contexto, recebe a lista desses espaços para escolher. O telefone
+  sozinho nunca revela em quais espaços ela é cliente (regra da ADR-051). Um espaço novo entra
+  pelo link da página dele.
+- **Agendar pela conversa:** listas interativas em sequência (serviço → dia → horário →
+  confirmar → "Pagar sinal", se houver), com as mesmas regras de horário e reserva do site.
+  Cada lista tem até 10 opções: catálogos maiores usam categorias ou "ver mais". Só agenda pela
+  conversa quem já tem ficha naquele espaço com esse celular (o número chega verificado pela
+  Meta). O passo da conversa fica guardado por até 24 h.
+- **Código necessário:** envio de listas, botões e botão de link com parâmetro em `cloud.ts`
+  (hoje só texto, imagem e modelo); leitura de `interactive`/`button` no webhook; tabela do
+  estado da conversa.
+
+### 7. Modelos enviados à Meta (2026-12-08, conta de mensagens "Luminix Agenda")
+
+Todos em Português (BR), categoria Utilidade, com amostras fictícias. Variáveis na ordem abaixo.
+
+| Modelo                          | Variáveis                                       | Botão                                                             |
+| ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+| `agendamento_marcado`           | espaço, serviço, horário                        | —                                                                 |
+| `lembrete_atendimento`          | espaço, serviço, horário                        | —                                                                 |
+| `confirme_presenca`             | espaço, serviço, horário, referência            | respostas "Sim" e "Remarcar"                                      |
+| `pedido_de_sinal`               | espaço, serviço, horário, valor                 | — (substituído por `pagamento_do_sinal`)                          |
+| `pagamento_do_sinal`            | espaço, serviço, horário, valor                 | link "Pagar sinal": `https://luminix.beauty/pagar/{{1}}`          |
+| `sinal_informado` (para a dona) | cliente, serviço, horário, valor, referência    | —                                                                 |
+| `sinal_recebido`                | espaço, valor, horário                          | — (a Meta reclassificou como Marketing: não usar)                 |
+| `sinal_confirmado`              | espaço, valor, horário                          | — (substitui `sinal_recebido`)                                    |
+| `horario_remarcado`             | espaço, serviço, novo horário, horário anterior | —                                                                 |
+| `horario_cancelado`             | espaço, serviço, horário                        | —                                                                 |
+| `domicilio_aprovado`            | espaço, serviço, horário                        | —                                                                 |
+| `proposta_de_horario`           | espaço, serviço, horário proposto               | link fixo "Ver proposta": `/cliente/agenda`                       |
+| `boas_vindas_espaco`            | espaço                                          | link "Acessar minha área": `https://luminix.beauty/convite/{{1}}` |
+
+Lições da análise: a palavra "Código" levou a Meta a sugerir a categoria Autenticação (usar
+"Referência"); tom afetivo ("💖 … Até lá!") levou a reclassificação como Marketing (usar texto de
+aviso). No código, trocar `sinal_recebido` por `sinal_confirmado` e `pedido_de_sinal` por
+`pagamento_do_sinal`. A tela de modelos avisa validade padrão de 10 minutos para utilidade: se os
+lembretes se perderem com o celular desligado, definir validade maior por modelo.
+
 ## Fora da primeira entrega (fase 2)
 
 - Número próprio de cada espaço, conectado pelo cadastro incorporado da Meta, com limite e
   qualidade separados.
 - Campanhas de marketing pelo WhatsApp, com custo repassado ao espaço.
-- Conversa assistida (escolher serviço e horário dentro do WhatsApp).
+- Avisos de presente (comprado, resgatado, agendado), que hoje saem só por push.
 
 ## Consequências
 
@@ -138,4 +188,6 @@ Usar o mesmo padrão do push (migration 0080): **evento no banco → fila → wo
 2. Worker de envio + regra de nova tentativa + canal alternativo.
 3. Webhook assíncrono com status e respostas por referência.
 4. Painel: ligar o WhatsApp, escolher os avisos e ver as falhas. Na ficha: consentimento.
-5. Desligar a varredura antiga e o cron do GitHub. Os secrets de espaço deixam de ser lidos.
+5. Página `/pagar/<código>` e boas-vindas automáticas com consentimento no cadastro.
+6. Agendamento pela conversa (seção 6).
+7. Desligar a varredura antiga e o cron do GitHub. Os secrets de espaço deixam de ser lidos.
