@@ -1,0 +1,45 @@
+/* Link de pagamento do sinal (ADR-052): reuses the confirmation page; only the Pix block is new. */
+.pay-pix {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--confirm-line);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--confirm-light) 55%, #fff);
+}
+.pay-pix-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.pay-pix-hint,
+.pay-pix-key {
+  margin: 0;
+  color: var(--confirm-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pay-pix-key {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pay-pix-code {
+  display: block;
+  max-height: 96px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 14px;
+  color: var(--confirm-deep);
+  background: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.confirm .confirm-whatsapp {
+  margin-top: 4px;
+}

@@ -11,7 +11,13 @@ import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
 import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
 import { parseAction, runAction } from './actions.js'
-import { artNotices, clientNotices, depositChecks, reportNotices } from './notices.js'
+import {
+  artNotices,
+  clientNotices,
+  depositChecks,
+  reportNotices,
+  welcomeNotices,
+} from './notices.js'
 import { supportAi } from './support-ai.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
@@ -307,6 +313,7 @@ export function whatsappRoutes(
         const jobs = [
           { via: channel, build: clientNotices },
           { via: channel, build: depositChecks },
+          { via: channel, build: welcomeNotices },
         ]
         if (support)
           jobs.push({ via: support, build: artNotices }, { via: support, build: reportNotices })

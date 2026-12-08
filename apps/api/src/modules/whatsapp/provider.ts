@@ -7,7 +7,8 @@ export type Message = {
   // Quick replies; the text must also say what to type, for channels without buttons.
   buttons?: { id: string; label: string }[]
   // Business-initiated messages on the official API must use an approved template.
-  template?: { name: string; params: string[] }
+  // `url`: the variable end of the template's link button (e.g. the /pagar token).
+  template?: { name: string; params: string[]; url?: string }
 }
 export type Sender = (message: Message, reference: string) => Promise<void>
 export type Channel = {

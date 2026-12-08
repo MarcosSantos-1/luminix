@@ -85,6 +85,7 @@ type Client = {
   created_at: string
   sex: Sex | null
   marketing_opt_in: boolean
+  whatsapp_opt_in_at: string | null
   linked: boolean
   tax_id_masked: string | null
   appointment_count: number
@@ -135,6 +136,7 @@ const emptyForm = {
   sex: '' as Sex | '',
   birthDate: '',
   marketingOptIn: false,
+  whatsappOptIn: false,
   notes: '',
 }
 
@@ -356,6 +358,7 @@ export function ClientsPanel({
       sex: client.sex ?? '',
       birthDate: client.birth_date?.slice(0, 10) ?? '',
       marketingOptIn: client.marketing_opt_in,
+      whatsappOptIn: Boolean(client.whatsapp_opt_in_at),
       notes: client.notes ?? '',
     })
     setDuplicates(null)
@@ -402,6 +405,7 @@ export function ClientsPanel({
       taxId: taxDigits,
       ...(form.sex ? { sex: form.sex } : {}),
       marketingOptIn: form.marketingOptIn,
+      whatsappOptIn: form.whatsappOptIn,
       confirmDuplicatePhone,
     }
     const fallback = editing

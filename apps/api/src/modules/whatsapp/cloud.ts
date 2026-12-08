@@ -36,7 +36,20 @@ export function cloudBody({ number, text, imageUrl, template }: Message) {
     template: {
       name: template.name,
       language: { code: 'pt_BR' },
-      components: [...header, { type: 'body', parameters }],
+      components: [
+        ...header,
+        { type: 'body', parameters },
+        ...(template.url
+          ? [
+              {
+                type: 'button',
+                sub_type: 'url',
+                index: '0',
+                parameters: [{ type: 'text', text: template.url }],
+              },
+            ]
+          : []),
+      ],
     },
   }
 }

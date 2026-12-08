@@ -48,6 +48,8 @@ type ClientBody = {
   taxId?: string
   sex?: ClientSex
   marketingOptIn?: boolean
+  /** The client allowed WhatsApp notices (ADR-052). Absent: unchanged. */
+  whatsappOptIn?: boolean
   confirmDuplicatePhone?: boolean
 }
 
@@ -379,6 +381,7 @@ const clientBodySchema = {
     taxId: { type: 'string', maxLength: 14 },
     sex: { type: 'string', enum: ['female', 'male'] },
     marketingOptIn: { type: 'boolean' },
+    whatsappOptIn: { type: 'boolean' },
     confirmDuplicatePhone: { type: 'boolean' },
   },
 } as const
@@ -386,11 +389,29 @@ const clientBodySchema = {
 // Full detail, including the whole CPF. Only served to staff who can manage clients.
 const clientDetailColumns = `id, display_name, contact_phone, contact_email, birth_date, notes,
   status, created_at, tax_id, sex, source, marketing_opt_in, marketing_opt_in_at,
-  client_profile_id IS NOT NULL AS linked`
+  whatsapp_opt_in_at, client_profile_id IS NOT NULL AS linked`
 
 /** The 512px copy of a client photo, from the key of its 128px copy. */
 const largeKey = (key: unknown) =>
   key ? String(key).replace(/small-128\.webp$/, 'large-512.webp') : null
+
+/** Records the WhatsApp consent when the form sent it; the row gets the stored moment. */
+async function saveWhatsappConsent(
+  connection: SqlConnection,
+  clinicId: string,
+  row: Record<string, unknown> | undefined,
+  consent: boolean | undefined,
+) {
+  if (!row || consent === undefined) return
+  row.whatsapp_opt_in_at =
+    (
+      await connection.query('SELECT luminix.staff_set_client_whatsapp_consent($1, $2, $3) AS at', [
+        clinicId,
+        row.id,
+        consent,
+      ])
+    ).rows[0]?.at ?? null
+}
 
 function normalizeClient(body: ClientBody) {
   const email = body.email?.trim().toLowerCase() || null
@@ -522,7 +543,7 @@ export async function operationRoutes(
         const result = await connection.query(
           `SELECT c.id, c.display_name, c.contact_phone, c.contact_email, c.birth_date,
                   c.notes, c.status, c.created_at, c.sex, c.source, c.marketing_opt_in,
-                  c.client_profile_id IS NOT NULL AS linked,
+                  c.whatsapp_opt_in_at, c.client_profile_id IS NOT NULL AS linked,
                   (SELECT m.small_object_key FROM luminix.media_assets m
                    WHERE m.clinic_id = c.clinic_id AND m.id = c.photo_asset_id
                      AND m.status = 'ready') AS photo_key,
@@ -644,6 +665,12 @@ export async function operationRoutes(
               v.sex,
               v.marketingOptIn,
             ],
+          )
+          await saveWhatsappConsent(
+            connection,
+            tenant.clinicId,
+            result.rows[0],
+            request.body.whatsappOptIn,
           )
           reply.code(201)
           return {
@@ -1136,6 +1163,12 @@ export async function operationRoutes(
           ],
         )
         if (!result.rows[0]) return reply.code(404).send({ error: 'Client not found' })
+        await saveWhatsappConsent(
+          connection,
+          tenant.clinicId,
+          result.rows[0],
+          request.body.whatsappOptIn,
+        )
         return { client: result.rows[0] }
       }),
   )

@@ -14,6 +14,8 @@ export type ClientDraft = {
   sex: 'female' | 'male' | ''
   birthDate: string
   marketingOptIn: boolean
+  /** The client allowed WhatsApp notices (ADR-052); the welcome message depends on it. */
+  whatsappOptIn: boolean
   notes: string
 }
 
@@ -248,6 +250,14 @@ export function ClientCreateSteps({
               setForm({ ...form, phone: phone.startsWith('+') ? phone : formatPhone(phone) })
             }
           />
+          <div className="cc-consent">
+            <CheckboxField
+              isSelected={form.whatsappOptIn}
+              onChange={(whatsappOptIn) => setForm({ ...form, whatsappOptIn })}
+              label="📲 Autorizou receber avisos pelo WhatsApp"
+              description="Boas-vindas com o link da área dela, confirmações e lembretes. Marque só se ela concordou; a data fica registrada."
+            />
+          </div>
         </section>
       ) : null}
 

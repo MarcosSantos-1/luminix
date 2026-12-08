@@ -2,6 +2,10 @@ import type { SqlConnection } from '../../shared/database/migrations.js'
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import type { Channel, Message } from './provider.js'
+import { newLinkToken } from '../client/appointment-links.js'
+import { newGiftToken } from '../client/gifts.js'
+import { inviteLinkUrl } from '../client/invites.js'
+import { paymentLinkUrl } from '../client/payment-links.js'
 
 // Scheduled WhatsApp notices (ADR-051), derived from stored state. The dispatch key makes each
 // one go out once, so no booking or payment flow has to call WhatsApp.
@@ -16,6 +20,25 @@ const when = (value: unknown) =>
   })
 const money = (cents: unknown) =>
   (Number(cents ?? 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** Server-side issue of the deposit's payment link; false when nothing is owed anymore. */
+async function issuePaymentLink(
+  pool: TenantPool,
+  clinicId: string,
+  appointmentId: string,
+  hash: Buffer,
+) {
+  const connection = await pool.connect()
+  try {
+    const result = await connection.query(
+      'SELECT luminix.issue_payment_link($1, $2, $3) AS issued',
+      [clinicId, appointmentId, hash],
+    )
+    return result.rows[0]?.issued === true
+  } finally {
+    connection.release()
+  }
+}
 
 // To the space's clients, through the agenda number.
 export async function clientNotices(
@@ -80,20 +103,32 @@ export async function clientNotices(
     const list: Notice[] = []
     if (row.deposit_pending) {
       const value = money(row.deposit_cents)
-      list.push(
-        notice(
-          'deposit-due',
-          `💳 *${space}*\n\nPara garantir seu horário, falta o sinal.\n\n✨ ${service}\n📅 ${start}\n💰 ${value}\n\nPague e avise em https://luminix.beauty/cliente`,
-          'pedido_de_sinal',
-          [space, service, start, value],
-        ),
-      )
+      // The link is issued only when the message goes out (after the dispatch claim): issuing
+      // it on every pass would replace the token of a link already sent.
+      list.push({
+        key: `deposit-due:${id}`,
+        message: async () => {
+          const { token, hash } = newLinkToken()
+          const issued = await issuePaymentLink(pool, clinicId, String(row.id), hash)
+          const url = issued ? paymentLinkUrl(token) : null
+          const params = [space, service, start, value]
+          return {
+            number,
+            text: `💳 *${space}*\n\nPara garantir seu horário, falta o sinal.\n\n✨ ${service}\n📅 ${start}\n💰 ${value}\n\nPague aqui: ${url ?? 'https://luminix.beauty/cliente'}`,
+            ...(channel.official && {
+              template: url
+                ? { name: 'pagamento_do_sinal', params, url: token }
+                : { name: 'pedido_de_sinal', params },
+            }),
+          }
+        },
+      })
     } else if (row.deposit_paid)
       list.push(
         notice(
           'deposit-paid',
           `💖 *${space}*\n\nSinal de ${money(row.deposit_cents)} recebido!\n📅 ${start} está garantido. Até lá!`,
-          'sinal_recebido',
+          'sinal_confirmado',
           [space, money(row.deposit_cents), start],
         ),
       )
@@ -281,4 +316,64 @@ export async function reportNotices(
       return [{ key: `report:${tenant.clinicId}:${row.month}`, message: { number, text } }]
     },
   )
+}
+
+// Boas-vindas (ADR-052 §6): a record the team created in the last day, with the client's WhatsApp
+// consent and not linked to an account yet. The invite link (ADR-050) is created only when the
+// message goes out; the same record always gets the same link.
+export async function welcomeNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  const rows = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'client:read',
+    async (conn, tenant) =>
+      (
+        await conn.query(
+          `SELECT c.id, c.contact_phone, cl.name AS space FROM luminix.clinic_clients c
+           JOIN luminix.clinics cl ON cl.id = c.clinic_id
+           WHERE c.clinic_id = $1 AND c.status = 'active' AND c.client_profile_id IS NULL
+             AND c.whatsapp_opt_in_at > now() - interval '24 hours'
+             AND c.contact_phone = ANY($2::text[])`,
+          [tenant.clinicId, channel.phones.map((n) => '+' + n)],
+        )
+      ).rows,
+    { guardWrites: true },
+  )
+  return rows.map((row) => ({
+    key: `welcome:${clinicId}:${row.id}`,
+    message: async () => {
+      const token = await withClinicTransaction(
+        pool,
+        identityId,
+        clinicId,
+        'client:manage',
+        async (conn, tenant) =>
+          String(
+            (
+              await conn.query('SELECT luminix.staff_invite_client($1, $2, $3) AS token', [
+                tenant.clinicId,
+                row.id,
+                newGiftToken(),
+              ])
+            ).rows[0]?.token,
+          ),
+      )
+      const url = inviteLinkUrl(token)
+      if (!url) throw new Error('Invite link unavailable')
+      const space = String(row.space)
+      return {
+        number: String(row.contact_phone).slice(1),
+        text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\nNa sua área você acompanha seus horários e preenche sua ficha:\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
+        ...(channel.official && {
+          template: { name: 'boas_vindas_espaco', params: [space], url: token },
+        }),
+      }
+    },
+  }))
 }
