@@ -1,4 +1,6 @@
+import { createHmac } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
+import { cloud, cloudBody, phoneKey } from '../src/modules/whatsapp/cloud.js'
 import { channels } from '../src/modules/whatsapp/provider.js'
 import { incoming } from '../src/modules/whatsapp/routes.js'
 
@@ -91,6 +93,102 @@ it('authenticates support callbacks, ignores a forged base URL and consumes repl
     expect((await post(event)).statusCode).toBe(204)
     expect(send).toHaveBeenCalledTimes(1)
     expect(send).toHaveBeenCalledWith(new URL('https://test.invalid/send/text'), expect.anything())
+  } finally {
+    await app.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})
+
+it('builds approved templates and matches Brazilian numbers with or without the ninth digit', () => {
+  expect(phoneKey('5511987654321')).toBe(phoneKey('551187654321'))
+  expect(
+    cloudBody({
+      number: '5511987654321',
+      text: 'x',
+      template: { name: 'lembrete_atendimento', params: ['Espaço\nA', '09/12'] },
+    }),
+  ).toMatchObject({
+    type: 'template',
+    template: {
+      name: 'lembrete_atendimento',
+      components: [{ type: 'body', parameters: [{ text: 'Espaço A' }, { text: '09/12' }] }],
+    },
+  })
+  expect(cloud({})).toBeUndefined()
+  expect(() => cloud({ WHATSAPP_CLOUD_TOKEN: 't' })).toThrow()
+})
+
+it('answers only signed Meta callbacks from pilot phones, once', async () => {
+  const { default: Fastify } = await import('fastify')
+  const { whatsappRoutes } = await import('../src/modules/whatsapp/routes.js')
+  const app = Fastify()
+  const id = '00000000-0000-4000-8000-000000000001'
+  const env = {
+    WHATSAPP_CLOUD_TOKEN: 'synthetic-token',
+    WHATSAPP_CLOUD_PHONE_ID: '123',
+    WHATSAPP_APP_SECRET: 'synthetic-app-secret',
+    WHATSAPP_VERIFY_TOKEN: 'synthetic-verify-token',
+    WHATSAPP_CLOUD_CLINICS: JSON.stringify([
+      { clinicId: id, identityId: id, phones: ['5511987654321'] },
+    ]),
+  }
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value)
+  const references = new Set<unknown>()
+  const db = {
+    async query(sql: string, values?: unknown[]) {
+      if (!sql.includes('claim_whatsapp_dispatch')) return { rows: [] }
+      const claimed = !references.has(values?.[0])
+      references.add(values?.[0])
+      return { rows: [{ claimed }] }
+    },
+  }
+  const send = vi.fn(async () => new Response(null, { status: 200 }))
+  vi.stubGlobal('fetch', send)
+  try {
+    whatsappRoutes(
+      app,
+      db,
+      {
+        connect: async () => {
+          throw new Error('Inbound message accessed tenant data')
+        },
+      },
+      async () => null,
+    )
+    const post = (from: string, secret = env.WHATSAPP_APP_SECRET) => {
+      const payload = JSON.stringify({
+        entry: [
+          {
+            changes: [
+              {
+                value: {
+                  metadata: { phone_number_id: '123' },
+                  messages: [{ id: 'wamid.' + from, from, text: { body: 'Olá' } }],
+                },
+              },
+            ],
+          },
+        ],
+      })
+      const signature = 'sha256=' + createHmac('sha256', secret).update(payload).digest('hex')
+      return app.inject({
+        method: 'POST',
+        url: '/webhooks/meta',
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signature },
+        payload,
+      })
+    }
+    const verify = await app.inject({
+      url: '/webhooks/meta?hub.mode=subscribe&hub.challenge=42&hub.verify_token=synthetic-verify-token',
+    })
+    expect(verify.body).toBe('42')
+    expect((await post('551187654321', 'wrong')).statusCode).toBe(401)
+    expect((await post('5511900000000')).statusCode).toBe(200)
+    expect(send).not.toHaveBeenCalled()
+    expect((await post('551187654321')).statusCode).toBe(200)
+    expect((await post('551187654321')).statusCode).toBe(200)
+    expect(send).toHaveBeenCalledTimes(1)
   } finally {
     await app.close()
     vi.unstubAllGlobals()

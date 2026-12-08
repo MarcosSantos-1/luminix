@@ -8,6 +8,7 @@ import {
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
+import { cloud, cloudWebhook, phoneKey } from './cloud.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
 async function dispatch(db: SqlConnection, channel: Channel, key: string, message: Message) {
@@ -57,11 +58,19 @@ export function whatsappRoutes(
   pool: TenantPool | undefined,
   authenticate: Authenticate,
 ) {
-  const configured = channels()
-  if (!pool || !configured.length) return
+  const official = cloud()
+  const unofficial = channels()
+  const configured = [...unofficial, ...(official?.channels ?? [])]
+  if (
+    configured.some(
+      (c, i) => c.clinicId && configured.findIndex((o) => o.clinicId === c.clinicId) !== i,
+    )
+  )
+    throw new Error('Clinic configured on two WhatsApp providers')
+  if (!pool || (!official && !configured.length)) return
   const authorized = createAuthorizedRoute(authenticate, pool)
   app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
-    const channel = configured.find((c) => matches(c.token, req.body?.token))
+    const channel = unofficial.find((c) => matches(c.token!, req.body?.token))
     if (!channel) return reply.code(401).send()
     const m = incoming(req.body)
     if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
@@ -129,6 +138,29 @@ export function whatsappRoutes(
     await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })
     return reply.code(204).send()
   })
+  if (official)
+    cloudWebhook(app, official, async (m) => {
+      const allowed = official.channels.filter((c) =>
+        c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
+      )
+      if (!allowed.length) return
+      // The shared number never picks a space from the sender's phone: the message must name it.
+      let text =
+        'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
+      const slug = /luminix\.beauty\/c\/([a-z0-9-]+)/.exec(m.text)?.[1]
+      if (slug) {
+        const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + slug })
+        if (catalog.statusCode === 200)
+          text = `Veja os serviços e horários e conclua sua reserva: https://luminix.beauty/c/${slug}/servicos`
+      }
+      const reference = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+      const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+        reference,
+      ])
+      if (!claim.rows[0]?.claimed) return
+      await official.reply({ number: m.number, text })
+      await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
+    })
   app.post<{
     Params: { clinicId: string }
     Body: { clientId: string; generationId: string; requestKey: string }
@@ -151,7 +183,8 @@ export function whatsappRoutes(
         const channel = configured.find((c) => c.clinicId === tenant.clinicId)
         const row = (
           await conn.query(
-            `SELECT c.contact_phone,g.final_key,art.caption FROM luminix.clinic_clients c
+            `SELECT c.contact_phone,g.final_key,art.caption,cl.name AS space FROM luminix.clinic_clients c
+          JOIN luminix.clinics cl ON cl.id=c.clinic_id
           JOIN luminix.marketing_generations g ON g.clinic_id=c.clinic_id
           JOIN luminix.marketing_creatives art ON art.clinic_id=g.clinic_id AND art.id=g.creative_id AND art.status='approved'
           WHERE c.clinic_id=$1 AND c.id=$2 AND c.status='active' AND c.marketing_opt_in
@@ -173,6 +206,15 @@ export function whatsappRoutes(
               String(row?.caption ?? '').slice(0, 1000) ||
               'Uma novidade do nosso espaço para você.',
             imageUrl: await r2MarketingStorage.url(key),
+            ...(channel.official && {
+              template: {
+                name: 'novidade_do_espaco',
+                params: [
+                  String(row?.space),
+                  String(row?.caption || 'Uma novidade para você.').slice(0, 600),
+                ],
+              },
+            }),
           },
         }
         return null
@@ -202,7 +244,8 @@ export function whatsappRoutes(
       async (conn, tenant) =>
         (
           await conn.query(
-            `SELECT a.id,a.starts_at,c.contact_phone FROM luminix.appointments a
+            `SELECT a.id,a.starts_at,c.contact_phone,cl.name AS space FROM luminix.appointments a
+            JOIN luminix.clinics cl ON cl.id=a.clinic_id
             JOIN luminix.clinic_clients c ON c.clinic_id=a.clinic_id AND c.id=a.clinic_client_id
             WHERE a.clinic_id=$1 AND c.status='active' AND c.contact_phone=ANY($2::text[])
             AND a.status IN ('scheduled','confirmed') AND a.starts_at BETWEEN now()+interval '15 minutes' AND now()+interval '24 hours'
@@ -222,6 +265,9 @@ export function whatsappRoutes(
       await dispatch(db, channel, 'reminder:' + row.id + ':' + start.toISOString(), {
         number: String(row.contact_phone).slice(1),
         text: 'Lembrete do seu atendimento em ' + when + ' (horário de Brasília).',
+        ...(channel.official && {
+          template: { name: 'lembrete_atendimento', params: [String(row.space), when] },
+        }),
       })
     }
   }

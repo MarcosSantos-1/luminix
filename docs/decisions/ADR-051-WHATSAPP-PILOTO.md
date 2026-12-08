@@ -20,6 +20,27 @@ O destino é operar dois números compartilhados do Luminix. A configuração ab
 6. Para um criativo final do motor de Marketing, o consumidor autenticado chama `POST /clinics/:clinicId/whatsapp/creative` com `clientId`, `generationId` e `requestKey` (UUID reutilizado nas tentativas da mesma ação). Exige gestão de marketing, ficha ativa, opt-in, número liberado e imagem pronta da clínica. A URL assinada do R2 é gerada no servidor. No painel, abra a peça aprovada em Marketing, escolha Enviar por WhatsApp e confirme a cliente.
 7. Para suporte, testar “Stripe” e “Agenda” com a instância dedicada. A equipe acompanha a conversa pelo número conectado.
 
+## API oficial (2026-12-08)
+
+O +55 11 92820-7105 ("Luminix Agenda") usa a Cloud API e atende todos os espaços; o código está
+pronto e fica inativo sem os secrets. O +55 11 99170-3410 (suporte) continua no app WhatsApp
+Business e não é registrado na API. A Uazapi fica como alternativa se a verificação falhar.
+
+- Secrets: `WHATSAPP_CLOUD_TOKEN` (usuário do sistema), `WHATSAPP_CLOUD_PHONE_ID`,
+  `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` (16+ caracteres) e `WHATSAPP_CLOUD_CLINICS`
+  (`[{"clinicId","identityId","phones"}]`, lista do piloto). Uma clínica não pode estar nos dois
+  provedores.
+- Webhook `https://luminix-api.fly.dev/webhooks/meta`, campo `messages`, assinado com o app secret.
+- Recebidas: o espaço é identificado pelo link `luminix.beauty/c/<slug>` na mensagem. Sem ele, a
+  resposta pede o link.
+- Modelos em `pt_BR` a aprovar na Meta antes de enviar:
+  - `lembrete_atendimento` (utilidade): "Olá! Lembrete do seu atendimento no espaço {{1}} em {{2}}
+    (horário de Brasília). Se precisar mudar, fale com o espaço."
+  - `novidade_do_espaco` (marketing, cabeçalho de imagem): "Novidade do espaço {{1}}: {{2}} Para
+    não receber mais, avise o espaço."
+- Ainda não implementado: confirmação de agendamento, convite da ficha pelo número oficial,
+  confirmar/remarcar pela conversa e recibos de entrega.
+
 ## Entrega e migração
 
 A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. Um aceite HTTP marca a submissão. Em falha ambígua, conferir o histórico da instância pelo track_id antes de qualquer reenvio. Uma chave já reservada retorna already_claimed. O registro guarda datas de tentativa e aceite; o conteúdo das conversas fica fora da tabela. Lembretes usam o identificador da reserva e seu início, permitindo outro lembrete após remarcação. Reservas canceladas são excluídas na consulta.

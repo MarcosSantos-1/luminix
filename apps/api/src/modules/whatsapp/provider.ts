@@ -1,9 +1,17 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
-export type Message = { number: string; text: string; imageUrl?: string }
+export type Message = {
+  number: string
+  text: string
+  imageUrl?: string
+  // Business-initiated messages on the official API must use an approved template.
+  template?: { name: string; params: string[] }
+}
 export type Sender = (message: Message, reference: string) => Promise<void>
 export type Channel = {
-  token: string
+  // Uazapi instance credential; absent on the shared official number.
+  token?: string
+  official?: boolean
   clinicId?: string
   identityId?: string
   phones: string[]

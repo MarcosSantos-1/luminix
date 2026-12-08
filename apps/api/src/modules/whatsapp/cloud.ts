@@ -1,0 +1,159 @@
+import { createHmac } from 'node:crypto'
+import type { FastifyInstance } from 'fastify'
+import { matches, type Channel, type Message } from './provider.js'
+
+// WhatsApp Cloud API (ADR-051): one shared number ("Luminix Agenda") sends for every space.
+export type Cloud = {
+  phoneId: string
+  appSecret: string
+  verifyToken: string
+  channels: Channel[]
+  reply: (message: Message) => Promise<void>
+}
+
+const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+
+// Meta may report a Brazilian mobile without the ninth digit.
+export const phoneKey = (phone: string) => phone.replace(/^55(\d{2})9(\d{8})$/, '55$1$2')
+
+export function cloudBody({ number, text, imageUrl, template }: Message) {
+  const base = { messaging_product: 'whatsapp', to: number }
+  if (!template)
+    return imageUrl
+      ? { ...base, type: 'image', image: { link: imageUrl, caption: text } }
+      : { ...base, type: 'text', text: { body: text } }
+  const header = imageUrl
+    ? [{ type: 'header', parameters: [{ type: 'image', image: { link: imageUrl } }] }]
+    : []
+  // Template variables reject line breaks, tabs and long runs of spaces.
+  const parameters = template.params.map((p) => ({
+    type: 'text',
+    text: p.replace(/\s+/g, ' ').trim(),
+  }))
+  return {
+    ...base,
+    type: 'template',
+    template: {
+      name: template.name,
+      language: { code: 'pt_BR' },
+      components: [...header, { type: 'body', parameters }],
+    },
+  }
+}
+
+export function cloud(env = process.env): Cloud | undefined {
+  const {
+    WHATSAPP_CLOUD_TOKEN: token,
+    WHATSAPP_CLOUD_PHONE_ID: phoneId,
+    WHATSAPP_APP_SECRET: appSecret,
+    WHATSAPP_VERIFY_TOKEN: verifyToken,
+  } = env
+  if (!token && !phoneId) return undefined
+  if (!token || !/^\d+$/.test(phoneId ?? '') || !appSecret || (verifyToken?.length ?? 0) < 16)
+    throw new Error('Incomplete WhatsApp Cloud API configuration')
+  const post = async (message: Message) => {
+    const response = await fetch(`https://graph.facebook.com/v25.0/${phoneId}/messages`, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify(cloudBody(message)),
+    })
+    await response.body?.cancel()
+    if (!response.ok) throw new Error('WhatsApp submission failed')
+  }
+  let entries
+  try {
+    entries = JSON.parse(env.WHATSAPP_CLOUD_CLINICS || '[]')
+  } catch {
+    throw new Error('Invalid WhatsApp Cloud clinics JSON')
+  }
+  if (!Array.isArray(entries)) throw new Error('Invalid WhatsApp Cloud clinics')
+  const seen = new Set<string>()
+  const channels = entries.map(({ clinicId, identityId, phones }): Channel => {
+    if (
+      !uuid.test(clinicId) ||
+      !uuid.test(identityId) ||
+      seen.has(clinicId) ||
+      !Array.isArray(phones) ||
+      !phones.every((p) => typeof p === 'string' && /^[1-9]\d{7,14}$/.test(p))
+    )
+      throw new Error('Invalid or duplicate WhatsApp Cloud clinic')
+    seen.add(clinicId)
+    return {
+      official: true,
+      clinicId,
+      identityId,
+      phones,
+      async send(message) {
+        if (!phones.includes(message.number)) throw new Error('Recipient outside pilot')
+        await post(message)
+      },
+    }
+  })
+  return { phoneId: phoneId!, appSecret, verifyToken: verifyToken!, channels, reply: post }
+}
+
+type Envelope = {
+  entry?: {
+    changes?: {
+      value?: {
+        metadata?: { phone_number_id?: string }
+        messages?: {
+          id?: string
+          from?: string
+          type?: string
+          text?: { body?: string }
+          button?: { text?: string }
+        }[]
+      }
+    }[]
+  }[]
+}
+
+export function cloudIncoming(body: Envelope, phoneId: string) {
+  return (body.entry ?? [])
+    .flatMap((e) => e.changes ?? [])
+    .filter((c) => c.value?.metadata?.phone_number_id === phoneId)
+    .flatMap((c) => c.value?.messages ?? [])
+    .flatMap((m) => {
+      const text = (m.text?.body ?? m.button?.text ?? '').trim().toLowerCase()
+      return m.id && /^[1-9]\d{7,14}$/.test(m.from ?? '') && text
+        ? [{ id: m.id, number: m.from!, text }]
+        : []
+    })
+}
+
+export function cloudWebhook(
+  app: FastifyInstance,
+  config: Cloud,
+  answer: (message: { id: string; number: string; text: string }) => Promise<void>,
+) {
+  // Encapsulated so the raw-body parser, required by the signature, stays on these routes.
+  app.register(async (scope) => {
+    scope.removeContentTypeParser('application/json')
+    scope.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, body, done) =>
+      done(null, body),
+    )
+    scope.get<{ Querystring: Record<string, string> }>('/webhooks/meta', async (req, reply) => {
+      const q = req.query
+      if (q['hub.mode'] !== 'subscribe' || !matches(config.verifyToken, q['hub.verify_token']))
+        return reply.code(403).send()
+      return reply.type('text/plain').send(q['hub.challenge'] ?? '')
+    })
+    scope.post<{ Body: Buffer }>('/webhooks/meta', { bodyLimit: 256000 }, async (req, reply) => {
+      if (!Buffer.isBuffer(req.body)) return reply.code(400).send()
+      const expected =
+        'sha256=' + createHmac('sha256', config.appSecret).update(req.body).digest('hex')
+      if (!matches(expected, req.headers['x-hub-signature-256'])) return reply.code(401).send()
+      let body: Envelope
+      try {
+        body = JSON.parse(req.body.toString('utf8'))
+      } catch {
+        return reply.code(400).send()
+      }
+      for (const message of cloudIncoming(body, config.phoneId)) await answer(message)
+      return reply.code(200).send()
+    })
+  })
+}
