@@ -16,8 +16,48 @@ const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 // Meta may report a Brazilian mobile without the ninth digit.
 export const phoneKey = (phone: string) => phone.replace(/^55(\d{2})9(\d{8})$/, '55$1$2')
 
-export function cloudBody({ number, text, imageUrl, template }: Message) {
+const cut = (value: string, max: number) =>
+  value.length > max ? value.slice(0, max - 1) + '…' : value
+
+export function cloudBody({ number, text, imageUrl, template, buttons, list }: Message) {
   const base = { messaging_product: 'whatsapp', to: number }
+  // Inside the conversation window: the platform's own pick list and reply buttons.
+  if (!template && !imageUrl && list?.rows.length)
+    return {
+      ...base,
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        body: { text: cut(text, 1024) },
+        action: {
+          button: cut(list.button, 20),
+          sections: [
+            {
+              rows: list.rows.slice(0, 10).map((row) => ({
+                id: cut(row.id, 200),
+                title: cut(row.title, 24),
+                ...(row.description && { description: cut(row.description, 72) }),
+              })),
+            },
+          ],
+        },
+      },
+    }
+  if (!template && !imageUrl && buttons?.length)
+    return {
+      ...base,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: cut(text, 1024) },
+        action: {
+          buttons: buttons.slice(0, 3).map((b) => ({
+            type: 'reply',
+            reply: { id: cut(b.id, 256), title: cut(b.label, 20) },
+          })),
+        },
+      },
+    }
   if (!template)
     return imageUrl
       ? { ...base, type: 'image', image: { link: imageUrl, caption: text } }
@@ -118,6 +158,7 @@ type Envelope = {
           type?: string
           text?: { body?: string }
           button?: { text?: string }
+          interactive?: { list_reply?: { id?: string }; button_reply?: { id?: string } }
         }[]
       }
     }[]
@@ -130,7 +171,15 @@ export function cloudIncoming(body: Envelope, phoneId: string) {
     .filter((c) => c.value?.metadata?.phone_number_id === phoneId)
     .flatMap((c) => c.value?.messages ?? [])
     .flatMap((m) => {
-      const text = (m.text?.body ?? m.button?.text ?? '').trim().toLowerCase()
+      const text = (
+        m.text?.body ??
+        m.button?.text ??
+        m.interactive?.list_reply?.id ??
+        m.interactive?.button_reply?.id ??
+        ''
+      )
+        .trim()
+        .toLowerCase()
       return m.id && /^[1-9]\d{7,14}$/.test(m.from ?? '') && text
         ? [{ id: m.id, number: m.from!, text }]
         : []

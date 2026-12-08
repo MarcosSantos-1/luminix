@@ -19,6 +19,7 @@ import {
   welcomeNotices,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
+import { bookingChat, type BookingChatDeps } from './booking-chat.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
 async function dispatch(
@@ -96,6 +97,20 @@ export function whatsappRoutes(
   if (!pool || (!official && !configured.length)) return
   const authorized = createAuthorizedRoute(authenticate, pool)
   const ai = supportAi()
+  // Booking by chat reads the public catalog and free times like the site, each conversation
+  // with its own rate budget.
+  const chatDeps: BookingChatDeps = {
+    db,
+    get: async (url, query, chat) => {
+      const response = await app.inject({
+        method: 'GET',
+        url,
+        query,
+        remoteAddress: 'whatsapp-' + chat.slice(0, 16),
+      })
+      return response.statusCode === 200 ? response.json() : null
+    },
+  }
   const handle = async (channel: Channel, event: Event, reply: FastifyReply) => {
     const human = !channel.clinicId && takenOver(event)
     if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
@@ -111,6 +126,20 @@ export function whatsappRoutes(
         const also = outcome.also
         if (also && space.phones.includes(also.number))
           await dispatch(db, space, 'also:' + m.id, also)
+        return reply.code(204).send()
+      }
+    }
+    // A space's own number: a person with a record there books in the conversation.
+    if (channel.clinicId) {
+      const chat = await bookingChat(chatDeps, {
+        clinics: [channel.clinicId],
+        shared: false,
+        number: m.number,
+        text: m.text,
+        messageId: m.id,
+      })
+      if (chat) {
+        await dispatch(db, channel, 'in:' + m.id, chat)
         return reply.code(204).send()
       }
     }
@@ -215,6 +244,24 @@ export function whatsappRoutes(
         c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
       )
       if (!allowed.length) return
+      // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
+      const chat = await bookingChat(chatDeps, {
+        clinics: official.channels.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
+        shared: true,
+        number: m.number,
+        text: m.text,
+        messageId: m.id,
+      })
+      if (chat) {
+        const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+        const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+          ref,
+        ])
+        if (!claimed.rows[0]?.claimed) return
+        await official.reply(chat)
+        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
+        return
+      }
       // The shared number never picks a space from the sender's phone: the message must name it.
       let text =
         'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'

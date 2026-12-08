@@ -142,7 +142,15 @@ do link no momento do envio do aviso de sinal (`pagamento_do_sinal` no número o
 texto na Zapster), consentimento `whatsapp_opt_in_at` na ficha (opção no cadastro do painel) e
 boas-vindas `boas_vindas_espaco` com o link do convite para fichas consentidas nas últimas 24 h e
 ainda sem conta. Também ligados: `horario_cancelado` (só cancelamento pelo espaço ou automático), `horario_remarcado` (com o horário anterior), `domicilio_aprovado` (uma vez por atendimento) e `proposta_de_horario`. Ainda pelo timer atual e só para os telefones do piloto; a fila desta ADR
-continua pendente. Agendamento pela conversa: pendente.
+continua pendente. Agendamento pela conversa (migration 0120, `whatsapp/booking-chat.ts`): qualquer mensagem de
+quem tem ficha ativa no espaço com o mesmo celular abre o fluxo serviço → dia (até 7 com horário
+livre em 3 semanas) → horário (até 10, ou digitado) → confirmar; "sair" encerra. Catálogo e
+horários são os públicos do site; a reserva usa `whatsapp_book_appointment` (mesma trava e
+checagem de conflito do site, origem `client`, pagamento no local). Serviço com sinal fica
+aguardando o Pix e a resposta já traz o link `/pagar`. No número compartilhado, a lista de espaços
+traz só os configurados onde o telefone tem ficha com consentimento. O passo fica 30 minutos na
+chave opaca da conversa; reentregas do mesmo evento são ignoradas. Fora por enquanto: domicílio,
+pacotes, escolha de profissional (fica a primeira agenda livre) e mais de 10 serviços.
 
 ### 7. Modelos enviados à Meta (2026-12-08, conta de mensagens "Luminix Agenda")
 

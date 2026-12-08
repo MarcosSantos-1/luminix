@@ -6,6 +6,8 @@ export type Message = {
   imageUrl?: string
   // Quick replies; the text must also say what to type, for channels without buttons.
   buttons?: { id: string; label: string }[]
+  // A pick list (up to 10). The text must also number the options, for channels without lists.
+  list?: { button: string; rows: { id: string; title: string; description?: string }[] }
   // Business-initiated messages on the official API must use an approved template.
   // `url`: the variable end of the template's link button (e.g. the /pagar token).
   template?: { name: string; params: string[]; url?: string }
