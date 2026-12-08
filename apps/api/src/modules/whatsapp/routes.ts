@@ -10,6 +10,7 @@ import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
 import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
+import { artNotices, clientNotices, reportNotices } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { channels, digest, matches, type Channel, type Message } from './provider.js'
 
@@ -280,61 +281,26 @@ export function whatsappRoutes(
       }
     },
   )
-  async function remindClinic(
-    channel: Channel,
-    pool: TenantPool,
-    clinicId: string,
-    identityId: string,
-  ) {
-    const rows = await withClinicTransaction(
-      pool,
-      identityId,
-      clinicId,
-      'agenda:read',
-      async (conn, tenant) =>
-        (
-          await conn.query(
-            `SELECT a.id,a.starts_at,c.contact_phone,cl.name AS space FROM luminix.appointments a
-            JOIN luminix.clinics cl ON cl.id=a.clinic_id
-            JOIN luminix.clinic_clients c ON c.clinic_id=a.clinic_id AND c.id=a.clinic_client_id
-            WHERE a.clinic_id=$1 AND c.status='active' AND c.contact_phone=ANY($2::text[])
-            AND a.status IN ('scheduled','confirmed') AND a.starts_at BETWEEN now()+interval '15 minutes' AND now()+interval '24 hours'
-            ORDER BY a.starts_at`,
-            [tenant.clinicId, channel.phones.map((n) => '+' + n)],
-          )
-        ).rows,
-      { guardWrites: true },
-    )
-    for (const row of rows) {
-      const start = new Date(String(row.starts_at))
-      const when = start.toLocaleString('pt-BR', {
-        timeZone: 'America/Sao_Paulo',
-        dateStyle: 'short',
-        timeStyle: 'short',
-      })
-      await dispatch(db, channel, 'reminder:' + row.id + ':' + start.toISOString(), {
-        number: String(row.contact_phone).slice(1),
-        text: 'Lembrete do seu atendimento em ' + when + ' (horário de Brasília).',
-        ...(channel.official && {
-          template: { name: 'lembrete_atendimento', params: [String(row.space), when] },
-        }),
-      })
-    }
-  }
   let running = false
   async function reminders() {
     if (running || !pool) return
     running = true
     try {
+      const support = configured.find((c) => !c.clinicId)
       for (const channel of configured) {
-        if (!channel.identityId || !channel.clinicId || !channel.phones.length) continue
-        try {
-          await remindClinic(channel, pool, channel.clinicId, channel.identityId)
-        } catch {
-          app.log.warn({
-            event: 'whatsapp_clinic_reminders_unavailable',
-            clinicId: channel.clinicId,
-          })
+        const { clinicId, identityId } = channel
+        if (!identityId || !clinicId) continue
+        const jobs = [{ via: channel, build: clientNotices }]
+        if (support)
+          jobs.push({ via: support, build: artNotices }, { via: support, build: reportNotices })
+        for (const { via, build } of jobs) {
+          if (!via.phones.length) continue
+          try {
+            for (const notice of await build(pool, via, clinicId, identityId))
+              await dispatch(db, via, notice.key, notice.message)
+          } catch {
+            app.log.warn({ event: 'whatsapp_notices_unavailable', clinicId, job: build.name })
+          }
         }
       }
     } finally {

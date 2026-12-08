@@ -59,6 +59,20 @@ eventos `message.received` e `message.sent`. A documentação lida não descreve
 webhook, por isso o endereço é secreto e essa rota não entra no log. Formatos de envio e de evento
 vieram da documentação e ainda precisam ser confirmados com uma instância real.
 
+## Avisos automáticos (2026-12-08)
+
+`notices.ts` deriva os avisos do estado gravado, no mesmo timer dos lembretes; a chave de envio
+garante uma vez cada.
+
+- Cliente (número do espaço/Agenda): agendamento marcado, pedido de sinal, sinal recebido e
+  lembrete. Reserva importada não gera aviso; o lembrete espera 2 horas após a marcação.
+- Dona (instância de suporte, para os espaços configurados): arte aprovada e resumo do mês anterior
+  nos dias 1 a 5, em texto (sem PDF). O telefone do perfil precisa estar em `phones` do suporte, e a
+  identidade configurada precisa de `marketing:manage` e `finance:manage`.
+- Na API oficial faltam aprovar, além de `lembrete_atendimento`: `agendamento_marcado` ({{1}}
+  espaço, {{2}} data), `pedido_de_sinal` (espaço, data, valor, prazo) e `sinal_recebido` (espaço,
+  valor, data).
+
 ## Entrega e migração
 
 A migration 0114 persiste um hash da chave de envio antes de chamar o provedor. Um aceite HTTP marca a submissão. Em falha ambígua, conferir o histórico da instância pelo track_id antes de qualquer reenvio. Uma chave já reservada retorna already_claimed. O registro guarda datas de tentativa e aceite; o conteúdo das conversas fica fora da tabela. Lembretes usam o identificador da reserva e seu início, permitindo outro lembrete após remarcação. Reservas canceladas são excluídas na consulta.
