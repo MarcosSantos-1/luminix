@@ -19,6 +19,13 @@ import {
 
 const zone = 'America/Sao_Paulo'
 
+// Local-day bounds written against the raw timestamp, so (clinic_id, starts_at) indexes are used
+// instead of converting every row of the clinic (`(col AT TIME ZONE z)::date = d` is not sargable).
+const dayStart = (day: string) => `(${day}::date::timestamp AT TIME ZONE '${zone}')`
+const dayEnd = (day: string) => `((${day}::date + 1)::timestamp AT TIME ZONE '${zone}')`
+const onLocalDays = (column: string, from: string, to: string) =>
+  `${column} >= ${dayStart(from)} AND ${column} < ${dayEnd(to)}`
+
 const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_cents, a.promotion_id, a.price_agreed_at,
                     a.booking_source, a.checked_in_at, a.status_note, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at, a.notes, a.override_reasons, a.previous_starts_at, c.id AS client_id,
                     a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
@@ -69,7 +76,7 @@ export async function insightsRoutes(
         const [appointments, week, upcoming, overdue] = await Promise.all([
           connection.query(
             `${appointmentRows}
-              WHERE a.clinic_id = $1 AND (a.starts_at AT TIME ZONE '${zone}')::date = $2::date
+              WHERE a.clinic_id = $1 AND ${onLocalDays('a.starts_at', '$2', '$2')}
               ORDER BY a.starts_at, a.id`,
             [tenant.clinicId, today],
           ),
@@ -82,7 +89,7 @@ export async function insightsRoutes(
           // What comes next, so a quiet day still shows the week ahead.
           connection.query(
             `${appointmentRows}
-              WHERE a.clinic_id = $1 AND (a.starts_at AT TIME ZONE '${zone}')::date > $2::date
+              WHERE a.clinic_id = $1 AND a.starts_at >= ${dayEnd('$2')}
                 AND a.status IN ('scheduled', 'confirmed')
               ORDER BY a.starts_at, a.id LIMIT 6`,
             [tenant.clinicId, today],
@@ -207,7 +214,7 @@ export async function insightsRoutes(
         }
         if (can.has('client:read')) {
           const clients = await connection.query(
-            `SELECT count(*) FILTER (WHERE (created_at AT TIME ZONE '${zone}')::date >= date_trunc('month', $2::date)) AS month,
+            `SELECT count(*) FILTER (WHERE created_at >= (date_trunc('month', $2::date::timestamp) AT TIME ZONE '${zone}')) AS month,
                     count(*) AS total
                FROM luminix.clinic_clients WHERE clinic_id = $1 AND status = 'active'`,
             [tenant.clinicId, today],
@@ -330,7 +337,7 @@ export async function insightsRoutes(
         const shift = (iso: string, days: number) =>
           new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
         const previous = [tenant.clinicId, shift(from, -span), shift(from, -1)]
-        const inRange = `(a.starts_at AT TIME ZONE '${zone}')::date BETWEEN $2::date AND $3::date`
+        const inRange = onLocalDays('a.starts_at', '$2', '$3')
         const booked = `a.status IN ('scheduled', 'confirmed', 'completed')`
         const [
           status,
@@ -375,17 +382,27 @@ export async function insightsRoutes(
           ),
           connection.query(
             `SELECT count(*) AS total FROM luminix.clinic_clients
-              WHERE clinic_id = $1 AND (created_at AT TIME ZONE '${zone}')::date BETWEEN $2::date AND $3::date`,
+              WHERE clinic_id = $1 AND ${onLocalDays('created_at', '$2', '$3')}`,
             range,
           ),
           connection.query(
-            `SELECT d::date AS day,
-                    (SELECT count(*) FROM luminix.appointments a WHERE a.clinic_id = $1
-                      AND a.status IN ('scheduled', 'confirmed', 'completed')
-                      AND (a.starts_at AT TIME ZONE '${zone}')::date = d::date) AS appointments,
-                    (SELECT coalesce(sum(amount_cents), 0) FROM luminix.finance_entries e WHERE e.clinic_id = $1
-                      AND e.status = 'active' AND e.kind = 'income' AND e.occurred_on = d::date) AS income
-               FROM generate_series($2::date, $3::date, interval '1 day') d ORDER BY d`,
+            // One pass over each table, then spread over the days (not one scan per day).
+            `WITH booked AS (
+               SELECT (a.starts_at AT TIME ZONE '${zone}')::date AS day, count(*) AS total
+                 FROM luminix.appointments a
+                WHERE a.clinic_id = $1 AND ${inRange} AND ${booked}
+                GROUP BY 1),
+             earned AS (
+               SELECT e.occurred_on AS day, sum(e.amount_cents) AS cents
+                 FROM luminix.finance_entries e
+                WHERE e.clinic_id = $1 AND e.status = 'active' AND e.kind = 'income'
+                  AND e.occurred_on BETWEEN $2::date AND $3::date
+                GROUP BY 1)
+             SELECT d::date AS day, coalesce(b.total, 0) AS appointments, coalesce(i.cents, 0) AS income
+               FROM generate_series($2::date, $3::date, interval '1 day') d
+               LEFT JOIN booked b ON b.day = d::date
+               LEFT JOIN earned i ON i.day = d::date
+              ORDER BY d`,
             range,
           ),
           connection.query(
@@ -403,7 +420,7 @@ export async function insightsRoutes(
                   FROM luminix.finance_entries WHERE clinic_id = $1 AND status = 'active'
                    AND occurred_on BETWEEN $2::date AND $3::date) AS expense,
                (SELECT count(*) FROM luminix.clinic_clients WHERE clinic_id = $1
-                 AND (created_at AT TIME ZONE '${zone}')::date BETWEEN $2::date AND $3::date) AS clients`,
+                 AND ${onLocalDays('created_at', '$2', '$3')}) AS clients`,
             previous,
           ),
           // Busiest weekdays and hours (local time).
@@ -445,7 +462,7 @@ export async function insightsRoutes(
                       SELECT 1 FROM luminix.appointments p
                        WHERE p.clinic_id = $1 AND p.clinic_client_id = seen.id
                          AND p.status = 'completed'
-                         AND (p.starts_at AT TIME ZONE '${zone}')::date < $2::date)) AS returning
+                         AND p.starts_at < ${dayStart('$2')})) AS returning
                FROM seen`,
             range,
           ),

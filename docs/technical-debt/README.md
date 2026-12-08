@@ -67,3 +67,4 @@ Consulte os arquivos por ID para critérios de fechamento. Onboarding concluído
 frentes. A sequência de implementação e os caminhos de código estão em `../00-ARQUITETURA.md`.
 
 - [TD-012 — Área do cliente](TD-012-AREA-DO-CLIENTE.md)
+- [TD-020 — Revisão de entrega (segurança, performance e pendências)](TD-020-REVISAO-DE-ENTREGA.md)

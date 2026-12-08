@@ -22,7 +22,8 @@ Problema:
 5. Os alertas da anamnese dependem de `client:manage` (quem lê a ficha). Profissional com
    `client:read` não vê contraindicações do próprio atendimento; precisa de decisão de LGPD.
 6. Perguntas por segmento ainda são por nível (I–III), não por serviço ou tipo do espaço.
-7. O limite de 30 req/min por IP vive em memória de cada máquina (como as rotas públicas).
+7. O limite de 30 req/min por IP vive em memória de cada máquina (como as rotas públicas). Desde
+   2026-12-08 o IP é o da pessoa (`Fly-Client-IP`), não mais o do proxy (TD-020).
 
 Impacto atual: baixo (sem clientes reais).
 Risco futuro: confirmações esquecidas (1), falta de canal (2), fichas incompletas na chegada (3),

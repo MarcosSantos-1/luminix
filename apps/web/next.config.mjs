@@ -33,8 +33,20 @@ const nextConfig = {
         value: `frame-ancestors 'self' ${[...new Set(adminOrigins)].join(' ')}`,
       },
     ]
-    // The site and client area editor previews may only be framed by the admin.
+    // The site and client area editor previews may only be framed by the admin. The signed-in
+    // client area is never framed by other sites; the preview entries come after it and win.
     return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        ],
+      },
+      {
+        source: '/cliente/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }],
+      },
       { source: '/c/previa', headers: framedByAdmin },
       { source: '/cliente/previa', headers: framedByAdmin },
       { source: '/cliente/previa-anamnese', headers: framedByAdmin },

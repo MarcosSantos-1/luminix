@@ -715,4 +715,18 @@ describe('cadastro unificado de funcionários', () => {
       expect.objectContaining({ id, attends: true, commissionBps: 1550 }),
     )
   })
+
+  it('runs the dashboard, reports and finance queries over local-day ranges', async () => {
+    const base = `/clinics/${clinic('a').id}`
+    const urls = [
+      `${base}/dashboard`,
+      `${base}/reports?from=2026-11-01&to=2026-12-31`,
+      `${base}/finance?month=2026-12`,
+      `${base}/finance/team/00000000-0000-4000-8000-000000000000/appointments?month=2026-12`,
+    ]
+    for (const url of urls) {
+      const response = await app.inject({ url, headers: as('owner-a') })
+      expect(response.statusCode, url).toBe(200)
+    }
+  })
 })

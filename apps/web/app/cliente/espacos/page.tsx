@@ -103,6 +103,7 @@ export default function SpacesPage() {
   }, [unloaded])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tab storage is read after hydration
     setCanReturn(Boolean(chosenSpace()))
   }, [account?.activeSlug])
 

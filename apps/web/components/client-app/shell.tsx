@@ -112,6 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [gate, setGate] = useState<'wait' | 'in' | 'picker'>('wait')
   useEffect(() => {
     if (!ready || !account?.anamnesis) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- tab storage is read after hydration
       if (ready) setGate('in')
       return
     }

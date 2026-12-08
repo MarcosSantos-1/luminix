@@ -9,11 +9,27 @@ import { authRoutes, type AuthDependencies } from './modules/auth/routes.js'
 import { passwordResetRoutes } from './modules/auth/password-reset.js'
 import { registerTenantContext } from './shared/tenant/tenant-context.js'
 
-export async function buildApp(options: FastifyServerOptions = {}, auth?: AuthDependencies) {
+export async function buildApp(
+  options: FastifyServerOptions = {},
+  auth?: AuthDependencies,
+  behindFlyProxy = Boolean(process.env.FLY_APP_NAME),
+) {
   const app = Fastify({
     ...options,
+    ...(behindFlyProxy && { trustProxy: true }),
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
   })
+  if (behindFlyProxy) {
+    // On Fly the socket peer is Fly's proxy, so every caller would share one rate-limit key
+    // (one abuser would lock everyone out). The proxy itself sets Fly-Client-IP, overwriting any
+    // value a caller sends, so request.ip reads only that; X-Forwarded-For is never trusted.
+    app.addHook('onRequest', async (request) => {
+      const client = request.raw.headers['fly-client-ip']
+      if (typeof client === 'string' && client.length <= 64)
+        request.raw.headers['x-forwarded-for'] = client
+      else delete request.raw.headers['x-forwarded-for']
+    })
+  }
   app.addContentTypeParser('image/webp', { parseAs: 'buffer' }, (_request, body, done) => {
     done(null, body)
   })

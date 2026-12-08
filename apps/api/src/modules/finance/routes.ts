@@ -140,7 +140,7 @@ export async function financeRoutes(
             `SELECT coalesce(sum(price_cents), 0) AS cents, count(*) AS appointments
                FROM luminix.appointments
               WHERE clinic_id = $1 AND status IN ('scheduled', 'confirmed') AND starts_at >= now()
-                AND (starts_at AT TIME ZONE 'America/Sao_Paulo') < ($2::date + interval '1 month')`,
+                AND starts_at < (($2::date + interval '1 month') AT TIME ZONE 'America/Sao_Paulo')`,
             [tenant.clinicId, first],
           ),
           connection.query(
@@ -198,8 +198,8 @@ export async function financeRoutes(
                JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
               WHERE a.clinic_id = $1 AND a.status = 'completed' AND coalesce(a.price_cents, 0) = 0
                 AND s.price_type <> 'quote'
-                AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo') >= $2::date
-                AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo') < ($2::date + interval '1 month')`,
+                AND a.starts_at >= ($2::date::timestamp AT TIME ZONE 'America/Sao_Paulo')
+                AND a.starts_at < (($2::date + interval '1 month') AT TIME ZONE 'America/Sao_Paulo')`,
             [tenant.clinicId, first],
           ),
           // Stock crossed with money: what is on the shelf and what restocking would cost.
@@ -218,8 +218,8 @@ export async function financeRoutes(
                FROM luminix.inventory_movements m
                JOIN luminix.inventory_items i ON i.clinic_id = m.clinic_id AND i.id = m.item_id
               WHERE m.clinic_id = $1 AND m.kind = 'out'
-                AND (m.created_at AT TIME ZONE 'America/Sao_Paulo') >= $2::date
-                AND (m.created_at AT TIME ZONE 'America/Sao_Paulo') < ($2::date + interval '1 month')`,
+                AND m.created_at >= ($2::date::timestamp AT TIME ZONE 'America/Sao_Paulo')
+                AND m.created_at < (($2::date + interval '1 month') AT TIME ZONE 'America/Sao_Paulo')`,
             [tenant.clinicId, first],
           ),
           // Packages with installments behind (sold "a cada sessão" or "paga depois").
@@ -526,9 +526,8 @@ export async function financeRoutes(
              LEFT JOIN luminix.client_packages cp
                ON cp.clinic_id = a.clinic_id AND cp.id = a.client_package_id
             WHERE a.clinic_id = $1 AND a.professional_id = $2
-              AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date >= $3::date
-              AND (a.starts_at AT TIME ZONE 'America/Sao_Paulo')::date
-                < ($3::date + interval '1 month')
+              AND a.starts_at >= ($3::date::timestamp AT TIME ZONE 'America/Sao_Paulo')
+              AND a.starts_at < (($3::date + interval '1 month') AT TIME ZONE 'America/Sao_Paulo')
             ORDER BY a.starts_at DESC LIMIT 300`,
           [tenant.clinicId, request.params.recipientId, `${month}-01`],
         )
