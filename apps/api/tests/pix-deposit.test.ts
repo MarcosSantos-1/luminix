@@ -20,9 +20,13 @@ const anamnesis = {
   consent: true,
 }
 
-function nextWeekday(days = 2) {
-  const date = new Date(Date.now() + days * 86_400_000)
-  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() + 1)
+/** The nth weekday after today: different numbers never land on the same date. */
+function nextWeekday(nth = 2) {
+  const date = new Date()
+  for (let left = nth; left > 0;) {
+    date.setUTCDate(date.getUTCDate() + 1)
+    if (![0, 6].includes(date.getUTCDay())) left--
+  }
   return date.toISOString().slice(0, 10)
 }
 
@@ -208,14 +212,14 @@ describe('sinal por Pix', () => {
     'keeps a %s signal until the space confirms or cancels',
     async (state) => {
       const date = nextWeekday(state === 'awaiting' ? 3 : 4)
-      const booked = (
-        await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments`, {
-          serviceId: laser,
-          localStartsAt: `${date}T10:00`,
-          paymentMethod: 'local',
-          deposit: 'pix',
-        })
-      ).json()
+      const created = await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: laser,
+        localStartsAt: `${date}T10:00`,
+        paymentMethod: 'local',
+        deposit: 'pix',
+      })
+      expect(created.statusCode).toBe(201)
+      const booked = created.json()
       if (state === 'reported') {
         const report = await call(
           'bia-pix',
