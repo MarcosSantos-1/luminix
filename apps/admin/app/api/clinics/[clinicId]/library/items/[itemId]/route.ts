@@ -13,3 +13,6 @@ export async function PUT(
     return Response.json({ error: 'Not found' }, { status: 404 })
   return staffApiWrite(request, `/clinics/${clinicId}/library/items/${itemId}`)
 }
+
+/** Permanent deletion of a photo that is already in the trash. */
+export const DELETE = PUT

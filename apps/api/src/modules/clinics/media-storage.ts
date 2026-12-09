@@ -1,4 +1,9 @@
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import {
   createR2ClientFor,
@@ -55,6 +60,17 @@ export async function privateMediaUrl(key: string, seconds = 900, download = fal
       ...(download ? { ResponseContentDisposition: 'attachment; filename="criativo.webp"' } : {}),
     }),
     { expiresIn: seconds },
+  )
+}
+
+/** Removes private library files for good (after the database no longer lists them). */
+export async function deletePrivateMedia(keys: (string | null)[]) {
+  const config = storageFor('library_photo')
+  const client = createR2ClientFor(config)
+  await Promise.all(
+    keys
+      .filter((key): key is string => Boolean(key))
+      .map((key) => client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }))),
   )
 }
 

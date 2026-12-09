@@ -51,6 +51,8 @@ export type Piece = {
   rating: number | null
   /** Set when the piece is the app banner of a rental. */
   appBanner: 'pending' | 'approved' | 'removed' | null
+  /** A banner whose rental or promotion ended: hidden unless the archive is open. */
+  archived?: boolean
   editable: boolean
   content: Record<string, string> | null
   palette: Record<string, string> | null

@@ -11,6 +11,17 @@ export function pieceTexts(brief: Brief, direction: Direction): string[] {
     return [copy.headline.join(' '), facts.date, copy.cta].filter((value): value is string =>
       Boolean(value),
     )
+  if (brief.offers)
+    return [
+      copy.kicker,
+      copy.headline.join(' '),
+      ...brief.offers.flatMap((offer) => [offer.name, offer.detail, offer.oldPrice, offer.price]),
+      facts.discount,
+      facts.date,
+      facts.conditions,
+      facts.contact ? `${copy.cta} ${facts.contact}`.trim() : copy.cta,
+      brief.media.logoKey ? '' : brief.business.name,
+    ].filter((value): value is string => Boolean(value))
   return [
     ...(brief.request.beforeAfter ? ['Antes', 'Depois'] : []),
     copy.kicker,

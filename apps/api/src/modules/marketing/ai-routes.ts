@@ -14,6 +14,7 @@ import {
   dateSchema,
   rolePermissions,
   uuidSchema,
+  isoDate,
 } from '../../shared/tenant/route-helpers.js'
 import type { TenantContext } from '../../shared/tenant/tenant-context.js'
 import {
@@ -302,24 +303,30 @@ export async function marketingAiRoutes(
           connection.query(
             `SELECT id, title, kind, concept, brief->'facts' AS facts, created_at
                FROM luminix.marketing_campaigns WHERE clinic_id = $1
-              ORDER BY created_at DESC LIMIT 30`,
+              ORDER BY created_at DESC LIMIT 60`,
             [tenant.clinicId],
           ),
           connection.query(
             `SELECT g.id, g.campaign_id, g.format, g.mode, g.status, g.family, g.composition,
                     g.quality, g.cost_usd, g.final_key, g.thumb_key, g.version, g.error_code,
                     g.creative_id, m.status AS approval, m.caption, f.rating,
-                    b.status AS app_banner
+                    b.status AS app_banner,
+                    coalesce(
+                      b.expires_on < luminix.clinic_today()
+                      OR (b.rental_id IS NOT NULL AND coalesce(r.ends_on < luminix.clinic_today(), true)),
+                      false) AS archived
                FROM luminix.marketing_generations g
                LEFT JOIN luminix.marketing_creatives m
                  ON m.clinic_id = g.clinic_id AND m.id = g.creative_id
                LEFT JOIN luminix.marketing_app_banners b
                  ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
+               LEFT JOIN luminix.resource_rentals r
+                 ON r.clinic_id = b.clinic_id AND r.id = b.rental_id
                LEFT JOIN luminix.marketing_feedback f ON f.clinic_id = g.clinic_id
                  AND f.generation_id = g.id AND f.membership_id = $2
-              WHERE g.clinic_id = $1 AND g.campaign_id IN (
+              WHERE g.clinic_id = $1 AND g.hidden_at IS NULL AND g.campaign_id IN (
                 SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
-                 ORDER BY created_at DESC LIMIT 30)
+                 ORDER BY created_at DESC LIMIT 60)
               ORDER BY g.created_at, g.id`,
             [tenant.clinicId, tenant.membershipId],
           ),
@@ -346,6 +353,7 @@ export async function marketingAiRoutes(
               caption: String(row.caption ?? ''),
               rating: row.rating == null ? null : Number(row.rating),
               appBanner: row.app_banner ? String(row.app_banner) : null,
+              archived: row.archived === true,
               editable: Boolean(composition?.typeset),
               content: composition?.content ?? null,
               palette: composition?.palette ?? null,
@@ -360,24 +368,26 @@ export async function marketingAiRoutes(
         )
         return {
           canManage: permissions.has('marketing:manage'),
-          campaigns: campaigns.rows.map((row) => {
-            const concept = row.concept as {
-              concept?: { idea?: string }
-              copy?: { caption?: string; whatsappMessage?: string; hashtags?: string[] }
-            } | null
-            return {
-              id: String(row.id),
-              title: String(row.title),
-              kind: String(row.kind),
-              createdAt: new Date(String(row.created_at)).toISOString(),
-              idea: concept?.concept?.idea ?? '',
-              caption: [concept?.copy?.caption, concept?.copy?.hashtags?.join(' ')]
-                .filter(Boolean)
-                .join('\n\n'),
-              whatsapp: concept?.copy?.whatsappMessage ?? '',
-              pieces: pieces.filter((piece) => piece.campaignId === String(row.id)),
-            }
-          }),
+          campaigns: campaigns.rows
+            .filter((row) => pieces.some((piece) => piece.campaignId === String(row.id)))
+            .map((row) => {
+              const concept = row.concept as {
+                concept?: { idea?: string }
+                copy?: { caption?: string; whatsappMessage?: string; hashtags?: string[] }
+              } | null
+              return {
+                id: String(row.id),
+                title: String(row.title),
+                kind: String(row.kind),
+                createdAt: new Date(String(row.created_at)).toISOString(),
+                idea: concept?.concept?.idea ?? '',
+                caption: [concept?.copy?.caption, concept?.copy?.hashtags?.join(' ')]
+                  .filter(Boolean)
+                  .join('\n\n'),
+                whatsapp: concept?.copy?.whatsappMessage ?? '',
+                pieces: pieces.filter((piece) => piece.campaignId === String(row.id)),
+              }
+            }),
         }
       }),
   )
@@ -586,10 +596,8 @@ export async function marketingAiRoutes(
         async (connection, tenant) => {
           const row = (
             await connection.query(
-              `SELECT g.final_key FROM luminix.marketing_app_banners b
-                 JOIN luminix.marketing_generations g
-                   ON g.clinic_id = b.clinic_id AND g.id = b.generation_id
-                WHERE b.clinic_id = $1 AND b.generation_id = $2`,
+              `SELECT final_key FROM luminix.marketing_generations
+                WHERE clinic_id = $1 AND id = $2 AND format = 'banner' AND hidden_at IS NULL`,
               [tenant.clinicId, generationId],
             )
           ).rows[0]
@@ -624,6 +632,65 @@ export async function marketingAiRoutes(
         true,
       )
     },
+  )
+
+  // Removes an art from the screens (and from the app, when it is a banner).
+  app.delete<{ Params: { clinicId: string; generationId: string } }>(
+    '/clinics/:clinicId/marketing/ai/generations/:generationId',
+    { schema: { params: clinicItemParams('generationId') } },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.hide_marketing_generation($1::uuid, $2::uuid)', [
+          tenant.clinicId,
+          request.params.generationId,
+        ])
+        return { deleted: true }
+      }),
+  )
+
+  // Every app banner of the space, for the control on the home page.
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/marketing/ai/app-banners',
+    { schema: { params: clinicRefParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:read', async (connection, tenant) => {
+        const [banners, permissions] = await Promise.all([
+          connection.query(
+            `SELECT g.id, c.title, g.thumb_key, b.status, e.name AS equipment,
+                    coalesce(b.expires_on, r.ends_on) AS ends_on
+               FROM luminix.marketing_generations g
+               JOIN luminix.marketing_campaigns c
+                 ON c.clinic_id = g.clinic_id AND c.id = g.campaign_id
+               LEFT JOIN luminix.marketing_app_banners b
+                 ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
+               LEFT JOIN luminix.resource_rentals r
+                 ON r.clinic_id = b.clinic_id AND r.id = b.rental_id
+               LEFT JOIN luminix.resources e ON e.clinic_id = r.clinic_id AND e.id = r.resource_id
+              WHERE g.clinic_id = $1 AND g.format = 'banner' AND g.hidden_at IS NULL
+                AND g.final_key IS NOT NULL
+                AND NOT coalesce(
+                  b.expires_on < luminix.clinic_today()
+                  OR (b.rental_id IS NOT NULL
+                      AND coalesce(r.ends_on < luminix.clinic_today(), true)), false)
+              ORDER BY (b.status = 'approved') DESC NULLS LAST, g.created_at DESC LIMIT 24`,
+            [tenant.clinicId],
+          ),
+          rolePermissions(connection, tenant),
+        ])
+        const ready = storage.ready()
+        return {
+          canManage: permissions.has('marketing:manage'),
+          banners: await Promise.all(
+            banners.rows.map(async (row) => ({
+              id: String(row.id),
+              title: String(row.equipment ?? row.title),
+              status: row.status ? String(row.status) : 'pending',
+              endsOn: isoDate(row.ends_on),
+              thumbUrl: ready && row.thumb_key ? await storage.url(String(row.thumb_key)) : null,
+            })),
+          ),
+        }
+      }),
   )
 
   // "Refazer": a new piece from the same request plus the owner's note. The old one stays.

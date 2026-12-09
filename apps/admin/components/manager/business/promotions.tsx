@@ -10,7 +10,6 @@ import {
   EyeOff,
   Megaphone,
   Pause,
-  Pencil,
   Play,
   Plus,
   Scissors,
@@ -44,6 +43,7 @@ import {
 } from './catalog-model'
 import { dateBr, money, moneyInput, parseMoney } from './format'
 import { ToastNotice } from '@/components/ui/toast-notice'
+import { PromotionModal } from './promotion-flyer'
 
 export function blankPromotion(today: string): Promotion {
   return {
@@ -79,15 +79,19 @@ export function PromotionsSection({
   data,
   highlightId,
   onChanged,
-  onCreative,
+  canCreate = false,
+  onCreated,
 }: {
   api: ClinicApi
   data: Catalog
   /** Opened from Serviços → "Ver em Marketing": scrolls to and lights up this promotion. */
   highlightId?: string
   onChanged: () => void
-  onCreative?: (promotion: Promotion) => void
+  /** May generate flyers with AI. */
+  canCreate?: boolean
+  onCreated?: () => void
 }) {
+  const [openedId, setOpenedId] = useState<string | null>(null)
   const [promo, setPromo] = useState<Promotion | null>(null)
   const [notice, setNotice] = useState('')
   const setPromoFromCard = setPromo
@@ -125,14 +129,38 @@ export function PromotionsSection({
             !data.promotions.some((entry) => entry.id === item.id) &&
             promotionState(item, data.today).tone !== 'off'
           )
-            onCreative?.(item)
+            setOpenedId(item.id)
         }}
       />
     )
 
+  const opened = data.promotions.find((item) => item.id === openedId)
+
   return (
     <>
       <ToastNotice message={notice} onShown={() => setNotice('')} />
+      {opened ? (
+        <PromotionModal
+          key={opened.id}
+          api={api}
+          promotion={opened}
+          data={data}
+          canCreate={canCreate}
+          onClose={() => setOpenedId(null)}
+          onEdit={
+            data.canManage
+              ? () => {
+                  setOpenedId(null)
+                  setPromo(opened)
+                }
+              : undefined
+          }
+          onCreated={() => {
+            setOpenedId(null)
+            onCreated?.()
+          }}
+        />
+      ) : null}
       <SettingsCard
         icon={<BadgePercent size={20} />}
         title="Promoções"
@@ -158,6 +186,10 @@ export function PromotionsSection({
                   key={item.id}
                   id={`promo-${item.id}`}
                   className={`biz-tile biz-promo-card${item.id === highlightId ? ' is-focused' : ''}`}
+                  onClick={(event) => {
+                    // The whole card opens it; the button already does it for the keyboard.
+                    if (!(event.target as Element).closest('button')) setOpenedId(item.id)
+                  }}
                 >
                   <div className="biz-tile-head">
                     <span className="biz-tile-icon" aria-hidden>
@@ -196,39 +228,9 @@ export function PromotionsSection({
                       </StatusPill>
                     </div>
                   </div>
-                  {data.canManage ? (
-                    <div className="biz-tile-actions">
-                      <Button
-                        size="sm"
-                        className="svc-edit"
-                        variant="secondary"
-                        onPress={() => setPromoFromCard(item)}
-                      >
-                        <Pencil size={14} aria-hidden /> Editar
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="promo-copy"
-                        variant="secondary"
-                        onPress={() =>
-                          void copyText(promotionText(item, data.services)).then((ok) =>
-                            setNotice(
-                              ok
-                                ? `Lista de “${item.name}” copiada. É só colar no WhatsApp.`
-                                : 'Não foi possível copiar. Tente de novo.',
-                            ),
-                          )
-                        }
-                      >
-                        <Copy size={14} aria-hidden /> Copiar para WhatsApp
-                      </Button>
-                    </div>
-                  ) : null}
-                  {onCreative && state.tone !== 'off' ? (
-                    <Button size="sm" variant="secondary" onPress={() => onCreative(item)}>
-                      Criar divulgação
-                    </Button>
-                  ) : null}
+                  <Button size="sm" className="promo-open" onPress={() => setOpenedId(item.id)}>
+                    Ver o que está em promoção <ChevronRight size={15} aria-hidden />
+                  </Button>
                 </li>
               )
             })}

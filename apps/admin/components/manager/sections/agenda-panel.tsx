@@ -841,8 +841,13 @@ export function AgendaPanel({
               >
                 <header className="ag-day-head">
                   <div>
-                    <span>
+                    <span className="ag-weekday-short">
                       {new Intl.DateTimeFormat('pt-BR', { weekday: 'short' }).format(item.day)}
+                    </span>
+                    <span className="ag-weekday-long">
+                      {new Intl.DateTimeFormat('pt-BR', { weekday: 'long' })
+                        .format(item.day)
+                        .replace(/^./, (letter) => letter.toLocaleUpperCase('pt-BR'))}
                     </span>
                     <strong>{item.day.getDate()}</strong>
                   </div>

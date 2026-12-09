@@ -212,8 +212,60 @@ function Editor({
     Object.entries(brand.variables).filter(([key]) => identityKeys.includes(key)),
   )
 
+  const checks = [
+    ['Nome do espaço', Boolean(brand.variables['marca.nome'])],
+    ['Logo', Boolean(identity.logoUrl)],
+    ['Tom de voz', Boolean(brand.voice.trim())],
+    ['Público', Boolean(brand.audience.trim())],
+    ['Serviços em destaque', brand.highlights.length > 0],
+    ['Hashtags', brand.hashtags.length > 0],
+  ] as const
+  const done = checks.filter(([, ok]) => ok).length
+  const art = {
+    background: `linear-gradient(150deg, ${colors.primary}, ${colors.secondary})`,
+    ['--mkb-accent' as string]: colors.accent,
+  }
+
   return (
     <div className="mkb">
+      <section className="mkb-hero">
+        <div className="mkb-hero-copy">
+          <span className="mkb-logo" style={{ background: colors.primary }}>
+            {identity.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed or data URL
+              <img src={identity.logoUrl} alt="" />
+            ) : (
+              identity.name.charAt(0)
+            )}
+          </span>
+          <h3>{identity.name}</h3>
+          <p>
+            {brand.voice.trim() || 'Conte como o espaço fala para as artes saírem com a sua cara.'}
+          </p>
+          <div className="mkb-meter" aria-label={`Marca ${done} de ${checks.length} completa`}>
+            <i style={{ width: `${(done / checks.length) * 100}%` }} />
+          </div>
+          <ul className="mkb-checks">
+            {checks.map(([label, ok]) => (
+              <li key={label} data-ok={ok || undefined}>
+                {ok ? <Check size={12} aria-hidden /> : null} {label}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="mkb-mocks" aria-hidden>
+          <span className="mkb-mock is-story" style={art}>
+            <small>{identity.name}</small>
+            <b>Agenda aberta</b>
+            <em>Agende já</em>
+          </span>
+          <span className="mkb-mock is-feed" style={art}>
+            <small>Promoção</small>
+            <b>20% OFF</b>
+            <em>{brand.highlights[0] ?? services[0] ?? 'Seu serviço'}</em>
+          </span>
+        </div>
+      </section>
       <Panel
         title="Cores das artes"
         hint={`Começam pelo tema do espaço (${themeLabel(info.spaceTheme)}). Mudar aqui não muda o site nem o app.`}
@@ -265,16 +317,6 @@ function Editor({
             </small>
             {theme === 'custom' ? <Check size={15} className="mkb-on" aria-hidden /> : null}
           </button>
-        </div>
-        <div className="mkb-preview" aria-hidden>
-          <span
-            style={{
-              background: `linear-gradient(135deg, ${colors.primary}, ${colors.secondary})`,
-            }}
-          >
-            <b>{identity.name}</b>
-            <em style={{ background: colors.accent, color: colors.secondary }}>Agende já</em>
-          </span>
         </div>
       </Panel>
 

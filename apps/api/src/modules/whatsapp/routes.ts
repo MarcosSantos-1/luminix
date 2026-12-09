@@ -372,7 +372,7 @@ export function whatsappRoutes(
             `SELECT c.contact_phone,g.final_key,art.caption,cl.name AS space FROM luminix.clinic_clients c
           JOIN luminix.clinics cl ON cl.id=c.clinic_id
           JOIN luminix.marketing_generations g ON g.clinic_id=c.clinic_id
-          JOIN luminix.marketing_creatives art ON art.clinic_id=g.clinic_id AND art.id=g.creative_id AND art.status='approved'
+          JOIN luminix.marketing_creatives art ON art.clinic_id=g.clinic_id AND art.id=g.creative_id AND art.status<>'archived'
           WHERE c.clinic_id=$1 AND c.id=$2 AND c.status='active' AND c.marketing_opt_in
           AND g.id=$3 AND g.status='ready'`,
             [tenant.clinicId, req.body.clientId, req.body.generationId],

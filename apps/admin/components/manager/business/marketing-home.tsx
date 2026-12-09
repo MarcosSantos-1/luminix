@@ -37,7 +37,6 @@ export function MarketingHome({
   api,
   data,
   clinicName,
-  brandName,
   color,
   logoUrl,
   siteUrl,
@@ -49,7 +48,6 @@ export function MarketingHome({
   api: ClinicApi
   data: MarketingData
   clinicName: string
-  brandName: string
   color: string
   logoUrl?: string | null
   siteUrl: string
@@ -235,14 +233,7 @@ export function MarketingHome({
         </div>
       </div>
 
-      <MarketingEngine
-        api={api}
-        clinicName={clinicName}
-        brandName={brandName}
-        logoUrl={logoUrl}
-        today={today}
-        onCreate={onAi}
-      />
+      <MarketingEngine api={api} clinicName={clinicName} today={today} onCreate={onAi} />
 
       {editing ? (
         <PostEditor

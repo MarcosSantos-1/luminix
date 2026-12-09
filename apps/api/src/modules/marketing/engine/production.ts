@@ -99,6 +99,18 @@ export function imagePrompt(options: {
       facts.oldPrice
         ? `"${facts.oldPrice}" is the previous price: smaller and struck through.`
         : '',
+      brief.offers
+        ? `This is a PROMOTION FLYER: the offers are the hero. List every service as its own clear block or row, keeping each name with its own values:\n${brief.offers
+            .map((offer) =>
+              [offer.name, offer.detail, offer.oldPrice, offer.price]
+                .filter(Boolean)
+                .map((value) => `"${value}"`)
+                .join(' | '),
+            )
+            .join(
+              '\n',
+            )}\nNew prices very large and bold; previous prices ("de R$ …") small and struck through. Photography and decoration take at most a third of the piece and never compete with the price list.`
+        : '',
       'No other words, numbers, prices, phone numbers, logos or watermarks anywhere.',
       brief.request.minimal
         ? 'Clean and airy: no logo, no business name, no brand mark, no badge, tag, ribbon or label (never "Agenda aberta") and no extra words. Only the texts above, even if the scene description mentions others.'

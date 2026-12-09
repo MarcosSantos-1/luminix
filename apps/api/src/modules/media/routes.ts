@@ -5,7 +5,11 @@ import {
   type Authenticate,
 } from '../../shared/tenant/authorized-route.js'
 import type { TenantPool } from '../../shared/tenant/clinic-transaction.js'
-import { privateMediaUrl, privateStorageReady } from '../clinics/media-storage.js'
+import {
+  deletePrivateMedia,
+  privateMediaUrl,
+  privateStorageReady,
+} from '../clinics/media-storage.js'
 
 const uuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 const uuid = { type: 'string', pattern: uuidPattern }
@@ -279,6 +283,26 @@ export async function mediaRoutes(
           ],
         )
         return { saved: true }
+      }),
+  )
+
+  // Permanent deletion, only for photos already in the trash.
+  app.delete<{ Params: { clinicId: string; itemId: string } }>(
+    '/clinics/:clinicId/library/items/:itemId',
+    { schema: { params: withId('itemId') } },
+    async (request, reply) =>
+      authorized(request, reply, 'media:manage', async (connection, tenant) => {
+        const { rows } = await connection.query(
+          'SELECT * FROM luminix.purge_media_item($1::uuid, $2::uuid)',
+          [tenant.clinicId, request.params.itemId],
+        )
+        // A storage failure rolls the transaction back, so the photo stays in the trash.
+        if (privateStorageReady() && rows[0])
+          await deletePrivateMedia([
+            rows[0].small_object_key as string | null,
+            rows[0].large_object_key as string | null,
+          ])
+        return { deleted: true }
       }),
   )
 }

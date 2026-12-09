@@ -21,6 +21,7 @@ export type ClinicApi = {
   get<T>(path: string, query?: Record<string, string>): Promise<T>
   put<T>(path: string, body: unknown): Promise<T>
   post<T>(path: string, body: unknown): Promise<T>
+  del<T>(path: string): Promise<T>
   upload(
     kind:
       | 'clinic_logo'
@@ -60,7 +61,7 @@ export function useClinicApi(clinicId: string): ClinicApi {
   return useMemo<ClinicApi>(() => {
     if (override) return override
     async function call<T>(
-      method: 'GET' | 'PUT' | 'POST',
+      method: 'GET' | 'PUT' | 'POST' | 'DELETE',
       path: string,
       body?: unknown,
       query?: Record<string, string>,
@@ -92,6 +93,7 @@ export function useClinicApi(clinicId: string): ClinicApi {
       get: (path, query) => call('GET', path, undefined, query),
       put: (path, body) => call('PUT', path, body),
       post: (path, body) => call('POST', path, body),
+      del: (path) => call('DELETE', path),
       async sendAccessLink(memberId, email) {
         try {
           await call('POST', `staff/${memberId}/access-link`, {})

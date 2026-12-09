@@ -37,6 +37,11 @@ export type Brief = {
     description: string
     durationMinutes: number
   } | null
+  /** Promotion flyer: every service on sale, with exact strings written by the Luminix. */
+  offers?: { name: string; price: string; oldPrice?: string; detail?: string }[]
+  promotionName?: string
+  /** Last day the piece is valid; an app banner is archived after it. */
+  expiresOn?: string
   /** Exact strings the Luminix writes itself. */
   facts: {
     price?: string

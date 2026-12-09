@@ -23,6 +23,9 @@ export default function QAFirstAccess({ step: initial }: { step: FirstAccessStep
       async put<T>() {
         return {} as T
       },
+      async del<T>() {
+        return {} as T
+      },
       async post<T>() {
         return {} as T
       },

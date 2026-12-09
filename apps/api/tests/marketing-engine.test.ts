@@ -434,6 +434,26 @@ describe('marketing engine', () => {
     expect(approve.statusCode).toBe(200)
     expect([...files.keys()].filter((key) => key.startsWith('public:'))).toHaveLength(1)
     expect((await campaigns('b')).campaigns[0]!.pieces[0]).toMatchObject({ appBanner: 'approved' })
+    const list = async () =>
+      (
+        await app.inject({
+          url: `/clinics/${clinic}/marketing/ai/app-banners`,
+          headers: as('owner-b'),
+        })
+      ).json().banners as { id: string; status: string }[]
+    expect(await list()).toMatchObject([{ id: piece.id, status: 'approved' }])
+    const remove = (uid: string, id: string) =>
+      app.inject({
+        method: 'DELETE',
+        url: `/clinics/${uid.endsWith('a') ? clinics.get('a') : clinic}/marketing/ai/generations/${id}`,
+        headers: as(uid),
+      })
+    expect((await remove('owner-a', piece.id)).statusCode).not.toBe(200)
+    expect((await remove('owner-b', piece.id)).statusCode).toBe(200)
+    // Deleted art leaves the gallery and the app.
+    expect((await campaigns('b')).campaigns).toEqual([])
+    expect(await list()).toEqual([])
+    expect((await remove('owner-b', piece.id)).statusCode).not.toBe(200)
   })
 
   it('prices calls from usage', () => {

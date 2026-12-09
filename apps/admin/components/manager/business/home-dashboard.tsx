@@ -23,6 +23,7 @@ import { money, shortName } from './format'
 import { activityDetail, activityKinds, activityTitle, timeAgo } from '../workspace/activity-copy'
 import { useWorkspaceSignals, type GoTarget } from '../workspace/workspace-signals'
 import { managerUpdates } from '../manager-updates'
+import { HomeAppBanners } from './home-app-banners'
 import { HomeBanner } from './home-banner'
 import { DepositChecklist, type PendingDeposit } from './deposit-checklist'
 import { AppointmentSheet, ClientAvatar } from '../appointments/appointment-sheet'
@@ -561,6 +562,14 @@ export function HomeDashboard({
             </div>
           </Card.Content>
         </Card>
+        {sections.includes('marketing') ? (
+          <HomeAppBanners
+            api={api}
+            onManage={() =>
+              onGo ? onGo({ section: 'marketing', tab: 'studio' }) : onNavigate('Marketing')
+            }
+          />
+        ) : null}
         <Card className="manager-panel">
           <Card.Header>
             <Card.Title>Informações importantes</Card.Title>

@@ -1162,6 +1162,12 @@ const qaAi = {
     avoid: [],
   },
   savedIdentity: {},
+  spaceTheme: 'rosa',
+  themes: [
+    { id: 'rosa', primary: '#c2255c', secondary: '#5c0f2c', accent: '#ffd6e5' },
+    { id: 'verde', primary: '#0c4a3e', secondary: '#3f9b83', accent: '#f3e9d6' },
+  ],
+  beforeAfterPhotos: [],
   palette: {},
   hasLogo: false,
   business: { whatsapp: '+5511900000000', instagram: null },
@@ -1309,6 +1315,14 @@ export default function QASettings({
         if (path === 'marketing') return { ...(fixtures.marketing as object), today: day(0) } as T
         if (path === 'marketing/ai') return qaAi as T
         if (path === 'marketing/ai/campaigns') return qaAiCampaigns as T
+        if (path === 'marketing/ai/app-banners')
+          return {
+            canManage: true,
+            banners: [
+              { id: 'b1', title: 'Depilação a laser', status: 'approved', endsOn: day(6) },
+              { id: 'b2', title: 'Semana da cor', status: 'pending', endsOn: null },
+            ].map((item) => ({ ...item, thumbUrl: null })),
+          } as T
         if (path === 'catalog') {
           const catalog = fixtures.catalog as Catalog
           return {
@@ -1562,6 +1576,12 @@ export default function QASettings({
           } as T
         if (path.startsWith('reports'))
           return {
+            slots: Array.from({ length: 30 }, (_, index) => ({
+              weekday: index % 6,
+              hour: 9 + ((index * 3) % 9),
+              count: 1 + (index % 5),
+            })),
+
             from: '2026-11-01',
             to: '2026-11-09',
             appointments: {
@@ -1590,6 +1610,7 @@ export default function QASettings({
               day: `2026-11-0${index + 1}`,
               appointments: [4, 6, 5, 7, 3, 0, 6, 8, 4][index],
               incomeCents: [48000, 72000, 51000, 90000, 36000, 0, 66000, 98000, 21000][index],
+              expenseCents: [9000, 0, 12000, 3000, 25000, 0, 0, 8000, 4000][index],
             })),
             previous: {
               from: '2026-10-23',
@@ -1627,6 +1648,9 @@ export default function QASettings({
         if (path === 'marketing/brand')
           savedBrand.set(path, { ...(body as Brand), updatedAt: new Date().toISOString() })
         return { saved: true } as T
+      },
+      async del<T>() {
+        return {} as T
       },
       async post<T>(path: string, body?: unknown) {
         await wait(600)

@@ -398,11 +398,19 @@ export async function insightsRoutes(
                  FROM luminix.finance_entries e
                 WHERE e.clinic_id = $1 AND e.status = 'active' AND e.kind = 'income'
                   AND e.occurred_on BETWEEN $2::date AND $3::date
+                GROUP BY 1),
+             spent AS (
+               SELECT e.occurred_on AS day, sum(e.amount_cents) AS cents
+                 FROM luminix.finance_entries e
+                WHERE e.clinic_id = $1 AND e.status = 'active' AND e.kind = 'expense'
+                  AND e.occurred_on BETWEEN $2::date AND $3::date
                 GROUP BY 1)
-             SELECT d::date AS day, coalesce(b.total, 0) AS appointments, coalesce(i.cents, 0) AS income
+             SELECT d::date AS day, coalesce(b.total, 0) AS appointments,
+                    coalesce(i.cents, 0) AS income, coalesce(x.cents, 0) AS expense
                FROM generate_series($2::date, $3::date, interval '1 day') d
                LEFT JOIN booked b ON b.day = d::date
                LEFT JOIN earned i ON i.day = d::date
+               LEFT JOIN spent x ON x.day = d::date
               ORDER BY d`,
             range,
           ),
@@ -485,6 +493,11 @@ export async function insightsRoutes(
           weekdays[(Number(row.weekday) - 1 + 7) % 7] += count
           hours.set(Number(row.hour), (hours.get(Number(row.hour)) ?? 0) + count)
         }
+        const slots = rhythm.rows.map((row) => ({
+          weekday: (Number(row.weekday) - 1 + 7) % 7,
+          hour: Number(row.hour),
+          count: toNumber(row.total),
+        }))
         const prior = before.rows[0] ?? {}
         const priorCompleted = toNumber(prior.completed)
         const byStatus = Object.fromEntries(
@@ -524,6 +537,7 @@ export async function insightsRoutes(
             day: isoDate(row.day),
             appointments: toNumber(row.appointments),
             incomeCents: toNumber(row.income),
+            expenseCents: toNumber(row.expense),
           })),
           previous: {
             from: previous[1],
@@ -537,6 +551,7 @@ export async function insightsRoutes(
             newClients: toNumber(prior.clients),
           },
           // Monday first.
+          slots,
           weekdays,
           hours: [...hours.entries()]
             .sort((a, b) => a[0] - b[0])

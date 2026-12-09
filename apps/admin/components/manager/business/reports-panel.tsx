@@ -5,6 +5,8 @@ import { discoverySources } from '@luminix/contracts/anamnesis'
 import {
   BarChart3,
   CalendarCheck,
+  Clock3,
+  Lightbulb,
   CalendarRange,
   Download,
   HeartHandshake,
@@ -19,6 +21,7 @@ import { DateInputField } from '@/components/ui/fields'
 import { useClinicApi, useClinicResource } from '../settings/clinic-api'
 import { HelpTip, LoadError, SettingsCard, SettingsSkeleton } from '../settings/settings-kit'
 import { addDays, money, percent, shortDateBr, todayIso } from './format'
+import { DailyChart, EXPENSE, Heatmap, INCOME, TipProvider, useTip } from './report-charts'
 import './business.css'
 
 type Report = {
@@ -35,7 +38,8 @@ type Report = {
   newClients: number
   topServices: { name: string; count: number; cents: number }[]
   professionals: { name: string; count: number; cents: number }[]
-  daily: { day: string; appointments: number; incomeCents: number }[]
+  daily: { day: string; appointments: number; incomeCents: number; expenseCents?: number }[]
+  slots?: { weekday: number; hour: number; count: number }[]
   // Newer fields: optional so an older API answer still renders.
   previous?: {
     from: string
@@ -115,14 +119,26 @@ function Bars({
   rows,
   metric,
 }: {
-  rows: { label: string; value: number; text: string }[]
+  rows: { label: string; value: number; text: string; detail?: string }[]
   metric: string
 }) {
+  const tip = useTip()
   const max = Math.max(1, ...rows.map((row) => row.value))
+  const total = rows.reduce((sum, row) => sum + row.value, 0) || 1
   return (
     <ul className="report-bars" aria-label={metric}>
       {rows.map((row) => (
-        <li key={row.label}>
+        <li
+          key={row.label}
+          {...tip({
+            title: row.label,
+            rows: [
+              { label: metric, value: row.text },
+              { label: 'Parte do total', value: percent(row.value / total) },
+              ...(row.detail ? [{ label: 'Média', value: row.detail }] : []),
+            ],
+          })}
+        >
           <span className="report-bar-label">{row.label}</span>
           <span className="report-bar-track" aria-hidden>
             <span style={{ width: `${(row.value / max) * 100}%` }} />
@@ -134,13 +150,92 @@ function Bars({
   )
 }
 
+/** Plain-language reading of the period: what went well, what to watch, what to do. */
+function Insights({ data }: { data: Report }) {
+  const status = data.appointments.byStatus
+  const found: { tone: 'good' | 'warn' | 'tip'; title: string; text: string }[] = []
+  const { incomeCents, expenseCents, balanceCents } = data.finance
+  const before = data.previous?.incomeCents
+  if (before) {
+    const change = (incomeCents - before) / before
+    found.push({
+      tone: change >= 0 ? 'good' : 'warn',
+      title: `Entradas ${change >= 0 ? 'subiram' : 'caíram'} ${percent(Math.abs(change))}`,
+      text: `${money(incomeCents)} agora contra ${money(before)} no período anterior.`,
+    })
+  }
+  if (incomeCents || expenseCents)
+    found.push({
+      tone: balanceCents >= 0 ? 'good' : 'warn',
+      title:
+        balanceCents >= 0
+          ? incomeCents
+            ? `Sobraram ${percent(balanceCents / incomeCents)} do que entrou`
+            : 'Período sem prejuízo'
+          : 'Saiu mais do que entrou',
+      text: `Saldo de ${money(balanceCents)} no período.`,
+    })
+  const lost = (status.no_show?.cents ?? 0) + (status.canceled?.cents ?? 0)
+  if (lost)
+    found.push({
+      tone: 'warn',
+      title: `${money(lost)} deixaram de entrar`,
+      text: `${status.no_show?.count ?? 0} faltas e ${status.canceled?.count ?? 0} cancelamentos. Confirmar na véspera e pedir sinal ajuda.`,
+    })
+  const ahead = (status.scheduled?.cents ?? 0) + (status.confirmed?.cents ?? 0)
+  if (ahead)
+    found.push({
+      tone: 'tip',
+      title: `${money(ahead)} ainda a realizar`,
+      text: 'Valor dos horários marcados ou confirmados neste período.',
+    })
+  const leader = data.topServices[0]
+  const booked = data.topServices.reduce((sum, item) => sum + item.count, 0)
+  if (leader && booked)
+    found.push({
+      tone: 'tip',
+      title: `${leader.name} é o carro-chefe`,
+      text: `${percent(leader.count / booked)} dos atendimentos e ${money(leader.cents)} em valor.`,
+    })
+  const served = data.clientsServed
+  if (served?.total)
+    found.push({
+      tone: served.returning / served.total >= 0.5 ? 'good' : 'tip',
+      title: `${percent(served.returning / served.total)} das clientes voltaram`,
+      text:
+        served.returning / served.total >= 0.5
+          ? 'Sua base está fiel.'
+          : 'Chame quem veio uma vez: um pacote ou promoção costuma trazer de volta.',
+    })
+  const cost = data.expenseCategories?.[0]
+  if (cost && expenseCents)
+    found.push({
+      tone: 'tip',
+      title: `Maior gasto: ${cost.name}`,
+      text: `${money(cost.cents)}, ${percent(cost.cents / expenseCents)} das saídas.`,
+    })
+  if (!found.length) return null
+  return (
+    <SettingsCard icon={<Lightbulb size={20} />} title="O que os números dizem">
+      <ul className="report-insights">
+        {found.map((item) => (
+          <li key={item.title} className={`is-${item.tone}`}>
+            <strong>{item.title}</strong>
+            <p>{item.text}</p>
+          </li>
+        ))}
+      </ul>
+    </SettingsCard>
+  )
+}
+
 export function ReportsPanel({ clinicId }: { clinicId: string }) {
   const api = useClinicApi(clinicId)
   const today = todayIso()
   const options = presets(today)
   const [range, setRange] = useState({ from: options[0].from, to: options[0].to })
   const report = useClinicResource<Report>(api, `reports?from=${range.from}&to=${range.to}`)
-  const [chart, setChart] = useState<'appointments' | 'income'>('appointments')
+  const [chart, setChart] = useState<'appointments' | 'money'>('money')
 
   const data = report.data
   if (report.error && !data) return <LoadError message={report.error} onRetry={report.reload} />
@@ -148,10 +243,14 @@ export function ReportsPanel({ clinicId }: { clinicId: string }) {
   function exportCsv() {
     if (!data) return
     const lines = [
-      'dia;atendimentos;entradas',
-      ...data.daily.map(
-        (row) =>
-          `${row.day};${row.appointments};${(row.incomeCents / 100).toFixed(2).replace('.', ',')}`,
+      'dia;atendimentos;entradas;saidas',
+      ...data.daily.map((row) =>
+        [
+          row.day,
+          row.appointments,
+          (row.incomeCents / 100).toFixed(2).replace('.', ','),
+          ((row.expenseCents ?? 0) / 100).toFixed(2).replace('.', ','),
+        ].join(';'),
       ),
     ]
     const blob = new Blob([String.fromCharCode(0xfeff) + lines.join('\n')], {
@@ -165,255 +264,274 @@ export function ReportsPanel({ clinicId }: { clinicId: string }) {
   }
 
   const status = data?.appointments.byStatus ?? {}
-  const maxDaily = Math.max(
-    1,
-    ...(data?.daily ?? []).map((row) =>
-      chart === 'appointments' ? row.appointments : row.incomeCents,
-    ),
-  )
+  const days = data?.daily ?? []
+  const bestDay = [...days].sort((a, b) => b.incomeCents - a.incomeCents)[0]
+  const idle = days.filter((row) => !row.appointments).length
 
   return (
-    <div className="biz-stack">
-      <div className="biz-toolbar">
-        <div className="biz-chips" role="group" aria-label="Período">
-          {options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={range.from === option.from && range.to === option.to}
-              onClick={() => setRange({ from: option.from, to: option.to })}
-            >
-              {option.label}
-            </button>
-          ))}
+    <TipProvider>
+      <div className="biz-stack">
+        <div className="biz-toolbar">
+          <div className="biz-chips" role="group" aria-label="Período">
+            {options.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={range.from === option.from && range.to === option.to}
+                onClick={() => setRange({ from: option.from, to: option.to })}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <DateInputField
+            className="biz-date"
+            ariaLabel="De"
+            value={range.from}
+            max={range.to}
+            onChange={(from) => from && setRange({ ...range, from })}
+          />
+          <DateInputField
+            className="biz-date"
+            ariaLabel="Até"
+            value={range.to}
+            min={range.from}
+            max={today}
+            onChange={(to) => to && setRange({ ...range, to })}
+          />
+          <Button size="sm" variant="secondary" isDisabled={!data} onPress={exportCsv}>
+            <Download size={15} aria-hidden /> Baixar planilha
+          </Button>
         </div>
-        <DateInputField
-          className="biz-date"
-          ariaLabel="De"
-          value={range.from}
-          max={range.to}
-          onChange={(from) => from && setRange({ ...range, from })}
-        />
-        <DateInputField
-          className="biz-date"
-          ariaLabel="Até"
-          value={range.to}
-          min={range.from}
-          max={today}
-          onChange={(to) => to && setRange({ ...range, to })}
-        />
-        <Button size="sm" variant="secondary" isDisabled={!data} onPress={exportCsv}>
-          <Download size={15} aria-hidden /> Baixar planilha
-        </Button>
-      </div>
-      {!data ? (
-        <SettingsSkeleton cards={2} />
-      ) : (
-        <>
-          <div className="biz-stats">
-            <div>
-              <span>Atendimentos</span>
-              <strong>{data.appointments.total}</strong>
-              <small>
-                {status.completed?.count ?? 0} concluídos{' '}
-                <Delta
-                  now={
-                    (status.completed?.count ?? 0) +
-                    (status.confirmed?.count ?? 0) +
-                    (status.scheduled?.count ?? 0)
-                  }
-                  before={data.previous?.appointments}
-                />
-              </small>
-            </div>
-            <div>
-              <span>Ticket médio</span>
-              <strong>{money(data.appointments.averageTicketCents)}</strong>
-              <small>
-                Por atendimento concluído{' '}
-                <Delta
-                  now={data.appointments.averageTicketCents}
-                  before={data.previous?.averageTicketCents}
-                />
-              </small>
-            </div>
-            <div>
-              <span>Faltas</span>
-              <strong>{percent(data.appointments.noShowRate)}</strong>
-              <small>Cancelados: {percent(data.appointments.cancelRate)}</small>
-            </div>
-            <div>
-              <span>Clientes novas</span>
-              <strong>{data.newClients}</strong>
-              <small>
-                Cadastradas no período{' '}
-                <Delta now={data.newClients} before={data.previous?.newClients} />
-              </small>
-            </div>
-            <div>
-              <span>Entradas</span>
-              <strong className="is-positive">{money(data.finance.incomeCents)}</strong>
-              <small>
-                Lançadas no financeiro{' '}
-                <Delta now={data.finance.incomeCents} before={data.previous?.incomeCents} />
-              </small>
-            </div>
-            <div>
-              <span>Saldo</span>
-              <strong>{money(data.finance.balanceCents)}</strong>
-              <small>
-                Saídas: {money(data.finance.expenseCents)}{' '}
-                <Delta
-                  inverse
-                  now={data.finance.expenseCents}
-                  before={data.previous?.expenseCents}
-                />
-              </small>
-            </div>
-          </div>
-          {data.previous ? (
-            <p className="report-compare">
-              Setas comparam com {shortDateBr(data.previous.from)} a {shortDateBr(data.previous.to)}
-              , o mesmo número de dias logo antes.
-            </p>
-          ) : null}
-
-          <SettingsCard
-            icon={<BarChart3 size={20} />}
-            title="Dia a dia"
-            help={{
-              title: 'De onde vêm esses números?',
-              text: 'Atendimentos contam os marcados, confirmados e concluídos. Entradas são os valores lançados no Financeiro, inclusive os lançados a partir dos atendimentos.',
-            }}
-            badge={
-              <div className="biz-chips" role="group" aria-label="Mostrar">
-                <button
-                  type="button"
-                  aria-pressed={chart === 'appointments'}
-                  onClick={() => setChart('appointments')}
-                >
-                  Atendimentos
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={chart === 'income'}
-                  onClick={() => setChart('income')}
-                >
-                  Entradas
-                </button>
+        {!data ? (
+          <SettingsSkeleton cards={2} />
+        ) : (
+          <>
+            <div className="biz-stats">
+              <div>
+                <span>Atendimentos</span>
+                <strong>{data.appointments.total}</strong>
+                <small>
+                  {status.completed?.count ?? 0} concluídos{' '}
+                  <Delta
+                    now={
+                      (status.completed?.count ?? 0) +
+                      (status.confirmed?.count ?? 0) +
+                      (status.scheduled?.count ?? 0)
+                    }
+                    before={data.previous?.appointments}
+                  />
+                </small>
               </div>
-            }
-          >
-            <div
-              className="report-chart"
-              role="img"
-              aria-label={`Gráfico de ${chart === 'appointments' ? 'atendimentos' : 'entradas'} por dia`}
-            >
-              {data.daily.map((row) => {
-                const value = chart === 'appointments' ? row.appointments : row.incomeCents
-                return (
-                  <div
-                    key={row.day}
-                    className="report-column"
-                    title={`${shortDateBr(row.day)}: ${chart === 'appointments' ? `${row.appointments} atendimentos` : money(row.incomeCents)}`}
-                  >
-                    <span
-                      style={{ height: `${Math.max(value ? 4 : 0, (value / maxDaily) * 100)}%` }}
-                    />
-                    {data.daily.length <= 31 ? <small>{row.day.slice(8, 10)}</small> : null}
-                  </div>
-                )
-              })}
+              <div>
+                <span>Ticket médio</span>
+                <strong>{money(data.appointments.averageTicketCents)}</strong>
+                <small>
+                  Por atendimento concluído{' '}
+                  <Delta
+                    now={data.appointments.averageTicketCents}
+                    before={data.previous?.averageTicketCents}
+                  />
+                </small>
+              </div>
+              <div>
+                <span>Faltas</span>
+                <strong>{percent(data.appointments.noShowRate)}</strong>
+                <small>Cancelados: {percent(data.appointments.cancelRate)}</small>
+              </div>
+              <div>
+                <span>Clientes novas</span>
+                <strong>{data.newClients}</strong>
+                <small>
+                  Cadastradas no período{' '}
+                  <Delta now={data.newClients} before={data.previous?.newClients} />
+                </small>
+              </div>
+              <div>
+                <span>Entradas</span>
+                <strong className="is-positive">{money(data.finance.incomeCents)}</strong>
+                <small>
+                  Lançadas no financeiro{' '}
+                  <Delta now={data.finance.incomeCents} before={data.previous?.incomeCents} />
+                </small>
+              </div>
+              <div>
+                <span>Saldo</span>
+                <strong>{money(data.finance.balanceCents)}</strong>
+                <small>
+                  Saídas: {money(data.finance.expenseCents)}{' '}
+                  <Delta
+                    inverse
+                    now={data.finance.expenseCents}
+                    before={data.previous?.expenseCents}
+                  />
+                </small>
+              </div>
             </div>
-          </SettingsCard>
+            {data.previous ? (
+              <p className="report-compare">
+                Setas comparam com {shortDateBr(data.previous.from)} a{' '}
+                {shortDateBr(data.previous.to)}, o mesmo número de dias logo antes.
+              </p>
+            ) : null}
 
-          <div className="report-columns">
-            {data.weekdays ? (
-              <WeekRhythm weekdays={data.weekdays} hours={data.hours ?? []} />
-            ) : null}
-            <SettingsCard icon={<CalendarCheck size={20} />} title="Como ficaram os horários">
-              <StatusSplit byStatus={status} />
+            <Insights data={data} />
+
+            <SettingsCard
+              icon={<BarChart3 size={20} />}
+              title="Dia a dia"
+              help={{
+                title: 'De onde vêm esses números?',
+                text: 'Atendimentos contam os marcados, confirmados e concluídos. Entradas são os valores lançados no Financeiro, inclusive os lançados a partir dos atendimentos.',
+              }}
+              badge={
+                <div className="biz-chips" role="group" aria-label="Mostrar">
+                  <button
+                    type="button"
+                    aria-pressed={chart === 'money'}
+                    onClick={() => setChart('money')}
+                  >
+                    Dinheiro
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={chart === 'appointments'}
+                    onClick={() => setChart('appointments')}
+                  >
+                    Atendimentos
+                  </button>
+                </div>
+              }
+            >
+              {chart === 'money' ? (
+                <p className="report-key">
+                  <span>
+                    <i style={{ background: INCOME }} /> Entrou
+                  </span>
+                  <span>
+                    <i style={{ background: EXPENSE }} /> Saiu
+                  </span>
+                </p>
+              ) : null}
+              <DailyChart days={days} mode={chart} />
+              <dl className="report-summary">
+                <div>
+                  <dt>Média de entrada por dia</dt>
+                  <dd>{money(Math.round(data.finance.incomeCents / Math.max(1, days.length)))}</dd>
+                </div>
+                <div>
+                  <dt>Melhor dia</dt>
+                  <dd>
+                    {bestDay?.incomeCents
+                      ? `${shortDateBr(bestDay.day)} · ${money(bestDay.incomeCents)}`
+                      : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Dias sem atendimento</dt>
+                  <dd>
+                    {idle} de {days.length}
+                  </dd>
+                </div>
+              </dl>
             </SettingsCard>
-            {data.clientsServed ? (
-              <SettingsCard icon={<HeartHandshake size={20} />} title="Clientes atendidas">
-                <Loyalty served={data.clientsServed} />
+
+            {data.slots ? (
+              <SettingsCard icon={<Clock3 size={20} />} title="Mapa de horários">
+                <Heatmap slots={data.slots} />
               </SettingsCard>
             ) : null}
-            {data.discovery ? (
-              <SettingsCard icon={<Megaphone size={20} />} title="Como descobriram o espaço">
-                <Discovery rows={data.discovery} />
+
+            <div className="report-columns">
+              {data.weekdays ? (
+                <WeekRhythm weekdays={data.weekdays} hours={data.hours ?? []} />
+              ) : null}
+              <SettingsCard icon={<CalendarCheck size={20} />} title="Como ficaram os horários">
+                <StatusSplit byStatus={status} />
               </SettingsCard>
-            ) : null}
-            {data.incomeMethods ? (
-              <SettingsCard icon={<Wallet size={20} />} title="Como as clientes pagaram">
-                {data.incomeMethods.length ? (
+              {data.clientsServed ? (
+                <SettingsCard icon={<HeartHandshake size={20} />} title="Clientes atendidas">
+                  <Loyalty served={data.clientsServed} />
+                </SettingsCard>
+              ) : null}
+              {data.discovery ? (
+                <SettingsCard icon={<Megaphone size={20} />} title="Como descobriram o espaço">
+                  <Discovery rows={data.discovery} />
+                </SettingsCard>
+              ) : null}
+              {data.incomeMethods ? (
+                <SettingsCard icon={<Wallet size={20} />} title="Como as clientes pagaram">
+                  {data.incomeMethods.length ? (
+                    <Bars
+                      metric="Formas de pagamento"
+                      rows={data.incomeMethods.map((item) => ({
+                        label: methodNames[item.method] ?? item.method,
+                        value: item.cents,
+                        text: money(item.cents),
+                      }))}
+                    />
+                  ) : (
+                    <p className="settings-muted">Nenhuma entrada no período.</p>
+                  )}
+                </SettingsCard>
+              ) : null}
+              {data.expenseCategories ? (
+                <SettingsCard icon={<ReceiptText size={20} />} title="Para onde foi o dinheiro">
+                  {data.expenseCategories.length ? (
+                    <Bars
+                      metric="Despesas por categoria"
+                      rows={data.expenseCategories.map((item) => ({
+                        label: item.name,
+                        value: item.cents,
+                        text: money(item.cents),
+                      }))}
+                    />
+                  ) : (
+                    <p className="settings-muted">Nenhuma saída no período. 🎉</p>
+                  )}
+                </SettingsCard>
+              ) : null}
+              <SettingsCard icon={<Scissors size={20} />} title="Serviços mais procurados">
+                {data.topServices.length ? (
                   <Bars
-                    metric="Formas de pagamento"
-                    rows={data.incomeMethods.map((item) => ({
-                      label: methodNames[item.method] ?? item.method,
-                      value: item.cents,
-                      text: money(item.cents),
-                    }))}
-                  />
-                ) : (
-                  <p className="settings-muted">Nenhuma entrada no período.</p>
-                )}
-              </SettingsCard>
-            ) : null}
-            {data.expenseCategories ? (
-              <SettingsCard icon={<ReceiptText size={20} />} title="Para onde foi o dinheiro">
-                {data.expenseCategories.length ? (
-                  <Bars
-                    metric="Despesas por categoria"
-                    rows={data.expenseCategories.map((item) => ({
+                    metric="Serviços"
+                    rows={data.topServices.map((item) => ({
                       label: item.name,
-                      value: item.cents,
-                      text: money(item.cents),
+                      value: item.count,
+                      text: `${item.count} · ${money(item.cents)}`,
+                      detail: money(Math.round(item.cents / Math.max(1, item.count))),
                     }))}
                   />
                 ) : (
-                  <p className="settings-muted">Nenhuma saída no período. 🎉</p>
+                  <p className="settings-muted">Sem atendimentos no período.</p>
                 )}
               </SettingsCard>
-            ) : null}
-            <SettingsCard icon={<Scissors size={20} />} title="Serviços mais procurados">
-              {data.topServices.length ? (
-                <Bars
-                  metric="Serviços"
-                  rows={data.topServices.map((item) => ({
-                    label: item.name,
-                    value: item.count,
-                    text: `${item.count} · ${money(item.cents)}`,
-                  }))}
-                />
-              ) : (
-                <p className="settings-muted">Sem atendimentos no período.</p>
-              )}
-            </SettingsCard>
-            <SettingsCard icon={<UsersRound size={20} />} title="Por profissional">
-              {data.professionals.length ? (
-                <Bars
-                  metric="Profissionais"
-                  rows={data.professionals.map((item) => ({
-                    label: item.name,
-                    value: item.count,
-                    text: `${item.count} · ${money(item.cents)}`,
-                  }))}
-                />
-              ) : (
-                <p className="settings-muted">Sem atendimentos no período.</p>
-              )}
-            </SettingsCard>
-          </div>
-          <p className="settings-footnote">
-            Valores dos atendimentos usam o preço guardado no agendamento (com promoção).
-            <HelpTip title="E os pagamentos pelo app?">
-              Quando o pagamento online estiver ativo, as cobranças entram aqui automaticamente.
-            </HelpTip>
-          </p>
-        </>
-      )}
-    </div>
+              <SettingsCard icon={<UsersRound size={20} />} title="Por profissional">
+                {data.professionals.length ? (
+                  <Bars
+                    metric="Profissionais"
+                    rows={data.professionals.map((item) => ({
+                      label: item.name,
+                      value: item.count,
+                      text: `${item.count} · ${money(item.cents)}`,
+                      detail: money(Math.round(item.cents / Math.max(1, item.count))),
+                    }))}
+                  />
+                ) : (
+                  <p className="settings-muted">Sem atendimentos no período.</p>
+                )}
+              </SettingsCard>
+            </div>
+            <p className="settings-footnote">
+              Valores dos atendimentos usam o preço guardado no agendamento (com promoção).
+              <HelpTip title="E os pagamentos pelo app?">
+                Quando o pagamento online estiver ativo, as cobranças entram aqui automaticamente.
+              </HelpTip>
+            </p>
+          </>
+        )}
+      </div>
+    </TipProvider>
   )
 }
 
@@ -425,6 +543,7 @@ function WeekRhythm({
   weekdays: number[]
   hours: { hour: number; count: number }[]
 }) {
+  const tip = useTip()
   const max = Math.max(1, ...weekdays)
   const total = weekdays.reduce((sum, value) => sum + value, 0)
   const best = weekdays.indexOf(Math.max(...weekdays))
@@ -445,7 +564,17 @@ function WeekRhythm({
           </p>
           <ul className="report-week" aria-label="Atendimentos por dia da semana">
             {weekdays.map((value, index) => (
-              <li key={weekdayNames[index]} className={index === best ? 'is-best' : undefined}>
+              <li
+                key={weekdayNames[index]}
+                className={index === best ? 'is-best' : undefined}
+                {...tip({
+                  title: weekdayNames[index],
+                  rows: [
+                    { label: 'Atendimentos', value: String(value) },
+                    { label: 'Parte da semana', value: percent(value / total) },
+                  ],
+                })}
+              >
                 <span className="report-week-track" aria-hidden>
                   <span style={{ height: `${Math.max(value ? 6 : 0, (value / max) * 100)}%` }} />
                 </span>
@@ -474,16 +603,32 @@ function WeekRhythm({
 
 /** One bar split by appointment outcome, with the legend below. */
 function StatusSplit({ byStatus }: { byStatus: Record<string, { count: number; cents: number }> }) {
+  const tip = useTip()
   const rows = statusNames
-    .map((entry) => ({ ...entry, count: byStatus[entry.id]?.count ?? 0 }))
+    .map((entry) => ({
+      ...entry,
+      count: byStatus[entry.id]?.count ?? 0,
+      cents: byStatus[entry.id]?.cents ?? 0,
+    }))
     .filter((entry) => entry.count)
   const total = rows.reduce((sum, row) => sum + row.count, 0)
   if (!total) return <p className="settings-muted">Sem agendamentos no período.</p>
   return (
     <>
-      <div className="report-split" role="img" aria-label="Agendamentos por situação">
+      <div className="report-split" role="group" aria-label="Agendamentos por situação">
         {rows.map((row) => (
-          <span key={row.id} className={row.tone} style={{ flexGrow: row.count }} />
+          <span
+            key={row.id}
+            className={row.tone}
+            style={{ flexGrow: row.count }}
+            {...tip({
+              title: row.label,
+              rows: [
+                { label: 'Quantidade', value: `${row.count} (${percent(row.count / total)})` },
+                { label: 'Valor', value: money(row.cents) },
+              ],
+            })}
+          />
         ))}
       </div>
       <ul className="report-legend">

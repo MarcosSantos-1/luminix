@@ -3037,3 +3037,13 @@
 .invite-box > small {
   color: var(--muted, #6d6d78);
 }
+
+/* Valores em reais nunca quebram nem escapam do cartão. */
+.manager-stats > div {
+  container-type: inline-size;
+  min-width: 0;
+}
+.manager-stats > div > strong {
+  font-size: clamp(13px, calc(100cqi / 6.8), 23px);
+  white-space: nowrap;
+}

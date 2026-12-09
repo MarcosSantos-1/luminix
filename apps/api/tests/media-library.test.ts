@@ -217,6 +217,33 @@ describe('media library', () => {
     delete process.env.R2_PRIVATE_BUCKET
   })
 
+  it('deletes a trashed photo for good, only for who manages and only from the trash', async () => {
+    const trashed = (
+      await app.inject({ url: url('a', 'library/items?trash=1'), headers: as('owner-a') })
+    ).json().items
+    expect(trashed).toHaveLength(1)
+    const purge = (uid: string, id: string) =>
+      app.inject({ method: 'DELETE', url: url('a', `library/items/${id}`), headers: as(uid) })
+    // Reception cannot manage photos; another space never sees this one.
+    expect((await purge('reception-a', trashed[0].id)).statusCode).toBe(403)
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: url('b', `library/items/${trashed[0].id}`),
+          headers: as('owner-b'),
+        })
+      ).statusCode,
+    ).not.toBe(200)
+    expect((await purge('owner-a', trashed[0].id)).statusCode).toBe(200)
+    expect(
+      (await app.inject({ url: url('a', 'library/items?trash=1'), headers: as('owner-a') })).json()
+        .items,
+    ).toHaveLength(0)
+    // Already gone: nothing else to delete.
+    expect((await purge('owner-a', trashed[0].id)).statusCode).not.toBe(200)
+  })
+
   it('creates one album per client inside Clientes and lets a photo appear in more folders', async () => {
     await db.exec('RESET ROLE')
     await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinics.get('a')])

@@ -49,11 +49,12 @@ export async function createPiece(
     family: request.family ?? 'auto',
     mode: request.mode ?? 'auto',
   }
-  if (!body.serviceId && !body.instructions?.trim() && !body.occasion?.trim())
+  if (!body.serviceId && !body.promotionId && !body.instructions?.trim() && !body.occasion?.trim())
     throw fail(400, 'Say what to promote')
   const brief = await buildBrief(connection, clinicId, body)
   const title = (
     body.occasion?.trim() ||
+    brief.promotionName ||
     brief.service?.name ||
     body.instructions!.trim()
   ).slice(0, 120)
@@ -155,9 +156,10 @@ export async function createRentalBanner(
     [clinicId, rows[0]!.id, list[0]!.id],
   )
   if (!made.rows.length) return null
-  await connection.query(
-    'SELECT luminix.link_marketing_app_banner($1::uuid, $2::uuid, $3::uuid)',
-    [clinicId, list[0]!.id, rentalId],
-  )
+  await connection.query('SELECT luminix.link_marketing_app_banner($1::uuid, $2::uuid, $3::uuid)', [
+    clinicId,
+    list[0]!.id,
+    rentalId,
+  ])
   return { campaignId: String(rows[0]!.id), generationId: list[0]!.id }
 }

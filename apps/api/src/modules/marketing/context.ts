@@ -196,7 +196,52 @@ export async function buildBrief(
   const priced = priceType !== 'quote' && priceCents > 0
   const from = priceType === 'from' ? 'a partir de ' : ''
 
-  if (request.promotionId) {
+  let offers: Brief['offers']
+  let promotionName: string | undefined
+  let expiresOn: string | undefined = request.validUntil ?? undefined
+  if (request.promotionId && !service) {
+    // Flyer: the whole promotion, one line per service with old and new price.
+    const rows = (
+      await connection.query(
+        `SELECT p.name AS promotion, p.percent, p.ends_on, ps.price_cents AS promo_cents,
+                s.name, s.price_cents, s.price_type, s.duration_minutes
+           FROM luminix.promotions p
+           JOIN luminix.promotion_services ps
+             ON ps.clinic_id = p.clinic_id AND ps.promotion_id = p.id
+           JOIN luminix.services s ON s.clinic_id = ps.clinic_id AND s.id = ps.service_id
+          WHERE p.clinic_id = $1 AND p.id = $2::uuid AND p.status = 'active'
+            AND (p.ends_on IS NULL OR p.ends_on >= luminix.clinic_today())
+            AND s.status = 'active' AND s.price_type <> 'quote' AND s.price_cents > 0
+          ORDER BY s.name`,
+        [clinicId, request.promotionId],
+      )
+    ).rows
+    if (!rows.length) throw bad('Promotion not available')
+    const first = rows[0]!
+    promotionName = String(first.promotion)
+    // Eight lines still read well on a phone; the rest is announced in one line.
+    offers = rows.slice(0, 8).map((row) => {
+      const full = Number(row.price_cents)
+      const final =
+        row.promo_cents == null
+          ? Math.round((full * (100 - Number(row.percent))) / 100)
+          : Number(row.promo_cents)
+      const minutes = Number(row.duration_minutes)
+      return {
+        name: String(row.name),
+        price: (row.price_type === 'from' ? 'a partir de ' : '') + money(final),
+        ...(final < full ? { oldPrice: `de ${money(full)}` } : {}),
+        ...(minutes ? { detail: `${minutes} min` } : {}),
+      }
+    })
+    if (rows.every((row) => row.promo_cents == null))
+      facts.discount = `${Number(first.percent)}% off`
+    if (first.ends_on) {
+      expiresOn = String(isoDate(first.ends_on))
+      facts.date = `até ${shortDate(expiresOn)}`
+    }
+    if (rows.length > 8) facts.conditions = `e mais ${rows.length - 8} serviços em promoção`
+  } else if (request.promotionId) {
     if (!service) throw bad('A promotion needs one of its services')
     const row = (
       await connection.query(
@@ -216,7 +261,10 @@ export async function buildBrief(
     facts.price = from + money(final)
     if (final < priceCents) facts.oldPrice = `de ${money(priceCents)}`
     if (row.price_cents == null) facts.discount = `${Number(row.percent)}% off`
-    if (row.ends_on) facts.date = `até ${shortDate(String(isoDate(row.ends_on)))}`
+    if (row.ends_on) {
+      expiresOn = String(isoDate(row.ends_on))
+      facts.date = `até ${shortDate(expiresOn)}`
+    }
   } else if (request.priceCents) {
     facts.price = money(request.priceCents)
     if (priced && request.priceCents < priceCents) facts.oldPrice = `de ${money(priceCents)}`
@@ -303,6 +351,8 @@ export async function buildBrief(
     },
     service,
     facts,
+    ...(offers ? { offers, promotionName } : {}),
+    ...(expiresOn ? { expiresOn } : {}),
     identity: context.identity,
     voice: context.voice,
     feedback: { liked: summary(1), disliked: summary(-1) },

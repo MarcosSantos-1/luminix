@@ -2,6 +2,7 @@
 
 import { Button } from '@heroui/react'
 import {
+  Archive,
   BadgePercent,
   CalendarHeart,
   Check,
@@ -13,7 +14,6 @@ import {
   Images,
   Layers,
   Lightbulb,
-  Loader2,
   MessageCircle,
   Pencil,
   RectangleHorizontal,
@@ -23,7 +23,7 @@ import {
   Square,
   ThumbsDown,
   ThumbsUp,
-  TriangleAlert,
+  Trash2,
   Type,
   Wand,
 } from 'lucide-react'
@@ -56,54 +56,6 @@ import './marketing-engine.css'
 
 type Open = (kind: AiKind, prefill?: AiPrefill) => void
 
-const formatIcon: Record<FormatId, typeof Square> = {
-  portrait: RectangleVertical,
-  square: Square,
-  story: Smartphone,
-  banner: RectangleHorizontal,
-}
-
-const shortFormat: Record<FormatId, string> = {
-  portrait: 'Feed',
-  square: 'Quadrado',
-  story: 'Story',
-  banner: 'Banner',
-}
-
-type Filter = 'all' | 'ready' | 'approved' | 'app' | 'working' | 'attention'
-const filters: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Todas' },
-  { id: 'ready', label: 'Prontas' },
-  { id: 'approved', label: 'Aprovadas' },
-  { id: 'app', label: 'No app' },
-  { id: 'working', label: 'Gerando' },
-  { id: 'attention', label: 'Revisar' },
-]
-
-/** One line about the campaign, for the badge on its card. */
-function stateOf(campaign: Campaign): { id: Filter; label: string; icon: ReactNode } {
-  const pieces = campaign.pieces
-  if (pieces.some((p) => pending(p.status)))
-    return {
-      id: 'working',
-      label: 'Gerando',
-      icon: <Loader2 size={13} className="mkg-spin" aria-hidden />,
-    }
-  if (pieces.some((p) => p.appBanner === 'approved'))
-    return { id: 'app', label: 'No app', icon: <Smartphone size={13} aria-hidden /> }
-  if (pieces.some((p) => p.approval === 'approved'))
-    return { id: 'approved', label: 'Aprovada', icon: <Check size={13} aria-hidden /> }
-  if (pieces.every((p) => p.status === 'failed'))
-    return {
-      id: 'attention',
-      label: 'Não deu certo',
-      icon: <TriangleAlert size={13} aria-hidden />,
-    }
-  if (pieces.some((p) => p.status === 'attention' || (p.appBanner === 'pending' && p.imageUrl)))
-    return { id: 'attention', label: 'Revisar', icon: <TriangleAlert size={13} aria-hidden /> }
-  return { id: 'ready', label: 'Pronta', icon: <Check size={13} aria-hidden /> }
-}
-
 const monthName = (id: string) => {
   const text = new Date(`${id}-15T12:00:00`).toLocaleDateString('pt-BR', {
     month: 'long',
@@ -112,13 +64,15 @@ const monthName = (id: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-const mainOrder: FormatId[] = ['portrait', 'square', 'story', 'banner']
-const mainPiece = (campaign: Campaign) =>
-  [...campaign.pieces].sort(
-    (a, b) =>
-      Number(Boolean(b.thumbUrl)) - Number(Boolean(a.thumbUrl)) ||
-      mainOrder.indexOf(a.format) - mainOrder.indexOf(b.format),
-  )[0]
+/** Where each art goes. One tab at a time, every card the same size. */
+type Shelf = FormatId
+const shelves: { id: Shelf; label: string; hint: string; icon: typeof Square }[] = [
+  { id: 'portrait', label: 'Instagram · Feed', hint: 'Post vertical 4:5', icon: RectangleVertical },
+  { id: 'story', label: 'Instagram · Stories', hint: 'Tela cheia 9:16', icon: Smartphone },
+  { id: 'square', label: 'WhatsApp · Posts', hint: 'Quadrado 1:1', icon: MessageCircle },
+  { id: 'banner', label: 'Banners', hint: 'App e área da cliente', icon: RectangleHorizontal },
+]
+type Art = { campaign: Campaign; piece: Piece }
 
 /**
  * Criação com IA dentro de "Hoje": atalhos para criar, ideias recolhidas num botão e a galeria de
@@ -127,15 +81,11 @@ const mainPiece = (campaign: Campaign) =>
 export function MarketingEngine({
   api,
   clinicName,
-  brandName,
-  logoUrl,
   today,
   onCreate,
 }: {
   api: ClinicApi
   clinicName: string
-  brandName: string
-  logoUrl?: string | null
   today: string
   onCreate: Open
 }) {
@@ -146,8 +96,9 @@ export function MarketingEngine({
   )
   const [open, setOpen] = useState<{ campaign: string; piece: string }>()
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
-  const [format, setFormat] = useState<FormatId | 'all'>('all')
+  const [shelf, setShelf] = useState<Shelf>('portrait')
+  const [archive, setArchive] = useState(false)
+  const [removing, setRemoving] = useState<Art | null>(null)
   // The current month first; the owner can look back at any other.
   const [month, setMonth] = useState(today.slice(0, 7))
   const [ideasOpen, setIdeasOpen] = useState(false)
@@ -166,16 +117,23 @@ export function MarketingEngine({
     return () => window.clearInterval(timer)
   }, [working, reload])
 
-  const shown = useMemo(() => {
+  const arts = useMemo(() => {
     const words = query.trim().toLocaleLowerCase('pt-BR')
-    return campaigns.filter((item) => {
-      if (month !== 'all' && item.createdAt.slice(0, 7) !== month) return false
-      if (filter !== 'all' && stateOf(item).id !== filter) return false
-      if (format !== 'all' && !item.pieces.some((p) => p.format === format)) return false
-      if (!words) return true
-      return `${item.title} ${item.caption} ${item.idea}`.toLocaleLowerCase('pt-BR').includes(words)
-    })
-  }, [campaigns, filter, format, query, month])
+    return campaigns
+      .filter((item) => month === 'all' || item.createdAt.slice(0, 7) === month)
+      .filter(
+        (item) =>
+          !words ||
+          `${item.title} ${item.caption} ${item.idea}`.toLocaleLowerCase('pt-BR').includes(words),
+      )
+      .flatMap((campaign) => campaign.pieces.map((piece) => ({ campaign, piece })))
+  }, [campaigns, query, month])
+  const shown = arts.filter(
+    (art) => art.piece.format === shelf && Boolean(art.piece.archived) === archive,
+  )
+  const archivedCount = arts.filter(
+    (art) => art.piece.format === shelf && art.piece.archived,
+  ).length
   const months = useMemo(
     () =>
       [...new Set([today.slice(0, 7), ...campaigns.map((item) => item.createdAt.slice(0, 7))])]
@@ -327,7 +285,6 @@ export function MarketingEngine({
         <header className="mkg-head">
           <h3 className={display.className}>
             <Images size={18} aria-hidden /> Suas artes
-            <em>{campaigns.length}</em>
           </h3>
           {campaigns.length ? (
             <div className="mkg-head-tools">
@@ -343,7 +300,7 @@ export function MarketingEngine({
               />
               <SearchInput
                 ariaLabel="Buscar artes"
-                placeholder="Buscar arte ou legenda"
+                placeholder="Buscar arte"
                 value={query}
                 onChange={setQuery}
                 className="mkg-search"
@@ -351,61 +308,98 @@ export function MarketingEngine({
             </div>
           ) : null}
         </header>
-        {campaigns.length ? (
-          <div className="mkg-filters">
-            <Chips label="Situação" scroll value={filter} options={filters} onChange={setFilter} />
-            <div className="mkg-formats" role="radiogroup" aria-label="Formato">
-              {[{ id: 'all' as const, label: 'Todos' }, ...formatOptions].map((item) => {
-                const Icon = item.id === 'all' ? Images : formatIcon[item.id]
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={format === item.id}
-                    title={item.label}
-                    onClick={() => setFormat(item.id)}
-                  >
-                    <Icon size={15} aria-hidden />
-                    <span className="mk-sr">{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+        <div className="mkg-shelves" role="tablist" aria-label="Onde a arte vai">
+          {shelves.map(({ id, label, hint, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={shelf === id}
+              onClick={() => {
+                setShelf(id)
+                setArchive(false)
+              }}
+            >
+              <Icon size={18} aria-hidden />
+              <strong>{label}</strong>
+              <small>{hint}</small>
+              <em>{arts.filter((art) => art.piece.format === id && !art.piece.archived).length}</em>
+            </button>
+          ))}
+        </div>
+        {archivedCount || archive ? (
+          <button type="button" className="mkg-archive" onClick={() => setArchive(!archive)}>
+            <Archive size={14} aria-hidden />
+            {archive ? 'Voltar para os ativos' : `Ver arquivados (${archivedCount})`}
+          </button>
         ) : null}
 
-        {!campaigns.length ? (
+        {!shown.length ? (
           <div className="mkg-empty">
             <Images size={26} aria-hidden />
-            <strong>Suas artes criadas com IA aparecem aqui.</strong>
-            <small>Comece por uma arte para postar ou uma ideia acima.</small>
+            <strong>Nenhuma arte aqui {month === 'all' ? 'ainda' : 'neste mês'}.</strong>
+            <small>Crie pelos atalhos acima ou escolha outro mês.</small>
           </div>
-        ) : !shown.length ? (
-          <p className="mk-muted">
-            {month !== 'all' && !campaigns.some((item) => item.createdAt.startsWith(month))
-              ? `Nenhuma arte em ${monthName(month).toLowerCase()}.`
-              : 'Nenhuma arte com esse filtro.'}
-          </p>
         ) : (
           <div className="mkg-grid">
-            {shown.map((item) => (
+            {shown.map(({ campaign: item, piece: art }) => (
               <ArtCard
-                key={item.id}
+                key={art.id}
                 api={api}
                 campaign={item}
-                brandName={brandName}
-                logoUrl={logoUrl}
+                piece={art}
                 canManage={canManage}
                 canGenerate={Boolean(info.data?.enabled)}
-                onOpen={(p) => setOpen({ campaign: item.id, piece: p.id })}
-                onRedo={setRedo}
+                onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
+                onRedo={() => setRedo(art)}
+                onRemove={() => setRemoving({ campaign: item, piece: art })}
                 onChanged={list.reload}
               />
             ))}
           </div>
         )}
       </section>
+
+      {removing ? (
+        <QuickModal
+          isOpen
+          size="md"
+          className="mk-modal"
+          onOpenChange={(value) => !value && setRemoving(null)}
+          title="Excluir esta arte?"
+          subtitle={
+            removing.piece.appBanner === 'approved'
+              ? 'Ela sai daqui e também do app das clientes.'
+              : 'Ela some da sua galeria.'
+          }
+          footer={
+            <>
+              <Button variant="secondary" onPress={() => setRemoving(null)}>
+                Cancelar
+              </Button>
+              <Button
+                className="mkg-danger"
+                onPress={() => {
+                  const target = removing.piece.id
+                  setRemoving(null)
+                  void api
+                    .del(`marketing/ai/generations/${target}`)
+                    .then(() => {
+                      showToast('Arte excluída.')
+                      setOpen(undefined)
+                      reload()
+                    })
+                    .catch(() => showToast('Não foi possível excluir. Tente de novo.', 'error'))
+                }}
+              >
+                <Trash2 size={15} aria-hidden /> Excluir
+              </Button>
+            </>
+          }
+        >
+          <p className="mk-muted">{removing.campaign.title}</p>
+        </QuickModal>
+      ) : null}
 
       {campaign && piece ? (
         <PieceModal
@@ -421,6 +415,7 @@ export function MarketingEngine({
             setOpen(undefined)
             setRedo(piece)
           }}
+          onRemove={() => setRemoving({ campaign, piece })}
         />
       ) : null}
       {redo ? (
@@ -442,198 +437,137 @@ export function MarketingEngine({
 function ArtCard({
   api,
   campaign,
-  brandName,
-  logoUrl,
+  piece,
   canManage,
   canGenerate,
   onOpen,
   onRedo,
+  onRemove,
   onChanged,
 }: {
   api: ClinicApi
   campaign: Campaign
-  brandName: string
-  logoUrl?: string | null
+  piece: Piece
   canManage: boolean
   canGenerate: boolean
-  onOpen: (piece: Piece) => void
-  onRedo: (piece: Piece) => void
+  onOpen: () => void
+  onRedo: () => void
+  onRemove: () => void
   onChanged: () => void
 }) {
-  const [copied, setCopied] = useState(false)
-  const main = mainPiece(campaign)
-  if (!main) return null
-  const others = campaign.pieces.filter((p) => p.id !== main.id)
-  const state = stateOf(campaign)
-  const caption = main.caption || campaign.caption
-  const missing = formatOptions.filter(
-    (format) => !campaign.pieces.some((p) => p.format === format.id && p.status !== 'failed'),
-  )
-  const date = dayText(campaign.createdAt.slice(0, 10), { day: '2-digit', month: 'short' })
+  const [busy, setBusy] = useState(false)
+  const banner = piece.format === 'banner'
+  const waiting = pending(piece.status)
+  const state = waiting
+    ? { id: 'working', label: 'Gerando' }
+    : piece.status === 'failed'
+      ? { id: 'attention', label: 'Não deu certo' }
+      : piece.archived
+        ? { id: 'off', label: 'Arquivado' }
+        : !banner
+          ? null
+          : piece.appBanner === 'approved'
+            ? { id: 'app', label: 'No app' }
+            : piece.appBanner === 'removed'
+              ? { id: 'off', label: 'Reprovado' }
+              : { id: 'attention', label: 'Aguardando' }
+
+  async function decide(approved: boolean) {
+    setBusy(true)
+    try {
+      await api.post(`marketing/ai/app-banners/${piece.id}`, { approved })
+      showToast(approved ? 'Banner no app das clientes.' : 'Banner fora do app.')
+      onChanged()
+    } catch (reason) {
+      showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <article className="mkg-card">
-      <header className="mkg-card-head">
-        <span className="mkg-avatar" aria-hidden>
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- signed or data URL
-            <img src={logoUrl} alt="" />
-          ) : (
-            brandName.charAt(0)
-          )}
-        </span>
-        <span className="mkg-card-who">
-          <strong>{brandName}</strong>
-          <small>
-            {date}
-            {main.appBanner ? ' · Banner do app' : ''}
-          </small>
-        </span>
-        <span className="mkg-state" data-state={state.id}>
-          {state.icon}
-          {state.label}
-        </span>
-      </header>
-
-      <Thumb piece={main} title={campaign.title} big onOpen={onOpen} />
-
+      <button type="button" className="mkg-frame" disabled={!piece.imageUrl} onClick={onOpen}>
+        {piece.thumbUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- blurred backdrop */}
+            <img className="mkg-frame-back" src={piece.thumbUrl} alt="" aria-hidden />
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL */}
+            <img
+              src={piece.thumbUrl}
+              alt={`${campaign.title}, ${formatOf(piece.format).label}`}
+              loading="lazy"
+            />
+          </>
+        ) : (
+          <span className={waiting ? 'mkg-wait' : 'mke-fail'}>
+            {waiting ? (
+              <AnalyzingImage className="mkg-analyzing" label={statusText[piece.status]} />
+            ) : null}
+            {piece.status === 'failed'
+              ? (errorText[piece.errorCode ?? ''] ?? statusText.failed)
+              : statusText[piece.status]}
+          </span>
+        )}
+        {state ? (
+          <span className="mkg-state" data-state={state.id}>
+            {state.label}
+          </span>
+        ) : null}
+      </button>
+      <div className="mkg-info">
+        <strong title={campaign.title}>{campaign.title}</strong>
+        <small>
+          {dayText(campaign.createdAt.slice(0, 10), { day: '2-digit', month: 'short' })}
+        </small>
+      </div>
+      {banner && canManage && piece.imageUrl && !piece.archived ? (
+        <div className="mkg-decide">
+          <button
+            type="button"
+            className="is-yes"
+            disabled={busy || piece.appBanner === 'approved'}
+            onClick={() => void decide(true)}
+          >
+            <ThumbsUp size={14} aria-hidden /> Aprovar
+          </button>
+          <button
+            type="button"
+            disabled={busy || piece.appBanner === 'removed'}
+            onClick={() => void decide(false)}
+          >
+            <ThumbsDown size={14} aria-hidden /> Reprovar
+          </button>
+        </div>
+      ) : null}
       <div className="mkg-actions">
         <button
           type="button"
           aria-label="Baixar"
           title="Baixar"
-          disabled={!main.downloadUrl}
-          onClick={() => main.downloadUrl && window.location.assign(main.downloadUrl)}
+          disabled={!piece.downloadUrl}
+          onClick={() => piece.downloadUrl && window.location.assign(piece.downloadUrl)}
         >
-          <Download size={18} aria-hidden />
+          <Download size={17} aria-hidden />
         </button>
-        <button
-          type="button"
-          aria-label={copied ? 'Legenda copiada' : 'Copiar legenda'}
-          title="Copiar legenda"
-          disabled={!caption}
-          onClick={() =>
-            void navigator.clipboard?.writeText(caption).then(() => {
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1800)
-            })
-          }
-        >
-          {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
-        </button>
-        {campaign.whatsapp ? (
-          <a
-            aria-label="Mandar no WhatsApp"
-            title="Mandar no WhatsApp"
-            href={`https://wa.me/?text=${encodeURIComponent(campaign.whatsapp)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <MessageCircle size={18} aria-hidden />
-          </a>
+        {canManage && canGenerate && !waiting ? (
+          <button type="button" aria-label="Refazer" title="Refazer" onClick={onRedo}>
+            <RefreshCw size={17} aria-hidden />
+          </button>
         ) : null}
-        {canManage && canGenerate && !pending(main.status) ? (
+        {canManage && !waiting ? (
           <button
             type="button"
-            className="mkg-redo"
-            title="Refazer com uma observação"
-            onClick={() => onRedo(main)}
+            className="is-danger"
+            aria-label="Excluir arte"
+            title="Excluir"
+            onClick={onRemove}
           >
-            <RefreshCw size={16} aria-hidden /> Refazer
+            <Trash2 size={17} aria-hidden />
           </button>
         ) : null}
       </div>
-
-      <p className="mkg-caption">
-        <strong>{campaign.title}</strong> {caption}
-      </p>
-
-      {others.length || (canManage && canGenerate && missing.length && main.imageUrl) ? (
-        <div className="mkg-more">
-          {others.map((p) => (
-            <Thumb key={p.id} piece={p} title={campaign.title} onOpen={onOpen} />
-          ))}
-          {canManage && canGenerate && main.imageUrl
-            ? missing.map((format) => {
-                const Icon = formatIcon[format.id]
-                return (
-                  <button
-                    key={format.id}
-                    type="button"
-                    className="mkg-add"
-                    title={`Gerar também: ${format.label}`}
-                    onClick={() =>
-                      void api
-                        .post(`marketing/ai/campaigns/${campaign.id}/materials`, {
-                          formats: [format.id],
-                        })
-                        .then(onChanged)
-                        .catch((reason) =>
-                          showToast(
-                            apiMessage(reason instanceof ClinicApiError ? reason.message : ''),
-                            'error',
-                          ),
-                        )
-                    }
-                  >
-                    <Icon size={15} aria-hidden />
-                    <span>+ {shortFormat[format.id]}</span>
-                  </button>
-                )
-              })
-            : null}
-        </div>
-      ) : null}
     </article>
-  )
-}
-
-function Thumb({
-  piece,
-  title,
-  big,
-  onOpen,
-}: {
-  piece: Piece
-  title: string
-  big?: boolean
-  onOpen: (piece: Piece) => void
-}) {
-  const format = formatOf(piece.format)
-  const Icon = formatIcon[piece.format]
-  return (
-    <button
-      type="button"
-      className={big ? 'mkg-thumb is-big' : 'mkg-thumb'}
-      data-wait={pending(piece.status) || undefined}
-      style={{ aspectRatio: big ? (piece.format === 'banner' ? '2 / 1' : '4 / 5') : format.ratio }}
-      disabled={!piece.imageUrl}
-      title={format.label}
-      onClick={() => onOpen(piece)}
-    >
-      {piece.thumbUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={piece.thumbUrl} alt={`${title}, ${format.label}`} loading="lazy" />
-      ) : (
-        <span className={pending(piece.status) ? 'mkg-wait' : 'mke-fail'}>
-          {pending(piece.status) ? (
-            <AnalyzingImage
-              className={big ? 'mkg-analyzing' : 'mkg-analyzing is-small'}
-              label={statusText[piece.status]}
-            />
-          ) : null}
-          {big
-            ? piece.status === 'failed'
-              ? (errorText[piece.errorCode ?? ''] ?? statusText.failed)
-              : statusText[piece.status]
-            : null}
-        </span>
-      )}
-      <span className="mkg-format" aria-hidden>
-        <Icon size={12} />
-        {big ? format.label : null}
-      </span>
-    </button>
   )
 }
 
@@ -746,8 +680,6 @@ const reasons = [
   'Não parece a marca',
 ]
 
-type Creative = Record<string, unknown> & { id: string }
-
 function PieceModal({
   whatsappEnabled,
   api,
@@ -757,6 +689,7 @@ function PieceModal({
   onClose,
   onChanged,
   onRedo,
+  onRemove,
 }: {
   whatsappEnabled: boolean
   api: ClinicApi
@@ -766,6 +699,7 @@ function PieceModal({
   onClose: () => void
   onChanged: () => void
   onRedo: () => void
+  onRemove: () => void
 }) {
   const [posting, setPosting] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -802,7 +736,12 @@ function PieceModal({
   const [tags, setTags] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState('')
-  const caption = piece.caption || campaign.caption
+  const banner = piece.format === 'banner'
+  // Banners are only a picture: no caption, no message.
+  const caption = banner ? '' : piece.caption || campaign.caption
+  const missing = formatOptions.filter(
+    (format) => !campaign.pieces.some((p) => p.format === format.id && p.status !== 'failed'),
+  )
 
   async function run(work: () => Promise<unknown>, done: string) {
     setBusy(true)
@@ -815,28 +754,6 @@ function PieceModal({
     } finally {
       setBusy(false)
     }
-  }
-
-  async function setApproval(status: 'approved' | 'draft') {
-    const { creatives } = await api.get<{ creatives: Creative[] }>('marketing/creatives')
-    const found = creatives.find((item) => item.id === piece.creativeId)
-    if (!found) throw new Error('missing')
-    const keys = [
-      'title',
-      'kind',
-      'source',
-      'caption',
-      'hashtags',
-      'prompt',
-      'notes',
-      'variables',
-      'mediaItemId',
-      'postId',
-    ]
-    await api.put(`marketing/creatives/${found.id}`, {
-      ...Object.fromEntries(keys.map((key) => [key, found[key]])),
-      status,
-    })
   }
 
   async function share() {
@@ -892,16 +809,18 @@ function PieceModal({
               <RefreshCw size={16} aria-hidden /> Refazer
             </Button>
           ) : null}
-          {canManage && piece.appBanner ? (
+          {canManage ? (
+            <Button variant="secondary" onPress={onRemove}>
+              <Trash2 size={16} aria-hidden /> Excluir
+            </Button>
+          ) : null}
+          {canManage && banner && !piece.archived ? (
             <Button
               isDisabled={busy}
               onPress={() => {
                 const approved = piece.appBanner !== 'approved'
                 void run(
-                  async () => {
-                    await api.post(`marketing/ai/app-banners/${piece.id}`, { approved })
-                    if (approved && piece.creativeId) await setApproval('approved')
-                  },
+                  () => api.post(`marketing/ai/app-banners/${piece.id}`, { approved }),
                   approved
                     ? 'Banner aprovado. Aparece para as clientes em cerca de um minuto.'
                     : 'Banner retirado do app.',
@@ -910,19 +829,6 @@ function PieceModal({
             >
               <Check size={16} aria-hidden />
               {piece.appBanner === 'approved' ? 'Tirar do app' : 'Aprovar e mostrar no app'}
-            </Button>
-          ) : canManage && piece.creativeId ? (
-            <Button
-              isDisabled={busy}
-              onPress={() =>
-                void run(
-                  () => setApproval(piece.approval === 'approved' ? 'draft' : 'approved'),
-                  piece.approval === 'approved' ? 'Voltou para rascunho.' : 'Peça aprovada.',
-                )
-              }
-            >
-              <Check size={16} aria-hidden />
-              {piece.approval === 'approved' ? 'Desaprovar' : 'Aprovar'}
             </Button>
           ) : null}
         </>
@@ -944,7 +850,7 @@ function PieceModal({
           <img src={piece.imageUrl!} alt={`${campaign.title}, ${formatOf(piece.format).label}`} />
         </div>
         <div className="mk-form">
-          {whatsappEnabled && canManage && piece.approval === 'approved' && (
+          {whatsappEnabled && canManage && !banner && piece.creativeId && (
             <div>
               <Button variant="secondary" onPress={() => setPicking(!picking)}>
                 Enviar por WhatsApp
@@ -1005,6 +911,33 @@ function PieceModal({
                     <MessageCircle size={14} aria-hidden /> Mensagem no WhatsApp
                   </Button>
                 ) : null}
+              </div>
+            </>
+          ) : null}
+
+          {canManage && missing.length && piece.imageUrl ? (
+            <>
+              <span className="mk-label">Gerar também</span>
+              <div className="mk-row">
+                {missing.map((format) => (
+                  <Button
+                    key={format.id}
+                    size="sm"
+                    variant="secondary"
+                    isDisabled={busy}
+                    onPress={() =>
+                      void run(
+                        () =>
+                          api.post(`marketing/ai/campaigns/${campaign.id}/materials`, {
+                            formats: [format.id],
+                          }),
+                        'Gerando. Aparece na galeria em cerca de um minuto.',
+                      )
+                    }
+                  >
+                    + {format.label}
+                  </Button>
+                ))}
               </div>
             </>
           ) : null}

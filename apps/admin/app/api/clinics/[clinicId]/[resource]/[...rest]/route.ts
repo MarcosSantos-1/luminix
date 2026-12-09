@@ -11,13 +11,14 @@ const reads = [
   /^catalog\/extras$/,
   new RegExp(`^clients/${id}/(packages|vouchers)$`, 'i'),
   /^marketing\/(posts|brand|creatives)$/,
-  /^marketing\/ai(\/campaigns|\/instagram)?$/,
+  /^marketing\/ai(\/campaigns|\/instagram|\/app-banners)?$/,
   new RegExp(`^finance/team/${id}/appointments$`, 'i'),
   /^settings\/anamnesis$/,
   /^push\/config$/,
 ]
 // Closed list of nested write paths (after /clinics/:clinicId/). Anything else is 404.
-const writes: Record<'PUT' | 'POST', RegExp[]> = {
+const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
+  DELETE: [new RegExp(`^marketing/ai/generations/${id}$`, 'i')],
   PUT: [
     new RegExp(`^catalog/services/${id}$`, 'i'),
     new RegExp(`^catalog/promotions/${id}$`, 'i'),
@@ -74,7 +75,7 @@ const writes: Record<'PUT' | 'POST', RegExp[]> = {
 }
 
 async function forward(
-  method: 'PUT' | 'POST',
+  method: 'PUT' | 'POST' | 'DELETE',
   request: Request,
   params: Promise<{ clinicId: string; resource: string; rest: string[] }>,
 ) {
@@ -107,3 +108,4 @@ export async function GET(request: Request, { params }: Context) {
 }
 export const PUT = (request: Request, { params }: Context) => forward('PUT', request, params)
 export const POST = (request: Request, { params }: Context) => forward('POST', request, params)
+export const DELETE = (request: Request, { params }: Context) => forward('DELETE', request, params)

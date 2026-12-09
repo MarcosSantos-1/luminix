@@ -216,6 +216,8 @@ export function directionRequest(options: {
       temFotoPropria: Boolean(brief.media.photoKey),
     },
     servico: brief.service,
+    servicosEmPromocao: brief.offers ?? null,
+    nomeDaPromocao: brief.promotionName ?? null,
     fatosEscritosPeloSistema: brief.facts,
     identidadeVisual: brief.identity,
     marca: brief.voice,
@@ -243,6 +245,10 @@ export function directionRequest(options: {
       {
         type: 'input_text',
         text: `${
+          brief.offers
+            ? 'FLYER DE PROMOÇÃO: a peça é uma vitrine de ofertas. Todos os serviços em promoção aparecem com preço, preço antigo e duração, escritos pelo sistema; não os repita no título nem invente outros. Preços grandes são o destaque; foto e enfeites ficam em segundo plano. Título curto e vendedor.\n\n'
+            : ''
+        }${
           brief.request.beforeAfter
             ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
             : ''
@@ -271,6 +277,8 @@ export function allowedNumbers(brief: Brief) {
     brief.service?.description,
     brief.service ? String(brief.service.durationMinutes) : '',
     brief.business.name,
+    brief.promotionName,
+    ...(brief.offers ?? []).flatMap((offer) => Object.values(offer)),
   ].join(' ')
   return new Set(source.match(/\d+/g) ?? [])
 }
@@ -293,7 +301,7 @@ export function truthProblems(copy: Copy, brief: Brief): string[] {
       problems.push(`${field}: promessa ou formato proibido`)
     const invented = (value.match(/\d+/g) ?? []).filter((number) => !allowed.has(number))
     if (invented.length) problems.push(`${field}: número que não está nos fatos (${invented})`)
-    if (/R\$|%\s*off/i.test(value) && !Object.keys(brief.facts).length)
+    if (/R\$|%\s*off/i.test(value) && !Object.keys(brief.facts).length && !brief.offers)
       problems.push(`${field}: oferta inventada`)
   }
   return problems

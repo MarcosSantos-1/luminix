@@ -317,7 +317,7 @@
 .manager-shell .fin-undo.button:is(:hover, [data-pressed='true']) {
   background: #ffe08a33;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1380px) {
   .biz-month-actions {
     position: static;
     flex-basis: 100%;
@@ -4853,4 +4853,305 @@
 .home-compact-note {
   color: var(--manager-muted, #ffffffa6);
   font-size: 12.5px;
+}
+
+/* Financeiro: valores grandes ficam dentro das caixas (celular e 720p). */
+.fin-bills-sum > span {
+  min-width: 0;
+}
+.fin-bills-sum strong {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .biz-month-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .manager-shell .biz-month-actions .button {
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .fin-bills-sum {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Relatórios: balão de detalhes, gráfico com escala, mapa de horários e leitura do período. */
+.report-tip {
+  position: fixed;
+  z-index: 120;
+  display: grid;
+  gap: 4px;
+  width: 220px;
+  padding: 10px 12px;
+  border: 1px solid #ffffff2e;
+  border-radius: 14px;
+  color: #fff;
+  background: #12162af5;
+  box-shadow: 0 14px 34px #0008;
+  font-size: 13px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+.report-tip.is-below {
+  transform: translate(-50%, 0);
+}
+.report-tip strong::first-letter {
+  text-transform: uppercase;
+}
+.report-tip span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #c5cbe0;
+}
+.report-tip b {
+  margin-left: auto;
+  color: #fff;
+}
+.report-tip i,
+.report-key i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+.report-key {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  color: var(--manager-muted);
+  font-size: 13px;
+}
+.report-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.report-plot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 230px;
+}
+.report-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 20px;
+  color: var(--manager-muted);
+  font-size: 11px;
+  line-height: 1;
+  text-align: right;
+}
+.report-area {
+  position: relative;
+  min-width: 0;
+}
+.report-grid-lines {
+  position: absolute;
+  inset: 5px 0 25px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.report-grid-lines i {
+  border-top: 1px solid #ffffff14;
+}
+.report-days {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+.report-day {
+  display: grid;
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr) 20px;
+  min-width: 0;
+  padding-top: 5px;
+  border-radius: 6px;
+  outline: none;
+}
+.report-day:hover,
+.report-day:focus-visible {
+  background: #ffffff14;
+}
+.report-day-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  min-height: 0;
+  margin-bottom: 5px;
+}
+.report-day-bars b {
+  flex: 1 1 0;
+  max-width: 14px;
+  border-radius: 4px 4px 0 0;
+}
+.report-day-bars b.is-single {
+  max-width: 28px;
+  background: var(--space-accent, #ec287a);
+}
+.report-day small {
+  overflow: visible;
+  color: var(--manager-muted);
+  font-size: 10px;
+  text-align: center;
+  white-space: nowrap;
+}
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.report-summary div {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #ffffff0d;
+}
+.report-summary dt {
+  color: var(--manager-muted);
+  font-size: 12px;
+}
+.report-summary dd {
+  margin: 2px 0 0;
+  font-weight: 750;
+}
+.report-heat {
+  display: grid;
+  grid-template-columns: 34px repeat(var(--hours), minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+}
+.report-heat-row {
+  display: contents;
+}
+.report-heat small {
+  overflow: hidden;
+  color: var(--manager-muted);
+  font-size: 10.5px;
+  text-align: center;
+}
+.report-heat i {
+  height: 26px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--space-accent, #ec287a) var(--level), #ffffff10);
+  outline: none;
+}
+.report-heat i:hover,
+.report-heat i:focus-visible {
+  box-shadow: 0 0 0 2px #fff;
+}
+.report-insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-insights li {
+  padding: 12px 14px;
+  border-left: 4px solid #6aa8ff;
+  border-radius: 14px;
+  background: #ffffff0d;
+}
+.report-insights li.is-good {
+  border-color: #2fbf71;
+}
+.report-insights li.is-warn {
+  border-color: #f5762a;
+}
+.report-insights p {
+  margin: 4px 0 0;
+  color: var(--manager-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.report-bars li:hover,
+.report-bars li:focus-visible,
+.report-week li:hover,
+.report-week li:focus-visible {
+  border-radius: 8px;
+  background: #ffffff0f;
+  outline: none;
+}
+.report-split span:hover,
+.report-split span:focus-visible {
+  filter: brightness(1.2);
+  outline: none;
+}
+.biz-stats > div {
+  container-type: inline-size;
+}
+.biz-stats > div > strong {
+  font-size: clamp(15px, calc(100cqi / 8.6), 24px);
+}
+
+/* Início: banners do app. */
+.home-app-banners .card__title em,
+.home-app-banners h3 em {
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  color: #fff;
+  background: #12945f;
+  font-size: 12px;
+  font-style: normal;
+}
+.home-app-banners ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-app-banners li {
+  overflow: hidden;
+  border: 1px solid #ffffff1f;
+  border-radius: 18px;
+  background: #ffffff0a;
+}
+.home-app-banners li[data-on] {
+  border-color: #2fbf71;
+}
+.home-app-banner-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 2 / 1;
+  background: #0006;
+}
+.home-app-banner-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-app-banners li:not([data-on]) img {
+  filter: grayscale(0.8) brightness(0.7);
+}
+.home-app-banners li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.home-app-banners li > div > span {
+  display: grid;
+  min-width: 0;
+}
+.home-app-banners li strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-app-banners li small {
+  color: var(--manager-muted);
+  font-size: 12px;
 }

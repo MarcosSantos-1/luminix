@@ -37,7 +37,6 @@ import {
   LoadError,
   SettingsCard,
   SettingsSkeleton,
-  StatusPill,
 } from '@/components/manager/settings/settings-kit'
 import { SelectField, TextInputField } from '@/components/ui/fields'
 import './media.css'
@@ -224,22 +223,20 @@ export function MediaLibrary({
         icon={<Images size={20} />}
         title="Seu acervo de fotos"
         description="Guarde aqui as fotos do espaço, do seu trabalho e das clientes. Nada de lotar o celular: fica tudo organizado e seguro."
-        badge={
-          <StatusPill tone="on">
-            <LockKeyhole size={12} aria-hidden /> Privado
-          </StatusPill>
-        }
         help={{
           title: 'Quem consegue ver estas fotos?',
           text: 'Só a sua equipe, de acordo com o nível de acesso de cada pessoa. As fotos não aparecem no site nem para clientes, a não ser que você escolha usar alguma lá.',
         }}
       >
         <p className="media-usage-line">
-          <HardDrive size={14} aria-hidden /> {formatBytes(total)} em uso · {data.usage.items}{' '}
-          {data.usage.items === 1 ? 'foto' : 'fotos'}
+          <HardDrive size={15} aria-hidden />
+          <span>{formatBytes(total)} em uso</span>
+          <span aria-hidden>·</span>
+          <span>
+            {data.usage.items} {data.usage.items === 1 ? 'foto' : 'fotos'}
+          </span>
           {quick ? (
             <strong>
-              {' '}
               · Enviando {quick.done} de {quick.total}…
             </strong>
           ) : null}
@@ -433,6 +430,7 @@ function FolderView({
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null)
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   const [open, setOpen] = useState<Item | null>(null)
+  const [purging, setPurging] = useState<Item | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -476,6 +474,19 @@ function FolderView({
       onChanged()
     } catch {
       setNotice({ kind: 'error', text: 'Não foi possível alterar. Tente de novo.' })
+    }
+  }
+
+  async function purge(item: Item) {
+    setPurging(null)
+    try {
+      await api.del(`library/items/${item.id}`)
+      setNotice({ kind: 'ok', text: 'Foto excluída definitivamente.' })
+      setOpen(null)
+      reload()
+      onChanged()
+    } catch {
+      setNotice({ kind: 'error', text: 'Não foi possível excluir. Tente de novo.' })
     }
   }
 
@@ -696,6 +707,16 @@ function FolderView({
                 )}
                 {item.title ? <span>{item.title}</span> : null}
               </button>
+              {trash && canManage ? (
+                <Button
+                  className="media-purge"
+                  size="sm"
+                  onPress={() => setPurging(item)}
+                  aria-label={`Excluir definitivamente ${item.title || 'foto'}`}
+                >
+                  <Trash2 size={14} aria-hidden /> Excluir
+                </Button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -728,7 +749,32 @@ function FolderView({
           onClose={() => setOpen(null)}
           onChange={(body, message) => void change(open, body, message)}
           onLink={(folderIds) => void link(open, folderIds)}
+          onPurge={() => setPurging(open)}
         />
+      ) : null}
+      {purging ? (
+        <div className="media-viewer media-confirm" role="alertdialog" aria-modal="true">
+          <button
+            type="button"
+            className="media-viewer-backdrop"
+            aria-label="Cancelar"
+            onClick={() => setPurging(null)}
+          />
+          <div className="media-confirm-card">
+            <strong>Excluir definitivamente?</strong>
+            <p>
+              “{purging.title || 'Foto do acervo'}” será apagada para sempre. Não dá para desfazer.
+            </p>
+            <div>
+              <Button variant="ghost" onPress={() => setPurging(null)}>
+                Cancelar
+              </Button>
+              <Button className="media-purge-confirm" onPress={() => void purge(purging)}>
+                <Trash2 size={15} aria-hidden /> Excluir para sempre
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </section>
   )
@@ -783,6 +829,7 @@ function Viewer({
   onClose,
   onChange,
   onLink,
+  onPurge,
 }: {
   item: Item
   folders: FolderInfo[]
@@ -791,6 +838,7 @@ function Viewer({
   onClose: () => void
   onChange: (body: Record<string, string>, message: string) => void
   onLink: (folderIds: string[]) => void
+  onPurge: () => void
 }) {
   const linked = item.linkedFolderIds ?? []
   const [title, setTitle] = useState(item.title)
@@ -891,9 +939,14 @@ function Viewer({
               </Button>
             </>
           ) : trash && canManage ? (
-            <Button onPress={() => onChange({ status: 'active' }, 'Foto devolvida à pasta.')}>
-              <RotateCcw size={15} aria-hidden /> Devolver à pasta
-            </Button>
+            <>
+              <Button onPress={() => onChange({ status: 'active' }, 'Foto devolvida à pasta.')}>
+                <RotateCcw size={15} aria-hidden /> Devolver à pasta
+              </Button>
+              <Button className="media-purge-confirm" onPress={onPurge}>
+                <Trash2 size={15} aria-hidden /> Excluir definitivamente
+              </Button>
+            </>
           ) : (
             <strong>{item.title || 'Foto do acervo'}</strong>
           )}

@@ -6,6 +6,7 @@
   gap: 12px;
 }
 .kpi {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -72,7 +73,9 @@ button.kpi[aria-pressed='true'] {
   white-space: nowrap;
 }
 .kpi-copy strong {
-  font-size: 25px;
+  /* O valor acompanha a largura do cartão: milhões continuam dentro da caixa. */
+  font-size: clamp(15px, calc((100cqi - 60px) / 8.6), 25px);
+  white-space: nowrap;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.4px;
@@ -493,14 +496,21 @@ button.kpi[aria-pressed='true'] {
     gap: 8px;
   }
   .kpi {
-    gap: 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: 7px 9px;
     padding: 11px 12px;
     border-radius: 16px;
   }
+  .kpi-copy {
+    display: contents;
+  }
   .kpi-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
   }
   .kpi-icon svg {
     width: 18px;
@@ -513,7 +523,8 @@ button.kpi[aria-pressed='true'] {
     white-space: nowrap;
   }
   .kpi-copy strong {
-    font-size: 20px;
+    grid-column: 1 / -1;
+    font-size: clamp(15px, calc(100cqi / 8.4), 22px);
   }
   .kpi-copy small {
     display: none;

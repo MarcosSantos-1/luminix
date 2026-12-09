@@ -12,7 +12,6 @@ import { promotionState, type Catalog } from './catalog-model'
 import { MarketingAiStudio, type AiKind, type AiPrefill } from './marketing-ai'
 import { MarketingBrand } from './marketing-brand'
 import { InstagramButton } from './instagram'
-import { MarketingCampaigns } from './marketing-campaigns'
 import { MarketingHome, type MarketingData } from './marketing-home'
 import {
   effectiveMarketingIdentity,
@@ -38,7 +37,7 @@ export function MarketingPanel({
   clinicName: string
   /** Opens another page (Vitrine e site). */
   onOpen?: (label: string) => void
-  /** From Serviços → "Ver em Marketing": opens Campanhas at that promotion. */
+  /** From Serviços → "Ver em Marketing": opens Promoções at that promotion. */
   focus?: SearchFocus | null
   tourOpen?: boolean
 }) {
@@ -98,7 +97,7 @@ export function MarketingPanel({
   const tabs = [
     ['today', Sun, 'Hoje', 0],
     ['calendar', CalendarDays, 'Calendário', 0],
-    ['campaigns', BadgePercent, 'Campanhas', live],
+    ['campaigns', BadgePercent, 'Promoções', live],
     ['brand', Palette, 'Marca', 0],
   ] as const
 
@@ -180,7 +179,6 @@ export function MarketingPanel({
           api={api}
           data={data}
           clinicName={clinicName}
-          brandName={identity.name}
           color={identity.color}
           logoUrl={identity.logoUrl}
           siteUrl={url}
@@ -212,34 +210,21 @@ export function MarketingPanel({
       ) : null}
 
       {tab === 'campaigns' ? (
-        <>
-          {catalog.data ? (
-            <PromotionsSection
-              api={api}
-              data={catalog.data}
-              highlightId={highlight}
-              onChanged={catalog.reload}
-              onCreative={
-                canManage
-                  ? (promotion) =>
-                      create('campaign', {
-                        objective: 'promotion',
-                        serviceId: promotion.serviceIds[0],
-                        promotionId: promotion.id,
-                      })
-                  : undefined
-              }
-            />
-          ) : (
-            <SettingsSkeleton cards={1} />
-          )}
-          <MarketingCampaigns
-            today={data.today}
-            color={identity.color}
-            brandName={identity.name}
-            onPlan={canManage ? fromPlan : undefined}
+        catalog.data ? (
+          <PromotionsSection
+            api={api}
+            data={catalog.data}
+            highlightId={highlight}
+            onChanged={catalog.reload}
+            canCreate={canManage}
+            onCreated={() => {
+              setRevision((value) => value + 1)
+              setTab('today')
+            }}
           />
-        </>
+        ) : (
+          <SettingsSkeleton cards={1} />
+        )
       ) : null}
 
       {tab === 'brand' ? (

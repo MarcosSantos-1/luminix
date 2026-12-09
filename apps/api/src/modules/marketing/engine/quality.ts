@@ -73,6 +73,7 @@ Caixa alta e quebras de linha não são erro. Preço riscado e centavos menores 
           // The signature (logo or name) may always appear.
           marcaPermitida: options.brief.business.name,
           fatos: options.brief.facts,
+          ofertas: options.brief.offers ?? null,
           identidade: options.brief.identity,
         }),
       },

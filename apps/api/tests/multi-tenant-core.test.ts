@@ -234,6 +234,8 @@ describe('versioned core migration', () => {
       { name: '0122_instagram_publishing.sql' },
       { name: '0123_finance_team_owners.sql' },
       { name: '0124_client_cpf_from_record.sql' },
+      { name: '0125_media_purge.sql' },
+      { name: '0126_marketing_banners_and_hidden_art.sql' },
     ])
   })
 
