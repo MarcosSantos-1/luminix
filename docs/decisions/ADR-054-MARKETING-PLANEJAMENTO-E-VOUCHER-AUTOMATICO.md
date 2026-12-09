@@ -39,6 +39,10 @@
 Variáveis: `parabens_cliente` e `saudade_cliente`: primeiro nome, espaço. `voucher_cliente`:
 primeiro nome, espaço, desconto com validade, observação.
 
+Os três modelos foram enviados para análise da Meta em 2026-12-09 (conta "Luminix Agenda"). O
+`feliz_aniversario` não existe nessa conta: até ligar o secret, o aniversário não sai pelo número
+oficial.
+
 ## Pendências conhecidas
 
 - Upload de vídeo abandonado no meio deixa os pedaços no bucket (sem faxina automática).
