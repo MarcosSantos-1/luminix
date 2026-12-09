@@ -71,6 +71,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^appointments/${id}/confirmation-link$`, 'i'),
     new RegExp(`^appointments/${id}/refund$`, 'i'),
     new RegExp(`^clients/${id}/anamnesis-request$`, 'i'),
+    new RegExp(`^clients/${id}/invite$`, 'i'),
     /^billing\/(checkout|portal)$/,
   ],
 }
