@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MoneyField } from '@/components/ui/fields'
+import { showToast } from '@/components/ui/toast-notice'
 import { amount, unitShort } from '@/lib/stock'
 import { dateBr, money, moneyInput, parseMoney } from '../business/format'
 import { useRevealWarning } from '../use-reveal-warning'
@@ -32,6 +33,16 @@ import {
   type AppointmentView,
 } from './model'
 import './complete-visit.css'
+
+// Photos still going up after the sheet closed: leaving the page would lose them.
+let pendingBackground = 0
+const trackBackground = (delta: number) => {
+  pendingBackground += delta
+}
+if (typeof window !== 'undefined')
+  window.addEventListener('beforeunload', (event) => {
+    if (pendingBackground > 0) event.preventDefault()
+  })
 
 type Supply = {
   itemId: string
@@ -267,6 +278,8 @@ export function CompleteVisit({
     latest.current = photos
   }, [photos])
   const queue = useRef<Promise<void>>(Promise.resolve())
+  // Upload results outside React state: they keep arriving after the sheet is closed.
+  const results = useRef(new Map<string, { assetId: string } | 'failed'>())
 
   useEffect(() => {
     let active = true
@@ -435,6 +448,7 @@ export function CompleteVisit({
       try {
         if (!photo.file) return
         const asset = await api.upload('library_photo', photo.file, folder ?? undefined)
+        results.current.set(photo.key, { assetId: asset.id })
         setPhotos((current) =>
           current.map((entry) =>
             entry.key === photo.key
@@ -443,6 +457,7 @@ export function CompleteVisit({
           ),
         )
       } catch {
+        results.current.set(photo.key, 'failed')
         setPhotos((current) =>
           current.map((entry) =>
             entry.key === photo.key ? { ...entry, status: 'failed' } : entry,
@@ -459,6 +474,52 @@ export function CompleteVisit({
     uploads.current.delete(key)
   }
 
+  /** Waits for the uploads, files the photos in the client's album and says how it went. */
+  async function sendPhotosInBackground(queued: Photo[]) {
+    trackBackground(1)
+    let failed = 0
+    try {
+      await Promise.all(uploads.current.values())
+      const done = queued.flatMap((photo) => {
+        const result = results.current.get(photo.key)
+        return result && result !== 'failed' ? [{ photo, assetId: result.assetId }] : []
+      })
+      failed = queued.length - done.length
+      if (folder && done.length) {
+        // Each client gets her own album inside "Clientes", created on the first photos.
+        const album = await api
+          .post<{ id: string }>('library/client-folder', { clientId: item.clientId })
+          .then((body) => body.id)
+          .catch(() => folder)
+        for (const { photo, assetId } of done) {
+          try {
+            const saved = await api.post<{ id: string }>('library/items', {
+              folderId: album,
+              assetId,
+              title: `${photoLabel[photo.kind]} · ${item.service} · ${dateBr(today)}`.slice(0, 120),
+            })
+            if ((photo.kind === 'before' || photo.kind === 'after') && beforeAfter)
+              await api
+                .put(`library/items/${saved.id}/links`, { folderIds: [beforeAfter] })
+                .catch(() => undefined)
+          } catch {
+            failed += 1
+          }
+        }
+      }
+    } catch {
+      failed = queued.length
+    } finally {
+      trackBackground(-1)
+    }
+    showToast(
+      failed
+        ? `${item.client}: ${failed} ${failed === 1 ? 'foto não foi enviada' : 'fotos não foram enviadas'}. Envie de novo pela Mídia.`
+        : `Fotos de ${item.client} guardadas no álbum.`,
+      failed ? 'error' : 'success',
+    )
+  }
+
   async function finish() {
     if (payError) {
       go('pay')
@@ -468,10 +529,6 @@ export function CompleteVisit({
     }
     setError('')
     try {
-      if (photos.some((photo) => photo.status === 'uploading')) {
-        setBusy('Terminando de enviar as fotos…')
-        await Promise.all(uploads.current.values())
-      }
       setBusy('Concluindo…')
       await api.put(`appointments/${item.id}/complete`, {
         supplies: (supplies ?? [])
@@ -496,45 +553,24 @@ export function CompleteVisit({
       })
       finished.current = true
       clearDraft(item.id)
-      // Latest state: a photo may have finished while the payment was saved.
-      const ready = latest.current
-      const toSave = ready.filter((photo) => photo.status === 'ready' && photo.assetId)
-      let failed = ready.length - toSave.length
-      if (folder && toSave.length) {
-        setBusy('Guardando as fotos no álbum…')
-        // Each client gets her own album inside "Clientes", created on the first photos.
-        const album = await api
-          .post<{ id: string }>('library/client-folder', { clientId: item.clientId })
-          .then((body) => body.id)
-          .catch(() => folder)
-        for (const photo of toSave) {
-          try {
-            const saved = await api.post<{ id: string }>('library/items', {
-              folderId: album,
-              assetId: photo.assetId,
-              title: `${photoLabel[photo.kind]} · ${item.service} · ${dateBr(today)}`.slice(0, 120),
-            })
-            if ((photo.kind === 'before' || photo.kind === 'after') && beforeAfter)
-              await api
-                .put(`library/items/${saved.id}/links`, { folderIds: [beforeAfter] })
-                .catch(() => undefined)
-          } catch {
-            failed += 1
-          }
-        }
-      }
       const owed = charge && !quote ? owedAfter : 0
-      onDone(
-        [
-          `${item.client}: atendimento concluído`,
-          owed ? `${money(owed)} ficou a receber` : '',
-          failed
-            ? `${failed} ${failed === 1 ? 'foto não foi enviada' : 'fotos não foram enviadas'}`
-            : '',
-        ]
-          .filter(Boolean)
-          .join(' · ') + '.',
-      )
+      const summary = [
+        `${item.client}: atendimento concluído`,
+        owed ? `${money(owed)} ficou a receber` : '',
+      ].filter(Boolean)
+      // Photos finish uploading and go to the album in the background: the sheet closes now.
+      const queued = photos.filter((photo) => photo.status !== 'failed' || photo.file)
+      if (folder && queued.length) {
+        void sendPhotosInBackground(queued)
+        onDone(
+          [
+            ...summary,
+            `${queued.length} ${queued.length === 1 ? 'foto sendo enviada' : 'fotos sendo enviadas'} em segundo plano`,
+          ].join(' · ') + '.',
+        )
+        return
+      }
+      onDone(summary.join(' · ') + '.')
     } catch (caught) {
       setBusy('')
       setError(

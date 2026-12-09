@@ -29,7 +29,6 @@ type MarketingTab = 'today' | 'calendar' | 'campaigns' | 'brand'
 export function MarketingPanel({
   clinicId,
   clinicName,
-  onOpen,
   focus,
   tourOpen = false,
 }: {
@@ -185,7 +184,6 @@ export function MarketingPanel({
           canCreate={canManage}
           onAi={create}
           onOpenCalendar={() => setTab('calendar')}
-          onEditSite={onOpen ? () => onOpen('Vitrine e site') : undefined}
         />
       ) : null}
 

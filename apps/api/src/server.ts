@@ -3,6 +3,7 @@ import { loadEnvFile } from 'node:process'
 
 import { buildApp } from './app.js'
 import { startPushWorker } from './modules/push/worker.js'
+import { startBirthdayMailer } from './modules/notifications/birthday.js'
 import { marketingConfig } from './modules/marketing/engine/config.js'
 import { createOpenAi } from './modules/marketing/engine/openai.js'
 import { r2MarketingStorage } from './modules/marketing/engine/storage.js'
@@ -66,6 +67,7 @@ const pixTimer = setInterval(() => void expirePixHolds(), 60_000)
 pixTimer.unref()
 void expirePixHolds()
 const stopPush = startPushWorker(database, app.log)
+const stopBirthdays = startBirthdayMailer(database, createResendMailer(), app.log)
 const marketing = marketingConfig()
 // Without a key nothing is queued and nothing runs.
 const stopMarketing =
@@ -88,6 +90,7 @@ const stopMarketing =
 app.addHook('onClose', async () => {
   clearInterval(pixTimer)
   stopPush()
+  stopBirthdays()
   stopMarketing?.()
   await database.end()
 })

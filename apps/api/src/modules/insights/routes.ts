@@ -587,24 +587,31 @@ export async function insightsRoutes(
         const today = isoDate(
           (await connection.query('SELECT luminix.clinic_today() AS d')).rows[0]?.d,
         )!
-        const [birthdays, inactive, site] = await Promise.all([
+        const [birthdays, inactive, site, auto] = await Promise.all([
           connection.query(
-            `SELECT id, display_name, contact_phone, birth_date FROM luminix.clinic_clients
+            // This month plus the neighbours, so "3 days back and forward" works at month edges.
+            `SELECT id, display_name, contact_phone, contact_email, marketing_opt_in, birth_date
+               FROM luminix.clinic_clients
               WHERE clinic_id = $1 AND status = 'active' AND birth_date IS NOT NULL
-                AND extract(month FROM birth_date) = extract(month FROM $2::date)
-              ORDER BY extract(day FROM birth_date), lower(display_name) LIMIT 100`,
+                AND extract(month FROM birth_date) IN (
+                  extract(month FROM $2::date),
+                  extract(month FROM $2::date - interval '1 month'),
+                  extract(month FROM $2::date + interval '1 month'))
+              ORDER BY extract(month FROM birth_date), extract(day FROM birth_date),
+                       lower(display_name) LIMIT 600`,
             [tenant.clinicId, today],
           ),
           // "Sentimos sua falta": no visit in 60 days (or none since joining 30+ days ago).
           connection.query(
-            `SELECT c.id, c.display_name, c.contact_phone, max(a.starts_at) AS last_visit
+            `SELECT c.id, c.display_name, c.contact_phone, c.contact_email,
+                    c.marketing_opt_in, max(a.starts_at) AS last_visit
                FROM luminix.clinic_clients c
                LEFT JOIN luminix.appointments a ON a.clinic_id = c.clinic_id AND a.clinic_client_id = c.id
                 AND a.status IN ('completed', 'confirmed', 'scheduled')
               WHERE c.clinic_id = $1 AND c.status = 'active' AND c.created_at < now() - interval '30 days'
               GROUP BY c.id
              HAVING max(a.starts_at) IS NULL OR max(a.starts_at) < now() - interval '60 days'
-              ORDER BY max(a.starts_at) NULLS FIRST LIMIT 50`,
+              ORDER BY max(a.starts_at) NULLS FIRST LIMIT 300`,
             [tenant.clinicId],
           ),
           connection.query(
@@ -613,11 +620,16 @@ export async function insightsRoutes(
               WHERE c.id = $1`,
             [tenant.clinicId],
           ),
+          connection.query('SELECT luminix.read_birthday_settings($1::uuid) AS settings', [
+            tenant.clinicId,
+          ]),
         ])
         const client = (row: Record<string, unknown>) => ({
           id: String(row.id),
           name: String(row.display_name),
           phone: row.contact_phone ? String(row.contact_phone) : null,
+          email: row.contact_email ? String(row.contact_email) : null,
+          optIn: row.marketing_opt_in === true,
         })
         return {
           today,
@@ -625,8 +637,10 @@ export async function insightsRoutes(
             slug: String(site.rows[0]?.slug ?? ''),
             published: site.rows[0]?.published === true,
           },
+          birthdayAuto: auto.rows[0]?.settings ?? { whatsapp: false, email: false, gift: '' },
           birthdays: birthdays.rows.map((row) => ({
             ...client(row),
+            month: Number(isoDate(row.birth_date)!.slice(5, 7)),
             day: Number(isoDate(row.birth_date)!.slice(8, 10)),
           })),
           inactive: inactive.rows.map((row) => ({
@@ -634,6 +648,38 @@ export async function insightsRoutes(
             lastVisit: row.last_visit ? new Date(String(row.last_visit)).toISOString() : null,
           })),
         }
+      }),
+  )
+
+  app.put<{
+    Params: { clinicId: string }
+    Body: { whatsapp: boolean; email: boolean; gift: string }
+  }>(
+    '/clinics/:clinicId/marketing/birthday',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['whatsapp', 'email', 'gift'],
+          properties: {
+            whatsapp: { type: 'boolean' },
+            email: { type: 'boolean' },
+            gift: { type: 'string', maxLength: 120 },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.save_birthday_settings($1::uuid, $2, $3, $4)', [
+          tenant.clinicId,
+          request.body.whatsapp,
+          request.body.email,
+          request.body.gift,
+        ])
+        return { saved: true }
       }),
   )
 }

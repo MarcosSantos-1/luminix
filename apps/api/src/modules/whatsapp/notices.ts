@@ -440,3 +440,42 @@ export async function welcomeNotices(
     },
   }))
 }
+
+/** Happy birthday on the day, for clients who accepted messages (the space switched it on). */
+export async function birthdayNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+): Promise<Notice[]> {
+  const connection = await pool.connect()
+  let rows
+  try {
+    rows = (
+      await connection.query('SELECT * FROM luminix.birthday_due() WHERE clinic_id = $1', [
+        clinicId,
+      ])
+    ).rows
+  } finally {
+    connection.release()
+  }
+  return rows
+    .filter((row) => row.send_whatsapp && channel.phones.includes(String(row.phone).slice(1)))
+    .map((row) => {
+      const space = String(row.clinic_name)
+      const first = String(row.client_name).trim().split(/\s+/)[0]!
+      const gift = String(row.gift ?? '').trim()
+      return {
+        key: `birthday:${clinicId}:${row.client_id}:${new Date().getFullYear()}`,
+        message: {
+          number: String(row.phone).slice(1),
+          text: `🎂 *${space}*\n\nFeliz aniversário, ${first}! 🎉 Todo o time deseja um dia lindo e um ano cheio de carinho com você.${gift ? `\n\n🎁 ${gift}` : ''}`,
+          ...(channel.official && {
+            template: {
+              name: 'feliz_aniversario',
+              params: [space, first, gift || 'Um carinho do nosso espaço para você.'],
+            },
+          }),
+        },
+      }
+    })
+}

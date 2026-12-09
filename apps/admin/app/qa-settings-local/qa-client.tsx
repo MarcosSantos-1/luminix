@@ -1312,7 +1312,42 @@ export default function QASettings({
           } as T
         }
         if (path.startsWith('library/items') && !fixtures[path]) return { items: [] } as T
-        if (path === 'marketing') return { ...(fixtures.marketing as object), today: day(0) } as T
+        if (path === 'marketing')
+          return {
+            ...(fixtures.marketing as object),
+            today: day(0),
+            birthdayAuto: { whatsapp: false, email: true, gift: '' },
+            birthdays: [-9, -3, -1, 0, 0, 2, 3, 8, 15].map((offset, index) => {
+              const date = day(offset)
+              return {
+                id: `bd${index}`,
+                name: [
+                  'Fernanda Rocha',
+                  'Ana Souza',
+                  'Beatriz Lopes',
+                  'Cecília Araújo',
+                  'Daniela Prado',
+                  'Eliane Costa',
+                  'Flávia Nunes',
+                  'Gabriela Dias',
+                  'Helena Reis',
+                ][index],
+                phone: '+5511987654321',
+                email: index % 2 ? null : 'cliente@example.com',
+                optIn: index % 3 !== 0,
+                month: Number(date.slice(5, 7)),
+                day: Number(date.slice(8, 10)),
+              }
+            }),
+            inactive: Array.from({ length: 12 }, (_, index) => ({
+              id: `in${index}`,
+              name: `Cliente sumida ${index + 1}`,
+              phone: '+5511987654321',
+              email: null,
+              optIn: false,
+              lastVisit: '2026-08-20T12:00:00.000Z',
+            })),
+          } as T
         if (path === 'marketing/ai') return qaAi as T
         if (path === 'marketing/ai/campaigns') return qaAiCampaigns as T
         if (path === 'marketing/ai/app-banners')

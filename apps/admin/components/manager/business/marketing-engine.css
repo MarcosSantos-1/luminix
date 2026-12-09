@@ -1129,7 +1129,7 @@
 /* Galeria por destino: prateleiras e cartões todos do mesmo tamanho. */
 .mkg-shelves {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .mkg-shelves button {
@@ -1541,4 +1541,27 @@
 }
 .biz-promo-card {
   cursor: pointer;
+}
+
+/* Banners: ocupam duas colunas da grade, na proporção 2:1. */
+.mkg .mkg-card.is-wide {
+  grid-column: span 2;
+}
+.mkg .mkg-card.is-wide .mkg-frame {
+  aspect-ratio: 2 / 1;
+}
+.mkg-shelves.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.mkg-banners-none {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .mkg-shelves.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .mkg-shelves.is-three small {
+    display: block;
+    font-size: 10.5px;
+  }
 }

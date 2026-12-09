@@ -70,7 +70,6 @@ const shelves: { id: Shelf; label: string; hint: string; icon: typeof Square }[]
   { id: 'portrait', label: 'Instagram · Feed', hint: 'Post vertical 4:5', icon: RectangleVertical },
   { id: 'story', label: 'Instagram · Stories', hint: 'Tela cheia 9:16', icon: Smartphone },
   { id: 'square', label: 'WhatsApp · Posts', hint: 'Quadrado 1:1', icon: MessageCircle },
-  { id: 'banner', label: 'Banners', hint: 'App e área da cliente', icon: RectangleHorizontal },
 ]
 type Art = { campaign: Campaign; piece: Piece }
 
@@ -98,6 +97,7 @@ export function MarketingEngine({
   const [query, setQuery] = useState('')
   const [shelf, setShelf] = useState<Shelf>('portrait')
   const [archive, setArchive] = useState(false)
+  const [bannerShelf, setBannerShelf] = useState<'live' | 'off' | 'archived'>('live')
   const [removing, setRemoving] = useState<Art | null>(null)
   // The current month first; the owner can look back at any other.
   const [month, setMonth] = useState(today.slice(0, 7))
@@ -131,6 +131,12 @@ export function MarketingEngine({
   const shown = arts.filter(
     (art) => art.piece.format === shelf && Boolean(art.piece.archived) === archive,
   )
+  const bannerState = (art: Art) =>
+    art.piece.archived ? 'archived' : art.piece.appBanner === 'approved' ? 'live' : 'off'
+  const banners = campaigns
+    .flatMap((campaign) => campaign.pieces.map((piece) => ({ campaign, piece })))
+    .filter((art) => art.piece.format === 'banner')
+  const shownBanners = banners.filter((art) => bannerState(art) === bannerShelf)
   const archivedCount = arts.filter(
     (art) => art.piece.format === shelf && art.piece.archived,
   ).length
@@ -280,6 +286,62 @@ export function MarketingEngine({
           ) : null}
         </section>
       ) : null}
+
+      <section className="mkg mkg-banners" aria-label="Banners do app">
+        <header className="mkg-head">
+          <h3 className={display.className}>
+            <RectangleHorizontal size={18} aria-hidden /> Banners do app
+          </h3>
+          <small className="mk-muted">Aparecem para as clientes no app e na área do cliente.</small>
+        </header>
+        <div className="mkg-shelves is-three" role="tablist" aria-label="Situação dos banners">
+          {(
+            [
+              ['live', 'No app agora', 'Ativos, as clientes veem'],
+              ['off', 'Fora do app', 'Criados, ainda não aprovados'],
+              ['archived', 'Arquivados', 'Locação ou promoção acabou'],
+            ] as const
+          ).map(([id, label, hint]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={bannerShelf === id}
+              onClick={() => setBannerShelf(id)}
+            >
+              <strong>{label}</strong>
+              <small>{hint}</small>
+              <em>{banners.filter((art) => bannerState(art) === id).length}</em>
+            </button>
+          ))}
+        </div>
+        {shownBanners.length ? (
+          <div className="mkg-grid">
+            {shownBanners.map(({ campaign: item, piece: art }) => (
+              <ArtCard
+                key={art.id}
+                api={api}
+                campaign={item}
+                piece={art}
+                canManage={canManage}
+                canGenerate={Boolean(info.data?.enabled)}
+                onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
+                onRedo={() => setRedo(art)}
+                onRemove={() => setRemoving({ campaign: item, piece: art })}
+                onChanged={list.reload}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="mk-muted mkg-banners-none">
+            {bannerShelf === 'live'
+              ? 'Nenhum banner no app agora. Aprove um em “Fora do app” ou crie em “Banner do app”.'
+              : bannerShelf === 'off'
+                ? 'Nenhum banner esperando aprovação.'
+                : 'Nenhum banner arquivado.'}
+          </p>
+        )}
+      </section>
 
       <section className="mkg" aria-label="Suas artes">
         <header className="mkg-head">
@@ -486,7 +548,7 @@ function ArtCard({
   }
 
   return (
-    <article className="mkg-card">
+    <article className={`mkg-card${banner ? ' is-wide' : ''}`}>
       <button type="button" className="mkg-frame" disabled={!piece.imageUrl} onClick={onOpen}>
         {piece.thumbUrl ? (
           <>

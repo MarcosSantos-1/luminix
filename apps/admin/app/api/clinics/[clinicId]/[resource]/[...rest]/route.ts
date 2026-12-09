@@ -37,6 +37,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^catalog/equipment/${id}$`, 'i'),
     new RegExp(`^marketing/(posts|creatives)/${id}$`, 'i'),
     /^marketing\/brand$/,
+    /^marketing\/birthday$/,
     /^marketing\/ai\/identity$/,
     new RegExp(`^marketing/ai/generations/${id}$`, 'i'),
     new RegExp(`^finance/team/${id}/settings$`, 'i'),

@@ -1,37 +1,34 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import {
-  CalendarDays,
-  Check,
-  Copy,
-  ExternalLink,
-  MessageCircle,
-  Pencil,
-  Plus,
-  Send,
-} from 'lucide-react'
+import { CalendarDays, Check, Copy, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
-import { dateBr, whatsapp } from './format'
 import { MarketingArtAction } from './marketing-art-action'
 import { readMarketingArt } from './marketing-art'
 import type { AiKind, AiPrefill } from './marketing-ai'
 import { MarketingEngine } from './marketing-engine'
 import { addDays, blankPost, dayText, formatLabel, type Post } from './marketing-model'
 import { PostEditor } from './marketing-post-editor'
-import { Channels, Chips, Panel, Poster, display, photoFor } from './marketing-visuals'
+import { Relationship } from './marketing-relationship'
+import { Channels, Panel, Poster, display, photoFor } from './marketing-visuals'
 
-export type Person = { id: string; name: string; phone: string | null }
+export type Person = {
+  id: string
+  name: string
+  phone: string | null
+  email: string | null
+  optIn: boolean
+}
+export type BirthdayAuto = { whatsapp: boolean; email: boolean; gift: string }
 export type MarketingData = {
   today: string
   site: { slug: string; published: boolean }
-  birthdays: (Person & { day: number })[]
+  birthdayAuto: BirthdayAuto
+  birthdays: (Person & { month: number; day: number })[]
   inactive: (Person & { lastVisit: string | null })[]
 }
-
-const first = (name: string) => name.trim().split(/\s+/)[0]
 
 export function MarketingHome({
   api,
@@ -43,7 +40,6 @@ export function MarketingHome({
   canCreate,
   onAi,
   onOpenCalendar,
-  onEditSite,
 }: {
   api: ClinicApi
   data: MarketingData
@@ -54,7 +50,6 @@ export function MarketingHome({
   canCreate: boolean
   onAi: (kind: AiKind, prefill?: AiPrefill) => void
   onOpenCalendar: () => void
-  onEditSite?: () => void
 }) {
   const { today } = data
   const posts = useClinicResource<{ posts: Post[]; canManage: boolean }>(
@@ -91,7 +86,7 @@ export function MarketingHome({
 
   return (
     <>
-      <div className="mk-grid">
+      <div className="mk-grid is-single">
         <div className="mk-col">
           <Panel
             title="Sua semana"
@@ -220,15 +215,12 @@ export function MarketingHome({
               </div>
             )}
           </Panel>
-        </div>
-
-        <div className="mk-col">
-          <Relationship data={data} clinicName={clinicName} siteUrl={siteUrl} />
-          <SiteShare
-            url={siteUrl}
+          <Relationship
+            api={api}
+            data={data}
             clinicName={clinicName}
-            published={data.site.published}
-            onEdit={onEditSite}
+            siteUrl={siteUrl}
+            canManage={canCreate}
           />
         </div>
       </div>
@@ -250,141 +242,5 @@ export function MarketingHome({
         />
       ) : null}
     </>
-  )
-}
-
-function Relationship({
-  data,
-  clinicName,
-  siteUrl,
-}: {
-  data: MarketingData
-  clinicName: string
-  siteUrl: string
-}) {
-  const [group, setGroup] = useState<'birthdays' | 'inactive'>(
-    data.birthdays.length || !data.inactive.length ? 'birthdays' : 'inactive',
-  )
-  const people =
-    group === 'birthdays'
-      ? data.birthdays.map((person) => ({
-          ...person,
-          meta: `Faz aniversário dia ${String(person.day).padStart(2, '0')}`,
-          message: `Feliz aniversário, ${first(person.name)}! Todo o time do ${clinicName} deseja um dia lindo para você.`,
-        }))
-      : data.inactive.map((person) => ({
-          ...person,
-          meta: person.lastVisit
-            ? `Última visita em ${dateBr(person.lastVisit)}`
-            : 'Ainda não veio desde o cadastro',
-          message: `Oi, ${first(person.name)}! Que saudade de você aqui no ${clinicName}. Que tal marcar um horário? ${siteUrl}`,
-        }))
-  return (
-    <Panel
-      title="Clientes para chamar hoje"
-      hint="A mensagem já abre escrita no seu WhatsApp. O envio automático está em preparação."
-    >
-      <Chips
-        label="Grupo de clientes"
-        value={group}
-        options={[
-          { id: 'birthdays', label: `Aniversariantes do mês (${data.birthdays.length})` },
-          { id: 'inactive', label: `Sumidas há 60 dias (${data.inactive.length})` },
-        ]}
-        onChange={setGroup}
-      />
-      {people.length ? (
-        <ul className="mk-people">
-          {people.map((person) => {
-            const link = whatsapp(person.phone, person.message)
-            return (
-              <li key={person.id}>
-                <span className="mk-avatar" aria-hidden>
-                  {first(person.name).charAt(0)}
-                </span>
-                <span className="mk-people-copy">
-                  <strong>{person.name}</strong>
-                  <small>{person.meta}</small>
-                </span>
-                {link ? (
-                  <a className="biz-whatsapp" href={link} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle size={15} aria-hidden /> Chamar
-                  </a>
-                ) : (
-                  <small className="mk-muted">Sem WhatsApp</small>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <p className="mk-muted">
-          {group === 'birthdays'
-            ? 'Ninguém este mês. Só aparecem clientes com data de nascimento na ficha.'
-            : 'Todas vieram nos últimos 60 dias. Que ótimo!'}
-        </p>
-      )}
-    </Panel>
-  )
-}
-
-function SiteShare({
-  url,
-  clinicName,
-  published,
-  onEdit,
-}: {
-  url: string
-  clinicName: string
-  published: boolean
-  onEdit?: () => void
-}) {
-  const [copied, setCopied] = useState(false)
-  const share = `Conheça o ${clinicName}! Veja nossos serviços e horários: ${url}`
-  return (
-    <Panel
-      title="Seu site na bio"
-      hint="Quem entra vê os serviços e agenda sozinha."
-      actions={
-        <span className="mk-state" data-on={published || undefined}>
-          {published ? 'No ar' : 'Fora do ar'}
-        </span>
-      }
-    >
-      <button
-        type="button"
-        className="mk-link"
-        onClick={() =>
-          void navigator.clipboard?.writeText(url).then(() => {
-            setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
-          })
-        }
-      >
-        <span>{url.replace(/^https?:\/\//, '')}</span>
-        {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
-        <em role="status">{copied ? 'Copiado' : 'Copiar'}</em>
-      </button>
-      <div className="mk-row">
-        <a
-          className="mk-action"
-          href={`https://wa.me/?text=${encodeURIComponent(share)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Send size={15} aria-hidden /> WhatsApp
-        </a>
-        {published ? (
-          <a className="mk-action" href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={15} aria-hidden /> Abrir
-          </a>
-        ) : null}
-        {onEdit ? (
-          <button type="button" className="mk-action" onClick={onEdit}>
-            <Pencil size={15} aria-hidden /> Editar
-          </button>
-        ) : null}
-      </div>
-    </Panel>
   )
 }

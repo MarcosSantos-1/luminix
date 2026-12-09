@@ -18,6 +18,7 @@ import {
   depositChecks,
   reportNotices,
   welcomeNotices,
+  birthdayNotices,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
@@ -431,6 +432,7 @@ export function whatsappRoutes(
           { via: channel, build: clientNotices },
           { via: channel, build: depositChecks },
           { via: channel, build: welcomeNotices },
+          { via: channel, build: birthdayNotices },
         ]
         if (support && mornings < 8) jobs.push({ via: support, build: agendaNotices })
         if (support)

@@ -1571,3 +1571,73 @@
 .mk-ig > .lx-field {
   width: 100%;
 }
+
+/* Clientes para chamar: cartão largo, lista confortável. */
+.mk-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mk-relationship .mk-people.is-wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+.mk-relationship .mk-people.is-wide li {
+  border: 1px solid #ffffff1a;
+  border-radius: 16px;
+  background: #ffffff0a;
+}
+.mk-people.is-scroll {
+  grid-template-columns: minmax(0, 1fr);
+  max-height: 56vh;
+  overflow-y: auto;
+}
+.mk-people-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.mk-mail {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  color: #fff;
+  background: linear-gradient(120deg, #2563eb, #0b6b8a);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mk-today {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: #fff;
+  background: linear-gradient(120deg, var(--space-accent, #ec287a), #8d0c4c);
+  font-size: 11px;
+  font-style: normal;
+}
+.mk-relationship-foot {
+  display: flex;
+  justify-content: flex-start;
+}
+.mk-on-dot {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: #12945f;
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+}
+.mk-switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 900px) {
+  .mk-relationship .mk-people.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
