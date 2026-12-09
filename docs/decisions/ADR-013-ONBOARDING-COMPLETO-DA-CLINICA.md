@@ -76,3 +76,17 @@ equipamento na agenda, cobrança e multas continuam pendentes e não são ativad
   separadas, sem bloquear a criação da clínica.
 - Esta decisão evolui e substitui o formato funcional descrito na ADR-011; as garantias de concorrência,
   retomada, autorização e idempotência daquela ADR permanecem vigentes.
+
+## Categoria, logo e lista de tratamentos (2026-12-09)
+
+- **Categoria** (etapa Espaço, opcional): `payload.clinic.category` vira
+  `public_showcase.heroCategory` na conclusão (migration 0134), a mesma categoria que o editor do
+  site troca e que "Seus espaços" mostra. Sem escolha, vale a categoria dos serviços.
+- **Logo**: foto do logotipo ou cartão → IA (`POST .../onboarding/logo-ai`), ou um ícone na cor do
+  tema. Sempre em fundo branco e só aplicado depois da prévia confirmada. Sem logo, a etapa avisa
+  antes de seguir.
+- **Lista de tratamentos** (etapa Serviços): foto, PDF, TXT ou CSV de até 3 MB
+  (`POST .../onboarding/service-import`). A IA só propõe; a gestora confere e aplica. Preço e
+  duração ausentes na lista não são inventados.
+- As duas rotas exigem `onboarding:manage`, usam o teto de gasto do motor de marketing (ADR-048),
+  registram o custo em `marketing_ai_usage` e não guardam o arquivo enviado.

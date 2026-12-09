@@ -1,5 +1,6 @@
 import type { SpaceTheme } from '@/lib/space-theme'
 import type { SpaceKind } from '@/lib/space-kind'
+import type { ClinicCategory } from '@/lib/clinic-category'
 import type { PixKeyType } from '@/lib/pix-key'
 import {
   ListChecks,
@@ -113,6 +114,8 @@ export type Payload = {
   clinic: {
     theme?: SpaceTheme
     spaceKind?: SpaceKind
+    /** Public category shown in the client area; empty follows the services. */
+    category?: ClinicCategory
     foundedYear: string
     whatsapp: string
     instagram: string

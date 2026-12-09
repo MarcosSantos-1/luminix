@@ -5979,3 +5979,113 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   color: #d9ffe8;
   background: #2f9e5c33;
 }
+
+/* Logo from a photo or an icon */
+.ob2-logo-column {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.ob2-logo-extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ob2-logo-result {
+  width: min(100%, 280px);
+  max-height: 40vh;
+  justify-self: center;
+  object-fit: contain;
+  border-radius: 20px;
+  background: #fff;
+}
+
+.ob2-logo-round {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.ob2-logo-round img {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.ob2-logo-art {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+  justify-self: center;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.ob2-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  justify-items: center;
+}
+
+.ob2-icon-option {
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 16px;
+  color: #fff;
+}
+
+.ob2-icon-option.is-selected {
+  background: #fff;
+  color: var(--space-accent, #ff2d79);
+}
+
+/* Price list import, above "Na agenda" */
+.ob2-catalog-side {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ob2-import {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.ob2-import-button {
+  min-height: 48px;
+  height: auto;
+  white-space: normal;
+  background: #fff;
+  color: var(--space-accent, #ff2d79);
+  font-weight: 700;
+}
+
+.ob2-import-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ob2-import-row strong,
+.ob2-import-row small {
+  display: block;
+}
+
+@media (max-width: 1079px) {
+  /* The list import comes first on phones, where "Na agenda" is hidden. */
+  .ob2-catalog-side {
+    order: -1;
+  }
+}

@@ -11,7 +11,12 @@ export function demoSpaceCode(slug: string) {
 /** The only fields the space picker needs; nothing private is projected. */
 export function summarizeSpace(clinic: PublicClinic): SpaceSummary {
   const demo = Boolean(getPreviewClinic(clinic.slug))
-  const category = dominantClinicCategory(clinic.services)
+  // The space's own choice wins; without one, what most of its services are.
+  const chosen = clinic.heroCategory
+  const category =
+    chosen && Object.hasOwn(clinicCategories, chosen)
+      ? (chosen as keyof typeof clinicCategories)
+      : dominantClinicCategory(clinic.services)
   const location = clinic.location
   const street = [location?.line, location?.number].filter(Boolean).join(', ')
   const city = [location?.city, location?.state].filter(Boolean).join(' · ')

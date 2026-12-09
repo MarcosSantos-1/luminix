@@ -23,6 +23,7 @@ export type AiResult<T> = { data: T; model: string; usage: Usage; costUsd: numbe
 export type ContentPart =
   | { type: 'input_text'; text: string }
   | { type: 'input_image'; image_url: string; detail?: 'low' | 'high' | 'auto' }
+  | { type: 'input_file'; filename: string; file_data: string }
 
 export type StructuredRequest = {
   model: string

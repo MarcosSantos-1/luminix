@@ -63,6 +63,9 @@ import {
   type ReactNode,
 } from 'react'
 import { SpecialTreatments } from './special-treatments'
+import { LogoStudio, type LogoStudioMode } from './logo-studio'
+import { ServiceImport } from './service-import'
+import { clinicCategoryOptions, type ClinicCategory } from '@/lib/clinic-category'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { foundedYearProblem } from '@/lib/founded-year'
 import { useStaff } from '@/components/staff-provider'
@@ -330,6 +333,9 @@ export function ClinicStep({
   footer,
   onUploadingChange,
   preview = false,
+  logoMode,
+  onLogoModeChange,
+  onSkipLogo = () => {},
 }: {
   payload: Payload
   setPayload: (value: Payload) => void
@@ -338,8 +344,13 @@ export function ClinicStep({
   footer: ReactNode
   onUploadingChange?: (busy: boolean) => void
   preview?: boolean
+  /** The page controls these to remind about a missing logo; alone, the step keeps its own. */
+  logoMode?: LogoStudioMode
+  onLogoModeChange?: (mode: LogoStudioMode) => void
+  onSkipLogo?: () => void
 }) {
   const details = useOverlayState()
+  const [ownLogoMode, setOwnLogoMode] = useState<LogoStudioMode>(null)
   const copy = useSpaceCopy()
   const change = (key: keyof Payload['clinic'], value: string) =>
     setPayload({ ...payload, clinic: { ...payload.clinic, [key]: value } })
@@ -405,6 +416,20 @@ export function ClinicStep({
                   onChange={(value) => setPayload({ ...payload, name: value })}
                 />
               </div>
+              <GlassSelect
+                label="Categoria"
+                icon={<Scissors size={18} />}
+                value={payload.clinic.category ?? ''}
+                placeholder="Como aparece para as clientes"
+                field="category"
+                options={clinicCategoryOptions.map(({ id, label }) => ({ id, label }))}
+                onChange={(value) =>
+                  setPayload({
+                    ...payload,
+                    clinic: { ...payload.clinic, category: value as ClinicCategory },
+                  })
+                }
+              />
               {payload.clinic.spaceKind && payload.name.trim() ? (
                 <p className="ob2-space-preview">
                   Suas clientes vão ver{' '}
@@ -483,6 +508,9 @@ export function ClinicStep({
               setPayload={setPayload}
               onBusyChange={onUploadingChange}
               previewOnly={preview}
+              mode={logoMode === undefined ? ownLogoMode : logoMode}
+              onModeChange={onLogoModeChange ?? setOwnLogoMode}
+              onSkip={onSkipLogo}
             />
           </div>
           <div className="ob2-clinic-audience">
@@ -902,11 +930,17 @@ function ClinicLogoDropzone({
   setPayload,
   onBusyChange,
   previewOnly,
+  mode,
+  onModeChange,
+  onSkip,
 }: {
   payload: Payload
   setPayload: (value: Payload) => void
   onBusyChange?: (busy: boolean) => void
   previewOnly: boolean
+  mode: LogoStudioMode
+  onModeChange: (mode: LogoStudioMode) => void
+  onSkip: () => void
 }) {
   const { clinic } = useClinic()
   const staff = useStaff()
@@ -916,60 +950,76 @@ function ClinicLogoDropzone({
   useEffect(() => {
     payloadRef.current = payload
   }, [payload])
-  return (
-    <ImageDropzone
-      label="Logo da clínica"
-      emptyHint="PNG, JPG ou WebP"
-      fileHint={
-        previewOnly
-          ? 'Clique ou arraste para trocar a prévia'
-          : 'Imagem salva · clique ou arraste para trocar'
-      }
-      previewOnly={previewOnly}
-      preview={preview ?? payload.clinic.logoUrl ?? null}
-      fileName={fileName}
-      onPreviewChange={(next, name) => {
-        setPreview((current) => {
-          if (current && current !== next) URL.revokeObjectURL(current)
-          return next
+
+  async function upload(file: File) {
+    onBusyChange?.(true)
+    try {
+      if (previewOnly) {
+        const logoUrl = await localImagePreview(file)
+        setFileName(file.name)
+        const current = payloadRef.current
+        setPayload({
+          ...current,
+          clinic: { ...current.clinic, logoAssetId: undefined, logoUrl },
         })
-        setFileName(name)
-      }}
-      onFile={async (file) => {
-        onBusyChange?.(true)
-        try {
-          if (previewOnly) {
-            const logoUrl = await localImagePreview(file)
-            setFileName(file.name)
-            const current = payloadRef.current
-            setPayload({
-              ...current,
-              clinic: { ...current.clinic, logoAssetId: undefined, logoUrl },
-            })
-            return
-          }
-          if (!staff.user) throw new Error('Sua sessão expirou. Entre novamente.')
-          const result = await uploadClinicMedia({
-            clinicId: clinic.id,
-            token: await staff.user.getIdToken(),
-            kind: 'clinic_logo',
-            file,
-          })
-          setPreview(result.asset.largeUrl)
-          const current = payloadRef.current
-          setPayload({
-            ...current,
-            clinic: {
-              ...current.clinic,
-              logoAssetId: result.asset.id,
-              logoUrl: result.asset.largeUrl,
-            },
-          })
-        } finally {
-          onBusyChange?.(false)
+        return
+      }
+      if (!staff.user) throw new Error('Sua sessão expirou. Entre novamente.')
+      const result = await uploadClinicMedia({
+        clinicId: clinic.id,
+        token: await staff.user.getIdToken(),
+        kind: 'clinic_logo',
+        file,
+      })
+      setPreview(result.asset.largeUrl)
+      const current = payloadRef.current
+      setPayload({
+        ...current,
+        clinic: {
+          ...current.clinic,
+          logoAssetId: result.asset.id,
+          logoUrl: result.asset.largeUrl,
+        },
+      })
+    } finally {
+      onBusyChange?.(false)
+    }
+  }
+
+  return (
+    <div className="ob2-logo-column">
+      <ImageDropzone
+        label="Logo da clínica"
+        emptyHint="PNG, JPG ou WebP"
+        fileHint={
+          previewOnly
+            ? 'Clique ou arraste para trocar a prévia'
+            : 'Imagem salva · clique ou arraste para trocar'
         }
-      }}
-    />
+        previewOnly={previewOnly}
+        preview={preview ?? payload.clinic.logoUrl ?? null}
+        fileName={fileName}
+        onPreviewChange={(next, name) => {
+          setPreview((current) => {
+            if (current && current !== next) URL.revokeObjectURL(current)
+            return next
+          })
+          setFileName(name)
+        }}
+        onFile={upload}
+      />
+      <LogoStudio
+        mode={mode}
+        onModeChange={onModeChange}
+        theme={payload.clinic.theme}
+        onSkip={onSkip}
+        onUse={async (file) => {
+          // The new logo replaces whatever the dropzone was showing.
+          await upload(file)
+          if (previewOnly) setPreview(null)
+        }}
+      />
+    </div>
   )
 }
 
@@ -1169,7 +1219,7 @@ export function CatalogStep({
         field="services"
         error={fieldErrors.services}
       />
-      <div className={picked.length ? 'ob2-catalog has-picked' : 'ob2-catalog'}>
+      <div className="ob2-catalog has-picked">
         <div className="ob2-catalog-main">
           <GlassField
             label="Buscar serviço"
@@ -1318,28 +1368,31 @@ export function CatalogStep({
             </div>
           )}
         </div>
-        {picked.length > 0 && (
-          <aside className="ob2-picked" aria-label="Serviços selecionados">
-            <strong>Na agenda</strong>
-            <ScrollShadow className="ob2-picked-scroll" orientation="vertical" hideScrollBar>
-              <div className="ob2-picked-groups">
-                {picked.map((group) => (
-                  <div className="ob2-picked-group" key={group.category}>
-                    <div className="ob2-picked-head">
-                      <span>{group.category}</span>
-                      <b>{group.names.length}</b>
+        <div className="ob2-catalog-side">
+          <ServiceImport payload={payload} setPayload={setPayload} />
+          {picked.length > 0 && (
+            <aside className="ob2-picked" aria-label="Serviços selecionados">
+              <strong>Na agenda</strong>
+              <ScrollShadow className="ob2-picked-scroll" orientation="vertical" hideScrollBar>
+                <div className="ob2-picked-groups">
+                  {picked.map((group) => (
+                    <div className="ob2-picked-group" key={group.category}>
+                      <div className="ob2-picked-head">
+                        <span>{group.category}</span>
+                        <b>{group.names.length}</b>
+                      </div>
+                      <ul>
+                        {group.names.map((name) => (
+                          <li key={name}>{name}</li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul>
-                      {group.names.map((name) => (
-                        <li key={name}>{name}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </ScrollShadow>
-          </aside>
-        )}
+                  ))}
+                </div>
+              </ScrollShadow>
+            </aside>
+          )}
+        </div>
       </div>
       <p className="ob2-catalog-note">
         {payload.services.length === 0

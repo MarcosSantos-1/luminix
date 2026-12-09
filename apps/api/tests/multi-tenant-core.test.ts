@@ -243,6 +243,7 @@ describe('versioned core migration', () => {
       { name: '0131_marketing_planning_and_automatic_vouchers.sql' },
       { name: '0132_voucher_messages.sql' },
       { name: '0133_whatsapp_release_unsent.sql' },
+      { name: '0134_onboarding_clinic_category.sql' },
     ])
   })
 

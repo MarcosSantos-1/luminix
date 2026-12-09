@@ -67,6 +67,7 @@ type OnboardingPayload = {
   clinic: {
     theme?: string
     spaceKind?: 'studio' | 'clinica' | 'salao' | 'spa' | 'espaco'
+    category?: string
     foundedYear: string
     whatsapp: string
     instagram: string
@@ -1116,6 +1117,24 @@ export async function clinicRoutes(
             enum: ['rosa', 'grafite', 'violeta', 'dourado', 'esmeralda', 'azul'],
           },
           spaceKind: { type: 'string', enum: ['studio', 'clinica', 'salao', 'spa', 'espaco'] },
+          category: {
+            type: 'string',
+            enum: [
+              'cabelo',
+              'tatuagem',
+              'barbearia',
+              'unhas',
+              'depilacao',
+              'massoterapia',
+              'quiropraxia',
+              'estetica-avancada',
+              'estetica-facial',
+              'estetica-corporal',
+              'sobrancelhas',
+              'cilios',
+              'piercing',
+            ],
+          },
           foundedYear: { type: 'string', maxLength: 4, pattern: '^$|^[0-9]{4}$' },
           whatsapp: { type: 'string', maxLength: 16, pattern: '^$|^\\+[1-9][0-9]{7,14}$' },
           instagram: { type: 'string', maxLength: 120 },

@@ -10,6 +10,7 @@ import { spaceTheme } from '@/lib/space-theme'
 import { AppStatus } from '@/components/app-status'
 import { useClinic } from '@/components/clinic-workspace'
 import { OnboardingShell } from '@/components/onboarding/shell'
+import type { LogoStudioMode } from '@/components/onboarding/logo-studio'
 import {
   CatalogStep,
   ClinicStep,
@@ -349,6 +350,7 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
   // fine-tuning lives in Configurações → Vitrine e site.
   const willPublish = canPublish
   const [uploadingMedia, setUploadingMedia] = useState(false)
+  const [logoMode, setLogoMode] = useState<LogoStudioMode>(null)
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
 
@@ -856,9 +858,14 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
           className="ob2-cta"
           fullWidth
           isDisabled={locked || stripeBlocked || stripePending}
-          onPress={() =>
-            last ? void complete() : void save(editingFromReview ? stepInfo.length - 1 : step + 1)
-          }
+          onPress={() => {
+            if (last) return void complete()
+            // Leaving "Espaço" without a logo: offer the photo or the icon first.
+            if (step === 1 && !ready.clinic.logoUrl && !ready.clinic.logoAssetId) {
+              if (!validateStep(1).message) return setLogoMode('missing')
+            }
+            void save(editingFromReview ? stepInfo.length - 1 : step + 1)
+          }}
         >
           {uploadingMedia
             ? 'Enviando imagem…'
@@ -911,7 +918,17 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         onSelectStep={navigateTo}
       >
         {step === 1 && (
-          <ClinicStep {...stepProps} preview={preview} onUploadingChange={setUploadingMedia} />
+          <ClinicStep
+            {...stepProps}
+            preview={preview}
+            onUploadingChange={setUploadingMedia}
+            logoMode={logoMode}
+            onLogoModeChange={setLogoMode}
+            onSkipLogo={() => {
+              setLogoMode(null)
+              void save(editingFromReview ? stepInfo.length - 1 : step + 1)
+            }}
+          />
         )}
         {step === 2 && <CatalogStep {...stepProps} />}
         {step === 3 && <ServicesStep {...stepProps} />}
