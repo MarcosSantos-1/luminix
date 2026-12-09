@@ -34,7 +34,6 @@ export const allows = (c: Pick<Channel, 'open' | 'phones'>, number: string) =>
 export const phoneFilter = (c: Pick<Channel, 'open' | 'phones'>) =>
   c.open ? null : c.phones.map((n) => '+' + n)
 
-
 export const digest = (s: string) => createHash('sha256').update(s).digest()
 export const matches = (a: string, b: unknown) =>
   typeof b === 'string' && timingSafeEqual(digest(a), digest(b))

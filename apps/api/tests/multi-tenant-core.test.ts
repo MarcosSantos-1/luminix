@@ -238,6 +238,7 @@ describe('versioned core migration', () => {
       { name: '0126_marketing_banners_and_hidden_art.sql' },
       { name: '0127_birthday_greetings.sql' },
       { name: '0128_join_with_whatsapp_consent.sql' },
+      { name: '0129_whatsapp_settings.sql' },
     ])
   })
 

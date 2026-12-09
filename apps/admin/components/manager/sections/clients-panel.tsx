@@ -35,6 +35,7 @@ import { isValidBrazilianTaxId } from '@/lib/tax-id'
 import { CheckboxField, SearchInput } from '@/components/ui/fields'
 import { ClientAvatar } from '../appointments/appointment-sheet'
 import { BookingModal } from '../appointments/booking-modal'
+import { WhatsappSwitch } from '../clients/whatsapp-switch'
 import { InviteClientActions } from '../clients/invite-client'
 import { dateBr, money, whatsapp } from '../business/format'
 import {
@@ -567,6 +568,8 @@ export function ClientsPanel({
           },
         ]}
       />
+
+      <WhatsappSwitch api={api} />
 
       <div className="data-toolbar">
         <div className="data-searchbar">

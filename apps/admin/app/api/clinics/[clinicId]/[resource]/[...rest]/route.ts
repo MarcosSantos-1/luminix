@@ -15,11 +15,13 @@ const reads = [
   new RegExp(`^finance/team/${id}/appointments$`, 'i'),
   /^settings\/anamnesis$/,
   /^push\/config$/,
+  /^whatsapp\/settings$/,
 ]
 // Closed list of nested write paths (after /clinics/:clinicId/). Anything else is 404.
 const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
   DELETE: [new RegExp(`^marketing/ai/generations/${id}$`, 'i')],
   PUT: [
+    /^whatsapp\/settings$/,
     new RegExp(`^catalog/services/${id}$`, 'i'),
     new RegExp(`^catalog/promotions/${id}$`, 'i'),
     new RegExp(`^inventory/items/${id}$`, 'i'),

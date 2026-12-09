@@ -99,6 +99,34 @@ export function whatsappRoutes(
   )
     throw new Error('Clinic configured on two WhatsApp providers')
   if (!pool || (!official && !configured.length)) return
+  // Spaces on the shared number come from the database (on by default, the manager switches it
+  // off in the panel): no secret and no restart per space. Entries of the secret and spaces on
+  // another provider keep precedence.
+  const fixed = new Set(configured.flatMap((c) => (c.clinicId ? [c.clinicId] : [])))
+  const dynamic = new Set<Channel>()
+  async function syncOfficial() {
+    if (!official) return
+    try {
+      const rows = (
+        await db.query('SELECT clinic_id, identity_id FROM luminix.whatsapp_enabled_clinics()')
+      ).rows as { clinic_id: string; identity_id: string | null }[]
+      const next = rows
+        .filter((row) => row.identity_id && !fixed.has(row.clinic_id))
+        .map((row) => official.channelFor(row.clinic_id, row.identity_id!))
+      for (const list of [configured, official.channels]) {
+        for (let i = list.length - 1; i >= 0; i--) if (dynamic.has(list[i]!)) list.splice(i, 1)
+        list.push(...next)
+      }
+      dynamic.clear()
+      for (const channel of next) dynamic.add(channel)
+    } catch {
+      app.log.warn({ event: 'whatsapp_spaces_unavailable' })
+    }
+  }
+  void syncOfficial()
+  const syncTimer = setInterval(() => void syncOfficial(), 60000)
+  syncTimer.unref()
+  app.addHook('onClose', async () => clearInterval(syncTimer))
   const authorized = createAuthorizedRoute(authenticate, pool)
   const ai = supportAi()
   // Booking by chat reads the public catalog and free times like the site, each conversation
@@ -144,8 +172,7 @@ export function whatsappRoutes(
         if (!outcome) continue
         await dispatch(db, channel, 'in:' + m.id, { number: m.number, text: outcome.reply })
         const also = outcome.also
-        if (also && allows(space, also.number))
-          await dispatch(db, space, 'also:' + m.id, also)
+        if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
         return reply.code(204).send()
       }
     }
@@ -310,8 +337,7 @@ export function whatsappRoutes(
           if (!outcome) continue
           await answerOnce({ number: m.number, text: outcome.reply })
           const also = outcome.also
-          if (also && allows(space, also.number))
-            await dispatch(db, space, 'also:' + m.id, also)
+          if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
           return
         }
       }
@@ -348,6 +374,44 @@ export function whatsappRoutes(
       await official.reply({ number: m.number, text })
       await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
     })
+  // The manager's switch (on by default for every space).
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/whatsapp/settings',
+    { schema: { params: clinicRefParams } },
+    async (req, reply) =>
+      authorized(req, reply, 'marketing:manage', async (conn, tenant) => ({
+        enabled: Boolean(
+          (
+            await conn.query('SELECT luminix.read_whatsapp_enabled($1::uuid) AS enabled', [
+              tenant.clinicId,
+            ])
+          ).rows[0]?.enabled,
+        ),
+        shared: Boolean(official),
+      })),
+  )
+  app.put<{ Params: { clinicId: string }; Body: { enabled: boolean } }>(
+    '/clinics/:clinicId/whatsapp/settings',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enabled'],
+          properties: { enabled: { type: 'boolean' } },
+        },
+      },
+    },
+    async (req, reply) =>
+      authorized(req, reply, 'marketing:manage', async (conn, tenant) => {
+        await conn.query('SELECT luminix.save_whatsapp_enabled($1::uuid, $2)', [
+          tenant.clinicId,
+          req.body.enabled,
+        ])
+        return { enabled: req.body.enabled }
+      }),
+  )
   app.post<{
     Params: { clinicId: string }
     Body: { clientId: string; generationId: string; requestKey: string }

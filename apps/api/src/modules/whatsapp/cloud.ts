@@ -8,6 +8,8 @@ export type Cloud = {
   appSecret: string
   verifyToken: string
   channels: Channel[]
+  /** An open channel for a space the database lists as enabled (no secret, no restart). */
+  channelFor: (clinicId: string, identityId: string) => Channel
   reply: (message: Message) => Promise<void>
 }
 
@@ -94,6 +96,8 @@ export function cloudBody({ number, text, imageUrl, template, buttons, list }: M
   }
 }
 
+type Entry = { clinicId: string; identityId: string; phones: string[]; open?: boolean }
+
 export function cloud(env = process.env): Cloud | undefined {
   const {
     WHATSAPP_CLOUD_TOKEN: token,
@@ -122,8 +126,21 @@ export function cloud(env = process.env): Cloud | undefined {
     throw new Error('Invalid WhatsApp Cloud clinics JSON')
   }
   if (!Array.isArray(entries)) throw new Error('Invalid WhatsApp Cloud clinics')
+  const make = ({ clinicId, identityId, phones, open }: Entry): Channel => ({
+    official: true,
+    clinicId,
+    identityId,
+    phones,
+    open: open === true,
+    async send(message) {
+      if (open !== true && !phones.includes(message.number))
+        throw new Error('Recipient outside pilot')
+      await post(message)
+    },
+  })
   const seen = new Set<string>()
-  const channels = entries.map(({ clinicId, identityId, phones, open }): Channel => {
+  const channels = entries.map((entry): Channel => {
+    const { clinicId, identityId, phones, open } = entry
     if (
       !uuid.test(clinicId) ||
       !uuid.test(identityId) ||
@@ -134,20 +151,16 @@ export function cloud(env = process.env): Cloud | undefined {
     )
       throw new Error('Invalid or duplicate WhatsApp Cloud clinic')
     seen.add(clinicId)
-    return {
-      official: true,
-      clinicId,
-      identityId,
-      phones,
-      open: open === true,
-      async send(message) {
-        if (open !== true && !phones.includes(message.number))
-          throw new Error('Recipient outside pilot')
-        await post(message)
-      },
-    }
+    return make(entry)
   })
-  return { phoneId: phoneId!, appSecret, verifyToken: verifyToken!, channels, reply: post }
+  return {
+    phoneId: phoneId!,
+    appSecret,
+    verifyToken: verifyToken!,
+    channels,
+    channelFor: (clinicId, identityId) => make({ clinicId, identityId, phones: [], open: true }),
+    reply: post,
+  }
 }
 
 type Envelope = {
