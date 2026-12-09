@@ -1264,6 +1264,17 @@ const qaAiCampaigns = {
       promotionId: (fixtures.catalog as Catalog).promotions[0]?.id,
       pieces: [qaPiece('p4', 'portrait', 'ready')],
     },
+    {
+      id: 'c3',
+      title: 'Limpeza de pele · 4 sessões',
+      kind: 'single',
+      createdAt: new Date().toISOString(),
+      idea: '',
+      caption: '',
+      whatsapp: '',
+      packageId: 'a1b2c3d4-0000-4000-8000-000000000701',
+      pieces: [qaPiece('p5', 'story', 'ready')],
+    },
   ],
 }
 

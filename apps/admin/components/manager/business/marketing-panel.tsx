@@ -20,6 +20,7 @@ import {
 } from './marketing-identity'
 import type { MarketingPlanRequest } from './marketing-planner'
 import { MarketingStudio } from './marketing-studio'
+import { PackagesSection } from './marketing-packages'
 import { PromotionsSection } from './promotions'
 import './business.css'
 import './marketing.css'
@@ -216,13 +217,16 @@ export function MarketingPanel({
 
       {tab === 'campaigns' ? (
         catalog.data ? (
-          <PromotionsSection
-            api={api}
-            data={catalog.data}
-            highlightId={highlight}
-            onChanged={catalog.reload}
-            canCreate={canManage}
-          />
+          <>
+            <PromotionsSection
+              api={api}
+              data={catalog.data}
+              highlightId={highlight}
+              onChanged={catalog.reload}
+              canCreate={canManage}
+            />
+            <PackagesSection api={api} services={catalog.data.services} canCreate={canManage} />
+          </>
         ) : (
           <SettingsSkeleton cards={1} />
         )

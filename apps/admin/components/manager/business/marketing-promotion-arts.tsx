@@ -18,7 +18,9 @@ export function usePromotionArts(api: ClinicApi) {
   const list = useClinicResource<{ campaigns: Campaign[] }>(api, 'marketing/ai/campaigns')
   const campaigns = list.data?.campaigns ?? []
   const working = campaigns.some(
-    (campaign) => campaign.promotionId && campaign.pieces.some((piece) => pending(piece.status)),
+    (campaign) =>
+      (campaign.promotionId || campaign.packageId) &&
+      campaign.pieces.some((piece) => pending(piece.status)),
   )
   const { reload } = list
   useEffect(() => {
@@ -26,10 +28,13 @@ export function usePromotionArts(api: ClinicApi) {
     const timer = window.setInterval(reload, 5000)
     return () => window.clearInterval(timer)
   }, [working, reload])
-  const artsOf = (promotionId: string): PromotionArt[] =>
-    campaigns
-      .filter((campaign) => campaign.promotionId === promotionId)
+  const piecesOf = (list: Campaign[]): PromotionArt[] =>
+    list
       .flatMap((campaign) => campaign.pieces.map((piece) => ({ ...piece, title: campaign.title })))
       .filter((piece) => piece.status !== 'failed')
-  return { artsOf, reload }
+  const artsOf = (promotionId: string) =>
+    piecesOf(campaigns.filter((campaign) => campaign.promotionId === promotionId))
+  const artsOfPackage = (packageId: string) =>
+    piecesOf(campaigns.filter((campaign) => campaign.packageId === packageId))
+  return { artsOf, artsOfPackage, reload }
 }

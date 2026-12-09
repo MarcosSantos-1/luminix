@@ -49,7 +49,13 @@ export async function createPiece(
     family: request.family ?? 'auto',
     mode: request.mode ?? 'auto',
   }
-  if (!body.serviceId && !body.promotionId && !body.instructions?.trim() && !body.occasion?.trim())
+  if (
+    !body.serviceId &&
+    !body.promotionId &&
+    !body.packageId &&
+    !body.instructions?.trim() &&
+    !body.occasion?.trim()
+  )
     throw fail(400, 'Say what to promote')
   const brief = await buildBrief(connection, clinicId, body)
   const title = (

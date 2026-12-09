@@ -27,6 +27,9 @@ export type Brief = {
      * Clean piece (app banner): only these words plus the date; no logo, no name, no extra copy.
      */
     minimal?: { headline: string; cta: string }
+    /** What the piece was made for, so its card can show the images. */
+    promotionId?: string
+    packageId?: string
     /** Before/after piece built on two real photos the client agreed to share. */
     beforeAfter?: boolean
   }

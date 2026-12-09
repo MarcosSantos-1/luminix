@@ -15,6 +15,7 @@ import {
   Plus,
   Flower2,
   TrendingDown,
+  Wand,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
@@ -30,7 +31,10 @@ import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { StatusPill } from '../settings/settings-kit'
 import type { Service } from './catalog-model'
 import { money, moneyInput, parseMoney } from './format'
+import { PackageArtModal } from './marketing-packages'
+import { usePromotionArts } from './marketing-promotion-arts'
 import { serviceIcon } from './service-icons'
+import './marketing.css'
 
 type Item = { serviceId: string; sessions: number }
 export type CatalogPackage = {
@@ -78,6 +82,26 @@ function fullPrice(items: Item[], services: Service[]) {
   )
 }
 
+/** "Combo: A + B · 3 sessões" and how much cheaper it is than one by one. */
+export function packageSummary(item: CatalogPackage, services: Service[]) {
+  const lines = itemsOf(item)
+  const combo = item.kind === 'combo' || lines.length > 1
+  const names = lines
+    .map((line) => services.find((service) => service.id === line.serviceId)?.name ?? 'Serviço')
+    .join(' + ')
+  const sessions = `${item.sessions} ${item.sessions === 1 ? 'sessão' : 'sessões'}`
+  const full = combo
+    ? fullPrice(
+        lines.map((line) => ({ ...line, sessions: 1 })),
+        services,
+      ) * item.sessions
+    : fullPrice(lines, services)
+  return {
+    composition: combo ? `Combo: ${names} · ${sessions}` : `${sessions} de ${names}`,
+    saving: full > item.priceCents ? Math.round(100 - (item.priceCents * 100) / full) : 0,
+  }
+}
+
 /**
  * Pacotes: um combo de tratamentos diferentes (o padrão) ou várias sessões de um mesmo
  * tratamento, por um preço fechado. Cada agendamento usa uma
@@ -103,6 +127,8 @@ export function PackagesTab({
   const [selling, setSelling] = useState<CatalogPackage | null>(null)
   const [editing, setEditing] = useState<CatalogPackage | null>(null)
   const [busy, setBusy] = useState('')
+  const [advertising, setAdvertising] = useState<CatalogPackage | null>(null)
+  const arts = usePromotionArts(api)
   const active = services.filter(
     (service) => service.status === 'active' && service.priceType !== 'quote',
   )
@@ -239,10 +265,19 @@ export function PackagesTab({
                 <div className="biz-tags">
                   {item.status === 'archived' ? <StatusPill tone="off">Pausado</StatusPill> : null}
                 </div>
-                {canSell && item.status === 'active' ? (
-                  <Button size="sm" variant="secondary" onPress={() => setSelling(item)}>
-                    <PackagePlus size={15} aria-hidden /> Registrar venda
-                  </Button>
+                {item.status === 'active' && (canSell || canManage) ? (
+                  <div className="pk-actions">
+                    {canSell ? (
+                      <Button size="sm" variant="secondary" onPress={() => setSelling(item)}>
+                        <PackagePlus size={15} aria-hidden /> Registrar venda
+                      </Button>
+                    ) : null}
+                    {canManage ? (
+                      <Button size="sm" variant="secondary" onPress={() => setAdvertising(item)}>
+                        <Wand size={15} aria-hidden /> Criar arte
+                      </Button>
+                    ) : null}
+                  </div>
                 ) : null}
                 {canManage ? (
                   <div className="biz-tile-actions">
@@ -290,6 +325,20 @@ export function PackagesTab({
         </div>
       )}
 
+      {advertising ? (
+        <PackageArtModal
+          api={api}
+          item={advertising}
+          services={services}
+          arts={arts.artsOfPackage(advertising.id)}
+          onClose={() => setAdvertising(null)}
+          onEdit={() => {
+            setAdvertising(null)
+            setEditing(advertising)
+          }}
+          onCreated={arts.reload}
+        />
+      ) : null}
       {selling ? (
         <PackageSale
           api={api}
@@ -486,7 +535,7 @@ function Counter({
  * aparece riscado dentro do campo quando há desconto; dá para digitar o valor ou a
  * porcentagem) e, por fim, validade e nome.
  */
-function PackageEditor({
+export function PackageEditor({
   api,
   initial,
   isNew,

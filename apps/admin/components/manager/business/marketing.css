@@ -2122,3 +2122,13 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Pacotes: vender e divulgar lado a lado ---------- */
+.pk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pk-actions > * {
+  flex: 1 1 130px;
+}

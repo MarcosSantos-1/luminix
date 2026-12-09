@@ -44,7 +44,8 @@ import {
 import { dateBr, money, moneyInput, parseMoney } from './format'
 import { ToastNotice } from '@/components/ui/toast-notice'
 import { PromotionModal } from './promotion-flyer'
-import { promotionFormats, usePromotionArts } from './marketing-promotion-arts'
+import { ArtStrip } from './marketing-format-arts'
+import { usePromotionArts } from './marketing-promotion-arts'
 
 export function blankPromotion(today: string): Promotion {
   return {
@@ -226,22 +227,7 @@ export function PromotionsSection({
                       </StatusPill>
                     </div>
                   </div>
-                  {arts.artsOf(item.id).some((art) => art.thumbUrl) ? (
-                    <ul className="promo-card-arts" aria-label="Imagens desta promoção">
-                      {promotionFormats.flatMap((format) =>
-                        arts
-                          .artsOf(item.id)
-                          .filter((art) => art.format === format.id && art.thumbUrl)
-                          .map((art) => (
-                            <li key={art.id} title={format.label}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={art.thumbUrl!} alt={format.label} loading="lazy" />
-                              <small>{format.label.split(' · ').at(-1)}</small>
-                            </li>
-                          )),
-                      )}
-                    </ul>
-                  ) : null}
+                  <ArtStrip arts={arts.artsOf(item.id)} />
                   <Button size="sm" className="promo-open" onPress={() => setOpenedId(item.id)}>
                     Ver o que está em promoção <ChevronRight size={15} aria-hidden />
                   </Button>

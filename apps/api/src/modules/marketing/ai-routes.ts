@@ -98,6 +98,7 @@ const campaignBody = {
     occasion: shortText(80),
     serviceId: nullableUuid,
     promotionId: nullableUuid,
+    packageId: nullableUuid,
     photoItemId: nullableUuid,
     beforePhotoId: nullableUuid,
     afterPhotoId: nullableUuid,
@@ -307,13 +308,19 @@ export async function marketingAiRoutes(
           connection.query(
             // The latest ones, plus every promotion flyer (the promotion card shows them).
             `SELECT id, title, kind, concept, brief->'facts' AS facts, created_at,
-                    brief #>> '{request,promotionId}' AS promotion_id
+                    brief #>> '{request,packageId}' AS package_id,
+                    -- Flyers made before the id was kept are found by the promotion's name.
+                    coalesce(brief #>> '{request,promotionId}',
+                      (SELECT p.id::text FROM luminix.promotions p
+                        WHERE p.clinic_id = $1 AND p.name = brief->>'promotionName' LIMIT 1)
+                    ) AS promotion_id
                FROM luminix.marketing_campaigns WHERE clinic_id = $1 AND id IN (
                  (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
                    ORDER BY created_at DESC LIMIT 60)
                  UNION
                  (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
-                     AND brief #>> '{request,promotionId}' IS NOT NULL
+                     AND (brief #>> '{request,promotionId}' IS NOT NULL
+                    OR brief ? 'promotionName' OR brief #>> '{request,packageId}' IS NOT NULL)
                    ORDER BY created_at DESC LIMIT 60))
               ORDER BY created_at DESC`,
             [tenant.clinicId],
@@ -346,7 +353,8 @@ export async function marketingAiRoutes(
                   ORDER BY created_at DESC LIMIT 60)
                 UNION
                 (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
-                    AND brief #>> '{request,promotionId}' IS NOT NULL
+                    AND (brief #>> '{request,promotionId}' IS NOT NULL
+                    OR brief ? 'promotionName' OR brief #>> '{request,packageId}' IS NOT NULL)
                   ORDER BY created_at DESC LIMIT 60))
               ORDER BY g.created_at, g.id`,
             [tenant.clinicId, tenant.membershipId],
@@ -405,6 +413,7 @@ export async function marketingAiRoutes(
                 kind: String(row.kind),
                 createdAt: new Date(String(row.created_at)).toISOString(),
                 promotionId: row.promotion_id ? String(row.promotion_id) : null,
+                packageId: row.package_id ? String(row.package_id) : null,
                 idea: concept?.concept?.idea ?? '',
                 caption: [concept?.copy?.caption, concept?.copy?.hashtags?.join(' ')]
                   .filter(Boolean)

@@ -15,8 +15,8 @@ import {
   type Promotion,
 } from './catalog-model'
 import { dateBr, money } from './format'
-import { apiMessage, pending, statusText, type FormatId } from './marketing-engine-model'
-import { ZoomImage } from './marketing-lightbox'
+import { apiMessage, type FormatId } from './marketing-engine-model'
+import { FormatArts } from './marketing-format-arts'
 import { promotionFormats, type PromotionArt } from './marketing-promotion-arts'
 
 /** What is on sale, with old and new price (the same lines the flyer will show). */
@@ -166,55 +166,13 @@ export function PromotionModal({
           </ul>
         </div>
         <span className="mk-label">Imagens da promoção</span>
-        <div className="promo-formats">
-          {promotionFormats.map((format) => {
-            const here = arts.filter((art) => art.format === format.id)
-            const making = here.some((art) => pending(art.status))
-            return (
-              <section key={format.id} aria-label={format.label}>
-                <header>
-                  <strong>{format.label}</strong>
-                  <small>
-                    {making
-                      ? 'Gerando…'
-                      : here.length
-                        ? `✓ ${here.length === 1 ? 'Já tem uma pronta' : `${here.length} prontas`}`
-                        : 'Ainda não tem'}
-                  </small>
-                </header>
-                {here.length ? (
-                  <ul>
-                    {here.map((art) => (
-                      <li key={art.id} style={{ aspectRatio: format.ratio }}>
-                        {art.thumbUrl ? (
-                          <ZoomImage
-                            src={art.thumbUrl}
-                            full={art.imageUrl}
-                            alt={`${promotion.name} · ${format.label}`}
-                          />
-                        ) : (
-                          <span>{statusText[art.status]}</span>
-                        )}
-                        {art.appBanner === 'approved' && !art.archived ? <em>No app</em> : null}
-                        {art.archived ? <em>Arquivado</em> : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {canCreate && live ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    isDisabled={busy || making || !offers.length}
-                    onPress={() => void create([format.id])}
-                  >
-                    <Wand size={14} aria-hidden /> {here.length ? 'Gerar outra' : 'Gerar'}
-                  </Button>
-                ) : null}
-              </section>
-            )
-          })}
-        </div>
+        <FormatArts
+          name={promotion.name}
+          arts={arts}
+          canCreate={canCreate && live}
+          disabled={busy || !offers.length}
+          onCreate={(formats) => void create(formats)}
+        />
         {canCreate && live ? (
           <>
             {offers.length > 8 ? (

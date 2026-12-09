@@ -469,3 +469,38 @@ describe('marketing engine', () => {
     ).toBeCloseTo(0.03)
   })
 })
+
+describe('arte de promoção e de pacote', () => {
+  it('keeps what each piece was made for, with the package price as written', async () => {
+    const clinic = clinics.get('b')!
+    await db.exec('RESET ROLE')
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+    const pack = String(
+      (
+        await connection.query(
+          `INSERT INTO luminix.service_packages (clinic_id, service_id, name, sessions, price_cents)
+           VALUES ($1, $2, 'Pele em dia', 4, 48000) RETURNING id`,
+          [clinic, services.get('b')],
+        )
+      ).rows[0]!.id,
+    )
+    await connection.query("SELECT set_config('luminix.clinic_id', '', false)")
+    await db.exec('SET ROLE luminix_api')
+    const made = await post(
+      'owner-b',
+      'b',
+      '/campaigns',
+      request({ serviceId: null, packageId: pack, formats: ['portrait'] }),
+    )
+    expect(made.statusCode).toBe(200)
+    const found = (await campaigns('b')).campaigns.find((item) => item.id === made.json().id)
+    expect(found).toMatchObject({ packageId: pack, title: 'Pele em dia' })
+    const other = await post(
+      'owner-a',
+      'a',
+      '/campaigns',
+      request({ serviceId: null, packageId: pack, formats: ['portrait'] }),
+    )
+    expect(other.statusCode).toBe(400)
+  })
+})

@@ -147,6 +147,7 @@ export type PieceRequest = {
   occasion?: string
   serviceId?: string | null
   promotionId?: string | null
+  packageId?: string | null
   photoItemId?: string | null
   beforePhotoId?: string | null
   afterPhotoId?: string | null
@@ -164,6 +165,57 @@ const bad = (message: string) => Object.assign(new Error(message), { statusCode:
 const shortDate = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`
 const weekday = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' })
+
+/** What a package sells: the services in it, its price and what they would cost one by one. */
+async function packageOffer(connection: SqlConnection, clinicId: string, packageId: string) {
+  const pack = (
+    await connection.query(
+      `SELECT id, name, kind, sessions, price_cents, validity_days, service_id
+         FROM luminix.service_packages WHERE clinic_id = $1 AND id = $2::uuid AND status = 'active'`,
+      [clinicId, packageId],
+    )
+  ).rows[0]
+  if (!pack) throw bad('Package not available')
+  const rows = (
+    await connection.query(
+      `SELECT s.name, coalesce(s.category, '') AS category, s.price_cents, s.duration_minutes,
+              i.sessions
+         FROM (SELECT service_id, sessions FROM luminix.service_package_items
+                WHERE clinic_id = $1 AND package_id = $2::uuid
+               UNION ALL
+               SELECT $3::uuid, $4::smallint WHERE NOT EXISTS (
+                 SELECT 1 FROM luminix.service_package_items
+                  WHERE clinic_id = $1 AND package_id = $2::uuid)) i
+         JOIN luminix.services s ON s.clinic_id = $1 AND s.id = i.service_id`,
+      [clinicId, packageId, pack.service_id, pack.sessions],
+    )
+  ).rows
+  const visits = Number(pack.sessions)
+  const combo = pack.kind === 'combo' || rows.length > 1
+  const names = rows.map((row) => String(row.name)).join(' + ')
+  const composition = (
+    combo
+      ? `Combo: ${names}${visits > 1 ? ` · ${visits} sessões` : ''}`
+      : `${visits} sessões de ${names}`
+  ).slice(0, 200)
+  const validity = pack.validity_days ? `Válido por ${Number(pack.validity_days)} dias.` : ''
+  return {
+    priceCents: Number(pack.price_cents),
+    // A combo visit does every service once.
+    fullCents: rows.reduce(
+      (sum, row) => sum + Number(row.price_cents) * (combo ? visits : Number(row.sessions)),
+      0,
+    ),
+    composition,
+    service: {
+      id: String(pack.id),
+      name: String(pack.name),
+      category: String(rows[0]?.category ?? ''),
+      description: `Pacote. ${composition}. ${validity}`.slice(0, 400),
+      durationMinutes: Number(rows[0]?.duration_minutes ?? 0),
+    },
+  }
+}
 
 export async function buildBrief(
   connection: SqlConnection,
@@ -194,6 +246,13 @@ export async function buildBrief(
     }
     priceCents = Number(row.price_cents)
     priceType = String(row.price_type)
+  }
+  if (request.packageId) {
+    const sold = await packageOffer(connection, clinicId, request.packageId)
+    service = sold.service
+    facts.price = money(sold.priceCents)
+    if (sold.fullCents > sold.priceCents) facts.oldPrice = `de ${money(sold.fullCents)}`
+    facts.conditions = sold.composition
   }
   const priced = priceType !== 'quote' && priceCents > 0
   const from = priceType === 'from' ? 'a partir de ' : ''
@@ -350,6 +409,8 @@ export async function buildBrief(
       showContact: request.showContact === true,
       showQr: request.showQr === true,
       ...(beforeKey ? { beforeAfter: true } : {}),
+      ...(request.promotionId ? { promotionId: request.promotionId } : {}),
+      ...(request.packageId ? { packageId: request.packageId } : {}),
     },
     service,
     facts,

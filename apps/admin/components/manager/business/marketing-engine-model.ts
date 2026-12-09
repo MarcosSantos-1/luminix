@@ -86,6 +86,7 @@ export type Campaign = {
   whatsapp: string
   pieces: Piece[]
   promotionId?: string | null
+  packageId?: string | null
 }
 
 export type FormatId = 'portrait' | 'square' | 'story' | 'banner'
