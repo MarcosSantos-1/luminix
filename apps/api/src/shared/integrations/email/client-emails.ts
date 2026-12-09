@@ -384,11 +384,14 @@ export function clientVoucherEmail(
     expiresOn: string
     /** "Serviço grátis": the service it pays for. */
     serviceName?: string | null
+    /** The space's own words. */
+    note?: string | null
   },
 ): OutgoingEmail {
+  const extra = input.note ? ` ${input.note}` : ''
   const date = input.expiresOn.split('-').reverse().join('/')
   if (input.type === 'service') {
-    const text = `Olá, ${firstName(input.clientName)}! Você ganhou um voucher de ${input.serviceName ?? 'um serviço'} grátis em ${input.clinicName}. Válido até ${date}. Fale com o espaço para agendar.`
+    const text = `Olá, ${firstName(input.clientName)}! Você ganhou um voucher de ${input.serviceName ?? 'um serviço'} grátis em ${input.clinicName}. Válido até ${date}. Fale com o espaço para agendar.${extra}`
     return {
       to: input.to,
       subject: 'Você ganhou um serviço grátis',
@@ -404,7 +407,7 @@ export function clientVoucherEmail(
       : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
           input.value / 100,
         )
-  const text = `Olá, ${firstName(input.clientName)}! Você recebeu um voucher de ${discount} de desconto em ${input.clinicName}. Válido para um atendimento até ${date}. Fale com o espaço para usar.`
+  const text = `Olá, ${firstName(input.clientName)}! Você recebeu um voucher de ${discount} de desconto em ${input.clinicName}. Válido para um atendimento até ${date}. Fale com o espaço para usar.${extra}`
   return {
     to: input.to,
     subject: 'Você recebeu um voucher',

@@ -5,10 +5,12 @@ import { Clock, Gift, MessageCircle, Search, TicketPercent } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Service } from '../business/catalog-model'
 import {
+  CheckboxField,
   DateInputField,
   MoneyField,
   SearchInput,
   SelectField,
+  TextAreaField,
   TextInputField,
 } from '@/components/ui/fields'
 import { localDate } from '../appointments/model'
@@ -118,6 +120,8 @@ export function VoucherModal({
   const [services, setServices] = useState<Service[] | null>(null)
   const [showMissing, setShowMissing] = useState(false)
   const [expiresOn, setExpiresOn] = useState('')
+  const [note, setNote] = useState('')
+  const [send, setSend] = useState(false)
   const [submitId, setSubmitId] = useState(() => crypto.randomUUID())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -139,6 +143,7 @@ export function VoucherModal({
         )
   const missingDate = !(expiresOn >= localDate(new Date()))
   const canSubmit = !missingValue && !missingDate
+  const canSend = Boolean(client?.marketing_opt_in && client.contact_phone)
 
   useEffect(() => {
     if (!picking || services) return
@@ -183,6 +188,8 @@ export function VoucherModal({
         value,
         expiresOn,
         ...(type === 'service' && service ? { serviceId: service.id } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+        ...(send && canSend ? { sendWhatsapp: true } : {}),
       })
       const voucher: ClientVoucher = {
         id: result.id,
@@ -196,10 +203,14 @@ export function VoucherModal({
       setVouchers((current) => [voucher, ...current.filter((item) => item.id !== voucher.id)])
       setIssued({
         destination: result.destination,
-        text:
+        text: [
           type === 'service'
             ? `Você ganhou ${voucherDiscount(voucher)} até ${dateBr(expiresOn)}. Fale com o espaço para agendar.`
             : `Você recebeu um voucher de ${voucherDiscount(voucher)} de desconto para um atendimento até ${dateBr(expiresOn)}. Fale com o espaço para usar.`,
+          note.trim(),
+        ]
+          .filter(Boolean)
+          .join(' '),
       })
     } catch {
       setError(
@@ -324,6 +335,25 @@ export function VoucherModal({
                 resetNotice()
               }}
             />
+            <TextAreaField
+              label="Observação que vai na mensagem (opcional)"
+              rows={2}
+              maxLength={200}
+              value={note}
+              isDisabled={busy}
+              onChange={(next) => {
+                setNote(next)
+                resetNotice()
+              }}
+            />
+            {canSend ? (
+              <CheckboxField
+                label="Enviar o voucher por WhatsApp"
+                description="Sai sozinho em alguns minutos, das 8h às 20h, se o envio automático estiver disponível."
+                isSelected={send}
+                onChange={setSend}
+              />
+            ) : null}
             <p className="apt-hint">
               {type === 'service'
                 ? 'O atendimento desse serviço sai sem custo. Selecione o voucher ao criar o agendamento.'

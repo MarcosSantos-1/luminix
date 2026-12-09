@@ -5,6 +5,8 @@ export type AutomaticVoucher = {
   value: number
   expiresOn: string
   serviceName: string | null
+  /** Written by the space; goes in the voucher message. */
+  note?: string
 }
 
 /**
@@ -31,8 +33,14 @@ export async function automaticVoucher(
   }
 }
 
-/** One sentence, usable inside a template variable (no line breaks). */
-export function voucherLine(voucher: AutomaticVoucher) {
+/**
+ * Meta only accepts the separate birthday, "saudade" and voucher messages on the official number
+ * after the templates are approved; the secret is switched on then.
+ */
+export const clientTemplatesReady = (env = process.env) => env.WHATSAPP_CLIENT_TEMPLATES === '1'
+
+/** "15% de desconto, válido até 08/01/2027". */
+export function voucherDetail(voucher: Omit<AutomaticVoucher, 'note'>) {
   const what =
     voucher.type === 'service'
       ? `${voucher.serviceName ?? 'um serviço'} grátis`
@@ -40,5 +48,12 @@ export function voucherLine(voucher: AutomaticVoucher) {
         ? `${voucher.value}% de desconto`
         : `${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(voucher.value / 100)} de desconto`
   const until = voucher.expiresOn.slice(0, 10).split('-').reverse().join('/')
-  return `Você ganhou um voucher de ${what}, válido até ${until}.`
+  return `${what}, válido até ${until}`
+}
+
+/** One sentence, usable inside a template variable (no line breaks). */
+export function voucherLine(voucher: AutomaticVoucher) {
+  return [`Você ganhou um voucher de ${voucherDetail(voucher)}.`, voucher.note?.trim()]
+    .filter(Boolean)
+    .join(' ')
 }

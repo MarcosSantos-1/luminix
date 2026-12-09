@@ -29,6 +29,8 @@ export type AutoVoucher = {
   value: number
   serviceId?: string | null
   days: number
+  /** Goes in the voucher's own message. */
+  note?: string
 }
 export type BirthdayAuto = {
   whatsapp: boolean

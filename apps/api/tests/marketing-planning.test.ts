@@ -7,7 +7,7 @@ import { applyMigrations, type SqlConnection } from '../src/shared/database/migr
 import { marketingConfig } from '../src/modules/marketing/engine/config.js'
 import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
 import { automaticVoucher } from '../src/modules/notifications/vouchers.js'
-import { winbackNotices } from '../src/modules/whatsapp/notices.js'
+import { voucherNotices, winbackNotices } from '../src/modules/whatsapp/notices.js'
 import type { Channel } from '../src/modules/whatsapp/provider.js'
 
 let db: PGlite
@@ -181,7 +181,7 @@ describe('voucher automático', () => {
       whatsapp: true,
       email: false,
       days: 60,
-      voucher: { type: 'percent', value: 15, days: 20 },
+      voucher: { type: 'percent', value: 15, days: 20, note: 'Volta logo!' },
     })
     expect(saved.statusCode).toBe(200)
     expect((await page('a')).winbackAuto).toMatchObject({
@@ -216,8 +216,16 @@ describe('voucher automático', () => {
     expect(notices).toHaveLength(hour < 8 ? 0 : 1)
     for (const notice of notices) {
       const message = typeof notice.message === 'function' ? await notice.message() : notice.message
-      expect(message.text).toContain('voucher de 15% de desconto')
+      expect(message.text).not.toContain('voucher')
       await notice.sent!()
+      // The voucher is a second message, with the space's note.
+      const [gift] = await voucherNotices(pool, channel(), clinics.get('a')!)
+      const inside = hour < 20
+      expect(Boolean(gift)).toBe(inside)
+      if (gift && typeof gift.message !== 'function') {
+        expect(gift.message.text).toContain('15% de desconto')
+        expect(gift.message.text).toContain('Volta logo!')
+      }
       expect((await page('a')).sent).toEqual([
         expect.objectContaining({
           clientId: clients.get('a'),

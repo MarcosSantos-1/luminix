@@ -19,6 +19,7 @@ import {
   reportNotices,
   welcomeNotices,
   birthdayNotices,
+  voucherNotices,
   winbackNotices,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
@@ -564,6 +565,8 @@ export function whatsappRoutes(
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
           { via: channel, build: winbackNotices },
+          // After the greetings: the voucher goes in its own message.
+          { via: channel, build: voucherNotices },
         ]
         if (support && mornings < 8) jobs.push({ via: support, build: agendaNotices })
         if (support)

@@ -241,6 +241,7 @@ describe('versioned core migration', () => {
       { name: '0129_whatsapp_settings.sql' },
       { name: '0130_links_page_avatar.sql' },
       { name: '0131_marketing_planning_and_automatic_vouchers.sql' },
+      { name: '0132_voucher_messages.sql' },
     ])
   })
 

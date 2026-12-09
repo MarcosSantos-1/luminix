@@ -738,6 +738,8 @@ export async function operationRoutes(
       value: number
       expiresOn: string
       serviceId?: string
+      note?: string
+      sendWhatsapp?: boolean
     }
   }>(
     '/clinics/:clinicId/clients/:clientId/vouchers',
@@ -755,6 +757,9 @@ export async function operationRoutes(
             expiresOn: { type: 'string', format: 'date' },
             // "Serviço grátis": the service it pays for.
             serviceId: { type: 'string', pattern: uuid },
+            // Goes in the voucher's message.
+            note: { type: 'string', maxLength: 200 },
+            sendWhatsapp: { type: 'boolean' },
           },
         },
       },
@@ -765,7 +770,7 @@ export async function operationRoutes(
         reply,
         'finance:manage',
         async (connection, tenant) => {
-          const { id, type, value, expiresOn, serviceId } = request.body
+          const { id, type, value, expiresOn, serviceId, note, sendWhatsapp } = request.body
           if (type === 'service' && !serviceId)
             return reply.code(400).send({ error: 'Service required' })
           const issued =
@@ -779,6 +784,13 @@ export async function operationRoutes(
                   [tenant.clinicId, request.params.clientId, id, type, value, expiresOn],
                 )
             ).rows[0]?.created === true
+          if (issued && (note?.trim() || sendWhatsapp))
+            await connection.query('SELECT luminix.set_voucher_message($1, $2, $3, $4)', [
+              tenant.clinicId,
+              id,
+              note ?? '',
+              sendWhatsapp === true,
+            ])
           const serviceName =
             type === 'service'
               ? String(
@@ -812,6 +824,7 @@ export async function operationRoutes(
                   value,
                   expiresOn,
                   serviceName,
+                  note: note?.trim() || null,
                 })
               : null
           return { id, destination, email }

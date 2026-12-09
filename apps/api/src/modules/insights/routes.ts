@@ -2,6 +2,7 @@ import { appointmentRentalDates } from '../operations/rental-calendar.js'
 import { noShowRefundSql } from '../payments/refunds.js'
 import { appointmentPackage, packageView } from '../catalog/package-money.js'
 import type { FastifyInstance } from 'fastify'
+import type { SqlConnection } from '../../shared/database/migrations.js'
 import {
   clinicRefParams,
   createAuthorizedRoute,
@@ -20,6 +21,22 @@ import {
 
 const zone = 'America/Sao_Paulo'
 
+/** The note of the voucher message, saved only when a voucher is sent along. */
+async function saveNote(
+  connection: SqlConnection,
+  clinicId: string,
+  reason: 'birthday' | 'winback',
+  body: Record<string, unknown>,
+) {
+  const voucher = body.voucher as { note?: string } | null | undefined
+  if (voucher)
+    await connection.query('SELECT luminix.save_voucher_note($1::uuid, $2, $3)', [
+      clinicId,
+      reason,
+      voucher.note ?? '',
+    ])
+}
+
 // null turns the automatic voucher off; leaving the key out keeps what is saved.
 const voucherSchema = {
   anyOf: [
@@ -33,6 +50,7 @@ const voucherSchema = {
         value: { type: 'integer', minimum: 1, maximum: 100000000 },
         serviceId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
         days: { type: 'integer', minimum: 1, maximum: 365 },
+        note: { type: 'string', maxLength: 200 },
       },
     },
   ],
@@ -610,7 +628,7 @@ export async function insightsRoutes(
           connection.query(
             // This month plus the neighbours, so "3 days back and forward" works at month edges.
             `SELECT id, display_name, contact_phone, contact_email, marketing_opt_in, birth_date,
-                    marketing_opt_in OR whatsapp_opt_in_at IS NOT NULL AS whatsapp_ok
+                    marketing_opt_in AS whatsapp_ok
                FROM luminix.clinic_clients
               WHERE clinic_id = $1 AND status = 'active' AND birth_date IS NOT NULL
                 AND extract(month FROM birth_date) IN (
@@ -625,7 +643,7 @@ export async function insightsRoutes(
           connection.query(
             `SELECT c.id, c.display_name, c.contact_phone, c.contact_email,
                     c.marketing_opt_in,
-                    c.marketing_opt_in OR c.whatsapp_opt_in_at IS NOT NULL AS whatsapp_ok,
+                    c.marketing_opt_in AS whatsapp_ok,
                     max(a.starts_at) AS last_visit
                FROM luminix.clinic_clients c
                LEFT JOIN luminix.appointments a ON a.clinic_id = c.clinic_id AND a.clinic_client_id = c.id
@@ -715,6 +733,7 @@ export async function insightsRoutes(
           "SELECT luminix.save_relationship_settings($1::uuid, 'birthday', $2::jsonb)",
           [tenant.clinicId, JSON.stringify(request.body)],
         )
+        await saveNote(connection, tenant.clinicId, 'birthday', request.body)
         return { saved: true }
       }),
   )
@@ -743,6 +762,7 @@ export async function insightsRoutes(
           "SELECT luminix.save_relationship_settings($1::uuid, 'winback', $2::jsonb)",
           [tenant.clinicId, JSON.stringify(request.body)],
         )
+        await saveNote(connection, tenant.clinicId, 'winback', request.body)
         return { saved: true }
       }),
   )

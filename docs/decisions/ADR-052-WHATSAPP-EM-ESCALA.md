@@ -202,7 +202,7 @@ lembretes se perderem com o celular desligado, definir validade maior por modelo
 - Só no número **Luminix** (suporte, conversa com o espaço). O **Luminix Agenda** fica com as
   clientes: boas-vindas, lembretes, solicitações, cadastro e sinal.
 - Bom dia uma vez por dia com os atendimentos de hoje (ou agenda livre), para o telefone do perfil
-  que esteja em `phones` do suporte. Cada espaço tem um minuto fixo entre 7h00 e 8h29, no máximo 8
+  que esteja em `phones` do suporte. Cada espaço tem um minuto fixo entre 6h00 e 7h59 (muitos abrem cedo), no máximo 8
   envios por rodada, e nada depois do meio-dia.
 - Consulta pela conversa: `agenda`, `agenda amanhã`, `agenda da semana` e variações curtas.
 - Depende do timer: com a Machine parada, só sai se o cron do GitHub a acordar.

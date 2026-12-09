@@ -3,7 +3,7 @@
 import { Button, Switch } from '@heroui/react'
 import { BadgeCheck, Cake, CalendarClock, MessageCircle, Search, Ticket } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { MoneyField, SearchInput, TextInputField } from '@/components/ui/fields'
+import { MoneyField, SearchInput, TextAreaField, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
 import { VoucherModal } from '../clients/voucher-modal'
 import { QuickModal } from '../quick-modal'
@@ -413,7 +413,7 @@ function AutoModal({
   const initial: BirthdayAuto | WinbackAuto = birthday ? data.birthdayAuto : data.winbackAuto
   const [whatsappOn, setWhatsapp] = useState(initial.whatsapp)
   const [email, setEmail] = useState(initial.email)
-  const [gift, setGift] = useState(birthday ? data.birthdayAuto.gift : '')
+  const [note, setNote] = useState(initial.voucher?.note ?? '')
   const [days, setDays] = useState(String(data.winbackAuto.days))
   const [voucherOn, setVoucherOn] = useState(Boolean(initial.voucher))
   const [type, setType] = useState<AutoVoucher['type']>(initial.voucher?.type ?? 'percent')
@@ -445,7 +445,7 @@ function AutoModal({
       await api.put(`marketing/${birthday ? 'birthday' : 'winback'}`, {
         whatsapp: whatsappOn,
         email,
-        ...(birthday ? { gift } : { days: Number(days) }),
+        ...(birthday ? { gift: '' } : { days: Number(days) }),
         // Without permission to give discounts, the saved voucher stays as it is.
         ...(data.canIssueVouchers
           ? {
@@ -453,6 +453,7 @@ function AutoModal({
                 ? {
                     type,
                     days: Number(validity),
+                    note: note.trim(),
                     ...(type === 'service' ? { serviceId } : { value }),
                   }
                 : null,
@@ -512,19 +513,11 @@ function AutoModal({
           <p className="mk-notice">
             {birthday
               ? 'O WhatsApp automático ainda não está disponível para este espaço: nada sai por ele até um número ser conectado.'
-              : 'Esta mensagem só sai por um número de WhatsApp conectado ao próprio espaço (no número da Luminix ela exige um modelo aprovado pela Meta, que ainda não existe). O e-mail funciona.'}
+              : 'No número da Luminix esta mensagem espera a aprovação do modelo pela Meta. O e-mail já funciona.'}
           </p>
         ) : null}
         {toggle('Enviar por e-mail', email, setEmail)}
-        {birthday ? (
-          <TextInputField
-            label="Mimo escrito na mensagem (opcional)"
-            placeholder="Ex.: venha tomar um café com a gente"
-            maxLength={120}
-            value={gift}
-            onChange={setGift}
-          />
-        ) : (
+        {!birthday ? (
           <TextInputField
             label="Considerar sumida depois de quantos dias"
             inputMode="numeric"
@@ -534,10 +527,10 @@ function AutoModal({
             error={validDays ? undefined : 'De 30 a 365 dias.'}
             onChange={(next) => setDays(next.replace(/\D/g, ''))}
           />
-        )}
+        ) : null}
         {data.canIssueVouchers ? (
           <>
-            {toggle('Dar um voucher junto', voucherOn, setVoucherOn)}
+            {toggle('Enviar um voucher também', voucherOn, setVoucherOn)}
             {voucherOn ? (
               <>
                 <Chips
@@ -582,6 +575,19 @@ function AutoModal({
                   value={validity}
                   onChange={(next) => setValidity(next.replace(/\D/g, ''))}
                 />
+                <TextAreaField
+                  label="Observação que vai na mensagem do voucher (opcional)"
+                  rows={2}
+                  maxLength={200}
+                  placeholder={
+                    birthday
+                      ? 'Ex.: vem comemorar com a gente!'
+                      : 'Ex.: sentimos sua falta, volte logo!'
+                  }
+                  value={note}
+                  onChange={setNote}
+                />
+                <p className="mk-muted">Vai numa mensagem separada, logo depois da primeira.</p>
                 <p className="mk-muted">
                   O voucher é criado de verdade na ficha da cliente quando a mensagem sai, e aparece
                   para escolher ao marcar o atendimento.
@@ -600,7 +606,9 @@ function AutoModal({
             Ligue o WhatsApp ou o e-mail: o voucher sai junto da mensagem.
           </p>
         ) : null}
-        <p className="mk-muted">Só recebem as clientes que autorizaram mensagens na ficha.</p>
+        <p className="mk-muted">
+          Só recebem as clientes que autorizaram novidades (Marketing) na ficha.
+        </p>
       </div>
     </QuickModal>
   )

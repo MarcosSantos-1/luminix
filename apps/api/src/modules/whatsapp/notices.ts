@@ -6,7 +6,12 @@ import { newLinkToken } from '../client/appointment-links.js'
 import { newGiftToken } from '../client/gifts.js'
 import { inviteLinkUrl } from '../client/invites.js'
 import { paymentLinkUrl } from '../client/payment-links.js'
-import { automaticVoucher, voucherLine } from '../notifications/vouchers.js'
+import {
+  automaticVoucher,
+  clientTemplatesReady,
+  voucherDetail,
+  voucherLine,
+} from '../notifications/vouchers.js'
 
 // Scheduled WhatsApp notices (ADR-051), derived from stored state. The dispatch key makes each
 // one go out once, so no booking or payment flow has to call WhatsApp.
@@ -516,22 +521,21 @@ export async function birthdayNotices(
     .map((row) => {
       const space = String(row.clinic_name)
       const first = String(row.client_name).trim().split(/\s+/)[0]!
+      // Where the voucher can leave on its own, the greeting is only a greeting.
+      const apart = !channel.official || clientTemplatesReady()
       return {
         key: `birthday:${clinicId}:${row.client_id}:${new Date().getFullYear()}`,
         // The voucher is only issued when the message is actually going out.
         message: async () => {
           const voucher = await automaticVoucher(pool, clinicId, String(row.client_id), 'birthday')
-          const gift = [String(row.gift ?? '').trim(), voucher ? voucherLine(voucher) : '']
-            .filter(Boolean)
-            .join(' ')
+          const gift = voucher ? voucherLine(voucher) : 'Um carinho do nosso espaço para você.'
           return {
             number: String(row.phone).slice(1),
-            text: `🎂 *${space}*\n\nFeliz aniversário, ${first}! 🎉 Todo o time deseja um dia lindo e um ano cheio de carinho com você.${gift ? `\n\n🎁 ${gift}` : ''}`,
+            text: `🎂 *${space}*\n\nOi, ${first}! Hoje o dia é todo seu: a equipe *${space}* te deseja um feliz aniversário e um dia repleto de amor, carinho e boas surpresas. 💕`,
             ...(channel.official && {
-              template: {
-                name: 'feliz_aniversario',
-                params: [space, first, gift || 'Um carinho do nosso espaço para você.'],
-              },
+              template: apart
+                ? { name: 'parabens_cliente', params: [first, space] }
+                : { name: 'feliz_aniversario', params: [space, first, gift] },
             }),
           }
         },
@@ -555,21 +559,22 @@ async function query(pool: TenantPool, sql: string, values: unknown[] = []) {
   }
 }
 
-/**
- * "Sentimos sua falta" to who stopped coming. Only on a space's own number: on the official one a
- * message out of the blue needs a template Meta has approved, which does not exist yet.
- */
+// A few per pass, so a space never fires a burst of messages Meta would read as spam.
+const perPass = 3
+
+/** "Sentimos sua falta" to who stopped coming. */
 export async function winbackNotices(
   pool: TenantPool,
   channel: Channel,
   clinicId: string,
 ): Promise<Notice[]> {
-  if (channel.official) return []
+  if (channel.official && !clientTemplatesReady()) return []
   const rows = await query(pool, 'SELECT * FROM luminix.winback_due() WHERE clinic_id = $1', [
     clinicId,
   ])
   return rows
     .filter((row) => row.send_whatsapp && allows(channel, String(row.phone).slice(1)))
+    .slice(0, perPass)
     .map((row) => {
       const space = String(row.clinic_name)
       const first = String(row.client_name).trim().split(/\s+/)[0]!
@@ -578,17 +583,17 @@ export async function winbackNotices(
       return {
         key: `winback:${clinicId}:${row.client_id}:${new Date().toISOString().slice(0, 7)}`,
         message: async () => {
-          const voucher = await automaticVoucher(pool, clinicId, String(row.client_id), 'winback')
+          await automaticVoucher(pool, clinicId, String(row.client_id), 'winback')
           return {
             number: String(row.phone).slice(1),
             text: [
               `💕 *${space}*`,
-              `Oi, ${first}! Que saudade de você por aqui. Que tal marcar um horário?`,
-              voucher ? `🎁 ${voucherLine(voucher)}` : '',
+              `Oi, ${first}! Faz um tempinho que a gente não se vê e bateu saudade. Que tal reservar um momento só seu?`,
               site ?? 'É só responder esta mensagem.',
-            ]
-              .filter(Boolean)
-              .join('\n\n'),
+            ].join('\n\n'),
+            ...(channel.official && {
+              template: { name: 'saudade_cliente', params: [first, space] },
+            }),
           }
         },
         sent: async () => {
@@ -597,6 +602,53 @@ export async function winbackNotices(
             row.client_id,
             'whatsapp',
           ])
+        },
+      }
+    })
+}
+
+/** The voucher in a message of its own, right after the greeting (or when issued by hand). */
+export async function voucherNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+): Promise<Notice[]> {
+  if (channel.official && !clientTemplatesReady()) return []
+  const rows = await query(pool, 'SELECT * FROM luminix.voucher_messages_due($1)', [clinicId])
+  return rows
+    .filter((row) => allows(channel, String(row.phone).slice(1)))
+    .slice(0, perPass)
+    .map((row) => {
+      const space = String(row.clinic_name)
+      const first = String(row.client_name).trim().split(/\s+/)[0]!
+      const detail = voucherDetail({
+        type: row.discount_type as 'percent' | 'fixed' | 'service',
+        value: Number(row.discount_value),
+        serviceName: row.service_name ? String(row.service_name) : null,
+        expiresOn:
+          row.expires_on instanceof Date
+            ? row.expires_on.toISOString().slice(0, 10)
+            : String(row.expires_on),
+      })
+      const note = String(row.note ?? '').trim()
+      return {
+        key: `voucher:${row.voucher_id}`,
+        message: {
+          number: String(row.phone).slice(1),
+          text: [
+            `🎁 *${space}*`,
+            `${first}, você recebeu um voucher: *${detail}*.`,
+            note,
+            'Para usar, é só responder esta mensagem e agendar.',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+          ...(channel.official && {
+            template: {
+              name: 'voucher_cliente',
+              params: [first, space, detail, note || 'Esperamos você!'],
+            },
+          }),
         },
       }
     })

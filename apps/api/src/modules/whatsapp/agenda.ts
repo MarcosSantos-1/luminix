@@ -10,9 +10,10 @@ export type Period = 'today' | 'tomorrow' | 'week'
 type Space = { clinicId: string; identityId: string }
 
 const zone = 'America/Sao_Paulo'
-// Good mornings are spread from 07:00 to 08:29, never all at once; none after noon.
-const FIRST_MINUTE = 7 * 60
-const SPREAD_MINUTES = 90
+// Many spaces open early: good mornings are spread from 06:00 to 07:59, each space on its own
+// minute, never all at once; none after noon.
+const FIRST_MINUTE = 6 * 60
+const SPREAD_MINUTES = 120
 const LAST_MINUTE = 12 * 60
 
 export const morningMinute = (clinicId: string) =>
