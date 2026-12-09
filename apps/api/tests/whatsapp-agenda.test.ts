@@ -66,8 +66,8 @@ it('sends the morning agenda in the space slot and answers only the owner', asyn
   const support = { phones: ['5511991111111'], send: async () => {} }
   const at = (minute: number) => new Date(Date.parse('2030-03-11T03:00:00Z') + minute * 60000)
   const slot = morningMinute(clinic)
-  expect(slot).toBeGreaterThanOrEqual(7 * 60)
-  expect(slot).toBeLessThan(8 * 60 + 30)
+  expect(slot).toBeGreaterThanOrEqual(6 * 60)
+  expect(slot).toBeLessThan(8 * 60)
   expect(await agendaNotices(pool, support, clinic, identity, at(slot - 1))).toEqual([])
   expect(await agendaNotices(pool, support, clinic, identity, at(12 * 60))).toEqual([])
   const [morning] = await agendaNotices(pool, support, clinic, identity, at(slot))

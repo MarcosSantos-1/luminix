@@ -26,9 +26,9 @@
   observação escrita pelo espaço. Vouchers emitidos à mão também podem ser enviados.
 - São mensagens de Marketing: exigem `marketing_opt_in` (o aceite de lembretes não basta). Saem no
   máximo 3 por espaço a cada rodada.
-- No número oficial, cadastrar na Meta (Português BR, categoria Marketing) e, **depois de
-  aprovados**, ligar o secret `WHATSAPP_CLIENT_TEMPLATES=1` na Fly. Sem ele, o aniversário segue no
-  modelo antigo `feliz_aniversario` e as outras duas não saem por esse número.
+- No número oficial os modelos abaixo são da categoria Marketing (Português BR).
+  `WHATSAPP_CLIENT_TEMPLATES=1` já está ligado (`fly.toml`): enquanto a Meta não aprova, a recusa do
+  modelo libera a mensagem e ela é tentada de novo na próxima rodada, sem nada para fazer à mão.
 
 | Modelo            | Texto do corpo                                                                                                                                                              |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,8 +40,7 @@ Variáveis: `parabens_cliente` e `saudade_cliente`: primeiro nome, espaço. `vou
 primeiro nome, espaço, desconto com validade, observação.
 
 Os três modelos foram enviados para análise da Meta em 2026-12-09 (conta "Luminix Agenda"). O
-`feliz_aniversario` não existe nessa conta: até ligar o secret, o aniversário não sai pelo número
-oficial.
+`feliz_aniversario` não existe nessa conta e deixou de ser usado.
 
 ## Pendências conhecidas
 

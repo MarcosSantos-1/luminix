@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
-import { matches, type Channel, type Message } from './provider.js'
+import { matches, TemplateUnavailable, type Channel, type Message } from './provider.js'
 
 // WhatsApp Cloud API (ADR-051): one shared number ("Luminix Agenda") sends for every space.
 export type Cloud = {
@@ -116,8 +116,14 @@ export function cloud(env = process.env): Cloud | undefined {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(cloudBody(message)),
     })
-    await response.body?.cancel()
-    if (!response.ok) throw new Error('WhatsApp submission failed')
+    if (response.ok) return void (await response.body?.cancel())
+    const failure = (await response.json().catch(() => null)) as {
+      error?: { code?: number }
+    } | null
+    const code = Number(failure?.error?.code)
+    // 132xxx are Meta's template errors: the message did not go out.
+    if (message.template && code >= 132000 && code < 133000) throw new TemplateUnavailable(code)
+    throw new Error('WhatsApp submission failed')
   }
   let entries
   try {

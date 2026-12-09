@@ -16,6 +16,9 @@ swap_size_mb = 512
   LOG_LEVEL = "info"
   NODE_ENV = "production"
   PORT = "8080"
+  # Birthday, "saudade" and voucher templates (ADR-054). A template still under review is refused
+  # by Meta and retried, so this can be on before the approval.
+  WHATSAPP_CLIENT_TEMPLATES = "1"
   R2_ACCOUNT_ID = "51c03f3ee06031d1a0609f0c7055b63f"
   R2_BUCKET = "luminix"
   R2_ENDPOINT = "https://51c03f3ee06031d1a0609f0c7055b63f.r2.cloudflarestorage.com"

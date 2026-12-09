@@ -13,6 +13,12 @@ export type Message = {
   template?: { name: string; params: string[]; url?: string }
 }
 export type Sender = (message: Message, reference: string) => Promise<void>
+/** The provider refused the template (still under review, paused…): nothing was sent. */
+export class TemplateUnavailable extends Error {
+  constructor(readonly code: number) {
+    super('WhatsApp template unavailable')
+  }
+}
 export type Channel = {
   // Uazapi instance credential; absent on the shared official number.
   token?: string

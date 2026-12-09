@@ -26,7 +26,15 @@ import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
 import { artDeliveries, ownerArt, type OwnerArtDeps, type OwnerSpace } from './owner-art.js'
 import { marketingConfig } from '../marketing/engine/config.js'
-import { allows, channels, digest, matches, type Channel, type Message } from './provider.js'
+import {
+  allows,
+  channels,
+  digest,
+  matches,
+  TemplateUnavailable,
+  type Channel,
+  type Message,
+} from './provider.js'
 
 async function dispatch(
   db: SqlConnection,
@@ -39,7 +47,13 @@ async function dispatch(
     reference,
   ])
   if (!result.rows[0]?.claimed) return 'already_claimed'
-  await channel.send(typeof message === 'function' ? await message() : message, reference)
+  try {
+    await channel.send(typeof message === 'function' ? await message() : message, reference)
+  } catch (error) {
+    if (!(error instanceof TemplateUnavailable)) throw error
+    await db.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
+    return 'template_unavailable'
+  }
   await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
   return 'accepted'
 }

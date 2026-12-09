@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../src/app.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
@@ -8,7 +8,8 @@ import { marketingConfig } from '../src/modules/marketing/engine/config.js'
 import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
 import { automaticVoucher } from '../src/modules/notifications/vouchers.js'
 import { voucherNotices, winbackNotices } from '../src/modules/whatsapp/notices.js'
-import type { Channel } from '../src/modules/whatsapp/provider.js'
+import { cloud } from '../src/modules/whatsapp/cloud.js'
+import { TemplateUnavailable, type Channel } from '../src/modules/whatsapp/provider.js'
 
 let db: PGlite
 let connection: SqlConnection
@@ -240,5 +241,36 @@ describe('voucher automático', () => {
   it('gives nothing to a space that did not turn it on', async () => {
     expect(await automaticVoucher(pool, clinics.get('b')!, clients.get('b')!, 'winback')).toBeNull()
     expect(await automaticVoucher(pool, clinics.get('a')!, clients.get('b')!, 'winback')).toBeNull()
+  })
+})
+
+describe('modelo ainda em análise na Meta', () => {
+  it('tells a refused template apart and frees the message to be tried again', async () => {
+    const official = cloud({
+      WHATSAPP_CLOUD_TOKEN: 'token',
+      WHATSAPP_CLOUD_PHONE_ID: '1',
+      WHATSAPP_APP_SECRET: 'secret',
+      WHATSAPP_VERIFY_TOKEN: 'verify-token-for-tests',
+    })!.channelFor(randomUUID(), randomUUID())
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ error: { code: 132001 } }, { status: 404 })),
+    )
+    const message = { number: '5511988887777', text: 'oi', template: { name: 'x', params: [] } }
+    await expect(official.send(message, 'ref')).rejects.toBeInstanceOf(TemplateUnavailable)
+    vi.unstubAllGlobals()
+
+    const reference = 'b'.repeat(64)
+    const claim = async () =>
+      (await connection.query('SELECT luminix.claim_whatsapp_dispatch($1) AS ok', [reference]))
+        .rows[0]!.ok
+    expect(await claim()).toBe(true)
+    expect(await claim()).toBe(false)
+    await connection.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
+    expect(await claim()).toBe(true)
+    // What Meta accepted stays registered.
+    await connection.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
+    await connection.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
+    expect(await claim()).toBe(false)
   })
 })
