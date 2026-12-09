@@ -50,6 +50,8 @@ const app = await buildApp(
     adminOrigin: process.env.ADMIN_APP_ORIGIN,
   },
 )
+// On Fly the `app` group only serves requests; the `worker` group (and local dev) runs the timers.
+const background = process.env.FLY_PROCESS_GROUP !== 'app'
 // Active instances clear expired manual Pix holds even without an agenda request.
 let expiringPix = false
 async function expirePixHolds() {
@@ -63,15 +65,17 @@ async function expirePixHolds() {
     expiringPix = false
   }
 }
-const pixTimer = setInterval(() => void expirePixHolds(), 60_000)
-pixTimer.unref()
-void expirePixHolds()
-const stopPush = startPushWorker(database, app.log)
-const stopBirthdays = startBirthdayMailer(database, createResendMailer(), app.log)
+const pixTimer = background ? setInterval(() => void expirePixHolds(), 60_000) : undefined
+pixTimer?.unref()
+if (background) void expirePixHolds()
+const stopPush = background ? startPushWorker(database, app.log) : () => undefined
+const stopBirthdays = background
+  ? startBirthdayMailer(database, createResendMailer(), app.log)
+  : () => undefined
 const marketing = marketingConfig()
 // Without a key nothing is queued and nothing runs.
 const stopMarketing =
-  marketing.apiKey && r2MarketingStorage.ready()
+  background && marketing.apiKey && r2MarketingStorage.ready()
     ? startMarketingWorker({
         pool: database,
         ai: createOpenAi(marketing.apiKey),
@@ -88,7 +92,7 @@ const stopMarketing =
       })
     : undefined
 app.addHook('onClose', async () => {
-  clearInterval(pixTimer)
+  if (pixTimer) clearInterval(pixTimer)
   stopPush()
   stopBirthdays()
   stopMarketing?.()

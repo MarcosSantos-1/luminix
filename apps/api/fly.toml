@@ -23,6 +23,12 @@ swap_size_mb = 512
   # Private media library bucket (no public access). Keys are Fly secrets R2_PRIVATE_*.
   R2_PRIVATE_BUCKET = "luminix-private"
 
+# `app` serves requests (2+ machines, always on); `worker` runs the timers (push, Marketing, Pix,
+# birthdays, WhatsApp notices). Same image; the code reads FLY_PROCESS_GROUP.
+[processes]
+  app = "node dist/server.js"
+  worker = "node dist/server.js"
+
 [[files]]
   guest_path = "/run/secrets/firebase-admin.json"
   secret_name = "FIREBASE_SERVICE_ACCOUNT_JSON"
@@ -30,9 +36,10 @@ swap_size_mb = 512
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = "off"
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 2
+  processes = ["app"]
 
   [http_service.concurrency]
     type = "requests"
@@ -48,4 +55,5 @@ swap_size_mb = 512
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "256mb"
+  memory = "512mb"
+  processes = ["app", "worker"]

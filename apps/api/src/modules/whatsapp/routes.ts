@@ -475,6 +475,8 @@ export function whatsappRoutes(
     await reminders()
     return reply.code(204).send()
   })
+  // On Fly only the `worker` group runs the minute timer; `app` machines just serve requests.
+  if (process.env.FLY_PROCESS_GROUP === 'app') return
   const timer = setInterval(tick, 60000)
   timer.unref()
   app.addHook('onClose', async () => clearInterval(timer))
