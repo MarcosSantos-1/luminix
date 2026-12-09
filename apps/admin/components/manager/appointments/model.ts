@@ -142,8 +142,13 @@ export const warningCopy: Record<string, string> = {
 }
 
 /** Free on purpose (avaliação, cortesia): nothing to receive. Unknown without money access. */
-export function isFree(item: Pick<AppointmentView, 'priceCents' | 'priceType' | 'package'>) {
-  return item.priceCents === 0 && item.priceType !== 'quote' && !item.package
+export function isFree(
+  item: Pick<AppointmentView, 'priceCents' | 'priceType' | 'package' | 'priceAgreed'>,
+) {
+  // "A combinar" agreed at zero is free too.
+  return (
+    item.priceCents === 0 && (item.priceType !== 'quote' || !!item.priceAgreed) && !item.package
+  )
 }
 
 /**
@@ -162,8 +167,8 @@ export function needsAgreedPrice(
 }
 
 /** "A combinar" and still without an agreed amount. */
-export function isQuote(item: Pick<AppointmentView, 'priceCents' | 'priceType'>) {
-  return item.priceType === 'quote' && !item.priceCents
+export function isQuote(item: Pick<AppointmentView, 'priceCents' | 'priceType' | 'priceAgreed'>) {
+  return item.priceType === 'quote' && !item.priceCents && !item.priceAgreed
 }
 
 /**

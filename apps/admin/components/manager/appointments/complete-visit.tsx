@@ -224,6 +224,8 @@ export function CompleteVisit({
       (variable && item.priceType === 'from' ? moneyInput(item.priceCents ?? 0) : ''),
   )
   const agreedCents = variable ? parseMoney(agreed) : null
+  // Agreed at R$ 0,00: nothing to charge, so no payment is asked.
+  const free = variable && agreedCents === 0 && !item.paidCents
   const quote = !pk && isQuote(item) && !item.paid && !variable
   const target = pk
     ? (pk.dueNowCents ?? 0)
@@ -374,14 +376,14 @@ export function CompleteVisit({
     })
   }
 
-  const cents = mode === 'full' || mode === 'part' ? (parseMoney(cash) ?? 0) : 0
+  const cents = !free && (mode === 'full' || mode === 'part') ? (parseMoney(cash) ?? 0) : 0
   const owedAfter = quote ? 0 : Math.max(0, target - cents)
   const payError =
     choosePlan && !packagePlan
       ? 'Informe como o pacote será pago.'
       : variable && (agreedCents == null || !agreed.trim())
         ? 'Informe o valor combinado do atendimento.'
-        : !charge || mode === 'later'
+        : !charge || free || mode === 'later'
           ? ''
           : !mode
             ? 'Informe se houve pagamento ou se fica para depois.'
@@ -620,6 +622,7 @@ export function CompleteVisit({
                       : '💬 Valor combinado'
                   }
                   autoFocus={!agreed}
+                  allowZero
                   description="Definido pelo espaço no atendimento. Pago só aqui, nunca pelo app."
                   value={agreed}
                   onChange={(value) => {
@@ -631,135 +634,145 @@ export function CompleteVisit({
                 />
               </div>
             ) : null}
-            <div className="cv-due">
-              <span className="cv-due-label">
-                {pk
-                  ? pk.plan === 'per_visit'
-                    ? 'A receber até esta sessão'
-                    : 'Saldo do pacote'
-                  : quote
-                    ? 'Serviço a combinar'
-                    : variable
-                      ? (item.paidCents ?? 0) > 0
-                        ? 'Falta receber (já entrou ' + money(item.paidCents ?? 0) + ')'
-                        : 'A receber'
-                      : due.tone === 'part'
-                        ? 'Falta receber'
-                        : 'Valor do atendimento'}
-              </span>
-              <strong>{quote ? 'Digite o valor' : money(target)}</strong>
-              {pk ? (
-                <ul className="cv-due-facts">
-                  <li>
-                    🎁 {pk.name} · sessão {Math.min(pk.session, pk.total)}/{pk.total}
-                  </li>
-                  <li>🧾 {packagePlanLabel[pk.plan]}</li>
-                  <li>
-                    💰 Pago {money(pk.paidCents ?? 0)} de {money(pk.priceCents ?? 0)}
-                  </li>
-                  {pk.plan === 'per_visit' && (pk.remainingCents ?? 0) > target ? (
-                    <li>📌 Saldo total: {money(pk.remainingCents ?? 0)}</li>
-                  ) : null}
-                </ul>
-              ) : null}
-            </div>
-
-            <div className="cv-choice" role="radiogroup" aria-label="Como foi o pagamento">
-              {(
-                [
-                  [
-                    'full',
-                    CircleCheckBig,
-                    quote
-                      ? 'Pagou'
-                      : pk && pk.plan !== 'per_visit'
-                        ? 'Quitou o pacote'
-                        : 'Pagou tudo',
-                    quote ? 'Valor acertado' : money(target),
-                  ],
-                  ['part', PieChart, 'Pagou uma parte', 'O resto fica a receber'],
-                  ['later', Clock3, 'Vai pagar depois', 'Fica em aberto'],
-                ] as const
-              )
-                .filter(([id]) => id !== 'full' || target > 0 || quote || variable)
-                .map(([id, Icon, title, hint]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === id}
-                    data-tone={id}
-                    onClick={() => {
-                      setMode(id)
-                      setError('')
-                      if (id === 'part') setCash('')
-                      if (id === 'full' && !quote) setCash(target ? moneyInput(target) : '')
-                    }}
-                  >
-                    <span className="cv-choice-icon" aria-hidden>
-                      <Icon size={22} />
-                    </span>
-                    <strong>{title}</strong>
-                    <small>{hint}</small>
-                    <span className="cv-choice-mark" aria-hidden />
-                  </button>
-                ))}
-            </div>
-
-            {mode === 'full' || mode === 'part' ? (
-              <>
-                <MoneyField
-                  label={mode === 'part' ? 'Quanto pagou' : 'Valor recebido'}
-                  autoFocus={quote || mode === 'part'}
-                  description={
-                    pk && ceiling > target
-                      ? `Pode receber até ${money(ceiling)} (saldo do pacote).`
-                      : undefined
-                  }
-                  value={cash}
-                  onChange={(value) => {
-                    setCash(value)
-                    setError('')
-                  }}
-                />
-                <div className="cv-methods" role="radiogroup" aria-label="Forma de pagamento">
-                  {methods.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={method === entry.id}
-                      onClick={() => setMethod(entry.id)}
-                    >
-                      <span aria-hidden>{entry.emoji}</span> {entry.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
-
-            {!quote ? (
-              <div className="cv-balance" aria-live="polite">
-                <div>
-                  <small>Entra agora</small>
-                  <strong className="is-in">{money(cents)}</strong>
-                </div>
-                <div>
-                  <small>Fica a receber</small>
-                  <strong className={owedAfter ? 'is-owed' : 'is-zero'}>{money(owedAfter)}</strong>
-                </div>
-              </div>
-            ) : null}
-            {owedAfter > 0 && !quote ? (
-              <p className="cv-alert" role="note">
-                <AlertTriangle size={17} aria-hidden />
-                <span>
-                  <strong>{money(owedAfter)} fica em aberto.</strong> Aparece em Financeiro →{' '}
-                  {pk ? 'Pacotes a receber' : 'Atendimentos a receber'} e nos avisos até ser
-                  registrado.
-                </span>
+            {free ? (
+              <p className="settings-muted" role="note">
+                Sem cobrança neste atendimento. É só continuar.
               </p>
-            ) : null}
+            ) : (
+              <>
+                <div className="cv-due">
+                  <span className="cv-due-label">
+                    {pk
+                      ? pk.plan === 'per_visit'
+                        ? 'A receber até esta sessão'
+                        : 'Saldo do pacote'
+                      : quote
+                        ? 'Serviço a combinar'
+                        : variable
+                          ? (item.paidCents ?? 0) > 0
+                            ? 'Falta receber (já entrou ' + money(item.paidCents ?? 0) + ')'
+                            : 'A receber'
+                          : due.tone === 'part'
+                            ? 'Falta receber'
+                            : 'Valor do atendimento'}
+                  </span>
+                  <strong>{quote ? 'Digite o valor' : money(target)}</strong>
+                  {pk ? (
+                    <ul className="cv-due-facts">
+                      <li>
+                        🎁 {pk.name} · sessão {Math.min(pk.session, pk.total)}/{pk.total}
+                      </li>
+                      <li>🧾 {packagePlanLabel[pk.plan]}</li>
+                      <li>
+                        💰 Pago {money(pk.paidCents ?? 0)} de {money(pk.priceCents ?? 0)}
+                      </li>
+                      {pk.plan === 'per_visit' && (pk.remainingCents ?? 0) > target ? (
+                        <li>📌 Saldo total: {money(pk.remainingCents ?? 0)}</li>
+                      ) : null}
+                    </ul>
+                  ) : null}
+                </div>
+
+                <div className="cv-choice" role="radiogroup" aria-label="Como foi o pagamento">
+                  {(
+                    [
+                      [
+                        'full',
+                        CircleCheckBig,
+                        quote
+                          ? 'Pagou'
+                          : pk && pk.plan !== 'per_visit'
+                            ? 'Quitou o pacote'
+                            : 'Pagou tudo',
+                        quote ? 'Valor acertado' : money(target),
+                      ],
+                      ['part', PieChart, 'Pagou uma parte', 'O resto fica a receber'],
+                      ['later', Clock3, 'Vai pagar depois', 'Fica em aberto'],
+                    ] as const
+                  )
+                    .filter(([id]) => id !== 'full' || target > 0 || quote || variable)
+                    .map(([id, Icon, title, hint]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === id}
+                        data-tone={id}
+                        onClick={() => {
+                          setMode(id)
+                          setError('')
+                          if (id === 'part') setCash('')
+                          if (id === 'full' && !quote) setCash(target ? moneyInput(target) : '')
+                        }}
+                      >
+                        <span className="cv-choice-icon" aria-hidden>
+                          <Icon size={22} />
+                        </span>
+                        <strong>{title}</strong>
+                        <small>{hint}</small>
+                        <span className="cv-choice-mark" aria-hidden />
+                      </button>
+                    ))}
+                </div>
+
+                {mode === 'full' || mode === 'part' ? (
+                  <>
+                    <MoneyField
+                      label={mode === 'part' ? 'Quanto pagou' : 'Valor recebido'}
+                      autoFocus={quote || mode === 'part'}
+                      description={
+                        pk && ceiling > target
+                          ? `Pode receber até ${money(ceiling)} (saldo do pacote).`
+                          : undefined
+                      }
+                      value={cash}
+                      onChange={(value) => {
+                        setCash(value)
+                        setError('')
+                      }}
+                    />
+                    <div className="cv-methods" role="radiogroup" aria-label="Forma de pagamento">
+                      {methods.map((entry) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={method === entry.id}
+                          onClick={() => setMethod(entry.id)}
+                        >
+                          <span aria-hidden>{entry.emoji}</span> {entry.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+
+                {!quote ? (
+                  <div className="cv-balance" aria-live="polite">
+                    <div>
+                      <small>Entra agora</small>
+                      <strong className="is-in">{money(cents)}</strong>
+                    </div>
+                    <div>
+                      <small>Fica a receber</small>
+                      <strong className={owedAfter ? 'is-owed' : 'is-zero'}>
+                        {money(owedAfter)}
+                      </strong>
+                    </div>
+                  </div>
+                ) : null}
+                {owedAfter > 0 && !quote ? (
+                  <p className="cv-alert" role="note">
+                    <AlertTriangle size={17} aria-hidden />
+                    <span>
+                      <strong>{money(owedAfter)} fica em aberto.</strong> Aparece em Financeiro →{' '}
+                      {pk ? 'Pacotes a receber' : 'Atendimentos a receber'} e nos avisos até ser
+                      registrado.
+                    </span>
+                  </p>
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
 
@@ -957,9 +970,11 @@ export function CompleteVisit({
                   <span aria-hidden>💰</span>
                   <span>
                     <strong>
-                      {cents
-                        ? `Recebe ${money(cents)} · ${methods.find((entry) => entry.id === method)?.label}`
-                        : 'Nada recebido agora'}
+                      {free
+                        ? 'Sem cobrança'
+                        : cents
+                          ? `Recebe ${money(cents)} · ${methods.find((entry) => entry.id === method)?.label}`
+                          : 'Nada recebido agora'}
                     </strong>
                     <small>
                       {owedAfter && !quote

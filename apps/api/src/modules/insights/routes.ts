@@ -351,6 +351,7 @@ export async function insightsRoutes(
           expenses,
           methods,
           served,
+          discovery,
         ] = await Promise.all([
           connection.query(
             `SELECT a.status, count(*) AS total, coalesce(sum(a.price_cents), 0) AS cents
@@ -434,7 +435,8 @@ export async function insightsRoutes(
             range,
           ),
           connection.query(
-            `SELECT coalesce(nullif(btrim(category), ''), 'Sem categoria') AS name,
+            `SELECT CASE WHEN category = 'Aluguel de aparelhos' THEN 'Locação'
+                      ELSE coalesce(nullif(btrim(category), ''), 'Sem categoria') END AS name,
                     sum(amount_cents) AS cents, count(*) AS total
                FROM luminix.finance_entries
               WHERE clinic_id = $1 AND status = 'active' AND kind = 'expense'
@@ -464,6 +466,15 @@ export async function insightsRoutes(
                          AND p.status = 'completed'
                          AND p.starts_at < ${dayStart('$2')})) AS returning
                FROM seen`,
+            range,
+          ),
+          // "Como você descobriu o espaço?": every answer, and how many are new in the period.
+          connection.query(
+            `SELECT discovery_source AS source, count(*) AS total,
+                    count(*) FILTER (WHERE ${onLocalDays('created_at', '$2', '$3')}) AS recent
+               FROM luminix.clinic_clients
+              WHERE clinic_id = $1 AND discovery_source IS NOT NULL
+              GROUP BY 1 ORDER BY total DESC, 1`,
             range,
           ),
         ])
@@ -544,6 +555,11 @@ export async function insightsRoutes(
             total: toNumber(served.rows[0]?.total),
             returning: toNumber(served.rows[0]?.returning),
           },
+          discovery: discovery.rows.map((row) => ({
+            source: String(row.source),
+            total: toNumber(row.total),
+            recent: toNumber(row.recent),
+          })),
         }
       }),
   )

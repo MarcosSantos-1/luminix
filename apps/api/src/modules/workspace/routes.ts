@@ -413,7 +413,8 @@ export async function workspaceRoutes(
                 `SELECT count(*) AS total FROM luminix.appointments a
                    JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
                   WHERE a.clinic_id = $1 AND a.client_package_id IS NULL AND a.status = 'completed' AND a.starts_at > now() - interval '60 days'
-                    AND (coalesce(a.price_cents, 0) > 0 OR s.price_type = 'quote')
+                    AND (coalesce(a.price_cents, 0) > 0
+                      OR (s.price_type = 'quote' AND a.price_agreed_at IS NULL))
                     AND luminix.appointment_paid_cents(a.clinic_id, a.id)
                       < greatest(coalesce(a.price_cents, 0), 1)`,
                 [tenant.clinicId],

@@ -33,6 +33,8 @@ export type TeamPayee = {
   baseCents: number
   commissionBps: number
   attends: boolean
+  /** The space's owner: never paid through the payroll. */
+  owner?: boolean
   kind?: string
   role?: string
   photoUrl?: string | null
@@ -115,6 +117,9 @@ export function TeamPaySection({
       .filter((person) => !person.professional && person.kind === 'manager')
       .map((person) => person.name.trim().toLowerCase()),
   )
+  const ownerNames = new Set(
+    team.filter((person) => person.owner).map((person) => person.name.trim().toLowerCase()),
+  )
   const merged = team
     .filter(
       (person) =>
@@ -125,16 +130,27 @@ export function TeamPaySection({
             other.name.trim().toLowerCase() === person.name.trim().toLowerCase(),
         ),
     )
-    .map((person) =>
-      person.professional && managerNames.has(person.name.trim().toLowerCase())
-        ? { ...person, kind: 'manager' }
-        : person,
-    )
+    .map((person) => ({
+      ...person,
+      owner: person.owner || ownerNames.has(person.name.trim().toLowerCase()),
+      kind:
+        person.professional && managerNames.has(person.name.trim().toLowerCase())
+          ? 'manager'
+          : person.kind,
+    }))
   if (merged.length < 2) return null
-  const managers = merged.filter((person) => person.kind === 'manager')
-  const staff = merged.filter((person) => person.kind !== 'manager')
-  const totals = merged.reduce(
+  // The owner only has a card when she attends clients (to follow what she produced).
+  const visible = merged.filter(
+    (person) => !person.owner || person.attends || Boolean(person.month?.done),
+  )
+  if (!visible.length) return null
+  const managers = visible.filter((person) => person.kind === 'manager')
+  const staff = visible.filter((person) => person.kind !== 'manager')
+  const totals = visible.reduce(
     (sum, person) => {
+      // The owner's work counts as production, but never as payroll.
+      if (person.owner && !person.paid)
+        return { ...sum, produced: sum.produced + (person.month?.producedCents ?? 0) }
       const pay = expectedPay(person)
       const paid = person.paid ? person.paid.salaryCents + person.paid.commissionCents : 0
       return {
@@ -316,7 +332,9 @@ function TeamCard({
         )}
       </span>
       <span className="tp-line">
-        {!commissioned && person.settings?.salaryCents == null && !person.paid ? (
+        {person.owner ? null : !commissioned &&
+          person.settings?.salaryCents == null &&
+          !person.paid ? (
           <button type="button" className="tp-setup" onClick={onEdit}>
             <Sparkles size={13} aria-hidden /> Definir{' '}
             {person.attends ? 'comissão ou salário' : 'salário'}
@@ -335,7 +353,7 @@ function TeamCard({
             {money(person.paid.salaryCents + person.paid.commissionCents)} ·{' '}
             {dateBr(person.paid.date)}
           </span>
-        ) : (
+        ) : person.owner ? null : (
           <Button size="sm" className="fin-bill-pay" onPress={onPay}>
             <Wallet size={14} aria-hidden /> {pay.total ? `Pagar ${money(pay.total)}` : 'Pagar'}
           </Button>

@@ -277,6 +277,27 @@ describe('área do cliente', () => {
     expect(me.spaces[0].ownAnamnesis).toBeNull()
   })
 
+  it('valida o CPF da ficha e leva para o cadastro do espaço', async () => {
+    const body = (cpf: string) => ({
+      level: 1,
+      consent: true,
+      photo: 'data:image/jpeg;base64,AA==',
+      answers: { ...basic, cpf },
+    })
+    const wrong = await call('cliente-1', 'PUT', `/client/spaces/${slugA}/anamnesis`, body('1'))
+    expect(wrong.statusCode).toBe(400)
+    const saved = await call(
+      'cliente-1',
+      'PUT',
+      `/client/spaces/${slugA}/anamnesis`,
+      body('52998224725'),
+    )
+    expect(saved.statusCode).toBe(200)
+    const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
+    const detail = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients/${client.id}`)).json()
+    expect(detail.client.tax_id).toBe('52998224725')
+  })
+
   it('recusa espaço não vinculado e espaço não publicado', async () => {
     const date = nextWeekday()
     const other = await call(

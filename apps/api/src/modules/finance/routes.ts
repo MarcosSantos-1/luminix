@@ -97,6 +97,7 @@ export async function financeRoutes(
           packages,
           team,
           teamInfo,
+          teamOwners,
         ] = await Promise.all([
           connection.query(
             `SELECT e.id, e.kind, e.amount_cents, e.occurred_on, e.description, e.category, e.method,
@@ -129,7 +130,9 @@ export async function financeRoutes(
                JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
               WHERE a.clinic_id = $1 AND a.client_package_id IS NULL AND a.status = 'completed'
                 AND a.starts_at > now() - interval '60 days'
-                AND (coalesce(a.price_cents, 0) > 0 OR s.price_type = 'quote')
+                -- "A combinar" agreed at zero has nothing to receive.
+                AND (coalesce(a.price_cents, 0) > 0
+                  OR (s.price_type = 'quote' AND a.price_agreed_at IS NULL))
                 -- Not paid yet, or paid in part ("a combinar": until something is received).
                 AND luminix.appointment_paid_cents(a.clinic_id, a.id)
                   < greatest(coalesce(a.price_cents, 0), 1)
@@ -163,7 +166,8 @@ export async function financeRoutes(
             [tenant.clinicId, first],
           ),
           connection.query(
-            `SELECT coalesce(nullif(btrim(category), ''), 'Outros') AS category,
+            `SELECT CASE WHEN category = 'Aluguel de aparelhos' THEN 'Locação'
+                      ELSE coalesce(nullif(btrim(category), ''), 'Outros') END AS category,
                     sum(amount_cents) AS cents,
                     coalesce(sum(amount_cents) FILTER (WHERE bill_id IS NOT NULL), 0) AS fixed_cents
                FROM luminix.finance_entries
@@ -229,7 +233,9 @@ export async function financeRoutes(
             first,
           ]),
           connection.query(teamInfoQuery, [tenant.clinicId, first]),
+          connection.query('SELECT id FROM luminix.finance_team_owners($1)', [tenant.clinicId]),
         ])
+        const owners = new Set(teamOwners.rows.map((row) => String(row.id)))
         const info = new Map(teamInfo.rows.map((row) => [String(row.id), row]))
         const income = toNumber(totals.rows[0]?.income)
         const expense = toNumber(totals.rows[0]?.expense)
@@ -253,7 +259,8 @@ export async function financeRoutes(
             amountCents: Number(row.amount_cents),
             occurredOn: isoDate(row.occurred_on),
             description: String(row.description),
-            category: row.category ? String(row.category) : '',
+            category:
+              row.category === 'Aluguel de aparelhos' ? 'Locação' : String(row.category ?? ''),
             method: row.method ?? null,
             appointmentId: row.appointment_id ? String(row.appointment_id) : null,
             billId: row.bill_id ? String(row.bill_id) : null,
@@ -266,6 +273,7 @@ export async function financeRoutes(
             baseCents: toNumber(row.base_cents),
             commissionBps: toNumber(row.configured_commission_bps),
             attends: row.attends === true,
+            owner: owners.has(String(row.recipient_id)),
             ...teamDetails(info.get(String(row.recipient_id))),
             paid: row.entry_id
               ? {

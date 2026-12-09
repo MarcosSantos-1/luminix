@@ -1711,7 +1711,7 @@ function ExpiryField({
   )
 }
 
-/** "Vem em [caixa] com [100] un": the package, read as a sentence. */
+/** The package it comes in and how much each one holds: two labelled fields. */
 function PackageSentence({
   name,
   unit,
@@ -1733,15 +1733,15 @@ function PackageSentence({
     <div className={['inv-sentence', className].filter(Boolean).join(' ')}>
       <span className="inv-count-label">Como você compra</span>
       <div className="inv-sentence-row">
-        <span>Vem em</span>
         <SelectField
+          label="Vem em"
           ariaLabel={`Embalagem de ${name}`}
           value={label}
           onChange={onLabel}
           options={packageLabels.map((id) => ({ id, label: id }))}
         />
-        <span>com</span>
         <TextInputField
+          label="Cada um tem"
           ariaLabel={`Quanto vem em cada embalagem de ${name}`}
           inputMode="decimal"
           placeholder="Ex.: 100"

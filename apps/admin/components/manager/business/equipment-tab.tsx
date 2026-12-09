@@ -1165,7 +1165,7 @@ function RentalEditor({
                 isSelected={form.registerExpense}
                 onChange={(registerExpense) => setForm({ ...form, registerExpense })}
                 label="Lançar como despesa no Financeiro"
-                description="Categoria “Aluguel de aparelhos”, na data de chegada."
+                description="Categoria “Locação”, na data de chegada."
               />
               {form.registerExpense ? (
                 <SelectField

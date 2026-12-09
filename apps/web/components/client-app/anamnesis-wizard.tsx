@@ -4,9 +4,20 @@
 
 import Image from 'next/image'
 import { useState, type ChangeEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Camera, Check, ClipboardCheck, RefreshCw } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Check,
+  ClipboardCheck,
+  ImagePlus,
+  RefreshCw,
+  UserRound,
+} from 'lucide-react'
 import {
   flowSteps,
+  formatCpf,
+  isValidCpf,
   levelNames,
   minutesFor,
   missingSteps,
@@ -214,6 +225,27 @@ function QuestionField({
           <small>Nada se aplica? É só continuar.</small>
         </fieldset>
       )
+    case 'cpf': {
+      const digits = String(answers.cpf ?? '')
+      const invalid = digits.length === 11 && !isValidCpf(digits)
+      return (
+        <label className="aw-field">
+          <span className="aw-legend">{question.label}</span>
+          <input
+            className="aw-reveal"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="000.000.000-00"
+            aria-invalid={invalid || undefined}
+            value={formatCpf(digits)}
+            onChange={(event) => set('cpf', event.target.value.replace(/\D/g, '').slice(0, 11))}
+          />
+          {invalid ? (
+            <small className="ca-error">Esse CPF não é válido. Confira os números.</small>
+          ) : null}
+        </label>
+      )
+    }
     case 'date':
       return (
         <label className="aw-field">
@@ -404,7 +436,14 @@ export function AnamnesisWizard({
 
   async function next() {
     if (preview) return
-    if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
+    if (step && !stepComplete(step, answers, photo))
+      return setProblem(
+        step.id === 'cpf' && answers.cpf
+          ? 'Confira o CPF: os números não conferem.'
+          : step.id === 'photo'
+            ? 'Adicione uma foto para continuar.'
+            : 'Responda para continuar.',
+      )
     if (step?.id === 'contact') {
       const invalid = contactProblem(contact)
       if (invalid) return setProblem(invalid)
@@ -536,11 +575,27 @@ export function AnamnesisWizard({
                   <ContactFields {...contact} />
                 </div>
               ) : question.kind === 'photo' ? (
-                <label key="photo" className="ca-photo aw-photo">
-                  {photo ? <img src={photo} alt="Sua foto" /> : <Camera size={34} aria-hidden />}
-                  <span>{photo ? 'Trocar foto' : 'Tirar ou escolher foto'}</span>
-                  <input type="file" accept="image/*" capture="user" onChange={pickPhoto} />
-                </label>
+                <div key="photo" className="aw-photo" data-filled={photo ? true : undefined}>
+                  <span className="aw-photo-frame">
+                    {photo ? (
+                      <img src={photo} alt="Sua foto" />
+                    ) : (
+                      <UserRound size={64} aria-hidden />
+                    )}
+                  </span>
+                  <div className="aw-photo-buttons">
+                    <label className="aw-photo-button is-primary">
+                      <Camera size={20} aria-hidden />
+                      {photo ? 'Tirar outra' : 'Tirar foto'}
+                      <input type="file" accept="image/*" capture="user" onChange={pickPhoto} />
+                    </label>
+                    <label className="aw-photo-button">
+                      <ImagePlus size={20} aria-hidden />
+                      Escolher da galeria
+                      <input type="file" accept="image/*" onChange={pickPhoto} />
+                    </label>
+                  </div>
+                </div>
               ) : (
                 <QuestionField key={position} question={question} answers={answers} set={set} />
               ),

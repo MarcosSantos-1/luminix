@@ -174,6 +174,7 @@ const palette = [
   '#0ca30c',
   '#9085e9',
   '#e66767',
+  '#17a2b8',
 ]
 const otherColor = '#8d8794'
 const categorySlot = [
@@ -185,6 +186,7 @@ const categorySlot = [
   'Serviços',
   'Marketing',
   'Equipamentos',
+  'Locação',
 ]
 const incomeColor = palette[0]
 const expenseColor = palette[1]

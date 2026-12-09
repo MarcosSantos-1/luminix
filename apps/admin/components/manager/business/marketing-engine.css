@@ -614,13 +614,18 @@
     transform: rotate(360deg);
   }
 }
+/* Flex, not a fixed grid: without a thumbnail the field must still take the whole width. */
 .mkg-redo-view {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
 }
-.mkg-redo-view img {
+.mkg-redo-view > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.mkg-redo-view > img {
+  flex: none;
   width: 96px;
   border-radius: 12px;
 }
@@ -644,7 +649,11 @@
     grid-template-columns: 1fr;
   }
   .mkg-redo-view {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mkg-redo-view > img {
+    align-self: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

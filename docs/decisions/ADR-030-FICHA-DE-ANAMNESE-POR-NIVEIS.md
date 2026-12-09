@@ -65,3 +65,9 @@ os alertas do admin.
   (site) rodam os wizards reais, por `postMessage` de origens permitidas. O app nativo pode diferir
   em detalhes de fonte e emoji. `NEXT_PUBLIC_CLIENT_APP_URL` troca a origem do app.
 - Textos e opções das perguntas padrão continuam sendo mudados no código.
+
+## Revisão 2026-12-08: etapa de CPF
+
+- Etapa `cpf` no nível I, validada no site, no app e na API quando enviada. A API não a exige, para o app já instalado continuar salvando.
+- Ficha salva antes dela continua válida; o CPF é pedido na próxima atualização ou mudança de nível.
+- A ficha preenchida pela equipe não tem a etapa: o CPF fica no cadastro. O CPF do cliente vai para o cadastro do espaço (`0124`), sem sobrescrever o digitado pela equipe nem repetir o de outro cadastro.

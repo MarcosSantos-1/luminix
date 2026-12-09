@@ -741,7 +741,7 @@ export async function packageRoutes(
                   amountCents: body.costCents,
                   occurredOn: body.startsOn,
                   description: `Aluguel ${String(name)}`.slice(0, 160),
-                  category: 'Aluguel de aparelhos',
+                  category: 'Locação',
                   method: body.method,
                 })
               : null

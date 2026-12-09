@@ -44,6 +44,8 @@ export type Question =
       }[]
     }
   | { kind: 'date'; key: string; label: string }
+  /** Brazilian CPF, stored as 11 digits. */
+  | { kind: 'cpf'; key: 'cpf'; label: string }
   | { kind: 'counter'; key: string; label: string; min: number; max: number; unit: string }
   | { kind: 'text'; key: string; label: string; placeholder?: string }
   | { kind: 'photo'; key: 'photo' }
@@ -83,6 +85,15 @@ export const steps: Step[] = [
     subtitle: 'Confira o nome e o celular. O e-mail é opcional.',
     required: [],
     questions: [{ kind: 'contact', key: 'contact' }],
+  },
+  {
+    id: 'cpf',
+    level: 1,
+    title: 'Qual é o seu CPF?',
+    subtitle:
+      'Identifica o seu cadastro e evita fichas repetidas. Só os espaços que você permitir veem.',
+    required: ['cpf'],
+    questions: [{ kind: 'cpf', key: 'cpf', label: 'CPF' }],
   },
   {
     id: 'about',
@@ -474,7 +485,36 @@ export function stepsFor(level: Level, answers: Answers, hidden: string[] = []) 
 }
 
 export function stepComplete(step: Step, answers: Answers, photo?: string) {
-  return step.required.every((key) => (key === 'photo' ? Boolean(photo) : answered(answers[key])))
+  return step.required.every((key) =>
+    key === 'photo'
+      ? Boolean(photo)
+      : key === 'cpf'
+        ? isValidCpf(String(answers.cpf ?? ''))
+        : answered(answers[key]),
+  )
+}
+
+/** Check digits of a Brazilian CPF; punctuation is ignored. */
+export function isValidCpf(value: string) {
+  const digits = value.replace(/\D/g, '')
+  if (digits.length !== 11 || /^(\d)\1+$/.test(digits)) return false
+  const check = (size: number) => {
+    let sum = 0
+    for (let index = 0; index < size; index++) sum += Number(digits[index]) * (size + 1 - index)
+    const rest = sum % 11
+    return rest < 2 ? 0 : 11 - rest
+  }
+  return check(9) === Number(digits[9]) && check(10) === Number(digits[10])
+}
+
+/** 000.000.000-00 while typing. */
+export function formatCpf(value: string) {
+  return value
+    .replace(/\D/g, '')
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
 }
 
 /** Steps still unanswered for a level: what to ask when an existing record is reused. */
@@ -508,7 +548,10 @@ export function recordState(
   if (!record) return 'missing'
   if (
     record.level < level ||
-    missingSteps(level, record.answers, record.photo, rules?.hidden).length
+    // A record saved before the CPF step stays valid: it is asked on the next update.
+    missingSteps(level, record.answers, record.photo, rules?.hidden).some(
+      (step) => step.id !== 'cpf',
+    )
   )
     return 'incomplete'
   if (rules?.requestedAt && Date.parse(record.answeredAt) < Date.parse(rules.requestedAt))
@@ -934,6 +977,7 @@ export function recordSummary(answers: Answers, level: Level, extra: ExtraQuesti
           .map((option) => option.label)
           .join(', ')
       else if (question.kind === 'date') value = value.split('-').reverse().join('/')
+      else if (question.kind === 'cpf') value = formatCpf(value)
       else if (question.kind === 'counter') value = `${value}${question.unit}`
       items.push({ label, value })
     }
@@ -947,6 +991,7 @@ export function recordSummary(answers: Answers, level: Level, extra: ExtraQuesti
 export const stepEmoji: Record<string, string> = {
   photo: '📸',
   contact: '📱',
+  cpf: '🪪',
   discovery: '🔎',
   about: '🙋‍♀️',
   allergies: '🌸',

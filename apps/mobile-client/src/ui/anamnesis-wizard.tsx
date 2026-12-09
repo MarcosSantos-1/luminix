@@ -19,6 +19,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import logoWord from '../../assets/brand/logo-word-pink.png'
 import {
   flowSteps,
+  formatCpf,
+  isValidCpf,
   levelNames,
   minutesFor,
   missingSteps,
@@ -335,6 +337,28 @@ function QuestionField({
           </Text>
         </View>
       )
+    case 'cpf': {
+      const digits = String(answers.cpf ?? '')
+      return (
+        <View style={styles.field}>
+          {label}
+          <TextInput
+            value={formatCpf(digits)}
+            onChangeText={(text) => set('cpf', text.replace(/D/g, '').slice(0, 11) || undefined)}
+            placeholder="000.000.000-00"
+            placeholderTextColor="#a2a2ae"
+            keyboardType="number-pad"
+            maxLength={14}
+            style={styles.input}
+          />
+          {digits.length === 11 && !isValidCpf(digits) ? (
+            <Text style={[type.small, { color: '#c0392b' }]}>
+              Esse CPF não é válido. Confira os números.
+            </Text>
+          ) : null}
+        </View>
+      )
+    }
     case 'date':
       return (
         <View style={styles.field}>
@@ -590,7 +614,12 @@ export function AnamnesisWizard({
   }
   async function next() {
     if (preview) return
-    if (step && !stepComplete(step, answers, photo)) return setProblem('Responda para continuar.')
+    if (step && !stepComplete(step, answers, photo))
+      return setProblem(
+        step.id === 'cpf' && answers.cpf
+          ? 'Confira o CPF: os números não conferem.'
+          : 'Responda para continuar.',
+      )
     if (step?.id === 'contact') {
       const invalid = contactProblem(contact)
       if (invalid) return setProblem(invalid)

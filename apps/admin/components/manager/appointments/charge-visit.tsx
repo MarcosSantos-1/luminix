@@ -35,6 +35,8 @@ export function ChargeVisit({
     variable && item.priceType === 'from' ? moneyInput(item.priceCents ?? 0) : '',
   )
   const agreedCents = variable ? parseMoney(agreed) : null
+  // Agreed at R$ 0,00: nothing to charge, so no payment is asked.
+  const free = variable && agreedCents === 0 && !paidSoFar
   const owed = pk
     ? (pk.dueNowCents ?? 0)
     : variable
@@ -47,7 +49,8 @@ export function ChargeVisit({
   const [method, setMethod] = useState('pix')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const cents = now ? (parseMoney(cash) ?? 0) : 0
+  const charging = now && !free
+  const cents = charging ? (parseMoney(cash) ?? 0) : 0
 
   async function save() {
     if (variable && (agreedCents == null || !agreed.trim())) {
@@ -58,11 +61,11 @@ export function ChargeVisit({
       )
       return
     }
-    if (now && !cents) {
+    if (charging && !cents) {
       setError('Informe quanto foi pago.')
       return
     }
-    if (now && cents > ceiling) {
+    if (charging && cents > ceiling) {
       setError(`O valor passa do que falta receber (${money(ceiling)}).`)
       return
     }
@@ -70,7 +73,7 @@ export function ChargeVisit({
     setError('')
     const body = {
       ...(variable && agreedCents != null ? { agreedPriceCents: agreedCents } : {}),
-      ...(now && cents
+      ...(cents
         ? {
             payment: {
               amountCents: cents,
@@ -89,7 +92,9 @@ export function ChargeVisit({
       onDone(
         intent === 'checkin'
           ? `${item.client} chegou${cents ? ` · ${money(cents)} recebido` : ''}.`
-          : `Pagamento de ${money(cents)} de ${first} registrado.`,
+          : free
+            ? `Atendimento de ${first} sem cobrança.`
+            : `Pagamento de ${money(cents)} de ${first} registrado.`,
       )
     } catch (caught) {
       setBusy(false)
@@ -132,6 +137,7 @@ export function ChargeVisit({
                 : '💬 Valor combinado'
             }
             autoFocus
+            allowZero
             description="Quem define é o espaço. Este tipo de serviço é pago só aqui, nunca pelo app."
             value={agreed}
             onChange={(value) => {
@@ -155,7 +161,13 @@ export function ChargeVisit({
         </div>
       )}
 
-      {intent === 'checkin' ? (
+      {free ? (
+        <p className="settings-muted" role="note">
+          Sem cobrança neste atendimento.
+        </p>
+      ) : null}
+
+      {intent === 'checkin' && !free ? (
         <div className="cv-choice" role="radiogroup" aria-label="Quando cobrar">
           {(
             [
@@ -185,7 +197,7 @@ export function ChargeVisit({
         </div>
       ) : null}
 
-      {now ? (
+      {charging ? (
         <>
           <MoneyField
             label="Valor recebido"
@@ -241,10 +253,12 @@ export function ChargeVisit({
           {busy
             ? 'Salvando…'
             : intent === 'checkin'
-              ? now && cents
+              ? cents
                 ? `Check-in e receber ${money(cents)}`
                 : 'Confirmar check-in'
-              : 'Confirmar pagamento'}
+              : free
+                ? 'Salvar sem cobrança'
+                : 'Confirmar pagamento'}
         </Button>
       </div>
     </section>

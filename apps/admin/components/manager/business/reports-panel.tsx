@@ -1,12 +1,14 @@
 'use client'
 
 import { Button } from '@heroui/react'
+import { discoverySources } from '@luminix/contracts/anamnesis'
 import {
   BarChart3,
   CalendarCheck,
   CalendarRange,
   Download,
   HeartHandshake,
+  Megaphone,
   ReceiptText,
   Scissors,
   UsersRound,
@@ -49,6 +51,7 @@ type Report = {
   expenseCategories?: { name: string; cents: number; count: number }[]
   incomeMethods?: { method: string; cents: number; count: number }[]
   clientsServed?: { total: number; returning: number }
+  discovery?: { source: string; total: number; recent: number }[]
 }
 
 const weekdayNames = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
@@ -336,6 +339,11 @@ export function ReportsPanel({ clinicId }: { clinicId: string }) {
                 <Loyalty served={data.clientsServed} />
               </SettingsCard>
             ) : null}
+            {data.discovery ? (
+              <SettingsCard icon={<Megaphone size={20} />} title="Como descobriram o espaço">
+                <Discovery rows={data.discovery} />
+              </SettingsCard>
+            ) : null}
             {data.incomeMethods ? (
               <SettingsCard icon={<Wallet size={20} />} title="Como as clientes pagaram">
                 {data.incomeMethods.length ? (
@@ -489,6 +497,47 @@ function StatusSplit({ byStatus }: { byStatus: Record<string, { count: number; c
           </li>
         ))}
       </ul>
+    </>
+  )
+}
+
+/** Answers of the record's "Como você descobriu?", all time; the period shows what is new. */
+function Discovery({ rows }: { rows: NonNullable<Report['discovery']> }) {
+  const total = rows.reduce((sum, row) => sum + row.total, 0)
+  if (!total)
+    return (
+      <p className="settings-muted">
+        Ninguém respondeu ainda. A pergunta aparece na ficha do cliente (Ajustes › Anamnese).
+      </p>
+    )
+  const named = rows.map((row) => {
+    const found = discoverySources.find((item) => item.value === row.source)
+    return { ...row, name: found?.label ?? row.source, emoji: found?.emoji ?? '✨' }
+  })
+  return (
+    <>
+      <p className="report-takeaway">
+        📣 <strong>{named[0].name}</strong> é o que mais traz clientes (
+        {percent(rows[0].total / total)}
+        ).
+      </p>
+      <Bars
+        metric="Como as clientes descobriram o espaço"
+        rows={named.map((row) => ({
+          label: `${row.emoji} ${row.name}`,
+          value: row.total,
+          text: `${row.total} · ${percent(row.total / total)}`,
+        }))}
+      />
+      <p className="settings-muted">
+        {total} {total === 1 ? 'resposta' : 'respostas'} desde o início
+        {named.some((row) => row.recent)
+          ? `. No período: ${named
+              .filter((row) => row.recent)
+              .map((row) => `${row.name} ${row.recent}`)
+              .join(', ')}.`
+          : '. Nenhuma de cliente novo no período.'}
+      </p>
     </>
   )
 }

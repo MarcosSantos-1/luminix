@@ -12,6 +12,7 @@ import { refundDue } from '../payments/refunds.js'
 import { searchAddresses } from '../../shared/integrations/maps.js'
 import { giftRoutes } from './gifts.js'
 import { inviteRoutes } from './invites.js'
+import { isValidBrazilianTaxId } from '../clinics/tax-id.js'
 import {
   createOnlinePaymentsProvider,
   PixUnavailableError,
@@ -127,7 +128,9 @@ export function missingKeys(
 }
 
 function validRecord(body: AnamnesisBody, hidden: string[] = []) {
-  const { sex, birthDate } = body.answers
+  const { sex, birthDate, cpf } = body.answers
+  // Checked when sent; not demanded, so app versions without the CPF step keep saving.
+  if (cpf !== undefined && !isValidBrazilianTaxId('cpf', String(cpf))) return false
   if (!['female', 'male'].includes(String(sex))) return false
   if (typeof birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false
   const birth = Date.parse(`${birthDate}T12:00:00Z`)

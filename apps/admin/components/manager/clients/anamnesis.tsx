@@ -44,10 +44,10 @@ export type AnamnesisDetail = SpaceRules & {
 const answered = (value: AnswerValue | undefined) =>
   value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
 
-/** The shared script without photo and contact: the team already has both on the record. */
+/** The shared script without photo, contact and CPF: the team has them on the client record. */
 export function staffSteps(level: Level, answers: Answers, hidden?: string[]): Step[] {
   return stepsFor(level, answers, hidden).filter(
-    (step) => step.id !== 'photo' && step.id !== 'contact',
+    (step) => step.id !== 'photo' && step.id !== 'contact' && step.id !== 'cpf',
   )
 }
 

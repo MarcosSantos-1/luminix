@@ -161,12 +161,15 @@ export function MoneyField({
   value,
   onChange,
   placeholder = '0,00',
+  allowZero,
   ...rest
 }: Common & {
   value: string
   onChange: (value: string) => void
   placeholder?: string
   autoFocus?: boolean
+  /** Typing "0" keeps "0,00" (a real value) instead of emptying the field. */
+  allowZero?: boolean
 }) {
   return (
     <TextInputField
@@ -175,7 +178,13 @@ export function MoneyField({
       inputMode="numeric"
       placeholder={placeholder}
       value={value}
-      onChange={(text) => onChange(maskMoney(text))}
+      onChange={(text) => {
+        const masked = maskMoney(text)
+        // Erasing "0,00" still empties it; only typing a zero keeps it.
+        const zero =
+          allowZero && (text === '0' || (text.includes('0') && text.length > value.length))
+        onChange(masked || (zero ? '0,00' : ''))
+      }}
     />
   )
 }

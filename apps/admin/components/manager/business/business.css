@@ -1414,20 +1414,43 @@
 }
 .inv-setup-list .filter-option {
   width: 100%;
+  min-height: 48px;
+}
+/* The product name takes the free space; "validade" and the unit never push it out. */
+.inv-setup-list .filter-option > span:not(.filter-box) {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.inv-setup-list .filter-option small {
+  flex: none;
+  margin-left: 0;
 }
 .inv-setup-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  padding: 2px 8px 0 38px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 10px;
+  align-items: stretch;
+  padding: 2px 8px 0;
 }
 .inv-setup-fields > * {
   min-width: 0;
 }
-@media (max-width: 650px) {
+.inv-setup-fields .inv-sentence,
+.inv-setup-fields .inv-count {
+  align-content: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #ffffff1f;
+  border-radius: 16px;
+  background: #ffffff08;
+}
+@media (max-width: 480px) {
+  .inv-setup-list {
+    padding: 4px;
+  }
   .inv-setup-fields {
-    grid-template-columns: minmax(0, 1fr);
-    padding-left: 8px;
+    padding: 2px 2px 0;
   }
 }
 
@@ -1477,13 +1500,30 @@
 }
 .inv-sentence-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+/* The unit ("ml", "g") stays inside the field, however narrow the column. */
+.inv-sentence .input-group,
+.inv-count .input-group {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  overflow: hidden;
+}
+.inv-sentence .input-group input,
+.inv-count .input-group input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.inv-sentence .select__trigger {
+  display: flex;
   align-items: center;
 }
-.inv-sentence-row > span {
-  color: var(--manager-muted);
-  font-size: 14px;
+.inv-sentence .input-group__suffix {
+  flex: none;
 }
 .inv-categories .inv-sentence-row {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -1509,17 +1549,6 @@
 }
 .qm .qm-body {
   overflow-x: hidden;
-}
-@media (max-width: 760px) {
-  .inv-setup-fields {
-    grid-template-columns: minmax(0, 1fr);
-    padding-left: 8px;
-  }
-}
-@media (max-width: 480px) {
-  .inv-sentence-row {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
 }
 
 /* ---------- Serviços: cabeçalho, abas e grade com cor por categoria ---------- */
