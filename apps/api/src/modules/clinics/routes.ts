@@ -473,7 +473,8 @@ export async function clinicRoutes(
             FROM luminix.media_assets m JOIN luminix.clinic_profiles p ON p.clinic_id = m.clinic_id
             WHERE m.clinic_id = $1 AND m.kind = 'public_photo' AND m.status = 'ready'
               AND (p.public_showcase->'gallery' ? m.id::text
-                OR p.public_showcase->>'linksBg' = m.id::text OR EXISTS (
+                OR p.public_showcase->>'linksBg' = m.id::text
+                OR p.public_showcase->>'linksAvatar' = m.id::text OR EXISTS (
                 SELECT 1 FROM jsonb_array_elements(
                   coalesce(p.public_showcase->'featured', '[]'::jsonb)
                   || coalesce(p.public_showcase->'servicePhotos', '[]'::jsonb)) f
@@ -550,10 +551,13 @@ export async function clinicRoutes(
                   },
                   label: { type: 'string', minLength: 1, maxLength: 60 },
                   url: { type: 'string', maxLength: 300, pattern: '^https?://[^\\s]+$' },
+                  color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
                 },
               },
             },
             linksBg: { type: 'string', pattern: '^$|^[0-9a-fA-F-]{36}$' },
+            // Round photo on top of the "links" page (0130); '' = the space's logo.
+            linksAvatar: { type: 'string', pattern: '^$|^[0-9a-fA-F-]{36}$' },
             // Fixed site artwork (packages/contracts hero-art, 0083); '' = automatic by category.
             hero: {
               type: 'object',

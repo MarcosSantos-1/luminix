@@ -1846,6 +1846,64 @@ button.clinic-button {
 .clinic-links[data-buttons='outline'] .clinic-link-item:hover {
   background: #ffffff1f;
 }
+/* Outline has no white fill: every text stays white, and the main buttons keep a tint. */
+.clinic-links[data-buttons='outline'] .clinic-link-item {
+  color: white;
+  text-shadow: 0 1px 6px #000a;
+}
+.clinic-links[data-buttons='outline'] .clinic-link-item.is-primary {
+  background: color-mix(in srgb, var(--clinic-accent) 62%, transparent);
+  border: 2px solid white;
+}
+.clinic-site.clinic-links .clinic-link-item.has-color {
+  color: var(--link-fg);
+  background: var(--link-bg);
+  border-color: color-mix(in srgb, var(--link-bg) 70%, white);
+  text-shadow: none;
+}
+.clinic-site.clinic-links .clinic-link-item.has-color:hover {
+  filter: brightness(1.08);
+}
+/* Editor preview only: actions over a button or section on hover. */
+.clinic-editing .clinic-links [data-link-target] {
+  position: relative;
+  cursor: pointer;
+}
+.clinic-link-edit {
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  z-index: 2;
+  display: none;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: white;
+  box-shadow: 0 6px 20px #0006;
+}
+[data-link-target]:hover > .clinic-link-edit,
+[data-link-target]:focus-within > .clinic-link-edit {
+  display: flex;
+}
+.clinic-link-edit button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  color: #1f1720;
+  background: transparent;
+  font: 650 12px/1 inherit;
+  cursor: pointer;
+}
+.clinic-link-edit button:hover {
+  background: #1f172014;
+}
+.clinic-link-edit button[data-link-action='remove'] {
+  color: #b4232f;
+}
 .clinic-links[data-radius='round'] .clinic-link-item {
   border-radius: 999px;
 }

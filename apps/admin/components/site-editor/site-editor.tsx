@@ -1,8 +1,14 @@
 'use client'
 
-import { Button, Chip, Spinner } from '@heroui/react'
+import { Button, Spinner } from '@heroui/react'
 import { heroArts, heroBackgrounds, heroPairs, type HeroChoice } from '@luminix/contracts/hero-art'
-import { defaultSiteLinks, siteLinkKinds, type SiteLink } from '@luminix/contracts/site-links'
+import {
+  isMainSiteLink,
+  resolveSiteLinks,
+  siteLinkKinds,
+  type SiteLink,
+} from '@luminix/contracts/site-links'
+import { EmojiRow, LinksEditor, linkKeys } from './links-editor'
 import { siteLayout, siteLayoutOptions, type SiteLayout } from '@luminix/contracts/site-layout'
 import { showToast } from '@/components/ui/toast-notice'
 import { ScheduleModal } from '@/components/manager/appointments/schedule-modal'
@@ -13,7 +19,6 @@ import {
   ArrowUp,
   AtSign,
   Globe,
-  Link2,
   Plus,
   CalendarHeart,
   Check,
@@ -86,6 +91,8 @@ export type Showcase = {
   /** "links" style: buttons in order, and the space's own background photo id ('' = none). */
   links: SiteLink[]
   linksBg: string
+  /** "links" style: own photo on top ('' = the space's logo). */
+  linksAvatar: string
   /** Page look (0085). */
   layout: SiteLayout
   heroCategory: HeroKey | ''
@@ -136,6 +143,7 @@ export type ShowcaseResponse = {
   services: { id: string; name: string; category: string | null }[]
   photos: { id: string; url: string }[]
 }
+type PublicService = { name: string; bookingMode?: string; isEvaluation?: boolean }
 type PreviewClinic = Record<string, unknown> & {
   name: string
   theme: string
@@ -165,6 +173,7 @@ const tabSection: Record<Tab, string> = {
   galeria: 'gallery',
 }
 
+const focusLabels = { top: 'Parte de cima', center: 'Meio', bottom: 'Parte de baixo' }
 const weekdays = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 type HoursRow = { weekday: number; available: boolean; periods: { start: string; end: string }[] }
 const pageStyles = [
@@ -173,7 +182,6 @@ const pageStyles = [
   { id: 'hair-salon', label: 'Editorial', description: 'Letras grandes' },
   { id: 'links', label: 'Links', description: 'Estilo link na bio' },
 ] as const
-const emojis = ['💖', '🌸', '💅', '💇‍♀️', '💆‍♀️', '🌿', '⭐', '🔥', '🪷', '🖤']
 
 export function normalize(data: ShowcaseResponse): Showcase {
   const active = new Set(data.services.map(({ id }) => id))
@@ -188,8 +196,9 @@ export function normalize(data: ShowcaseResponse): Showcase {
     heroCategory:
       data.showcase.heroCategory ?? (data.showcase.style === 'hair-salon' ? 'cabelo' : ''),
     hero: { bg: data.showcase.hero?.bg ?? '', art: data.showcase.hero?.art ?? '' },
-    links: data.showcase.links ?? [],
+    links: resolveSiteLinks(data.showcase.links) as SiteLink[],
     linksBg: data.showcase.linksBg ?? '',
+    linksAvatar: data.showcase.linksAvatar ?? '',
     layout: data.showcase.layout ?? {},
     theme: data.showcase.theme ?? '',
     title: data.showcase.title ?? '',
@@ -227,6 +236,12 @@ export function SiteEditor({
   const [savedProfile, setSavedProfile] = useState<Profile | null>(null)
   const [whatsappText, setWhatsappText] = useState('')
   const linksBgInput = useRef<HTMLInputElement>(null)
+  const avatarInput = useRef<HTMLInputElement>(null)
+  /** Button whose settings are open in "Botões da página". */
+  const [openLink, setOpenLink] = useState<string | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  // Read by the preview messages, which arrive outside React's render.
+  const valueRef = useRef<Showcase | null>(null)
   // "Horários de funcionamento": the agenda's own editor, loaded on demand.
   type ScheduleProps = Parameters<typeof ScheduleModal>[0]
   const [schedule, setSchedule] = useState<{
@@ -328,6 +343,7 @@ export function SiteEditor({
       gallery: value.gallery.flatMap((id) => photos.get(id) ?? []),
       links: value.links,
       linksBgUrl: value.linksBg ? (photos.get(value.linksBg) ?? null) : null,
+      linksAvatarUrl: value.linksAvatar ? (photos.get(value.linksAvatar) ?? null) : null,
       layout: value.layout,
       foundedYear: profile ? Number(profile.foundedYear) || null : base.foundedYear,
       location: !publication.address
@@ -363,7 +379,52 @@ export function SiteEditor({
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
-      const message = event.data as { type?: string; section?: string }
+      const message = event.data as {
+        type?: string
+        section?: string
+        action?: string
+        target?: string
+        index?: number
+      }
+      if (message?.type === 'luminix:link') {
+        const current = valueRef.current
+        if (!current) return
+        const { action, target, index = -1 } = message
+        if (target === 'featured' || target === 'gallery') {
+          if (action === 'remove') {
+            const key = target === 'featured' ? 'linksFeatured' : 'linksGallery'
+            setValue({ ...current, layout: { ...current.layout, [key]: false } })
+            showToast('Seção removida. Clique em Salvar para publicar.', 'success')
+          } else {
+            setTab(target === 'featured' ? 'servicos' : 'galeria')
+            setOpen(true)
+          }
+          return
+        }
+        if (target === 'socials') {
+          if (action === 'remove') {
+            setValue({ ...current, hidden: [...new Set([...current.hidden, 'socials' as const])] })
+            showToast('Ícones removidos. Clique em Salvar para publicar.', 'success')
+          } else {
+            setTab('info')
+            setOpen(true)
+          }
+          return
+        }
+        const link = current.links[index]
+        if (!link) return
+        if (action === 'remove') {
+          if (link.kind === 'client') return
+          setOpenLink(null)
+          setValue({ ...current, links: current.links.filter((_, at) => at !== index) })
+          showToast('Botão removido. Clique em Salvar para publicar.', 'success')
+          return
+        }
+        setTab('capa')
+        setOpen(true)
+        setOpenLink(linkKeys(current.links)[index])
+        return
+      }
       if (message?.type === 'luminix:preview-ready') setFrameReady(true)
       if (message?.type === 'luminix:focus' && message.section && sectionTab[message.section]) {
         setTab(sectionTab[message.section])
@@ -373,6 +434,9 @@ export function SiteEditor({
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [origin])
+  useEffect(() => {
+    valueRef.current = value
+  }, [value])
   useEffect(() => {
     if (frameReady && previewClinic) send({ type: 'luminix:preview', clinic: previewClinic })
   }, [frameReady, previewClinic, send])
@@ -443,12 +507,33 @@ export function SiteEditor({
     }
   }
 
+  /** "Site no ar" in the header applies at once, apart from the other unsaved changes. */
+  async function toggleOnline(enabled: boolean) {
+    if (!savedPublication) return
+    setPublishing(true)
+    try {
+      const next = { ...savedPublication, enabled }
+      await api.put('publication', next)
+      setSavedPublication(next)
+      setPublication((current) => current && { ...current, enabled })
+      setNotice({ kind: 'ok', text: enabled ? 'Seu site está no ar!' : 'Site fora do ar.' })
+    } catch {
+      setNotice({ kind: 'error', text: 'Não foi possível mudar agora. Tente de novo.' })
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   async function save() {
     if (!value || !publication) return
     if (
       value.links.some((item) => item.kind === 'custom' && !/^https?:\/\/\S+$/.test(item.url ?? ''))
     ) {
       setTab('capa')
+      const broken = value.links.findIndex(
+        (item) => item.kind === 'custom' && !/^https?:\/\/\S+$/.test(item.url ?? ''),
+      )
+      setOpenLink(linkKeys(value.links)[broken])
       setNotice({
         kind: 'error',
         text: 'Complete o endereço (https://…) dos links personalizados.',
@@ -467,10 +552,11 @@ export function SiteEditor({
         ...value,
         title: value.title.trim(),
         subtitle: value.subtitle.trim(),
-        links: value.links.map(({ kind, label, url }) => ({
+        links: value.links.map(({ kind, label, url, color }) => ({
           kind,
           label: label.trim() || siteLinkKinds.find((item) => item.kind === kind)?.label || 'Link',
           ...(kind === 'custom' ? { url } : {}),
+          ...(color && !isMainSiteLink(kind) ? { color } : {}),
         })),
       })
       if (JSON.stringify(publication) !== JSON.stringify(savedPublication))
@@ -536,6 +622,24 @@ export function SiteEditor({
       setUploading(null)
     }
   }
+  async function uploadAvatar(file: File) {
+    setBusy('uploading')
+    setUploading({ target: 'avatar', count: 1 })
+    try {
+      const asset = await api.upload('public_photo', file)
+      setPhotos((current) => new Map(current).set(asset.id, asset.url))
+      setValue((current) => current && { ...current, linksAvatar: asset.id })
+      setNotice({ kind: 'ok', text: 'Foto enviada! Clique em Salvar para publicar.' })
+    } catch (cause) {
+      setNotice({
+        kind: 'error',
+        text: cause instanceof Error ? cause.message : 'Não foi possível enviar a foto.',
+      })
+    } finally {
+      setBusy('')
+      setUploading(null)
+    }
+  }
   async function openHours() {
     if (schedule.data) return setSchedule({ ...schedule, open: true })
     setSchedule({ ...schedule, loading: true })
@@ -561,6 +665,11 @@ export function SiteEditor({
       // The preview keeps the old hours until the next visit.
     }
   }
+  const changeWhatsapp = (text: string) => {
+    const formatted = formatBrPhone(text)
+    setWhatsappText(formatted)
+    setProfile((current) => current && { ...current, whatsapp: toE164Phone(formatted) })
+  }
   const setLayout = (next: Partial<SiteLayout>) =>
     value && patch({ layout: { ...value.layout, ...next } })
   const look = siteLayout(value?.layout)
@@ -579,17 +688,20 @@ export function SiteEditor({
         </Link>
         <div className="se-title">
           <strong>Editar site público</strong>
-          {publication ? (
-            <Chip
-              size="sm"
-              variant="soft"
-              color={savedPublication?.enabled ? 'success' : 'default'}
-            >
-              {savedPublication?.enabled ? 'No ar' : 'Fora do ar'}
-            </Chip>
-          ) : null}
         </div>
         <div className="se-actions">
+          {savedPublication ? (
+            <div className={`se-online${savedPublication.enabled ? ' is-on' : ''}`}>
+              {publishing ? <Spinner size="sm" aria-hidden /> : null}
+              <span>{savedPublication.enabled ? 'Site no ar' : 'Fora do ar'}</span>
+              <Switch
+                checked={savedPublication.enabled}
+                disabled={publishing}
+                label="Site no ar"
+                onChange={(enabled) => void toggleOnline(enabled)}
+              />
+            </div>
+          ) : null}
           <div className="se-device" role="group" aria-label="Ver como">
             <Hint label="Ver como no computador">
               <Button
@@ -624,6 +736,25 @@ export function SiteEditor({
               >
                 <ExternalLink size={16} aria-hidden /> <span>Ver site</span>
               </a>
+            </Hint>
+          ) : null}
+          {dirty ? (
+            <Hint label="Desfazer o que ainda não foi salvo">
+              <Button
+                isIconOnly
+                variant="ghost"
+                aria-label="Desfazer alterações"
+                isDisabled={busy !== ''}
+                onPress={() => {
+                  setValue(saved)
+                  setPublication(savedPublication)
+                  setProfile(savedProfile)
+                  setWhatsappText(savedProfile ? formatBrPhone(savedProfile.whatsapp) : '')
+                  setOpenLink(null)
+                }}
+              >
+                <RotateCcw size={17} aria-hidden />
+              </Button>
             </Hint>
           ) : null}
           <Button
@@ -705,13 +836,7 @@ export function SiteEditor({
                       role="radio"
                       aria-checked={value.style === item.id}
                       className="se-style"
-                      onClick={() =>
-                        patch(
-                          item.id === 'links' && value.links.length === 0
-                            ? { style: item.id, links: defaultSiteLinks }
-                            : { style: item.id },
-                        )
-                      }
+                      onClick={() => patch({ style: item.id })}
                     >
                       <span className={`se-style-art is-${item.id}`} aria-hidden>
                         <i />
@@ -844,18 +969,99 @@ export function SiteEditor({
                   description={`${value.subtitle.length}/120 caracteres`}
                   onChange={(subtitle) => patch({ subtitle })}
                 />
-                <div className="se-emojis" aria-label="Adicionar emoji à frase">
-                  {emojis.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      disabled={value.subtitle.length > 116}
-                      onClick={() => patch({ subtitle: `${value.subtitle}${emoji}` })}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
+                <EmojiRow
+                  label="Adicionar emoji à frase"
+                  disabled={value.subtitle.length > 116}
+                  onPick={(emoji) => patch({ subtitle: `${value.subtitle}${emoji}` })}
+                />
+
+                {value.style === 'links' ? (
+                  <>
+                    <h2>
+                      <ImageIcon size={17} aria-hidden /> Foto do topo
+                    </h2>
+                    <div className="se-avatar" role="radiogroup" aria-label="Foto do topo">
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={!value.linksAvatar}
+                        onClick={() => patch({ linksAvatar: '' })}
+                      >
+                        <span>
+                          {preview?.clinic.logoUrl ? (
+                            <Image
+                              src={String(preview.clinic.logoUrl)}
+                              alt=""
+                              width={56}
+                              height={56}
+                              unoptimized
+                            />
+                          ) : (
+                            clinic.name.slice(0, 1)
+                          )}
+                        </span>
+                        Logo do espaço
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={Boolean(value.linksAvatar)}
+                        disabled={busy !== ''}
+                        onClick={() => avatarInput.current?.click()}
+                      >
+                        <span>
+                          {uploading?.target === 'avatar' ? (
+                            <Spinner size="sm" />
+                          ) : photos.get(value.linksAvatar) ? (
+                            <Image
+                              src={photos.get(value.linksAvatar)!}
+                              alt=""
+                              width={56}
+                              height={56}
+                              unoptimized
+                            />
+                          ) : (
+                            <ImagePlus size={20} />
+                          )}
+                        </span>
+                        {value.linksAvatar ? 'Trocar foto' : 'Enviar outra foto'}
+                      </button>
+                    </div>
+                    <LinksEditor
+                      links={value.links}
+                      onChange={(links) => patch({ links })}
+                      open={openLink}
+                      onOpen={setOpenLink}
+                      origin={origin}
+                      contacts={
+                        profile
+                          ? {
+                              whatsapp: whatsappText,
+                              whatsappError: whatsappInvalid ? 'Use DDD + número.' : undefined,
+                              instagram: profile.instagram,
+                              facebook: profile.facebook,
+                              website: profile.website,
+                              onWhatsapp: changeWhatsapp,
+                              onSocial: (kind, text) => setProfile({ ...profile, [kind]: text }),
+                            }
+                          : null
+                      }
+                      contactsHidden={!publication.contacts}
+                      onShowContacts={() => setPublication({ ...publication, contacts: true })}
+                      hasEvaluation={Boolean(
+                        (preview?.clinic.services as PublicService[] | undefined)?.some(
+                          (service) =>
+                            service.bookingMode !== 'manual_release' &&
+                            (service.isEvaluation || /avalia|consulta/i.test(service.name)),
+                        ),
+                      )}
+                      hasAddress={Boolean(
+                        publication.address && (profile?.addressLine || profile?.city),
+                      )}
+                      onGoTo={goTo}
+                    />
+                  </>
+                ) : null}
 
                 <h2>
                   <Images size={17} aria-hidden /> Fundo
@@ -965,24 +1171,42 @@ export function SiteEditor({
                       onChange={(bgFit) => setLayout({ bgFit })}
                       art={(id) => <span className={`se-fit is-${id}`} />}
                     />
-                    <div className="se-focus" role="radiogroup" aria-label="Parte da foto em foco">
-                      <span>Mostrar</span>
-                      {siteLayoutOptions.bgFocus.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={look.bgFocus === item.id}
-                          onClick={() => setLayout({ bgFocus: item.id })}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>
+                    {value.linksBg && look.bgFit !== 'blur' ? (
+                      <div className="se-focus" role="radiogroup" aria-label="Enquadramento">
+                        <span>Se a foto for cortada, manter visível:</span>
+                        {siteLayoutOptions.bgFocus.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={look.bgFocus === item.id}
+                            onClick={() => setLayout({ bgFocus: item.id })}
+                          >
+                            {focusLabels[item.id]}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                   </>
                 ) : null}
                 {value.style === 'links' ? (
-                  <LinksEditor links={value.links} onChange={(links) => patch({ links })} />
+                  <>
+                    <h2>Abaixo dos botões</h2>
+                    <InfoCard
+                      icon={<Star size={18} />}
+                      title="Destaques"
+                      description="Carrossel com os serviços em destaque."
+                      checked={look.linksFeatured}
+                      onToggle={(linksFeatured) => setLayout({ linksFeatured })}
+                    />
+                    <InfoCard
+                      icon={<Images size={18} />}
+                      title="Galeria"
+                      description="Prévia das fotos do espaço."
+                      checked={look.linksGallery}
+                      onToggle={(linksGallery) => setLayout({ linksGallery })}
+                    />
+                  </>
                 ) : (
                   <>
                     <h2>
@@ -1093,17 +1317,6 @@ export function SiteEditor({
                   </HelpTip>
                 </h2>
                 <InfoCard
-                  icon={<Flower2 size={18} />}
-                  title="Site no ar"
-                  description={
-                    publication.enabled
-                      ? 'Qualquer pessoa com o link pode abrir.'
-                      : 'Desligado, ninguém consegue abrir o seu site.'
-                  }
-                  checked={publication.enabled}
-                  onToggle={(enabled) => setPublication({ ...publication, enabled })}
-                />
-                <InfoCard
                   icon={<MessageCircle size={18} />}
                   title="WhatsApp e redes sociais"
                   description="Botões de contato, ícones e links da página."
@@ -1120,11 +1333,7 @@ export function SiteEditor({
                         placeholder="(11) 99999-9999"
                         error={whatsappInvalid ? 'Use DDD + número.' : undefined}
                         prefix={<MessageCircle size={15} aria-hidden />}
-                        onChange={(text) => {
-                          const formatted = formatBrPhone(text)
-                          setWhatsappText(formatted)
-                          setProfile({ ...profile, whatsapp: toE164Phone(formatted) })
-                        }}
+                        onChange={changeWhatsapp}
                       />
                       <TextInputField
                         label="Instagram"
@@ -1311,15 +1520,7 @@ export function SiteEditor({
               </section>
             ) : tab === 'servicos' ? (
               <section className="se-section" aria-labelledby="se-services">
-                {value.style === 'links' ? (
-                  <InfoCard
-                    icon={<Star size={18} />}
-                    title="Destaques na página de links"
-                    description="Carrossel de serviços abaixo dos botões."
-                    checked={look.linksFeatured}
-                    onToggle={(linksFeatured) => setLayout({ linksFeatured })}
-                  />
-                ) : (
+                {value.style === 'links' ? null : (
                   <>
                     <h2 id="se-services">
                       Formato da seção
@@ -1517,15 +1718,6 @@ export function SiteEditor({
               </section>
             ) : (
               <section className="se-section" aria-labelledby="se-gallery">
-                {value.style === 'links' && (
-                  <InfoCard
-                    icon={<Images size={18} />}
-                    title="Galeria na página de links"
-                    description="Mostra uma prévia das fotos abaixo dos botões."
-                    checked={look.linksGallery}
-                    onToggle={(linksGallery) => setLayout({ linksGallery })}
-                  />
-                )}
                 <h2 id="se-gallery">
                   Galeria de fotos ({value.gallery.length}/24)
                   <HelpTip title="Que fotos colocar?">
@@ -1611,24 +1803,6 @@ export function SiteEditor({
               </section>
             )}
           </div>
-          <footer className="se-panel-foot">
-            <Button
-              variant="ghost"
-              isDisabled={!dirty || busy !== ''}
-              onPress={() => {
-                setValue(saved)
-                setPublication(savedPublication)
-                setProfile(savedProfile)
-                setWhatsappText(savedProfile ? formatBrPhone(savedProfile.whatsapp) : '')
-                setNotice(null)
-              }}
-            >
-              <RotateCcw size={15} aria-hidden /> Desfazer
-            </Button>
-            <Button onPress={() => void save()} isDisabled={!dirty || busy !== ''}>
-              <Save size={15} aria-hidden /> {busy === 'saving' ? 'Salvando…' : 'Salvar no site'}
-            </Button>
-          </footer>
         </aside>
         {!open ? (
           <Button className="se-reopen" onPress={() => setOpen(true)}>
@@ -1645,6 +1819,17 @@ export function SiteEditor({
           const file = event.target.files?.[0]
           event.target.value = ''
           if (file) void uploadLinksBg(file)
+        }}
+      />
+      <input
+        ref={avatarInput}
+        hidden
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void uploadAvatar(file)
         }}
       />
       <input
@@ -1688,117 +1873,6 @@ export function SiteEditor({
         />
       ) : null}
     </div>
-  )
-}
-
-/** Buttons of the "links" page: rename, reorder, remove and add (custom ones take a url). */
-function LinksEditor({
-  links,
-  onChange,
-}: {
-  links: SiteLink[]
-  onChange: (links: SiteLink[]) => void
-}) {
-  const move = (from: number, to: number) => {
-    const next = [...links]
-    ;[next[from], next[to]] = [next[to], next[from]]
-    onChange(next)
-  }
-  const update = (index: number, item: Partial<SiteLink>) =>
-    onChange(links.map((entry, position) => (position === index ? { ...entry, ...item } : entry)))
-  const kindLabel = (kind: string) =>
-    siteLinkKinds.find((item) => item.kind === kind)?.label ?? kind
-  return (
-    <>
-      <h2>
-        <Link2 size={17} aria-hidden /> Botões da página ({links.length}/12)
-        <HelpTip title="Como funcionam os botões?">
-          Cada botão leva a uma parte do seu espaço: agendamento, serviços, galeria, WhatsApp, redes
-          ou um link seu. Os que dependem de dados (WhatsApp, Instagram, endereço) usam o que está
-          em Informações.
-        </HelpTip>
-      </h2>
-      <ol className="se-links">
-        {links.map((item, index) => (
-          <li key={`${item.kind}-${index}`}>
-            <div className="se-link-row">
-              <span className="se-rank">{index + 1}</span>
-              <div className="se-link-fields">
-                <small>{kindLabel(item.kind)}</small>
-                <input
-                  className="se-input"
-                  value={item.label}
-                  maxLength={60}
-                  aria-label={`Texto do botão ${index + 1}`}
-                  onChange={(event) => update(index, { label: event.target.value })}
-                />
-                {item.kind === 'custom' ? (
-                  <input
-                    className={`se-input${item.url && !/^https?:\/\/\S+$/.test(item.url) ? ' is-invalid' : ''}`}
-                    value={item.url ?? ''}
-                    maxLength={300}
-                    placeholder="https://"
-                    aria-label={`Link do botão ${index + 1}`}
-                    onChange={(event) => update(index, { url: event.target.value.trim() })}
-                  />
-                ) : null}
-              </div>
-              <div className="se-link-actions">
-                <button
-                  type="button"
-                  aria-label="Subir"
-                  disabled={index === 0}
-                  onClick={() => move(index, index - 1)}
-                >
-                  <ArrowUp size={14} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Descer"
-                  disabled={index === links.length - 1}
-                  onClick={() => move(index, index + 1)}
-                >
-                  <ArrowDown size={14} />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Remover botão"
-                  className="is-danger"
-                  onClick={() => onChange(links.filter((_, position) => position !== index))}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {links.length < 12 ? (
-        <div className="se-link-add">
-          <span>
-            <Plus size={15} aria-hidden /> Adicionar botão
-          </span>
-          <div>
-            {siteLinkKinds.map((item) => (
-              <button
-                key={item.kind}
-                type="button"
-                onClick={() =>
-                  onChange([
-                    ...links,
-                    item.kind === 'custom'
-                      ? { kind: item.kind, label: 'Meu link', url: '' }
-                      : { kind: item.kind, label: item.label },
-                  ])
-                }
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </>
   )
 }
 

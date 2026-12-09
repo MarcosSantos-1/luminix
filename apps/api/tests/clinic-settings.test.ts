@@ -340,6 +340,34 @@ describe('showcase preview and visibility', () => {
     expect(bad.statusCode).toBe(400)
   })
 
+  it('saves button colors and only shows the own avatar photo on the links page', async () => {
+    const payload = {
+      style: 'links',
+      subtitle: '',
+      featured: [],
+      gallery: [],
+      links: [{ kind: 'services', label: 'Serviços', color: '#aa3366' }],
+      // Not a photo of this space: stored, but never turned into a URL.
+      linksAvatar: id('b'),
+    }
+    const url = `/clinics/${id('a')}/showcase`
+    expect((await app.inject({ method: 'PUT', url, headers: as('a'), payload })).statusCode).toBe(
+      200,
+    )
+    const page = (
+      await app.inject({ method: 'GET', url: '/public/clinics/lumiere-campinas' })
+    ).json()
+    expect(page.clinic.links).toEqual(payload.links)
+    expect(page.clinic.linksAvatarUrl).toBeNull()
+    const bad = await app.inject({
+      method: 'PUT',
+      url,
+      headers: as('a'),
+      payload: { ...payload, links: [{ kind: 'services', label: 'x', color: 'red;' }] },
+    })
+    expect(bad.statusCode).toBe(400)
+  })
+
   it('saves the client area look apart from the site and only with own services', async () => {
     const own = clinics.get('a')!.service
     const initial = await app.inject({

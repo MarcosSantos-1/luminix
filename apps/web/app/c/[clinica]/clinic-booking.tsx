@@ -37,7 +37,7 @@ import {
 import type { Availability } from '../../../lib/client-app/types'
 import { fetchSpace } from '../../../components/client-app/use-clinic'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
-import type { PublicService } from '../../../lib/public-clinic'
+import { isEvaluation, type PublicService } from '../../../lib/public-clinic'
 
 type Step = 'service' | 'day' | 'professional' | 'time' | 'confirm' | 'done'
 const ANY = '*'
@@ -55,8 +55,6 @@ const format = (day: string, options: Intl.DateTimeFormatOptions) =>
     .toLocaleDateString('pt-BR', { ...options, timeZone: 'UTC' })
     .replace('.', '')
 const fullDay = (day: string) => format(day, { weekday: 'long', day: 'numeric', month: 'long' })
-const isEvaluation = (service: PublicService) =>
-  Boolean(service.isEvaluation) || /avalia|consulta/i.test(service.name)
 
 /** "Agendar avaliação" on the clinic site: service → day → professional → time → confirm. */
 export function ClinicBookingButton({

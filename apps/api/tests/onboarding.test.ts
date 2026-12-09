@@ -407,7 +407,7 @@ describe('versioned clinic onboarding', () => {
         [clinicA],
       )
     ).rows[0]
-    expect(showcase).toEqual({ style: 'links', links: 6 })
+    expect(showcase).toEqual({ style: 'links', links: 7 })
     expect(
       (
         await db.query(

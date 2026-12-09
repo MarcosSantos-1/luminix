@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import type { CSSProperties } from 'react'
 import {
   ArrowUpRight,
   CalendarDays,
@@ -8,10 +9,12 @@ import {
   ListChecks,
   MapPin,
   MessageCircle,
+  Pencil,
+  Trash2,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
-import { defaultSiteLinks } from '@luminix/contracts/site-links'
+import { isMainSiteLink, resolveSiteLinks } from '@luminix/contracts/site-links'
 import { heroFiles } from '@luminix/contracts/hero-art'
 import { siteLayout } from '@luminix/contracts/site-layout'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
@@ -19,6 +22,7 @@ import { Brand } from '../../../components/brand'
 import {
   allGalleryPhotos,
   clinicServicePhotos,
+  isEvaluation,
   publicLink,
   showcaseServices,
   whatsappLink,
@@ -83,7 +87,19 @@ export function ClinicLinksView({
   const photos = clinicServicePhotos(clinic)
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
   const gallery = allGalleryPhotos(clinic)
-  const links = clinic.links?.length ? clinic.links : defaultSiteLinks
+  const links = resolveSiteLinks(clinic.links)
+  const kinds = new Set(links.map((item) => item.kind))
+  const clientUrl = `/cliente?espaco=${slug}`
+  // Without an evaluation to book, "Agendar avaliação" opens the client area.
+  const canEvaluate = clinic.services.some(
+    (service) => service.bookingMode !== 'manual_release' && isEvaluation(service),
+  )
+  const avatar = clinic.linksAvatarUrl ?? clinic.logoUrl
+  // Icons only for networks that don't already have their own button.
+  const socials = (['instagram', 'facebook', 'website'] as const).flatMap((kind) => {
+    const url = kinds.has(kind) || hidden.has('socials') ? null : publicLink(clinic[kind], kind)
+    return url ? [{ kind, url }] : []
+  })
   const evaluationUrl = contact
     ? `${contact}?text=${encodeURIComponent('Olá! Gostaria de agendar uma avaliação.')}`
     : null
@@ -106,7 +122,7 @@ export function ClinicLinksView({
           ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
           : null
       case 'client':
-        return `/cliente?espaco=${slug}`
+        return clientUrl
       case 'custom':
         return safeUrl(url)
       default:
@@ -157,33 +173,29 @@ export function ClinicLinksView({
       )}
       <main className="clinic-links-main" {...(editing ? { 'data-edit': 'cover' } : {})}>
         <div className="clinic-links-avatar">
-          {clinic.logoUrl ? (
-            <Image src={clinic.logoUrl} alt="" width={104} height={104} unoptimized />
+          {avatar ? (
+            <Image src={avatar} alt="" width={104} height={104} unoptimized />
           ) : (
             <span>{clinic.name.trim().slice(0, 1).toLocaleUpperCase('pt-BR')}</span>
           )}
         </div>
         <h1>{clinic.name}</h1>
         {clinic.subtitle && <p className="clinic-links-subtitle">{clinic.subtitle}</p>}
-        {!hidden.has('socials') && (
-          <nav className="clinic-links-socials" aria-label="Redes sociais">
-            {(['instagram', 'facebook', 'website'] as const).map((kind) => {
-              const url = publicLink(clinic[kind], kind)
-              return url ? (
-                <a
-                  key={kind}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={kind}
-                >
-                  <Image src={socialArt[kind]} alt="" width={22} height={22} unoptimized />
-                </a>
-              ) : null
-            })}
+        {socials.length > 0 && (
+          <nav
+            className="clinic-links-socials"
+            aria-label="Redes sociais"
+            {...(editing ? { 'data-link-target': 'socials' } : {})}
+          >
+            {editing ? <EditActions label="Ícones das redes" removable /> : null}
+            {socials.map(({ kind, url }) => (
+              <a key={kind} href={url} target="_blank" rel="noopener noreferrer" aria-label={kind}>
+                <Image src={socialArt[kind]} alt="" width={22} height={22} unoptimized />
+              </a>
+            ))}
           </nav>
         )}
-        <ul className="clinic-links-list" {...(editing ? { 'data-edit': 'info' } : {})}>
+        <ul className="clinic-links-list">
           {links.map((item, index) => {
             const Icon = icons[item.kind]
             const art = socialArt[item.kind]
@@ -197,82 +209,102 @@ export function ClinicLinksView({
               ) : Icon ? (
                 <Icon size={20} aria-hidden />
               ) : null
-            if (item.kind === 'booking')
-              return (
-                <li key={`${item.kind}-${index}`}>
-                  {editing || demo ? (
-                    <a className="clinic-link-item is-primary" href={evaluationUrl ?? '#topo'}>
-                      <span className="clinic-link-icon" data-brand={item.kind}>
-                        {glyph}
-                      </span>
-                      <span>{item.label}</span>
-                      <ArrowUpRight size={17} aria-hidden />
-                    </a>
-                  ) : (
-                    <ClinicBookingButton
-                      slug={clinic.slug}
-                      name={clinic.name}
-                      services={clinic.services}
-                      fallbackUrl={evaluationUrl}
-                      logoUrl={clinic.logoUrl}
-                      className="clinic-link-item is-primary"
-                      label={item.label}
-                    />
-                  )}
-                </li>
-              )
-            const url = target(item.kind, item.url)
+            const color = isMainSiteLink(item.kind) ? undefined : item.color
+            const className = [
+              'clinic-link-item',
+              isMainSiteLink(item.kind) ? 'is-primary' : '',
+              color ? 'has-color' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+            const style = color
+              ? ({ '--link-bg': color, '--link-fg': readableOn(color) } as CSSProperties)
+              : undefined
+            const content = (
+              <>
+                <span className="clinic-link-icon" data-brand={item.kind}>
+                  {glyph}
+                </span>
+                <span>{item.label}</span>
+                <ArrowUpRight size={17} aria-hidden />
+              </>
+            )
+            const url =
+              item.kind === 'booking'
+                ? canEvaluate
+                  ? (evaluationUrl ?? '#topo')
+                  : clientUrl
+                : target(item.kind, item.url)
             if (!url && !editing) return null
             const external = url ? /^https?:/.test(url) : false
-            return (
-              <li key={`${item.kind}-${index}`}>
-                {url ? (
-                  <a
-                    className="clinic-link-item"
-                    href={url}
-                    target={external ? '_blank' : undefined}
-                    rel={external ? 'noopener noreferrer' : undefined}
-                  >
-                    <span className="clinic-link-icon" data-brand={item.kind}>
-                      {glyph}
-                    </span>
-                    <span>{item.label}</span>
-                    <ArrowUpRight size={17} aria-hidden />
-                  </a>
-                ) : (
-                  <span className="clinic-link-item is-missing" title="Complete em Informações">
-                    <span className="clinic-link-icon" data-brand={item.kind}>
-                      {glyph}
-                    </span>
-                    <span>
-                      {item.label}
-                      <small>Sem dados: complete em Informações</small>
-                    </span>
+            let button
+            if (!url)
+              button = (
+                <span className="clinic-link-item is-missing">
+                  <span className="clinic-link-icon" data-brand={item.kind}>
+                    {glyph}
                   </span>
-                )}
+                  <span>
+                    {item.label}
+                    <small>Sem dados: clique para completar</small>
+                  </span>
+                </span>
+              )
+            else if (item.kind === 'booking' && canEvaluate && !editing && !demo)
+              button = (
+                <ClinicBookingButton
+                  slug={clinic.slug}
+                  name={clinic.name}
+                  services={clinic.services}
+                  fallbackUrl={evaluationUrl}
+                  logoUrl={clinic.logoUrl}
+                  className="clinic-link-item is-primary"
+                  label={item.label}
+                />
+              )
+            else if (url === clientUrl && !editing)
+              button = (
+                <ClinicSpaceLink
+                  className={className}
+                  href={url}
+                  name={clinic.name}
+                  logoUrl={clinic.logoUrl}
+                >
+                  {content}
+                </ClinicSpaceLink>
+              )
+            else
+              button = (
+                <a
+                  className={className}
+                  style={style}
+                  href={url}
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noopener noreferrer' : undefined}
+                >
+                  {content}
+                </a>
+              )
+            return (
+              <li
+                key={`${item.kind}-${index}`}
+                {...(editing ? { 'data-link-target': 'link', 'data-link-index': index } : {})}
+              >
+                {button}
+                {editing ? (
+                  <EditActions label={item.label} removable={item.kind !== 'client'} />
+                ) : null}
               </li>
             )
           })}
-          {/* The client area is always reachable, even when the owner left it out of the list. */}
-          {links.some((item) => item.kind === 'client') ? null : (
-            <li>
-              <ClinicSpaceLink
-                className="clinic-link-item"
-                href={`/cliente?espaco=${slug}`}
-                name={clinic.name}
-                logoUrl={clinic.logoUrl}
-              >
-                <span className="clinic-link-icon" data-brand="client">
-                  <UserRound size={20} aria-hidden />
-                </span>
-                <span>Acessar Minha área</span>
-                <ArrowUpRight size={17} aria-hidden />
-              </ClinicSpaceLink>
-            </li>
-          )}
         </ul>
         {featured.length > 0 && (
-          <section className="clinic-links-featured" aria-label="Serviços em destaque">
+          <section
+            className="clinic-links-featured"
+            aria-label="Serviços em destaque"
+            {...(editing ? { 'data-link-target': 'featured' } : {})}
+          >
+            {editing ? <EditActions label="Destaques" removable /> : null}
             <div className="clinic-links-featured-head">
               <strong>Destaques</strong>
               <a href={`/c/${slug}/servicos`}>
@@ -308,7 +340,12 @@ export function ClinicLinksView({
           </section>
         )}
         {layout.linksGallery && gallery.length > 0 && (
-          <section className="clinic-links-featured clinic-links-gallery" aria-label="Galeria">
+          <section
+            className="clinic-links-featured clinic-links-gallery"
+            aria-label="Galeria"
+            {...(editing ? { 'data-link-target': 'gallery' } : {})}
+          >
+            {editing ? <EditActions label="Galeria" removable /> : null}
             <div className="clinic-links-featured-head">
               <strong>Galeria</strong>
               <a href={`/c/${slug}/galeria`}>
@@ -318,7 +355,7 @@ export function ClinicLinksView({
             <ClinicGalleryGrid photos={gallery.slice(0, 6)} name={clinic.name} />
           </section>
         )}
-        {address && (
+        {address && !kinds.has('location') && (
           <a
             className="clinic-links-address"
             href={target('location') ?? undefined}
@@ -343,6 +380,28 @@ export function ClinicLinksView({
       </footer>
     </div>
   )
+}
+
+/** Hover actions of the editor preview; clicks are read by editor-preview.tsx. */
+function EditActions({ label, removable }: { label: string; removable: boolean }) {
+  return (
+    <span className="clinic-link-edit">
+      <button type="button" data-link-action="edit" aria-label={`Editar ${label}`}>
+        <Pencil size={14} aria-hidden /> Editar
+      </button>
+      {removable ? (
+        <button type="button" data-link-action="remove" aria-label={`Remover ${label}`}>
+          <Trash2 size={14} aria-hidden /> Remover
+        </button>
+      ) : null}
+    </span>
+  )
+}
+
+/** Dark or white text, whichever reads better on the chosen button color. */
+function readableOn(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#1f1720' : '#ffffff'
 }
 
 /** Google Maps pin, in its own colors. */

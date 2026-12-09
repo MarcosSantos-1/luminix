@@ -18,6 +18,9 @@ export type PublicService = {
   promoPriceCents?: number | null
   promoEndsOn?: string | null
 }
+/** A first-visit evaluation, by its flag (0062) or its name. */
+export const isEvaluation = (service: PublicService) =>
+  Boolean(service.isEvaluation) || /avalia|consulta/i.test(service.name)
 export type PublicPackage = {
   id: string
   name: string
@@ -45,8 +48,10 @@ export type PublicClinic = {
   /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
   hero?: { bg?: string; art?: string } | null
   /** "links" page style (0084): buttons in order and the space's own background photo. */
-  links?: { kind: string; label: string; url?: string }[]
+  links?: { kind: string; label: string; url?: string; color?: string }[]
   linksBgUrl?: string | null
+  /** Round photo of the "links" page; null = the space's logo. */
+  linksAvatarUrl?: string | null
   /** Page look (0085), resolved with siteLayout() from @luminix/contracts/site-layout. */
   layout?: Record<string, unknown> | null
   /** Active packages (0086): sessions of one service or a combo, sold by the space. */

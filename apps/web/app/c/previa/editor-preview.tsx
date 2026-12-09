@@ -36,6 +36,7 @@ export function sanitize(value: unknown): PublicClinic | null {
     ...clinic,
     logoUrl: safeImage(clinic.logoUrl),
     linksBgUrl: safeImage(clinic.linksBgUrl),
+    linksAvatarUrl: safeImage(clinic.linksAvatarUrl),
     links: (Array.isArray(clinic.links) ? clinic.links : []).flatMap((item) =>
       item && typeof item.kind === 'string' && typeof item.label === 'string'
         ? [
@@ -45,6 +46,10 @@ export function sanitize(value: unknown): PublicClinic | null {
               url:
                 typeof item.url === 'string' && /^https?:\/\//.test(item.url)
                   ? item.url
+                  : undefined,
+              color:
+                typeof item.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(item.color)
+                  ? item.color
                   : undefined,
             },
           ]
@@ -105,6 +110,22 @@ export function ClinicEditorPreview() {
       const target = event.target as HTMLElement | null
       const link = target?.closest('a')
       if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault()
+      // "links" page: a button (or its hover actions) opens that button's own settings.
+      const item = target?.closest<HTMLElement>('[data-link-target]')
+      if (item && parentOrigin.current) {
+        const action = target?.closest<HTMLElement>('[data-link-action]')?.dataset.linkAction
+        event.preventDefault()
+        window.parent.postMessage(
+          {
+            type: 'luminix:link',
+            action: action ?? 'edit',
+            target: item.dataset.linkTarget,
+            index: Number(item.dataset.linkIndex ?? -1),
+          },
+          parentOrigin.current,
+        )
+        return
+      }
       const block = target?.closest<HTMLElement>('[data-edit]')
       if (block && parentOrigin.current)
         window.parent.postMessage(
