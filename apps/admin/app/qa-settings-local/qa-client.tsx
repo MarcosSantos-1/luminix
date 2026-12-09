@@ -1167,7 +1167,18 @@ const qaAi = {
     { id: 'rosa', primary: '#c2255c', secondary: '#5c0f2c', accent: '#ffd6e5' },
     { id: 'verde', primary: '#0c4a3e', secondary: '#3f9b83', accent: '#f3e9d6' },
   ],
-  beforeAfterPhotos: [],
+  beforeAfterPhotos: [
+    ['f1', 'Antes', 'cl1', 'Fernanda Rocha', '/marketing/foto-estetica.webp'],
+    ['f2', 'Depois', 'cl1', 'Fernanda Rocha', '/marketing/foto-massagem.webp'],
+    ['f3', 'Mechas', 'cl2', 'Ana Souza', '/marketing/foto-salao.webp'],
+  ].map(([id, title, clientId, clientName, url]) => ({
+    id,
+    title,
+    clientId,
+    clientName,
+    url,
+    folder: 'other',
+  })),
   palette: {},
   hasLogo: false,
   business: { whatsapp: '+5511900000000', instagram: null },
@@ -1176,7 +1187,19 @@ const qaAi = {
     { id: 'luxury_beauty', label: 'Beleza de luxo', use: '' },
     { id: 'commercial_impact', label: 'Oferta com impacto', use: '' },
   ],
-  services: [{ id: 's1', name: 'Limpeza de pele', priceCents: 16000, priceType: 'fixed' }],
+  services: [
+    ['s1', 'Limpeza de pele', 'Facial', 16000],
+    ['s2', 'Peeling de diamante', 'Facial', 18000],
+    ['s3', 'Massagem relaxante', 'Corporal', 14000],
+    ['s4', 'Drenagem linfática', 'Corporal', 15000],
+    ['s5', 'Manicure', 'Unhas', 5000],
+  ].map(([id, name, category, priceCents]) => ({
+    id,
+    name,
+    category,
+    priceCents,
+    priceType: 'fixed',
+  })),
   promotions: [],
   photos: [],
   usage: { images: 4, imageLimit: 40 },
@@ -1202,6 +1225,14 @@ const qaPiece = (id: string, format: string, status: string) => ({
   imageUrl: status === 'generating' ? null : '/marketing/foto-estetica.webp',
   downloadUrl: '/marketing/foto-estetica.webp',
 })
+const qaBanner = (id: string, approved: boolean, days: number) => ({
+  ...qaPiece(id, 'banner', 'ready'),
+  appBanner: approved ? 'approved' : 'removed',
+  rentalBanner: true,
+  bannerUntil: new Date(Date.now() + days * 86_400_000).toLocaleDateString('en-CA'),
+  activeDays: approved ? 3 : null,
+  archived: days < 0,
+})
 const qaAiCampaigns = {
   canManage: true,
   campaigns: [
@@ -1217,7 +1248,21 @@ const qaAiCampaigns = {
         qaPiece('p1', 'portrait', 'ready'),
         qaPiece('p2', 'story', 'attention'),
         qaPiece('p3', 'banner', 'generating'),
+        qaBanner('b1', true, 6),
+        qaBanner('b2', false, 12),
+        qaBanner('b3', false, -2),
       ],
+    },
+    {
+      id: 'c2',
+      title: 'Semana da cor',
+      kind: 'campaign',
+      createdAt: new Date().toISOString(),
+      idea: '',
+      caption: 'Semana da cor no Studio ✨',
+      whatsapp: '',
+      promotionId: (fixtures.catalog as Catalog).promotions[0]?.id,
+      pieces: [qaPiece('p4', 'portrait', 'ready')],
     },
   ],
 }
@@ -1233,6 +1278,13 @@ export default function QASettings({
 }) {
   const api = useMemo<ClinicApi>(() => {
     const planned = new Map<string, PlanPiece>()
+    const savedPosts = new Map<string, Record<string, unknown>>()
+    const removedPosts = new Set<string>()
+    const videos = new Map<string, string>()
+    const automation = {
+      birthdayAuto: { whatsapp: true, email: true, gift: '', voucher: null as unknown },
+      winbackAuto: { whatsapp: false, email: false, days: 60, voucher: null as unknown },
+    }
     const libraryItems = new Map<string, string>()
     const uploads = new Map<string, string>()
     const savedBrand = new Map<string, Brand>()
@@ -1316,7 +1368,18 @@ export default function QASettings({
           return {
             ...(fixtures.marketing as object),
             today: day(0),
-            birthdayAuto: { whatsapp: false, email: true, gift: '' },
+            ...automation,
+            sent: [
+              {
+                clientId: 'bd3',
+                reason: 'birthday',
+                channel: 'whatsapp',
+                sentAt: new Date().toISOString(),
+              },
+            ],
+            vouchers: [{ clientId: 'bd3', reason: 'birthday', expiresOn: day(30), used: false }],
+            canIssueVouchers: true,
+            whatsappAuto: { birthday: true, winback: false },
             birthdays: [-9, -3, -1, 0, 0, 2, 3, 8, 15].map((offset, index) => {
               const date = day(offset)
               return {
@@ -1335,6 +1398,7 @@ export default function QASettings({
                 phone: '+5511987654321',
                 email: index % 2 ? null : 'cliente@example.com',
                 optIn: index % 3 !== 0,
+                whatsappOk: true,
                 month: Number(date.slice(5, 7)),
                 day: Number(date.slice(8, 10)),
               }
@@ -1427,7 +1491,7 @@ export default function QASettings({
           const params = new URLSearchParams(path.split('?')[1])
           const from = params.get('from')
           const to = params.get('to')
-          return {
+          const defaults = {
             canManage: true,
             posts: [
               ...Array.from(planned.values()).flatMap(({ id, creative, post }) =>
@@ -1462,10 +1526,21 @@ export default function QASettings({
                 status,
                 mediaItemId: null,
               })),
-            ].filter(
-              ({ scheduledOn }) =>
-                !scheduledOn || ((!from || scheduledOn >= from) && (!to || scheduledOn <= to)),
-            ),
+            ],
+          }
+          const all = new Map<string, Record<string, unknown>>(
+            defaults.posts.map((item) => [item.id, item as Record<string, unknown>]),
+          )
+          for (const [id, item] of savedPosts) all.set(id, { ...all.get(id), ...item, id })
+          return {
+            canManage: true,
+            posts: [...all.values()].filter((item) => {
+              const on = item.scheduledOn as string | null
+              return (
+                !removedPosts.has(item.id as string) &&
+                (!on || ((!from || on >= from) && (!to || on <= to)))
+              )
+            }),
           } as T
         }
         if (path === 'agenda') return qaAgenda() as T
@@ -1680,6 +1755,18 @@ export default function QASettings({
       },
       async put<T>(path: string, body: unknown) {
         await wait(600)
+        if (path.startsWith('marketing/posts/')) {
+          const post = body as { attachments?: { kind: string; id: string }[] }
+          savedPosts.set(path.split('/')[2]!, {
+            ...post,
+            attachments: (post.attachments ?? []).map(({ kind, id }) => {
+              const url = videos.get(id) ?? libraryItems.get(id) ?? '/marketing/foto-estetica.webp'
+              return { kind, id, url, thumbUrl: kind === 'video' ? null : url }
+            }),
+          })
+        }
+        if (path === 'marketing/birthday') Object.assign(automation.birthdayAuto, body as object)
+        if (path === 'marketing/winback') Object.assign(automation.winbackAuto, body as object)
         if (path === 'marketing/brand')
           savedBrand.set(path, { ...(body as Brand), updatedAt: new Date().toISOString() })
         return { saved: true } as T
@@ -1689,6 +1776,25 @@ export default function QASettings({
       },
       async post<T>(path: string, body?: unknown) {
         await wait(600)
+        if (/^marketing\/posts\/[^/]+\/remove$/.test(path)) removedPosts.add(path.split('/')[2]!)
+        if (path.startsWith('marketing/ai/app-banners/')) {
+          const piece = qaAiCampaigns.campaigns[0]!.pieces.find((p) => p.id === path.split('/')[3])
+          if (piece)
+            Object.assign(piece, {
+              appBanner: (body as { approved: boolean }).approved ? 'approved' : 'removed',
+              activeDays: (body as { approved: boolean }).approved ? 0 : null,
+            })
+        }
+        if (path === 'marketing/ai/captions')
+          return {
+            captions: [
+              'Um respiro no meio da semana para a sua pele. Vem?',
+              'Seu momento de cuidado tem horário marcado.',
+            ],
+            whatsapp: 'Oi!',
+            hashtags: ['#autocuidado'],
+          } as T
+        if (path === 'whatsapp/creative-to-space') return { status: 'accepted', phone: '4321' } as T
         if (path === 'marketing/plan') {
           const { pieces } = body as { pieces: PlanPiece[] }
           for (const piece of pieces) planned.set(piece.id, piece)
@@ -1745,6 +1851,15 @@ export default function QASettings({
         const result = { id: crypto.randomUUID(), url: URL.createObjectURL(file) }
         uploads.set(result.id, result.url)
         return result
+      },
+      async uploadVideo(file, onProgress) {
+        await wait(500)
+        onProgress?.(0.5)
+        await wait(500)
+        const id = crypto.randomUUID()
+        const url = URL.createObjectURL(file)
+        videos.set(id, url)
+        return { id, url }
       },
       async postalCode() {
         await wait(400)

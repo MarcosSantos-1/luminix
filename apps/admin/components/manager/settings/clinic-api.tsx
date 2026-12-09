@@ -33,6 +33,8 @@ export type ClinicApi = {
     file: File,
     subjectRef?: string,
   ): Promise<{ id: string; url: string }>
+  /** A ready video (MP4, MOV or WebM), sent in pieces; `onProgress` goes from 0 to 1. */
+  uploadVideo(file: File, onProgress?: (done: number) => void): Promise<{ id: string; url: string }>
   /**
    * Firebase sends its "set your password" e-mail (template configured in the Firebase console).
    * Used for new staff invitations, resending and password resets.
@@ -77,7 +79,11 @@ export function useClinicApi(clinicId: string): ClinicApi {
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: 'no-store',
-        signal: AbortSignal.timeout(path.startsWith('marketing/ai/') ? 50_000 : 20_000),
+        signal: AbortSignal.timeout(
+          path.startsWith('marketing/ai/') || path.startsWith('marketing/videos/')
+            ? 70_000
+            : 20_000,
+        ),
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
@@ -120,6 +126,39 @@ export function useClinicApi(clinicId: string): ClinicApi {
           file,
         })
         return { id: asset.id, url: asset.largeUrl }
+      },
+      async uploadVideo(file, onProgress) {
+        if (!user) throw new ClinicApiError(401, null)
+        const { id, partSize } = await call<{ id: string; partSize: number }>(
+          'POST',
+          'marketing/videos',
+          { mime: file.type, bytes: file.size },
+        )
+        const parts = Math.ceil(file.size / partSize)
+        for (let part = 0; part < parts; part++) {
+          const response = await fetch(
+            `/api/clinics/${clinicId}/marketing/videos/${id}/parts/${part}`,
+            {
+              method: 'PUT',
+              headers: {
+                authorization: `Bearer ${await user.getIdToken()}`,
+                'Content-Type': 'application/octet-stream',
+              },
+              body: file.slice(part * partSize, (part + 1) * partSize),
+              signal: AbortSignal.timeout(90_000),
+            },
+          )
+          if (!response.ok)
+            throw new ClinicApiError(response.status, await response.json().catch(() => null))
+          onProgress?.((part + 1) / (parts + 1))
+        }
+        const done = await call<{ id: string; url: string }>(
+          'POST',
+          `marketing/videos/${id}/finish`,
+          {},
+        )
+        onProgress?.(1)
+        return done
       },
       async postalCode(cep) {
         if (!user || !/^[0-9]{8}$/.test(cep)) return null

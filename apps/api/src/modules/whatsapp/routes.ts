@@ -19,6 +19,7 @@ import {
   reportNotices,
   welcomeNotices,
   birthdayNotices,
+  winbackNotices,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
@@ -481,6 +482,71 @@ export function whatsappRoutes(
       }
     },
   )
+  // "Enviar para o WhatsApp": the art goes to the space's own phone, to post or forward from there.
+  app.post<{
+    Params: { clinicId: string }
+    Body: { generationId: string; requestKey: string }
+  }>(
+    '/clinics/:clinicId/whatsapp/creative-to-space',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['generationId', 'requestKey'],
+          properties: { generationId: uuidSchema, requestKey: uuidSchema },
+        },
+      },
+    },
+    async (req, reply) => {
+      let delivery: { channel: Channel; message: Message; phone: string } | undefined
+      const result = await authorized(req, reply, 'marketing:manage', async (conn, tenant) => {
+        // Only numbers that send free text with a picture; the official one would need a template.
+        const channel =
+          configured.find((c) => c.clinicId === tenant.clinicId && !c.official) ??
+          configured.find((c) => !c.clinicId && !c.official)
+        if (!channel) return { status: 'unavailable' }
+        const row = (
+          await conn.query(
+            `SELECT g.final_key, art.caption,
+                    coalesce(p.whatsapp_phone, p.contact_phone) AS phone
+               FROM luminix.marketing_generations g
+               LEFT JOIN luminix.marketing_creatives art
+                 ON art.clinic_id = g.clinic_id AND art.id = g.creative_id
+               LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = g.clinic_id
+              WHERE g.clinic_id = $1 AND g.id = $2 AND g.hidden_at IS NULL`,
+            [tenant.clinicId, req.body.generationId],
+          )
+        ).rows[0]
+        const key = String(row?.final_key ?? '')
+        if (!key.startsWith(tenant.clinicId + '/marketing/'))
+          throw Object.assign(new Error('Art unavailable'), { statusCode: 409 })
+        const number = String(row?.phone ?? '').replace(/^\+/, '')
+        if (!number || !allows(channel, number)) return { status: 'unavailable' }
+        delivery = {
+          channel,
+          phone: number,
+          message: {
+            number,
+            text: String(row?.caption ?? '').slice(0, 1000) || 'Sua arte do Marketing.',
+            imageUrl: await r2MarketingStorage.url(key),
+          },
+        }
+        return null
+      })
+      if (!delivery || reply.sent) return result
+      return {
+        status: await dispatch(
+          db,
+          delivery.channel,
+          'self-art:' + req.body.requestKey,
+          delivery.message,
+        ),
+        phone: delivery.phone.slice(-4),
+      }
+    },
+  )
   let running = false
   async function reminders() {
     if (running || !pool) return
@@ -497,6 +563,7 @@ export function whatsappRoutes(
           { via: channel, build: depositChecks },
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
+          { via: channel, build: winbackNotices },
         ]
         if (support && mornings < 8) jobs.push({ via: support, build: agendaNotices })
         if (support)
@@ -514,6 +581,7 @@ export function whatsappRoutes(
           try {
             for (const notice of await build(pool, via, clinicId, identityId)) {
               const status = await dispatch(db, via, notice.key, notice.message)
+              if (status === 'accepted') await notice.sent?.()
               if (build === agendaNotices && status === 'accepted') mornings++
             }
           } catch (error) {

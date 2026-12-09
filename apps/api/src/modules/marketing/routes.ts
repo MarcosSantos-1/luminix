@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
+import type { SqlConnection } from '../../shared/database/migrations.js'
 import {
   clinicRefParams,
   createAuthorizedRoute,
@@ -41,8 +43,30 @@ const postBody = {
     mediaItemId: { anyOf: [uuidSchema, { type: 'null' }] },
     /** An art of "Suas artes" (AI) that goes with this post. */
     creativeId: uuidSchema,
+    notes: { type: 'string', maxLength: 1000 },
+    /** Photos, ready videos and AI arts, in the order they go out. */
+    attachments: {
+      type: 'array',
+      maxItems: 10,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['kind', 'id'],
+        properties: { kind: { type: 'string', enum: ['photo', 'art', 'video'] }, id: uuidSchema },
+      },
+    },
   },
 } as const
+
+type Attachment = { kind: 'photo' | 'art' | 'video'; id: string }
+const videoMimes = ['video/mp4', 'video/quicktime', 'video/webm']
+/** Small enough for the admin proxy (the host refuses bodies over 4.5 MB). */
+export const videoPartSize = 3_500_000
+export const videoMaxBytes = 100_000_000
+const videoKey = (clinicId: string, id: string) => `${clinicId}/marketing-videos/${id}/video`
+const videoPartKey = (clinicId: string, id: string, part: number) =>
+  `${clinicId}/marketing-videos/${id}/part-${part}`
+const attachmentsOf = (value: unknown) => (Array.isArray(value) ? (value as Attachment[]) : [])
 
 const shortList = (maxItems: number, maxLength: number) =>
   ({
@@ -111,6 +135,193 @@ export async function marketingRoutes(
   storage: MarketingStorage = r2MarketingStorage,
 ) {
   const authorized = createAuthorizedRoute(authenticate, pool)
+
+  /** Signed URLs of what is attached to the posts; what was deleted since simply drops out. */
+  async function resolveFiles(connection: SqlConnection, clinicId: string, files: Attachment[]) {
+    const ids = (kind: Attachment['kind']) =>
+      files.filter((file) => file.kind === kind).map((file) => file.id)
+    const found = new Map<string, { thumbUrl: string | null; url: string }>()
+    const photos = ids('photo')
+    if (photos.length && privateStorageReady()) {
+      const { rows } = await connection.query(
+        `SELECT i.id, a.small_object_key, a.large_object_key FROM luminix.media_items i
+           JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
+          WHERE i.clinic_id = $1 AND i.id = ANY($2::uuid[]) AND i.status = 'active'`,
+        [clinicId, photos],
+      )
+      for (const row of rows)
+        found.set(`photo:${row.id}`, {
+          thumbUrl: await privateMediaUrl(String(row.small_object_key)),
+          url: await privateMediaUrl(String(row.large_object_key)),
+        })
+    }
+    if (!storage.ready()) return found
+    const arts = ids('art')
+    if (arts.length) {
+      const { rows } = await connection.query(
+        `SELECT id, thumb_key, final_key FROM luminix.marketing_generations
+          WHERE clinic_id = $1 AND id = ANY($2::uuid[]) AND hidden_at IS NULL
+            AND final_key IS NOT NULL`,
+        [clinicId, arts],
+      )
+      for (const row of rows)
+        found.set(`art:${row.id}`, {
+          thumbUrl: await storage.url(String(row.thumb_key ?? row.final_key)),
+          url: await storage.url(String(row.final_key)),
+        })
+    }
+    const videos = ids('video')
+    if (videos.length) {
+      const { rows } = await connection.query(
+        `SELECT id FROM luminix.marketing_videos
+          WHERE clinic_id = $1 AND id = ANY($2::uuid[]) AND status = 'ready'`,
+        [clinicId, videos],
+      )
+      for (const row of rows)
+        found.set(`video:${row.id}`, {
+          thumbUrl: null,
+          url: await storage.url(videoKey(clinicId, String(row.id))),
+        })
+    }
+    return found
+  }
+
+  /** Deletes the videos that stopped being used by any post, and their files. */
+  async function dropVideos(connection: SqlConnection, clinicId: string, ids: string[]) {
+    const keys: string[] = []
+    for (const id of ids) {
+      const { rows } = await connection.query(
+        'SELECT luminix.drop_marketing_video($1::uuid, $2::uuid) AS dropped',
+        [clinicId, id],
+      )
+      if (rows[0]?.dropped === true) keys.push(videoKey(clinicId, id))
+    }
+    if (keys.length && storage.ready()) await storage.remove(keys).catch(() => null)
+  }
+
+  const videosOf = async (connection: SqlConnection, clinicId: string, postId: string) => {
+    const { rows } = await connection.query(
+      'SELECT attachments FROM luminix.marketing_posts WHERE clinic_id = $1 AND id = $2',
+      [clinicId, postId],
+    )
+    return attachmentsOf(rows[0]?.attachments)
+      .filter((file) => file.kind === 'video')
+      .map((file) => file.id)
+  }
+
+  app.post<{ Params: { clinicId: string }; Body: { mime: string; bytes: number } }>(
+    '/clinics/:clinicId/marketing/videos',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['mime', 'bytes'],
+          properties: {
+            mime: { type: 'string', enum: videoMimes },
+            bytes: { type: 'integer', minimum: 1, maximum: videoMaxBytes },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        if (!storage.ready()) return reply.code(409).send({ error: 'Video storage not configured' })
+        const id = randomUUID()
+        await connection.query('SELECT luminix.start_marketing_video($1::uuid, $2::uuid, $3, $4)', [
+          tenant.clinicId,
+          id,
+          request.body.mime,
+          request.body.bytes,
+        ])
+        return { id, partSize: videoPartSize }
+      }),
+  )
+
+  const videoParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['clinicId', 'videoId'],
+    properties: { ...clinicRefParams.properties, videoId: uuidSchema },
+  } as const
+  const findUpload = async (connection: SqlConnection, clinicId: string, id: string) =>
+    (
+      await connection.query(
+        `SELECT mime, bytes FROM luminix.marketing_videos
+          WHERE clinic_id = $1 AND id = $2 AND status = 'uploading'`,
+        [clinicId, id],
+      )
+    ).rows[0]
+
+  app.put<{ Params: { clinicId: string; videoId: string; part: string }; Body: Buffer }>(
+    '/clinics/:clinicId/marketing/videos/:videoId/parts/:part',
+    {
+      bodyLimit: videoPartSize,
+      schema: {
+        params: {
+          ...videoParams,
+          required: [...videoParams.required, 'part'],
+          properties: {
+            ...videoParams.properties,
+            part: { type: 'string', pattern: '^[0-9]{1,2}$' },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const { videoId } = request.params
+        const part = Number(request.params.part)
+        const upload = await findUpload(connection, tenant.clinicId, videoId)
+        if (!upload) return reply.code(404).send({ error: 'Not found' })
+        const body = request.body
+        if (
+          !Buffer.isBuffer(body) ||
+          !body.length ||
+          part >= Math.ceil(Number(upload.bytes) / videoPartSize)
+        )
+          return reply.code(400).send({ error: 'Invalid video part' })
+        await storage.put(
+          videoPartKey(tenant.clinicId, videoId, part),
+          body,
+          'application/octet-stream',
+        )
+        return { received: part }
+      }),
+  )
+
+  app.post<{ Params: { clinicId: string; videoId: string } }>(
+    '/clinics/:clinicId/marketing/videos/:videoId/finish',
+    { schema: { params: videoParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const { videoId } = request.params
+        const upload = await findUpload(connection, tenant.clinicId, videoId)
+        if (!upload) return reply.code(404).send({ error: 'Not found' })
+        const parts = Array.from(
+          { length: Math.ceil(Number(upload.bytes) / videoPartSize) },
+          (_, part) => videoPartKey(tenant.clinicId, videoId, part),
+        )
+        try {
+          await storage.assemble(
+            videoKey(tenant.clinicId, videoId),
+            parts,
+            String(upload.mime),
+            Number(upload.bytes),
+          )
+        } catch (error) {
+          request.log.warn({ event: 'marketing_video_failed', error: String(error) })
+          return reply.code(409).send({ error: 'Incomplete video upload' })
+        }
+        await connection.query('SELECT luminix.finish_marketing_video($1::uuid, $2::uuid)', [
+          tenant.clinicId,
+          videoId,
+        ])
+        await storage.remove(parts).catch(() => null)
+        return { id: videoId, url: await storage.url(videoKey(tenant.clinicId, videoId)) }
+      }),
+  )
 
   app.post<{
     Params: { clinicId: string }
@@ -200,6 +411,7 @@ export async function marketingRoutes(
           connection.query(
             `SELECT p.id, p.title, p.caption, p.scheduled_on, p.scheduled_time, p.channels,
                     p.format, p.status, p.media_item_id, a.large_object_key AS media_key,
+                    p.notes, p.attachments,
                     creative.variables, creative.id AS creative_id, creative.art_key
                FROM luminix.marketing_posts p
                LEFT JOIN LATERAL (
@@ -225,11 +437,23 @@ export async function marketingRoutes(
           rolePermissions(connection, tenant),
         ])
         const ready = privateStorageReady()
+        const files = await resolveFiles(
+          connection,
+          tenant.clinicId,
+          posts.rows.flatMap((row) => attachmentsOf(row.attachments)),
+        )
+        const filesOf = (row: Record<string, unknown>) =>
+          attachmentsOf(row.attachments).flatMap((file) => {
+            const urls = files.get(`${file.kind}:${file.id}`)
+            return urls ? [{ kind: file.kind, id: file.id, ...urls }] : []
+          })
         return {
           canManage: permissions.has('marketing:manage'),
           posts: await Promise.all(
             posts.rows.map(async (row) => ({
               id: String(row.id),
+              notes: String(row.notes ?? ''),
+              attachments: filesOf(row),
               title: String(row.title),
               caption: String(row.caption ?? ''),
               scheduledOn: row.scheduled_on ? isoDate(row.scheduled_on) : null,
@@ -243,9 +467,10 @@ export async function marketingRoutes(
               mediaUrl:
                 ready && row.media_key
                   ? await privateMediaUrl(String(row.media_key), 900, true)
-                  : row.art_key && storage.ready()
-                    ? await storage.url(String(row.art_key))
-                    : null,
+                  : (filesOf(row).find((file) => file.thumbUrl)?.thumbUrl ??
+                    (row.art_key && storage.ready()
+                      ? await storage.url(String(row.art_key))
+                      : null)),
             })),
           ),
         }
@@ -258,9 +483,18 @@ export async function marketingRoutes(
     async (request, reply) =>
       authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
         const { creativeId, ...body } = request.body
+        const before = body.attachments
+          ? await videosOf(connection, tenant.clinicId, request.params.postId)
+          : []
         await connection.query(
           'SELECT luminix.save_marketing_post($1::uuid, $2::uuid, $3::jsonb, false)',
           [tenant.clinicId, request.params.postId, JSON.stringify(body)],
+        )
+        const kept = attachmentsOf(body.attachments).map((file) => file.id)
+        await dropVideos(
+          connection,
+          tenant.clinicId,
+          before.filter((id) => !kept.includes(id)),
         )
         // The chosen art goes with the post (and shows on its day in the calendar).
         if (typeof creativeId === 'string') {
@@ -303,10 +537,12 @@ export async function marketingRoutes(
     { schema: { params: clinicItemParams('postId') } },
     async (request, reply) =>
       authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const videos = await videosOf(connection, tenant.clinicId, request.params.postId)
         await connection.query(
           "SELECT luminix.save_marketing_post($1::uuid, $2::uuid, '{}'::jsonb, true)",
           [tenant.clinicId, request.params.postId],
         )
+        await dropVideos(connection, tenant.clinicId, videos)
         return { removed: true }
       }),
   )

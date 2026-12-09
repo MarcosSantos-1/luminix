@@ -12,12 +12,22 @@ export type AiInfo = {
   hasLogo: boolean
   business: { whatsapp: string | null; instagram: string | null }
   families: { id: string; label: string; use: string }[]
-  services: { id: string; name: string; priceCents: number; priceType: string }[]
+  services: { id: string; name: string; category?: string; priceCents: number; priceType: string }[]
   promotions: { id: string; name: string; percent: number; serviceIds: string[] }[]
   photos: { id: string; title: string; url: string }[]
   /** Any library photo (client folders too); the "Antes e depois" folder first. */
-  beforeAfterPhotos: { id: string; title: string; url: string; folder: string }[]
+  beforeAfterPhotos: BeforeAfterPhoto[]
   usage: { images: number; imageLimit: number }
+}
+
+export type BeforeAfterPhoto = {
+  id: string
+  title: string
+  url: string
+  folder: string
+  clientId?: string | null
+  clientName?: string | null
+  createdAt?: string
 }
 
 export type VisualIdentity = {
@@ -53,6 +63,11 @@ export type Piece = {
   appBanner: 'pending' | 'approved' | 'removed' | null
   /** A banner whose rental or promotion ended: hidden unless the archive is open. */
   archived?: boolean
+  /** Last day on the app (rental day or end of the promotion). */
+  bannerUntil?: string | null
+  /** Days on the app since it was turned on. */
+  activeDays?: number | null
+  rentalBanner?: boolean
   editable: boolean
   content: Record<string, string> | null
   palette: Record<string, string> | null
@@ -70,6 +85,7 @@ export type Campaign = {
   caption: string
   whatsapp: string
   pieces: Piece[]
+  promotionId?: string | null
 }
 
 export type FormatId = 'portrait' | 'square' | 'story' | 'banner'

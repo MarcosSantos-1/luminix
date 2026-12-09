@@ -205,7 +205,10 @@ export async function staffApiWrite(
       redirect: 'error',
       // Captions and re-composing a piece take longer than a normal save.
       signal: AbortSignal.timeout(
-        path.endsWith('/payments/connect/session') || path.includes('/marketing/ai/')
+        // Joining a video's pieces takes as long as a large one.
+        path.includes('/marketing/videos/') ||
+          path.endsWith('/payments/connect/session') ||
+          path.includes('/marketing/ai/')
           ? 45_000
           : 15_000,
       ),
@@ -220,6 +223,48 @@ export async function staffApiWrite(
       })
     }
     return Response.json(await response.json(), { headers })
+  } catch {
+    return Response.json({ error: 'API unavailable' }, { status: 503, headers })
+  }
+}
+
+/** One piece of a video upload: raw bytes, under the host's request limit. */
+export async function staffApiChunkWrite(
+  request: Request,
+  path: `/clinics/${string}/marketing/videos/${string}`,
+) {
+  const headers = { 'Cache-Control': 'no-store' }
+  const authorization = request.headers.get('authorization') ?? ''
+  if (!/^Bearer [^s,]{1,8192}$/i.test(authorization))
+    return Response.json({ error: 'Authentication required' }, { status: 401, headers })
+  try {
+    const base = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL
+    if (!base) throw new Error('API unavailable')
+    const url = new URL(path, base)
+    if (
+      url.protocol !== 'https:' &&
+      !(process.env.NODE_ENV !== 'production' && url.hostname === 'localhost')
+    )
+      throw new Error('Invalid API URL')
+    const body = await request.arrayBuffer()
+    if (body.byteLength > 3_500_000)
+      return Response.json({ error: 'Payload too large' }, { status: 413, headers })
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: { authorization, 'Content-Type': 'application/octet-stream' },
+      body,
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(60_000),
+    })
+    return Response.json(await response.json().catch(() => ({})), {
+      status: response.ok
+        ? response.status
+        : [400, 401, 403, 404, 413, 429].includes(response.status)
+          ? response.status
+          : 503,
+      headers,
+    })
   } catch {
     return Response.json({ error: 'API unavailable' }, { status: 503, headers })
   }

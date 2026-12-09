@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Images, Play, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
@@ -30,6 +30,28 @@ const monthLabel = (month: string) =>
 const shiftMonth = (month: string, delta: number) => {
   const [year, value] = month.split('-').map(Number)
   return iso(new Date(year, value - 1 + delta, 1)).slice(0, 7)
+}
+
+/** How many photos and videos the post already has. */
+export function PostFiles({ post }: { post: Post }) {
+  const files = post.attachments ?? []
+  if (!files.length) return null
+  const videos = files.filter((file) => file.kind === 'video').length
+  const photos = files.length - videos
+  return (
+    <span className="mk-files">
+      {photos ? (
+        <>
+          <Images size={13} aria-hidden /> {photos} {photos === 1 ? 'imagem' : 'imagens'}
+        </>
+      ) : null}
+      {videos ? (
+        <>
+          <Play size={13} aria-hidden /> {videos} {videos === 1 ? 'vídeo' : 'vídeos'}
+        </>
+      ) : null}
+    </span>
+  )
 }
 
 /**
@@ -132,7 +154,7 @@ export function MarketingStudio({
           canManage ? (
             <>
               <Button size="sm" variant="secondary" onPress={() => setEditing(blankPost(start))}>
-                <Plus size={15} aria-hidden /> Nova postagem
+                <Plus size={15} aria-hidden /> Planejar post
               </Button>
               {onPlan ? (
                 <Button size="sm" onPress={() => onPlan({ mode: 'week', date: start })}>
@@ -161,6 +183,7 @@ export function MarketingStudio({
                 data-outside={outside || undefined}
                 data-today={date === today || undefined}
                 data-past={date < today || undefined}
+                data-selected={date === initialDate || undefined}
               >
                 <span className="mk-day-head">
                   <span>{day.getDate()}</span>
@@ -193,6 +216,7 @@ export function MarketingStudio({
                       {formatLabel(post.format)}
                     </small>
                     <span>{post.title}</span>
+                    <PostFiles post={post} />
                   </button>
                 ))}
                 {promosOn(date).map((item) => (
@@ -249,7 +273,12 @@ export function MarketingStudio({
                         {post.scheduledTime ? `${post.scheduledTime} · ` : ''}
                         {formatLabel(post.format)}
                       </small>
+                      {post.mediaUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={post.mediaUrl} alt="" loading="lazy" />
+                      ) : null}
                       <span>{post.title}</span>
+                      <PostFiles post={post} />
                     </button>
                   ))}
               </span>

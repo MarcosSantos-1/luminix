@@ -63,6 +63,8 @@ export function MarketingPanel({
             eventDate: request.date || undefined,
           })
   const [brandEditor, setBrandEditor] = useState(false)
+  // The day picked in "Sua semana", highlighted when the calendar opens.
+  const [calendarDate, setCalendarDate] = useState<string>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState('')
   useSearchFocus(focus, (query) => {
@@ -183,13 +185,18 @@ export function MarketingPanel({
           siteUrl={url}
           canCreate={canManage}
           onAi={create}
-          onOpenCalendar={() => setTab('calendar')}
+          onChanged={marketing.reload}
+          onOpenCalendar={(date) => {
+            setCalendarDate(date)
+            setTab('calendar')
+          }}
         />
       ) : null}
 
       {tab === 'calendar' ? (
         <MarketingStudio
           key={revision}
+          initialDate={calendarDate}
           api={api}
           clinicName={clinicName}
           today={data.today}
@@ -215,10 +222,6 @@ export function MarketingPanel({
             highlightId={highlight}
             onChanged={catalog.reload}
             canCreate={canManage}
-            onCreated={() => {
-              setRevision((value) => value + 1)
-              setTab('today')
-            }}
           />
         ) : (
           <SettingsSkeleton cards={1} />

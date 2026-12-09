@@ -1,15 +1,24 @@
 'use client'
 
-import { Button } from '@heroui/react'
-import { Cake, Gift, Mail, MessageCircle, Search, Settings2 } from 'lucide-react'
+import { Button, Switch } from '@heroui/react'
+import { BadgeCheck, Cake, CalendarClock, MessageCircle, Search, Ticket } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { SearchInput, TextInputField } from '@/components/ui/fields'
+import { MoneyField, SearchInput, TextInputField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
+import { VoucherModal } from '../clients/voucher-modal'
 import { QuickModal } from '../quick-modal'
-import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
-import { Switch } from '@heroui/react'
-import { dateBr, whatsapp } from './format'
-import type { BirthdayAuto, MarketingData, Person } from './marketing-home'
+import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
+import { Hint } from '../settings/settings-kit'
+import type { Catalog } from './catalog-model'
+import { dateBr, moneyInput, parseMoney, whatsapp } from './format'
+import type {
+  AutoVoucher,
+  BirthdayAuto,
+  MarketingData,
+  Person,
+  WinbackAuto,
+} from './marketing-home'
+import { ServicePicker } from './marketing-service-picker'
 import { Chips, Panel } from './marketing-visuals'
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
@@ -28,15 +37,12 @@ const monthNames = [
   'novembro',
   'dezembro',
 ]
+const two = (value: number) => String(value).padStart(2, '0')
 
 /** Days from today to this year's birthday, negative when it already passed. Handles year edges. */
 function offsetOf(today: string, month: number, day: number) {
-  const base = Date.UTC(
-    Number(today.slice(0, 4)),
-    Number(today.slice(5, 7)) - 1,
-    Number(today.slice(8, 10)),
-  )
   const year = Number(today.slice(0, 4))
+  const base = Date.UTC(year, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)))
   const options = [year - 1, year, year + 1].map(
     (y) => (Date.UTC(y, month - 1, day) - base) / dayMs,
   )
@@ -54,6 +60,46 @@ const label = (offset: number) =>
           ? `Em ${offset} dias`
           : `Há ${-offset} dias`
 
+type Reason = 'birthday' | 'winback'
+type Dated = Person & { month?: number; day?: number; lastVisit?: string | null }
+
+/** What the card says about the message: left, is going to leave, or nothing. */
+type Status = { kind: 'sent' | 'scheduled'; text: string } | null
+
+function statusOf(data: MarketingData, person: Dated, reason: Reason): Status {
+  const sent = data.sent.find(
+    (item) => item.clientId === person.id && item.reason === reason && item.channel === 'whatsapp',
+  )
+  if (sent) {
+    const when = new Date(sent.sentAt)
+    return {
+      kind: 'sent',
+      text: `Mensagem enviada automaticamente em ${when.toLocaleDateString('pt-BR')} às ${when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`,
+    }
+  }
+  const auto = reason === 'birthday' ? data.birthdayAuto : data.winbackAuto
+  if (!auto.whatsapp || !data.whatsappAuto[reason] || !person.phone || !person.whatsappOk)
+    return null
+  if (reason === 'birthday') {
+    const offset = offsetOf(data.today, person.month!, person.day!)
+    if (offset < 0) return null
+    return {
+      kind: 'scheduled',
+      text:
+        offset === 0
+          ? 'Mensagem automática agendada para hoje'
+          : `Mensagem automática agendada para ${two(person.day!)}/${two(person.month!)} às 8h`,
+    }
+  }
+  if (
+    person.lastVisit &&
+    (Date.parse(data.today) - Date.parse(person.lastVisit.slice(0, 10))) / dayMs <
+      data.winbackAuto.days
+  )
+    return null
+  return { kind: 'scheduled', text: 'Na fila da mensagem automática (até 15 por dia)' }
+}
+
 /** Clients to call: birthdays around today (3 days each way) and who stopped coming. */
 export function Relationship({
   api,
@@ -61,12 +107,14 @@ export function Relationship({
   clinicName,
   siteUrl,
   canManage,
+  onChanged,
 }: {
   api: ClinicApi
   data: MarketingData
   clinicName: string
   siteUrl: string
   canManage: boolean
+  onChanged: () => void
 }) {
   const near = useMemo(
     () =>
@@ -79,40 +127,54 @@ export function Relationship({
   const thisMonth = data.birthdays.filter(
     (person) => person.month === Number(data.today.slice(5, 7)),
   )
-  const [group, setGroup] = useState<'birthdays' | 'inactive'>(
-    near.length || !data.inactive.length ? 'birthdays' : 'inactive',
+  const [group, setGroup] = useState<Reason>(
+    near.length || !data.inactive.length ? 'birthday' : 'winback',
   )
   const [full, setFull] = useState(false)
   const [auto, setAuto] = useState(false)
-  const [settings, setSettings] = useState<BirthdayAuto>(data.birthdayAuto)
+  const [voucherFor, setVoucherFor] = useState<Person | null>(null)
 
   const inactive = data.inactive
   const shownInactive = inactive.slice(0, 8)
-  const mode = (person: Person) => ({
-    birthday: {
-      message: `Feliz aniversário, ${first(person.name)}! Todo o time do ${clinicName} deseja um dia lindo para você. 🎂`,
-      subject: `Feliz aniversário, ${first(person.name)}!`,
-    },
-    inactive: {
-      message: `Oi, ${first(person.name)}! Que saudade de você aqui no ${clinicName}. Que tal marcar um horário? ${siteUrl}`,
-      subject: `Saudade de você, ${first(person.name)}`,
-    },
-  })
+  const message = (person: Person, reason: Reason) =>
+    reason === 'birthday'
+      ? `Feliz aniversário, ${first(person.name)}! Todo o time do ${clinicName} deseja um dia lindo para você. 🎂`
+      : `Oi, ${first(person.name)}! Que saudade de você aqui no ${clinicName}. Que tal marcar um horário? ${siteUrl}`
+
+  const row = (person: Dated) => {
+    const offset =
+      group === 'birthday' ? offsetOf(data.today, person.month!, person.day!) : undefined
+    return (
+      <PersonCard
+        key={person.id}
+        person={person}
+        reason={group}
+        today={data.today}
+        offset={offset}
+        status={statusOf(data, person, group)}
+        voucher={data.vouchers.find((item) => item.clientId === person.id && item.reason === group)}
+        message={message(person, group)}
+        onVoucher={data.canIssueVouchers ? () => setVoucherFor(person) : undefined}
+      />
+    )
+  }
+  const enabled = group === 'birthday' ? data.birthdayAuto : data.winbackAuto
+  const on = enabled.whatsapp || enabled.email
 
   return (
     <Panel
       className="mk-relationship"
       title="Clientes para chamar hoje"
       hint={
-        group === 'birthdays'
-          ? 'Aniversariantes de 3 dias atrás a 3 dias à frente. A mensagem já abre escrita.'
-          : 'Quem não vem há 60 dias. A mensagem já abre escrita no seu WhatsApp.'
+        group === 'birthday'
+          ? 'Aniversariantes de 3 dias atrás a 3 dias à frente.'
+          : 'Quem não vem há 60 dias.'
       }
       actions={
         canManage ? (
           <Button size="sm" variant="secondary" onPress={() => setAuto(true)}>
-            <Settings2 size={15} aria-hidden /> Parabéns automático
-            {settings.whatsapp || settings.email ? <em className="mk-on-dot">ligado</em> : null}
+            <Ticket size={15} aria-hidden /> Voucher automático
+            {on ? <em className="mk-on-dot">ligado</em> : null}
           </Button>
         ) : null
       }
@@ -121,25 +183,15 @@ export function Relationship({
         label="Grupo de clientes"
         value={group}
         options={[
-          { id: 'birthdays', label: `Aniversariantes perto de hoje (${near.length})` },
-          { id: 'inactive', label: `Sumidas há 60 dias (${inactive.length})` },
+          { id: 'birthday', label: `🎂 Aniversariantes (${near.length})` },
+          { id: 'winback', label: `💤 Sumidas há 60 dias (${inactive.length})` },
         ]}
         onChange={setGroup}
       />
 
-      {group === 'birthdays' ? (
+      {group === 'birthday' ? (
         near.length ? (
-          <ul className="mk-people is-wide">
-            {near.map((person) => (
-              <PersonRow
-                key={person.id}
-                person={person}
-                meta={`${label(person.offset)} · ${String(person.day).padStart(2, '0')}/${String(person.month).padStart(2, '0')}`}
-                badge={person.offset === 0 ? 'Hoje' : undefined}
-                {...mode(person).birthday}
-              />
-            ))}
-          </ul>
+          <ul className="mk-calls">{near.map(row)}</ul>
         ) : (
           <p className="mk-muted">
             Ninguém faz aniversário entre 3 dias atrás e 3 dias à frente. Só aparecem clientes com
@@ -147,26 +199,13 @@ export function Relationship({
           </p>
         )
       ) : shownInactive.length ? (
-        <ul className="mk-people is-wide">
-          {shownInactive.map((person) => (
-            <PersonRow
-              key={person.id}
-              person={person}
-              meta={
-                person.lastVisit
-                  ? `Última visita em ${dateBr(person.lastVisit)}`
-                  : 'Ainda não veio desde o cadastro'
-              }
-              {...mode(person).inactive}
-            />
-          ))}
-        </ul>
+        <ul className="mk-calls">{shownInactive.map(row)}</ul>
       ) : (
         <p className="mk-muted">Todas vieram nos últimos 60 dias. Que ótimo!</p>
       )}
 
       <div className="mk-relationship-foot">
-        {group === 'birthdays' ? (
+        {group === 'birthday' ? (
           <Button size="sm" variant="secondary" onPress={() => setFull(true)}>
             <Cake size={15} aria-hidden /> Ver aniversariantes do mês ({thisMonth.length})
           </Button>
@@ -180,27 +219,36 @@ export function Relationship({
       {full ? (
         <FullList
           title={
-            group === 'birthdays'
+            group === 'birthday'
               ? `Aniversariantes de ${monthNames[Number(data.today.slice(5, 7)) - 1]}`
               : 'Clientes sumidas há 60 dias'
           }
-          people={group === 'birthdays' ? thisMonth : inactive}
-          birthdays={group === 'birthdays'}
-          today={data.today}
-          mode={mode}
+          people={group === 'birthday' ? thisMonth : inactive}
+          row={row}
           onClose={() => setFull(false)}
+        />
+      ) : null}
+      {voucherFor ? (
+        <VoucherModal
+          api={api}
+          initialClient={{
+            id: voucherFor.id,
+            display_name: voucherFor.name,
+            contact_phone: voucherFor.phone,
+            marketing_opt_in: voucherFor.optIn,
+          }}
+          onClose={() => setVoucherFor(null)}
         />
       ) : null}
       {auto ? (
         <AutoModal
           api={api}
-          value={settings}
-          candidates={data.birthdays.filter((person) => person.optIn).length}
-          total={data.birthdays.length}
+          reason={group}
+          data={data}
           onClose={() => setAuto(false)}
-          onSaved={(next) => {
-            setSettings(next)
+          onSaved={() => {
             setAuto(false)
+            onChanged()
           }}
         />
       ) : null}
@@ -208,47 +256,98 @@ export function Relationship({
   )
 }
 
-function PersonRow({
+function PersonCard({
   person,
-  meta,
-  badge,
+  reason,
+  today,
+  offset,
+  status,
+  voucher,
   message,
-  subject,
+  onVoucher,
 }: {
-  person: Person
-  meta: string
-  badge?: string
+  person: Dated
+  reason: Reason
+  today: string
+  offset?: number
+  status: Status
+  voucher?: MarketingData['vouchers'][number]
   message: string
-  subject: string
+  onVoucher?: () => void
 }) {
-  const link = whatsapp(person.phone, message)
-  const mail = person.email
-    ? `mailto:${person.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`
+  // Already sent: the conversation opens empty, so nothing goes twice.
+  const link = whatsapp(person.phone, status?.kind === 'sent' ? '' : message)
+  const away = person.lastVisit
+    ? Math.round((Date.parse(today) - Date.parse(person.lastVisit.slice(0, 10))) / dayMs)
     : null
   return (
-    <li>
-      <span className="mk-avatar" aria-hidden>
-        {first(person.name).charAt(0)}
+    <li data-today={offset === 0 || undefined}>
+      <span className="mk-calls-date">
+        {reason === 'birthday' ? (
+          <>
+            <b>{two(person.day!)}</b>
+            <small>{monthNames[person.month! - 1]!.slice(0, 3)}</small>
+          </>
+        ) : away !== null ? (
+          <>
+            <b>{away}</b>
+            <small>dias</small>
+          </>
+        ) : (
+          <>
+            <b>—</b>
+            <small>novo</small>
+          </>
+        )}
       </span>
-      <span className="mk-people-copy">
-        <strong>
-          {person.name}
-          {badge ? <em className="mk-today">{badge}</em> : null}
-        </strong>
-        <small>{meta}</small>
+      <span className="mk-calls-copy">
+        <strong>{person.name}</strong>
+        <span>
+          {reason === 'birthday'
+            ? offset !== undefined && Math.abs(offset) <= 3
+              ? `Aniversário: ${label(offset).toLocaleLowerCase('pt-BR')}`
+              : 'Aniversário neste mês'
+            : person.lastVisit
+              ? `Última visita em ${dateBr(person.lastVisit.slice(0, 10))}`
+              : 'Ainda não veio desde o cadastro'}
+        </span>
+        {voucher ? (
+          <em className="mk-calls-voucher">
+            <Ticket size={12} aria-hidden />
+            {voucher.used ? 'Voucher usado' : `Voucher até ${dateBr(voucher.expiresOn)}`}
+          </em>
+        ) : null}
       </span>
-      <span className="mk-people-actions">
+      <span className="mk-calls-actions">
+        {status ? (
+          <Hint label={status.text}>
+            <Button
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              className={`mk-calls-status is-${status.kind}`}
+              aria-label={status.text}
+            >
+              {status.kind === 'sent' ? (
+                <BadgeCheck size={20} aria-hidden />
+              ) : (
+                <CalendarClock size={19} aria-hidden />
+              )}
+            </Button>
+          </Hint>
+        ) : null}
+        {onVoucher ? (
+          <Button size="sm" variant="secondary" onPress={onVoucher}>
+            <Ticket size={15} aria-hidden /> Voucher
+          </Button>
+        ) : null}
         {link ? (
           <a className="biz-whatsapp" href={link} target="_blank" rel="noopener noreferrer">
             <MessageCircle size={15} aria-hidden /> WhatsApp
           </a>
-        ) : null}
-        {mail ? (
-          <a className="mk-mail" href={mail}>
-            <Mail size={15} aria-hidden /> E-mail
-          </a>
-        ) : null}
-        {!link && !mail ? <small className="mk-muted">Sem contato</small> : null}
+        ) : (
+          <small className="mk-muted">Sem telefone</small>
+        )}
       </span>
     </li>
   )
@@ -257,19 +356,12 @@ function PersonRow({
 function FullList({
   title,
   people,
-  birthdays,
-  today,
-  mode,
+  row,
   onClose,
 }: {
   title: string
-  people: (Person & { month?: number; day?: number; lastVisit?: string | null })[]
-  birthdays: boolean
-  today: string
-  mode: (person: Person) => {
-    birthday: { message: string; subject: string }
-    inactive: { message: string; subject: string }
-  }
+  people: Dated[]
+  row: (person: Dated) => React.ReactNode
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -294,29 +386,7 @@ function FullList({
           onChange={setQuery}
         />
         {rows.length ? (
-          <ul className="mk-people is-wide is-scroll">
-            {rows.map((person) => {
-              const offset =
-                birthdays && person.month && person.day
-                  ? offsetOf(today, person.month, person.day)
-                  : null
-              return (
-                <PersonRow
-                  key={person.id}
-                  person={person}
-                  meta={
-                    birthdays
-                      ? `Dia ${String(person.day).padStart(2, '0')}${offset !== null && Math.abs(offset) <= 3 ? ` · ${label(offset)}` : ''}`
-                      : person.lastVisit
-                        ? `Última visita em ${dateBr(person.lastVisit)}`
-                        : 'Ainda não veio desde o cadastro'
-                  }
-                  badge={offset === 0 ? 'Hoje' : undefined}
-                  {...(birthdays ? mode(person).birthday : mode(person).inactive)}
-                />
-              )
-            })}
-          </ul>
+          <ul className="mk-calls is-single">{rows.map(row)}</ul>
         ) : (
           <p className="mk-muted">Ninguém encontrada.</p>
         )}
@@ -325,32 +395,75 @@ function FullList({
   )
 }
 
+/** The automatic message of birthdays or of who is away, with the voucher that goes along. */
 function AutoModal({
   api,
-  value,
-  candidates,
-  total,
+  reason,
+  data,
   onClose,
   onSaved,
 }: {
   api: ClinicApi
-  value: BirthdayAuto
-  candidates: number
-  total: number
+  reason: Reason
+  data: MarketingData
   onClose: () => void
-  onSaved: (value: BirthdayAuto) => void
+  onSaved: () => void
 }) {
-  const [draft, setDraft] = useState(value)
+  const birthday = reason === 'birthday'
+  const initial: BirthdayAuto | WinbackAuto = birthday ? data.birthdayAuto : data.winbackAuto
+  const [whatsappOn, setWhatsapp] = useState(initial.whatsapp)
+  const [email, setEmail] = useState(initial.email)
+  const [gift, setGift] = useState(birthday ? data.birthdayAuto.gift : '')
+  const [days, setDays] = useState(String(data.winbackAuto.days))
+  const [voucherOn, setVoucherOn] = useState(Boolean(initial.voucher))
+  const [type, setType] = useState<AutoVoucher['type']>(initial.voucher?.type ?? 'percent')
+  const [amount, setAmount] = useState(
+    initial.voucher?.type === 'percent'
+      ? String(initial.voucher.value)
+      : initial.voucher?.type === 'fixed'
+        ? moneyInput(initial.voucher.value)
+        : '10',
+  )
+  const [serviceId, setServiceId] = useState(initial.voucher?.serviceId ?? '')
+  const [validity, setValidity] = useState(String(initial.voucher?.days ?? 30))
   const [busy, setBusy] = useState(false)
+  const catalog = useClinicResource<Catalog>(api, 'catalog')
+  const value = type === 'percent' ? Number(amount) : type === 'fixed' ? parseMoney(amount) : 100
+  const validVoucher =
+    !voucherOn ||
+    ((type === 'service'
+      ? Boolean(serviceId)
+      : Boolean(value) && value! > 0 && (type !== 'percent' || value! <= 100)) &&
+      Number(validity) >= 1 &&
+      Number(validity) <= 365)
+  const validDays = birthday || (Number(days) >= 30 && Number(days) <= 365)
+  const whatsappAvailable = data.whatsappAuto[reason]
+
   async function save() {
     setBusy(true)
     try {
-      await api.put('marketing/birthday', draft)
-      showToast('Parabéns automático salvo.')
-      onSaved(draft)
-    } catch (reason) {
+      await api.put(`marketing/${birthday ? 'birthday' : 'winback'}`, {
+        whatsapp: whatsappOn,
+        email,
+        ...(birthday ? { gift } : { days: Number(days) }),
+        // Without permission to give discounts, the saved voucher stays as it is.
+        ...(data.canIssueVouchers
+          ? {
+              voucher: voucherOn
+                ? {
+                    type,
+                    days: Number(validity),
+                    ...(type === 'service' ? { serviceId } : { value }),
+                  }
+                : null,
+            }
+          : {}),
+      })
+      showToast('Envio automático salvo.')
+      onSaved()
+    } catch (failure) {
       showToast(
-        reason instanceof ClinicApiError && reason.status === 403
+        failure instanceof ClinicApiError && failure.status === 403
           ? 'Seu acesso não permite alterar.'
           : 'Não foi possível salvar. Tente de novo.',
         'error',
@@ -358,60 +471,136 @@ function AutoModal({
       setBusy(false)
     }
   }
+
+  const toggle = (text: string, on: boolean, set: (value: boolean) => void, off?: boolean) => (
+    <Switch isSelected={on} onChange={set} isDisabled={off} aria-label={text}>
+      <Switch.Content>
+        <Switch.Control>
+          <Switch.Thumb />
+        </Switch.Control>
+        <span className="mk-switch-label">{text}</span>
+      </Switch.Content>
+    </Switch>
+  )
+
   return (
     <QuickModal
       isOpen
       size="md"
       className="mk-modal"
       onOpenChange={(open) => !open && onClose()}
-      title="Parabéns automático"
-      subtitle="No dia do aniversário, às 8h, a cliente recebe a felicitação sozinha."
+      title={birthday ? 'Parabéns automático' : '"Sentimos sua falta" automático'}
+      subtitle={
+        birthday
+          ? 'No dia do aniversário, a partir das 8h, a cliente recebe a felicitação sozinha.'
+          : 'Quem sumiu recebe um convite para voltar, no máximo uma vez a cada 90 dias.'
+      }
       footer={
         <>
           <Button variant="secondary" onPress={onClose}>
             Cancelar
           </Button>
-          <Button isDisabled={busy} onPress={() => void save()}>
+          <Button isDisabled={busy || !validVoucher || !validDays} onPress={() => void save()}>
             {busy ? 'Salvando…' : 'Salvar'}
           </Button>
         </>
       }
     >
       <div className="mk-form">
-        {(
-          [
-            ['whatsapp', 'Mensagem no WhatsApp', MessageCircle],
-            ['email', 'E-mail de felicitação', Mail],
-          ] as const
-        ).map(([key, text, Icon]) => (
-          <Switch
-            key={key}
-            isSelected={draft[key]}
-            onChange={(on) => setDraft({ ...draft, [key]: on })}
-            aria-label={text}
-          >
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              <span className="mk-switch-label">
-                <Icon size={16} aria-hidden /> {text}
-              </span>
-            </Switch.Content>
-          </Switch>
-        ))}
-        <TextInputField
-          label="Presente de aniversário (opcional)"
-          placeholder="Ex.: 10% de desconto no próximo atendimento"
-          maxLength={120}
-          value={draft.gift}
-          onChange={(gift) => setDraft({ ...draft, gift })}
-        />
-        <p className="mk-muted">
-          <Gift size={14} aria-hidden /> Só recebem as clientes que autorizaram mensagens na ficha
-          {total ? ` (${candidates} de ${total} aniversariantes por perto)` : ''}. Cada uma recebe
-          uma vez por ano, por canal.
-        </p>
+        {toggle('Enviar pelo WhatsApp', whatsappOn, setWhatsapp)}
+        {!whatsappAvailable ? (
+          <p className="mk-notice">
+            {birthday
+              ? 'O WhatsApp automático ainda não está disponível para este espaço: nada sai por ele até um número ser conectado.'
+              : 'Esta mensagem só sai por um número de WhatsApp conectado ao próprio espaço (no número da Luminix ela exige um modelo aprovado pela Meta, que ainda não existe). O e-mail funciona.'}
+          </p>
+        ) : null}
+        {toggle('Enviar por e-mail', email, setEmail)}
+        {birthday ? (
+          <TextInputField
+            label="Mimo escrito na mensagem (opcional)"
+            placeholder="Ex.: venha tomar um café com a gente"
+            maxLength={120}
+            value={gift}
+            onChange={setGift}
+          />
+        ) : (
+          <TextInputField
+            label="Considerar sumida depois de quantos dias"
+            inputMode="numeric"
+            maxLength={3}
+            suffix="dias"
+            value={days}
+            error={validDays ? undefined : 'De 30 a 365 dias.'}
+            onChange={(next) => setDays(next.replace(/\D/g, ''))}
+          />
+        )}
+        {data.canIssueVouchers ? (
+          <>
+            {toggle('Dar um voucher junto', voucherOn, setVoucherOn)}
+            {voucherOn ? (
+              <>
+                <Chips
+                  label="Tipo de voucher"
+                  value={type}
+                  options={[
+                    { id: 'percent', label: 'Porcentagem' },
+                    { id: 'fixed', label: 'Valor em reais' },
+                    { id: 'service', label: 'Serviço grátis' },
+                  ]}
+                  onChange={(next) => {
+                    setType(next)
+                    setAmount(next === 'percent' ? '10' : '')
+                  }}
+                />
+                {type === 'service' ? (
+                  <ServicePicker
+                    label="Qual serviço é grátis?"
+                    services={(catalog.data?.services ?? []).filter(
+                      (item) => item.status === 'active' && item.priceType === 'fixed',
+                    )}
+                    value={serviceId}
+                    onChange={setServiceId}
+                  />
+                ) : type === 'fixed' ? (
+                  <MoneyField label="Desconto em reais" value={amount} onChange={setAmount} />
+                ) : (
+                  <TextInputField
+                    label="Desconto"
+                    inputMode="numeric"
+                    maxLength={3}
+                    suffix="%"
+                    value={amount}
+                    onChange={(next) => setAmount(next.replace(/\D/g, ''))}
+                  />
+                )}
+                <TextInputField
+                  label="Vale por quantos dias"
+                  inputMode="numeric"
+                  maxLength={3}
+                  suffix="dias"
+                  value={validity}
+                  onChange={(next) => setValidity(next.replace(/\D/g, ''))}
+                />
+                <p className="mk-muted">
+                  O voucher é criado de verdade na ficha da cliente quando a mensagem sai, e aparece
+                  para escolher ao marcar o atendimento.
+                </p>
+              </>
+            ) : null}
+          </>
+        ) : (
+          <p className="mk-muted">
+            Dar voucher junto precisa de acesso ao financeiro. O que já estiver configurado continua
+            valendo.
+          </p>
+        )}
+        {voucherOn && !whatsappOn && !email ? (
+          <p className="mk-notice">
+            Ligue o WhatsApp ou o e-mail: o voucher sai junto da mensagem.
+          </p>
+        ) : null}
+        <p className="mk-muted">Só recebem as clientes que autorizaram mensagens na ficha.</p>
       </div>
     </QuickModal>
   )

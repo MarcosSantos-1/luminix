@@ -1,8 +1,9 @@
 import { isClinicRef } from '@/lib/clinic-ref'
-import { staffApiGet, staffApiWrite } from '@/lib/staff-api-proxy'
+import { staffApiChunkWrite, staffApiGet, staffApiWrite } from '@/lib/staff-api-proxy'
 
 const id = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 // Closed list of nested read paths. Only the client detail (full CPF + history) today.
+const videoPart = new RegExp(`^marketing/videos/${id}/parts/[0-9]{1,2}$`, 'i')
 const reads = [
   new RegExp(`^clients/${id}$`, 'i'),
   new RegExp(`^clients/${id}/photo$`, 'i'),
@@ -39,7 +40,8 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^catalog/equipment/${id}$`, 'i'),
     new RegExp(`^marketing/(posts|creatives)/${id}$`, 'i'),
     /^marketing\/brand$/,
-    /^marketing\/birthday$/,
+    /^marketing\/(birthday|winback)$/,
+    new RegExp(`^marketing/ai/generations/${id}/caption$`, 'i'),
     /^marketing\/ai\/identity$/,
     new RegExp(`^marketing/ai/generations/${id}$`, 'i'),
     new RegExp(`^finance/team/${id}/settings$`, 'i'),
@@ -48,7 +50,9 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
   ],
   POST: [
     /^first-steps\/done$/,
-    /^marketing\/plan$/,
+    /^marketing\/(plan|videos)$/,
+    new RegExp(`^marketing/videos/${id}/finish$`, 'i'),
+    /^whatsapp\/(creative|creative-to-space)$/,
     /^marketing\/ai\/(campaigns|captions|app-banners)$/,
     /^marketing\/ai\/instagram\/(connect|complete|disconnect|publish)$/,
     new RegExp(`^marketing/ai/app-banners/${id}$`, 'i'),
@@ -110,6 +114,15 @@ export async function GET(request: Request, { params }: Context) {
     `/clinics/${clinicId}/${path}` as `/clinics/${string}/clients/${string}`,
   )
 }
-export const PUT = (request: Request, { params }: Context) => forward('PUT', request, params)
+export async function PUT(request: Request, { params }: Context) {
+  const { clinicId, resource, rest } = await params
+  const path = [resource, ...rest].join('/')
+  if (isClinicRef(clinicId) && videoPart.test(path))
+    return staffApiChunkWrite(
+      request,
+      `/clinics/${clinicId}/${path}` as `/clinics/${string}/marketing/videos/${string}`,
+    )
+  return forward('PUT', request, Promise.resolve({ clinicId, resource, rest }))
+}
 export const POST = (request: Request, { params }: Context) => forward('POST', request, params)
 export const DELETE = (request: Request, { params }: Context) => forward('DELETE', request, params)

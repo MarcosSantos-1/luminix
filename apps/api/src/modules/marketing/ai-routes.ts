@@ -148,7 +148,7 @@ export async function marketingAiRoutes(
         const [permissions, services, promotions, usage, photos, pairs] = await Promise.all([
           rolePermissions(connection, tenant),
           connection.query(
-            `SELECT id, name, price_cents, price_type FROM luminix.services
+            `SELECT id, name, category, price_cents, price_type FROM luminix.services
               WHERE clinic_id = $1 AND status = 'active' ORDER BY name LIMIT 200`,
             [tenant.clinicId],
           ),
@@ -190,6 +190,7 @@ export async function marketingAiRoutes(
           services: services.rows.map((row) => ({
             id: String(row.id),
             name: String(row.name),
+            category: String(row.category ?? ''),
             priceCents: Number(row.price_cents),
             priceType: String(row.price_type),
           })),
@@ -215,6 +216,9 @@ export async function marketingAiRoutes(
                   title: String(row.title ?? ''),
                   url: await storage.url(String(row.small_object_key)),
                   folder: row.in_before_after ? 'before_after' : 'other',
+                  clientId: row.client_id ? String(row.client_id) : null,
+                  clientName: row.client_name ? String(row.client_name) : null,
+                  createdAt: new Date(String(row.created_at)).toISOString(),
                 })),
               )
             : [],
@@ -301,9 +305,17 @@ export async function marketingAiRoutes(
       authorized(request, reply, 'client:read', async (connection, tenant) => {
         const [campaigns, generations, permissions] = await Promise.all([
           connection.query(
-            `SELECT id, title, kind, concept, brief->'facts' AS facts, created_at
-               FROM luminix.marketing_campaigns WHERE clinic_id = $1
-              ORDER BY created_at DESC LIMIT 60`,
+            // The latest ones, plus every promotion flyer (the promotion card shows them).
+            `SELECT id, title, kind, concept, brief->'facts' AS facts, created_at,
+                    brief #>> '{request,promotionId}' AS promotion_id
+               FROM luminix.marketing_campaigns WHERE clinic_id = $1 AND id IN (
+                 (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
+                   ORDER BY created_at DESC LIMIT 60)
+                 UNION
+                 (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
+                     AND brief #>> '{request,promotionId}' IS NOT NULL
+                   ORDER BY created_at DESC LIMIT 60))
+              ORDER BY created_at DESC`,
             [tenant.clinicId],
           ),
           connection.query(
@@ -311,6 +323,11 @@ export async function marketingAiRoutes(
                     g.quality, g.cost_usd, g.final_key, g.thumb_key, g.version, g.error_code,
                     g.creative_id, m.status AS approval, m.caption, f.rating,
                     b.status AS app_banner,
+                    -- Last day on the app: the rental day, or the end of the promotion.
+                    coalesce(b.expires_on, r.ends_on) AS banner_until,
+                    CASE WHEN b.status = 'approved'
+                      THEN greatest(0, luminix.clinic_today() - b.decided_at::date) END AS active_days,
+                    b.rental_id IS NOT NULL AS rental_banner,
                     coalesce(
                       b.expires_on < luminix.clinic_today()
                       OR (b.rental_id IS NOT NULL AND coalesce(r.ends_on < luminix.clinic_today(), true)),
@@ -325,8 +342,12 @@ export async function marketingAiRoutes(
                LEFT JOIN luminix.marketing_feedback f ON f.clinic_id = g.clinic_id
                  AND f.generation_id = g.id AND f.membership_id = $2
               WHERE g.clinic_id = $1 AND g.hidden_at IS NULL AND g.campaign_id IN (
-                SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
-                 ORDER BY created_at DESC LIMIT 60)
+                (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
+                  ORDER BY created_at DESC LIMIT 60)
+                UNION
+                (SELECT id FROM luminix.marketing_campaigns WHERE clinic_id = $1
+                    AND brief #>> '{request,promotionId}' IS NOT NULL
+                  ORDER BY created_at DESC LIMIT 60))
               ORDER BY g.created_at, g.id`,
             [tenant.clinicId, tenant.membershipId],
           ),
@@ -354,6 +375,9 @@ export async function marketingAiRoutes(
               rating: row.rating == null ? null : Number(row.rating),
               appBanner: row.app_banner ? String(row.app_banner) : null,
               archived: row.archived === true,
+              bannerUntil: row.banner_until ? isoDate(row.banner_until) : null,
+              activeDays: row.active_days == null ? null : Number(row.active_days),
+              rentalBanner: row.rental_banner === true,
               editable: Boolean(composition?.typeset),
               content: composition?.content ?? null,
               palette: composition?.palette ?? null,
@@ -380,6 +404,7 @@ export async function marketingAiRoutes(
                 title: String(row.title),
                 kind: String(row.kind),
                 createdAt: new Date(String(row.created_at)).toISOString(),
+                promotionId: row.promotion_id ? String(row.promotion_id) : null,
                 idea: concept?.concept?.idea ?? '',
                 caption: [concept?.copy?.caption, concept?.copy?.hashtags?.join(' ')]
                   .filter(Boolean)
@@ -536,6 +561,59 @@ export async function marketingAiRoutes(
         await connection.query(
           'SELECT luminix.save_marketing_feedback($1::uuid, $2::uuid, $3::jsonb)',
           [tenant.clinicId, request.params.generationId, JSON.stringify(request.body)],
+        )
+        return { saved: true }
+      }),
+  )
+
+  // The caption written (or rewritten) by hand or by the AI, kept with the art.
+  app.put<{ Params: { clinicId: string; generationId: string }; Body: { caption: string } }>(
+    '/clinics/:clinicId/marketing/ai/generations/:generationId/caption',
+    {
+      bodyLimit: 8192,
+      schema: {
+        params: clinicItemParams('generationId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['caption'],
+          properties: { caption: shortText(2200) },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        const row = (
+          await connection.query(
+            `SELECT m.id, m.title, m.kind, m.source, m.status, m.hashtags, m.prompt, m.notes,
+                    m.variables, m.media_item_id, m.post_id
+               FROM luminix.marketing_generations g
+               JOIN luminix.marketing_creatives m
+                 ON m.clinic_id = g.clinic_id AND m.id = g.creative_id
+              WHERE g.clinic_id = $1 AND g.id = $2 AND g.hidden_at IS NULL`,
+            [tenant.clinicId, request.params.generationId],
+          )
+        ).rows[0]
+        if (!row) throw Object.assign(new Error('Not found'), { code: 'P0002' })
+        await connection.query(
+          'SELECT luminix.save_marketing_creative($1::uuid, $2::uuid, $3::jsonb, false)',
+          [
+            tenant.clinicId,
+            row.id,
+            JSON.stringify({
+              title: row.title,
+              kind: row.kind,
+              source: row.source,
+              status: row.status,
+              caption: request.body.caption.trim(),
+              hashtags: row.hashtags ?? [],
+              prompt: row.prompt ?? '',
+              notes: row.notes ?? '',
+              variables: row.variables ?? {},
+              mediaItemId: row.media_item_id,
+              postId: row.post_id,
+            }),
+          ],
         )
         return { saved: true }
       }),

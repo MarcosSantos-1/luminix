@@ -6,10 +6,16 @@ import { newLinkToken } from '../client/appointment-links.js'
 import { newGiftToken } from '../client/gifts.js'
 import { inviteLinkUrl } from '../client/invites.js'
 import { paymentLinkUrl } from '../client/payment-links.js'
+import { automaticVoucher, voucherLine } from '../notifications/vouchers.js'
 
 // Scheduled WhatsApp notices (ADR-051), derived from stored state. The dispatch key makes each
 // one go out once, so no booking or payment flow has to call WhatsApp.
-export type Notice = { key: string; message: Message | (() => Promise<Message>) }
+export type Notice = {
+  key: string
+  message: Message | (() => Promise<Message>)
+  /** Runs only when the provider accepted the message (the panel shows it as sent). */
+  sent?: () => Promise<void>
+}
 
 const zone = 'America/Sao_Paulo'
 const when = (value: unknown) =>
@@ -502,34 +508,95 @@ export async function birthdayNotices(
   channel: Channel,
   clinicId: string,
 ): Promise<Notice[]> {
-  const connection = await pool.connect()
-  let rows
-  try {
-    rows = (
-      await connection.query('SELECT * FROM luminix.birthday_due() WHERE clinic_id = $1', [
-        clinicId,
-      ])
-    ).rows
-  } finally {
-    connection.release()
-  }
+  const rows = await query(pool, 'SELECT * FROM luminix.birthday_due() WHERE clinic_id = $1', [
+    clinicId,
+  ])
   return rows
     .filter((row) => row.send_whatsapp && allows(channel, String(row.phone).slice(1)))
     .map((row) => {
       const space = String(row.clinic_name)
       const first = String(row.client_name).trim().split(/\s+/)[0]!
-      const gift = String(row.gift ?? '').trim()
       return {
         key: `birthday:${clinicId}:${row.client_id}:${new Date().getFullYear()}`,
-        message: {
-          number: String(row.phone).slice(1),
-          text: `🎂 *${space}*\n\nFeliz aniversário, ${first}! 🎉 Todo o time deseja um dia lindo e um ano cheio de carinho com você.${gift ? `\n\n🎁 ${gift}` : ''}`,
-          ...(channel.official && {
-            template: {
-              name: 'feliz_aniversario',
-              params: [space, first, gift || 'Um carinho do nosso espaço para você.'],
-            },
-          }),
+        // The voucher is only issued when the message is actually going out.
+        message: async () => {
+          const voucher = await automaticVoucher(pool, clinicId, String(row.client_id), 'birthday')
+          const gift = [String(row.gift ?? '').trim(), voucher ? voucherLine(voucher) : '']
+            .filter(Boolean)
+            .join(' ')
+          return {
+            number: String(row.phone).slice(1),
+            text: `🎂 *${space}*\n\nFeliz aniversário, ${first}! 🎉 Todo o time deseja um dia lindo e um ano cheio de carinho com você.${gift ? `\n\n🎁 ${gift}` : ''}`,
+            ...(channel.official && {
+              template: {
+                name: 'feliz_aniversario',
+                params: [space, first, gift || 'Um carinho do nosso espaço para você.'],
+              },
+            }),
+          }
+        },
+        sent: async () => {
+          await query(pool, 'SELECT luminix.claim_birthday_greeting($1, $2, $3)', [
+            clinicId,
+            row.client_id,
+            'whatsapp',
+          ])
+        },
+      }
+    })
+}
+
+async function query(pool: TenantPool, sql: string, values: unknown[] = []) {
+  const connection = await pool.connect()
+  try {
+    return (await connection.query(sql, values)).rows
+  } finally {
+    connection.release()
+  }
+}
+
+/**
+ * "Sentimos sua falta" to who stopped coming. Only on a space's own number: on the official one a
+ * message out of the blue needs a template Meta has approved, which does not exist yet.
+ */
+export async function winbackNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+): Promise<Notice[]> {
+  if (channel.official) return []
+  const rows = await query(pool, 'SELECT * FROM luminix.winback_due() WHERE clinic_id = $1', [
+    clinicId,
+  ])
+  return rows
+    .filter((row) => row.send_whatsapp && allows(channel, String(row.phone).slice(1)))
+    .map((row) => {
+      const space = String(row.clinic_name)
+      const first = String(row.client_name).trim().split(/\s+/)[0]!
+      const site =
+        row.public_enabled && row.slug ? `https://luminix.beauty/c/${String(row.slug)}` : null
+      return {
+        key: `winback:${clinicId}:${row.client_id}:${new Date().toISOString().slice(0, 7)}`,
+        message: async () => {
+          const voucher = await automaticVoucher(pool, clinicId, String(row.client_id), 'winback')
+          return {
+            number: String(row.phone).slice(1),
+            text: [
+              `💕 *${space}*`,
+              `Oi, ${first}! Que saudade de você por aqui. Que tal marcar um horário?`,
+              voucher ? `🎁 ${voucherLine(voucher)}` : '',
+              site ?? 'É só responder esta mensagem.',
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+          }
+        },
+        sent: async () => {
+          await query(pool, 'SELECT luminix.claim_winback_message($1, $2, $3)', [
+            clinicId,
+            row.client_id,
+            'whatsapp',
+          ])
         },
       }
     })

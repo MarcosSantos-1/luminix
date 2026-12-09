@@ -31,6 +31,13 @@ export async function buildApp(
       else delete request.raw.headers['x-forwarded-for']
     })
   }
+  app.addContentTypeParser(
+    'application/octet-stream',
+    { parseAs: 'buffer' },
+    (_request, body, done) => {
+      done(null, body)
+    },
+  )
   app.addContentTypeParser('image/webp', { parseAs: 'buffer' }, (_request, body, done) => {
     done(null, body)
   })

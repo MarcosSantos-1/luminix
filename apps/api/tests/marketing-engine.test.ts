@@ -32,6 +32,12 @@ const storage: MarketingStorage = {
     return found
   },
   url: async (key) => `https://signed.example.com/${key}`,
+  assemble: async (key, parts, _type, bytes) => {
+    const whole = Buffer.concat(parts.map((part) => files.get(part) ?? Buffer.alloc(0)))
+    if (whole.length !== bytes) throw new Error('incomplete')
+    files.set(key, whole)
+  },
+  remove: async (keys) => keys.forEach((key) => files.delete(key)),
 }
 
 const usage = { inputTokens: 1000, cachedInputTokens: 0, imageInputTokens: 0, outputTokens: 500 }

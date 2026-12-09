@@ -240,6 +240,7 @@ describe('versioned core migration', () => {
       { name: '0128_join_with_whatsapp_consent.sql' },
       { name: '0129_whatsapp_settings.sql' },
       { name: '0130_links_page_avatar.sql' },
+      { name: '0131_marketing_planning_and_automatic_vouchers.sql' },
     ])
   })
 

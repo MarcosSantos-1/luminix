@@ -44,6 +44,7 @@ import {
 import { dateBr, money, moneyInput, parseMoney } from './format'
 import { ToastNotice } from '@/components/ui/toast-notice'
 import { PromotionModal } from './promotion-flyer'
+import { promotionFormats, usePromotionArts } from './marketing-promotion-arts'
 
 export function blankPromotion(today: string): Promotion {
   return {
@@ -80,7 +81,6 @@ export function PromotionsSection({
   highlightId,
   onChanged,
   canCreate = false,
-  onCreated,
 }: {
   api: ClinicApi
   data: Catalog
@@ -89,12 +89,12 @@ export function PromotionsSection({
   onChanged: () => void
   /** May generate flyers with AI. */
   canCreate?: boolean
-  onCreated?: () => void
 }) {
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [promo, setPromo] = useState<Promotion | null>(null)
   const [notice, setNotice] = useState('')
   const setPromoFromCard = setPromo
+  const arts = usePromotionArts(api)
   const example = promotionExample(data.services)
   const live = data.promotions.filter((item) => promotionState(item, data.today).tone !== 'off')
   useEffect(() => {
@@ -146,6 +146,7 @@ export function PromotionsSection({
           promotion={opened}
           data={data}
           canCreate={canCreate}
+          arts={arts.artsOf(opened.id)}
           onClose={() => setOpenedId(null)}
           onEdit={
             data.canManage
@@ -155,10 +156,7 @@ export function PromotionsSection({
                 }
               : undefined
           }
-          onCreated={() => {
-            setOpenedId(null)
-            onCreated?.()
-          }}
+          onCreated={arts.reload}
         />
       ) : null}
       <SettingsCard
@@ -228,6 +226,22 @@ export function PromotionsSection({
                       </StatusPill>
                     </div>
                   </div>
+                  {arts.artsOf(item.id).some((art) => art.thumbUrl) ? (
+                    <ul className="promo-card-arts" aria-label="Imagens desta promoção">
+                      {promotionFormats.flatMap((format) =>
+                        arts
+                          .artsOf(item.id)
+                          .filter((art) => art.format === format.id && art.thumbUrl)
+                          .map((art) => (
+                            <li key={art.id} title={format.label}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={art.thumbUrl!} alt={format.label} loading="lazy" />
+                              <small>{format.label.split(' · ').at(-1)}</small>
+                            </li>
+                          )),
+                      )}
+                    </ul>
+                  ) : null}
                   <Button size="sm" className="promo-open" onPress={() => setOpenedId(item.id)}>
                     Ver o que está em promoção <ChevronRight size={15} aria-hidden />
                   </Button>

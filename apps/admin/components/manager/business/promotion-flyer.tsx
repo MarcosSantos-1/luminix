@@ -15,8 +15,9 @@ import {
   type Promotion,
 } from './catalog-model'
 import { dateBr, money } from './format'
-import { apiMessage, type FormatId } from './marketing-engine-model'
-import { Chips } from './marketing-visuals'
+import { apiMessage, pending, statusText, type FormatId } from './marketing-engine-model'
+import { ZoomImage } from './marketing-lightbox'
+import { promotionFormats, type PromotionArt } from './marketing-promotion-arts'
 
 /** What is on sale, with old and new price (the same lines the flyer will show). */
 export function promotionOffers(promotion: Promotion, data: Catalog) {
@@ -38,19 +39,13 @@ export function promotionOffers(promotion: Promotion, data: Catalog) {
   })
 }
 
-const destinations: { id: FormatId; label: string }[] = [
-  { id: 'portrait', label: 'Instagram · Feed' },
-  { id: 'story', label: 'Instagram · Stories' },
-  { id: 'square', label: 'WhatsApp · Post' },
-  { id: 'banner', label: 'Banner do app' },
-]
-
 /** One promotion opened: everything that is on sale and the button that makes the flyer. */
 export function PromotionModal({
   api,
   promotion,
   data,
   canCreate,
+  arts,
   onClose,
   onEdit,
   onCreated,
@@ -59,11 +54,12 @@ export function PromotionModal({
   promotion: Promotion
   data: Catalog
   canCreate: boolean
+  /** Images already made for this promotion. */
+  arts: PromotionArt[]
   onClose: () => void
   onEdit?: () => void
   onCreated?: () => void
 }) {
-  const [formats, setFormats] = useState<FormatId[]>(['portrait'])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID())
@@ -72,7 +68,9 @@ export function PromotionModal({
   const live =
     promotion.status === 'active' && (!promotion.endsOn || promotion.endsOn >= data.today)
 
-  async function create() {
+  const missing = promotionFormats.filter((format) => !arts.some((art) => art.format === format.id))
+
+  async function create(formats: FormatId[]) {
     setBusy(true)
     try {
       await api.post('marketing/ai/campaigns', {
@@ -85,10 +83,11 @@ export function PromotionModal({
         showContact: true,
         instructions: note.trim(),
       })
-      showToast('Criando o flyer. Ele aparece em “Suas artes” em cerca de um minuto.', 'info')
+      showToast('Criando a imagem. Ela aparece aqui em cerca de um minuto.', 'info')
       onCreated?.()
     } catch (reason) {
       showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
+    } finally {
       setRequestKey(crypto.randomUUID())
       setBusy(false)
     }
@@ -119,13 +118,18 @@ export function PromotionModal({
           >
             <Copy size={15} aria-hidden /> Copiar lista
           </Button>
-          {canCreate && live ? (
+          {canCreate && live && missing.length ? (
             <Button
               className="promo-flyer-go"
-              isDisabled={busy || !formats.length || !offers.length}
-              onPress={() => void create()}
+              isDisabled={busy || !offers.length}
+              onPress={() => void create(missing.map((format) => format.id))}
             >
-              <Wand size={16} aria-hidden /> {busy ? 'Enviando…' : 'Criar divulgação'}
+              <Wand size={16} aria-hidden />
+              {busy
+                ? 'Enviando…'
+                : missing.length === promotionFormats.length
+                  ? 'Criar todos os formatos'
+                  : `Criar os ${missing.length} que faltam`}
             </Button>
           ) : null}
         </>
@@ -161,20 +165,58 @@ export function PromotionModal({
             ))}
           </ul>
         </div>
+        <span className="mk-label">Imagens da promoção</span>
+        <div className="promo-formats">
+          {promotionFormats.map((format) => {
+            const here = arts.filter((art) => art.format === format.id)
+            const making = here.some((art) => pending(art.status))
+            return (
+              <section key={format.id} aria-label={format.label}>
+                <header>
+                  <strong>{format.label}</strong>
+                  <small>
+                    {making
+                      ? 'Gerando…'
+                      : here.length
+                        ? `✓ ${here.length === 1 ? 'Já tem uma pronta' : `${here.length} prontas`}`
+                        : 'Ainda não tem'}
+                  </small>
+                </header>
+                {here.length ? (
+                  <ul>
+                    {here.map((art) => (
+                      <li key={art.id} style={{ aspectRatio: format.ratio }}>
+                        {art.thumbUrl ? (
+                          <ZoomImage
+                            src={art.thumbUrl}
+                            full={art.imageUrl}
+                            alt={`${promotion.name} · ${format.label}`}
+                          />
+                        ) : (
+                          <span>{statusText[art.status]}</span>
+                        )}
+                        {art.appBanner === 'approved' && !art.archived ? <em>No app</em> : null}
+                        {art.archived ? <em>Arquivado</em> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {canCreate && live ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isDisabled={busy || making || !offers.length}
+                    onPress={() => void create([format.id])}
+                  >
+                    <Wand size={14} aria-hidden /> {here.length ? 'Gerar outra' : 'Gerar'}
+                  </Button>
+                ) : null}
+              </section>
+            )
+          })}
+        </div>
         {canCreate && live ? (
           <>
-            <span className="mk-label">O flyer junta tudo isso numa imagem. Onde vai usar?</span>
-            <Chips
-              label="Formatos do flyer"
-              multiple
-              value={formats}
-              options={destinations}
-              onChange={(id) =>
-                setFormats((current) =>
-                  current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-                )
-              }
-            />
             {offers.length > 8 ? (
               <p className="mk-muted">
                 A imagem mostra os 8 primeiros e avisa que há mais {offers.length - 8}.

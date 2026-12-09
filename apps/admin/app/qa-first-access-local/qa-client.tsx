@@ -34,6 +34,9 @@ export default function QAFirstAccess({ step: initial }: { step: FirstAccessStep
       },
       async sendAccessEmail() {},
       async sendAccessLink() {},
+      async uploadVideo() {
+        return { id: '', url: '' }
+      },
       async postalCode() {
         return null
       },

@@ -9,6 +9,7 @@ import {
 } from '../../shared/tenant/authorized-route.js'
 import type { TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { clientPhotoUrl } from '../clinics/media-storage.js'
+import { automaticWhatsApp } from '../whatsapp/availability.js'
 import { isPaid } from '../../shared/tenant/route-helpers.js'
 import {
   dateSchema,
@@ -18,6 +19,24 @@ import {
 } from '../../shared/tenant/route-helpers.js'
 
 const zone = 'America/Sao_Paulo'
+
+// null turns the automatic voucher off; leaving the key out keeps what is saved.
+const voucherSchema = {
+  anyOf: [
+    { type: 'null' },
+    {
+      type: 'object',
+      additionalProperties: false,
+      required: ['type', 'days'],
+      properties: {
+        type: { type: 'string', enum: ['percent', 'fixed', 'service'] },
+        value: { type: 'integer', minimum: 1, maximum: 100000000 },
+        serviceId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
+        days: { type: 'integer', minimum: 1, maximum: 365 },
+      },
+    },
+  ],
+} as const
 
 // Local-day bounds written against the raw timestamp, so (clinic_id, starts_at) indexes are used
 // instead of converting every row of the clinic (`(col AT TIME ZONE z)::date = d` is not sargable).
@@ -587,10 +606,11 @@ export async function insightsRoutes(
         const today = isoDate(
           (await connection.query('SELECT luminix.clinic_today() AS d')).rows[0]?.d,
         )!
-        const [birthdays, inactive, site, auto] = await Promise.all([
+        const [birthdays, inactive, site, auto, permissions, whatsappOn] = await Promise.all([
           connection.query(
             // This month plus the neighbours, so "3 days back and forward" works at month edges.
-            `SELECT id, display_name, contact_phone, contact_email, marketing_opt_in, birth_date
+            `SELECT id, display_name, contact_phone, contact_email, marketing_opt_in, birth_date,
+                    marketing_opt_in OR whatsapp_opt_in_at IS NOT NULL AS whatsapp_ok
                FROM luminix.clinic_clients
               WHERE clinic_id = $1 AND status = 'active' AND birth_date IS NOT NULL
                 AND extract(month FROM birth_date) IN (
@@ -604,7 +624,9 @@ export async function insightsRoutes(
           // "Sentimos sua falta": no visit in 60 days (or none since joining 30+ days ago).
           connection.query(
             `SELECT c.id, c.display_name, c.contact_phone, c.contact_email,
-                    c.marketing_opt_in, max(a.starts_at) AS last_visit
+                    c.marketing_opt_in,
+                    c.marketing_opt_in OR c.whatsapp_opt_in_at IS NOT NULL AS whatsapp_ok,
+                    max(a.starts_at) AS last_visit
                FROM luminix.clinic_clients c
                LEFT JOIN luminix.appointments a ON a.clinic_id = c.clinic_id AND a.clinic_client_id = c.id
                 AND a.status IN ('completed', 'confirmed', 'scheduled')
@@ -620,16 +642,25 @@ export async function insightsRoutes(
               WHERE c.id = $1`,
             [tenant.clinicId],
           ),
-          connection.query('SELECT luminix.read_birthday_settings($1::uuid) AS settings', [
+          connection.query('SELECT luminix.read_relationship($1::uuid) AS data', [tenant.clinicId]),
+          rolePermissions(connection, tenant),
+          connection.query('SELECT luminix.read_whatsapp_enabled($1::uuid) AS enabled', [
             tenant.clinicId,
           ]),
         ])
+        const automation = auto.rows[0]?.data as {
+          birthday: Record<string, unknown>
+          winback: Record<string, unknown>
+          sent: unknown[]
+          vouchers: unknown[]
+        }
         const client = (row: Record<string, unknown>) => ({
           id: String(row.id),
           name: String(row.display_name),
           phone: row.contact_phone ? String(row.contact_phone) : null,
           email: row.contact_email ? String(row.contact_email) : null,
           optIn: row.marketing_opt_in === true,
+          whatsappOk: row.whatsapp_ok === true,
         })
         return {
           today,
@@ -637,7 +668,13 @@ export async function insightsRoutes(
             slug: String(site.rows[0]?.slug ?? ''),
             published: site.rows[0]?.published === true,
           },
-          birthdayAuto: auto.rows[0]?.settings ?? { whatsapp: false, email: false, gift: '' },
+          birthdayAuto: automation.birthday,
+          winbackAuto: automation.winback,
+          sent: automation.sent,
+          vouchers: automation.vouchers,
+          canIssueVouchers: permissions.has('finance:manage'),
+          // What can actually leave by itself: the panel never promises more than this.
+          whatsappAuto: automaticWhatsApp(tenant.clinicId, whatsappOn.rows[0]?.enabled === true),
           birthdays: birthdays.rows.map((row) => ({
             ...client(row),
             month: Number(isoDate(row.birth_date)!.slice(5, 7)),
@@ -653,7 +690,7 @@ export async function insightsRoutes(
 
   app.put<{
     Params: { clinicId: string }
-    Body: { whatsapp: boolean; email: boolean; gift: string }
+    Body: Record<string, unknown>
   }>(
     '/clinics/:clinicId/marketing/birthday',
     {
@@ -667,18 +704,45 @@ export async function insightsRoutes(
             whatsapp: { type: 'boolean' },
             email: { type: 'boolean' },
             gift: { type: 'string', maxLength: 120 },
+            voucher: voucherSchema,
           },
         },
       },
     },
     async (request, reply) =>
       authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
-        await connection.query('SELECT luminix.save_birthday_settings($1::uuid, $2, $3, $4)', [
-          tenant.clinicId,
-          request.body.whatsapp,
-          request.body.email,
-          request.body.gift,
-        ])
+        await connection.query(
+          "SELECT luminix.save_relationship_settings($1::uuid, 'birthday', $2::jsonb)",
+          [tenant.clinicId, JSON.stringify(request.body)],
+        )
+        return { saved: true }
+      }),
+  )
+
+  app.put<{ Params: { clinicId: string }; Body: Record<string, unknown> }>(
+    '/clinics/:clinicId/marketing/winback',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['whatsapp', 'email', 'days'],
+          properties: {
+            whatsapp: { type: 'boolean' },
+            email: { type: 'boolean' },
+            days: { type: 'integer', minimum: 30, maximum: 365 },
+            voucher: voucherSchema,
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'marketing:manage', async (connection, tenant) => {
+        await connection.query(
+          "SELECT luminix.save_relationship_settings($1::uuid, 'winback', $2::jsonb)",
+          [tenant.clinicId, JSON.stringify(request.body)],
+        )
         return { saved: true }
       }),
   )

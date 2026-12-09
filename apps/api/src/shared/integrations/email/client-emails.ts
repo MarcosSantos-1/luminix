@@ -280,6 +280,54 @@ export function appointmentReminderEmail(input: Appointment) {
 }
 
 /** Birthday greeting for clients who accepted messages. Needs a daily job; template ready. */
+/** "Sentimos sua falta", with the voucher when the space gives one. */
+export function clientWinbackEmail(
+  input: { to: string; clientName: string; offer: string | null } & ClinicContact,
+) {
+  const first = firstName(input.clientName)
+  const clinic = escapeHtml(input.clinicName)
+  return {
+    to: input.to,
+    tag: 'client_winback' as const,
+    subject: `Saudade de você, ${first}`,
+    ...fromClinic(input),
+    ...renderEmail({
+      preheader: `Faz um tempo que o ${input.clinicName} não vê você.`,
+      eyebrow: escapeHtml(input.clinicName),
+      title: `Que saudade, ${escapeHtml(first)}!`,
+      blocks: [
+        {
+          kind: 'paragraphs',
+          html: [
+            `Faz um tempo que você não aparece no <strong>${clinic}</strong>. Que tal reservar um momento para você?`,
+          ],
+        },
+        ...(input.offer
+          ? [
+              {
+                kind: 'highlight' as const,
+                icon: 'sparkles' as const,
+                label: 'Um presente para a sua volta',
+                value: input.offer,
+                note: 'É só mencionar ao agendar.',
+              },
+            ]
+          : []),
+      ],
+      ...(input.siteUrl ? { button: { label: 'Agendar meu momento', href: input.siteUrl } } : {}),
+      footnote: `Você recebeu este e-mail porque aceitou receber novidades do ${clinic}.`,
+      signature: footer,
+    }),
+    text: [
+      `Que saudade, ${first}!`,
+      '',
+      `Faz um tempo que você não aparece no ${input.clinicName}. Que tal marcar um horário?`,
+      ...(input.offer ? ['', input.offer] : []),
+      ...(input.siteUrl ? ['', input.siteUrl] : []),
+    ].join('\n'),
+  }
+}
+
 export function clientBirthdayEmail(
   input: { to: string; clientName: string; offer: string | null } & ClinicContact,
 ) {

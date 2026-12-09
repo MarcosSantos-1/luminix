@@ -12,6 +12,7 @@ export type EmailTag =
   | 'appointment_reminder'
   | 'client_birthday'
   | 'client_voucher'
+  | 'client_winback'
   | 'appointment_canceled_by_space'
   | 'appointment_link'
   | 'connect_status'

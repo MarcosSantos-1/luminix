@@ -1,6 +1,6 @@
 'use client'
 
-import { Button } from '@heroui/react'
+import { Button, Spinner } from '@heroui/react'
 import {
   Archive,
   BadgePercent,
@@ -21,8 +21,6 @@ import {
   RefreshCw,
   Smartphone,
   Square,
-  ThumbsDown,
-  ThumbsUp,
   Trash2,
   Type,
   Wand,
@@ -33,6 +31,8 @@ import { SearchInput, SelectField, TextAreaField, TextInputField } from '@/compo
 import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
 import { InstagramGlyph, InstagramPublishModal } from './instagram'
+import { bannerFacts, BannerSwitch } from './marketing-banner-switch'
+import { ZoomImage } from './marketing-lightbox'
 import { ClientPicker, type ClientChoice } from '../clients/client-picker'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
@@ -108,7 +108,7 @@ export function MarketingEngine({
   const working = campaigns.some((campaign) => campaign.pieces.some((p) => pending(p.status)))
   const { reload } = list
   const refreshNotices = signals?.refresh
-  // The notice on top follows what happens here (made, approved).
+  // The notice on top follows what happens here (made, turned on).
   useEffect(() => refreshNotices?.(), [working, refreshNotices])
   // While something is being made the list refreshes itself (this also keeps the server awake).
   useEffect(() => {
@@ -137,6 +137,14 @@ export function MarketingEngine({
     .flatMap((campaign) => campaign.pieces.map((piece) => ({ campaign, piece })))
     .filter((art) => art.piece.format === 'banner')
   const shownBanners = banners.filter((art) => bannerState(art) === bannerShelf)
+  const aloneOnApp = (piece: Piece) =>
+    !banners.some(
+      ({ piece: other }) =>
+        other.id !== piece.id &&
+        bannerState({ piece: other } as Art) === 'live' &&
+        other.rentalBanner &&
+        other.bannerUntil === piece.bannerUntil,
+    )
   const archivedCount = arts.filter(
     (art) => art.piece.format === shelf && art.piece.archived,
   ).length
@@ -298,7 +306,7 @@ export function MarketingEngine({
           {(
             [
               ['live', 'No app agora', 'Ativos, as clientes veem'],
-              ['off', 'Fora do app', 'Criados, ainda não aprovados'],
+              ['off', 'Fora do app', 'Prontos, as clientes não veem'],
               ['archived', 'Arquivados', 'Locação ou promoção acabou'],
             ] as const
           ).map(([id, label, hint]) => (
@@ -325,6 +333,7 @@ export function MarketingEngine({
                 piece={art}
                 canManage={canManage}
                 canGenerate={Boolean(info.data?.enabled)}
+                alone={aloneOnApp(art)}
                 onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
                 onRedo={() => setRedo(art)}
                 onRemove={() => setRemoving({ campaign: item, piece: art })}
@@ -335,9 +344,9 @@ export function MarketingEngine({
         ) : (
           <p className="mk-muted mkg-banners-none">
             {bannerShelf === 'live'
-              ? 'Nenhum banner no app agora. Aprove um em “Fora do app” ou crie em “Banner do app”.'
+              ? 'Nenhum banner no app agora. Ligue um em “Fora do app” ou crie em “Banner do app”.'
               : bannerShelf === 'off'
-                ? 'Nenhum banner esperando aprovação.'
+                ? 'Nenhum banner fora do app.'
                 : 'Nenhum banner arquivado.'}
           </p>
         )}
@@ -412,6 +421,7 @@ export function MarketingEngine({
                 piece={art}
                 canManage={canManage}
                 canGenerate={Boolean(info.data?.enabled)}
+                alone={aloneOnApp(art)}
                 onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
                 onRedo={() => setRedo(art)}
                 onRemove={() => setRemoving({ campaign: item, piece: art })}
@@ -465,6 +475,7 @@ export function MarketingEngine({
 
       {campaign && piece ? (
         <PieceModal
+          alone={aloneOnApp(piece)}
           whatsappEnabled={Boolean(info.data?.whatsappEnabled)}
           key={`${piece.id}-${piece.version}-${piece.appBanner}`}
           api={api}
@@ -502,6 +513,7 @@ function ArtCard({
   piece,
   canManage,
   canGenerate,
+  alone,
   onOpen,
   onRedo,
   onRemove,
@@ -510,6 +522,7 @@ function ArtCard({
   api: ClinicApi
   campaign: Campaign
   piece: Piece
+  alone: boolean
   canManage: boolean
   canGenerate: boolean
   onOpen: () => void
@@ -517,8 +530,8 @@ function ArtCard({
   onRemove: () => void
   onChanged: () => void
 }) {
-  const [busy, setBusy] = useState(false)
   const banner = piece.format === 'banner'
+  const facts = bannerFacts(piece)
   const waiting = pending(piece.status)
   const state = waiting
     ? { id: 'working', label: 'Gerando' }
@@ -530,22 +543,7 @@ function ArtCard({
           ? null
           : piece.appBanner === 'approved'
             ? { id: 'app', label: 'No app' }
-            : piece.appBanner === 'removed'
-              ? { id: 'off', label: 'Reprovado' }
-              : { id: 'attention', label: 'Aguardando' }
-
-  async function decide(approved: boolean) {
-    setBusy(true)
-    try {
-      await api.post(`marketing/ai/app-banners/${piece.id}`, { approved })
-      showToast(approved ? 'Banner no app das clientes.' : 'Banner fora do app.')
-      onChanged()
-    } catch (reason) {
-      showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
-    } finally {
-      setBusy(false)
-    }
-  }
+            : { id: 'off', label: 'Fora do app' }
 
   return (
     <article className={`mkg-card${banner ? ' is-wide' : ''}`}>
@@ -583,23 +581,13 @@ function ArtCard({
           {dayText(campaign.createdAt.slice(0, 10), { day: '2-digit', month: 'short' })}
         </small>
       </div>
-      {banner && canManage && piece.imageUrl && !piece.archived ? (
-        <div className="mkg-decide">
-          <button
-            type="button"
-            className="is-yes"
-            disabled={busy || piece.appBanner === 'approved'}
-            onClick={() => void decide(true)}
-          >
-            <ThumbsUp size={14} aria-hidden /> Aprovar
-          </button>
-          <button
-            type="button"
-            disabled={busy || piece.appBanner === 'removed'}
-            onClick={() => void decide(false)}
-          >
-            <ThumbsDown size={14} aria-hidden /> Reprovar
-          </button>
+      {banner ? (
+        <div className="mkg-banner">
+          {facts.until ? <small>{facts.until}</small> : null}
+          {facts.active ? <small>{facts.active}</small> : null}
+          {canManage && piece.imageUrl && !piece.archived ? (
+            <BannerSwitch api={api} piece={piece} alone={alone} onChanged={onChanged} />
+          ) : null}
         </div>
       ) : null}
       <div className="mkg-actions">
@@ -732,17 +720,8 @@ const editable = [
   ['brand', 'Assinatura'],
 ] as const
 
-const reasons = [
-  'Cores',
-  'Composição',
-  'Foto',
-  'Texto da arte',
-  'Muito texto',
-  'Cara de IA',
-  'Não parece a marca',
-]
-
 function PieceModal({
+  alone,
   whatsappEnabled,
   api,
   campaign,
@@ -753,6 +732,7 @@ function PieceModal({
   onRedo,
   onRemove,
 }: {
+  alone: boolean
   whatsappEnabled: boolean
   api: ClinicApi
   campaign: Campaign
@@ -794,13 +774,15 @@ function PieceModal({
   const [editing, setEditing] = useState(false)
   const [content, setContent] = useState<Record<string, string>>(piece.content ?? {})
   const [color, setColor] = useState(piece.palette?.primary ?? '')
-  const [rating, setRating] = useState(piece.rating)
-  const [tags, setTags] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState('')
   const banner = piece.format === 'banner'
   // Banners are only a picture: no caption, no message.
   const caption = banner ? '' : piece.caption || campaign.caption
+  const facts = bannerFacts(piece)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [rewriting, setRewriting] = useState(false)
+  const [sending, setSending] = useState(false)
   const missing = formatOptions.filter(
     (format) => !campaign.pieces.some((p) => p.format === format.id && p.status !== 'failed'),
   )
@@ -818,32 +800,70 @@ function PieceModal({
     }
   }
 
-  async function share() {
+  async function rewrite() {
+    setRewriting(true)
+    try {
+      const result = await api.post<{ captions: string[]; hashtags: string[] }>(
+        'marketing/ai/captions',
+        {
+          objective: 'free',
+          instructions:
+            `Escreva outra legenda para a arte “${campaign.title}”, diferente desta: ${caption}`.slice(
+              0,
+              600,
+            ),
+        },
+      )
+      const next = [result.captions[0], result.hashtags.join(' ')].filter(Boolean).join('\n\n')
+      if (!result.captions[0]) throw new Error('empty')
+      setDraft(next.slice(0, 2200))
+      showToast('Nova legenda pronta. Confira e salve.', 'info')
+    } catch (reason) {
+      showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
+    } finally {
+      setRewriting(false)
+    }
+  }
+
+  async function sendToWhatsApp() {
+    setSending(true)
+    showToast('A arte vai ser compartilhada no WhatsApp…', 'info')
+    try {
+      const sent = await api
+        .post<{ status: string; phone?: string }>('whatsapp/creative-to-space', {
+          generationId: piece.id,
+          requestKey: crypto.randomUUID(),
+        })
+        .catch(() => null)
+      if (sent?.status === 'accepted') {
+        showToast(`Compartilhada: chega no WhatsApp do espaço (final ${sent.phone}).`)
+        return
+      }
+      await shareFromDevice()
+    } finally {
+      setSending(false)
+    }
+  }
+
+  /** Without a connected number the device itself shares: it can't be sent for her. */
+  async function shareFromDevice() {
     try {
       const blob = await (await fetch(piece.imageUrl!)).blob()
       const file = new File([blob], `luminix-${piece.format}.jpg`, { type: 'image/jpeg' })
       if (navigator.canShare?.({ files: [file] })) {
+        showToast('Escolha o WhatsApp na lista para enviar a arte.', 'info')
         await navigator.share({ files: [file], text: caption })
         return
       }
     } catch (error) {
       if ((error as Error).name === 'AbortError') return
     }
-    // No file sharing here: the download link does the job.
+    showToast('Este aparelho não envia o arquivo direto: baixamos a arte para você anexar.', 'info')
     window.location.assign(piece.downloadUrl!)
   }
 
   const copy = (label: string, text: string) =>
     void navigator.clipboard?.writeText(text).then(() => setCopied(label))
-
-  const vote = (value: 1 | -1, chosen = tags) => {
-    setRating(value)
-    void run(
-      () =>
-        api.post(`marketing/ai/generations/${piece.id}/feedback`, { rating: value, tags: chosen }),
-      'Anotado. As próximas peças levam isso em conta.',
-    )
-  }
 
   return (
     <QuickModal
@@ -858,8 +878,13 @@ function PieceModal({
           <Button variant="secondary" onPress={() => window.location.assign(piece.downloadUrl!)}>
             <Download size={16} aria-hidden /> Baixar
           </Button>
-          <Button variant="secondary" onPress={() => void share()}>
-            Compartilhar
+          <Button variant="secondary" isDisabled={sending} onPress={() => void sendToWhatsApp()}>
+            {sending ? (
+              <Spinner size="sm" aria-label="Enviando" />
+            ) : (
+              <MessageCircle size={16} aria-hidden />
+            )}
+            {sending ? 'Enviando…' : 'Enviar para o WhatsApp'}
           </Button>
           {canManage && piece.format !== 'banner' ? (
             <Button variant="secondary" onPress={() => setPosting(true)}>
@@ -874,23 +899,6 @@ function PieceModal({
           {canManage ? (
             <Button variant="secondary" onPress={onRemove}>
               <Trash2 size={16} aria-hidden /> Excluir
-            </Button>
-          ) : null}
-          {canManage && banner && !piece.archived ? (
-            <Button
-              isDisabled={busy}
-              onPress={() => {
-                const approved = piece.appBanner !== 'approved'
-                void run(
-                  () => api.post(`marketing/ai/app-banners/${piece.id}`, { approved }),
-                  approved
-                    ? 'Banner aprovado. Aparece para as clientes em cerca de um minuto.'
-                    : 'Banner retirado do app.',
-                )
-              }}
-            >
-              <Check size={16} aria-hidden />
-              {piece.appBanner === 'approved' ? 'Tirar do app' : 'Aprovar e mostrar no app'}
             </Button>
           ) : null}
         </>
@@ -908,14 +916,25 @@ function PieceModal({
       ) : null}
       <div className="mke-view">
         <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={piece.imageUrl!} alt={`${campaign.title}, ${formatOf(piece.format).label}`} />
+          <ZoomImage
+            src={piece.imageUrl!}
+            alt={`${campaign.title}, ${formatOf(piece.format).label}`}
+          />
         </div>
         <div className="mk-form">
+          {banner ? (
+            <div className="mk-banner-status">
+              {facts.active ? <strong>{facts.active}</strong> : null}
+              {facts.until ? <small>{facts.until}</small> : null}
+              {canManage && !piece.archived ? (
+                <BannerSwitch api={api} piece={piece} alone={alone} onChanged={onChanged} />
+              ) : null}
+            </div>
+          ) : null}
           {whatsappEnabled && canManage && !banner && piece.creativeId && (
             <div>
               <Button variant="secondary" onPress={() => setPicking(!picking)}>
-                Enviar por WhatsApp
+                Enviar para uma cliente
               </Button>
               {picking && (
                 <>
@@ -949,32 +968,74 @@ function PieceModal({
               ))}
             </ul>
           ) : null}
-          {caption ? (
-            <>
-              <span className="mk-label">Legenda</span>
-              <p className="mke-caption">{caption}</p>
-              <div className="mk-row">
-                <Button size="sm" variant="secondary" onPress={() => copy('caption', caption)}>
-                  <Copy size={14} aria-hidden />
-                  {copied === 'caption' ? 'Copiada' : 'Copiar legenda'}
-                </Button>
-                {campaign.whatsapp ? (
+          {!banner && piece.creativeId ? (
+            draft !== null ? (
+              <>
+                <TextAreaField
+                  label="Legenda"
+                  rows={6}
+                  maxLength={2200}
+                  value={draft}
+                  onChange={setDraft}
+                />
+                <div className="mk-row">
+                  <Button
+                    size="sm"
+                    isDisabled={busy}
+                    onPress={() =>
+                      void run(async () => {
+                        await api.put(`marketing/ai/generations/${piece.id}/caption`, {
+                          caption: draft,
+                        })
+                        setDraft(null)
+                      }, 'Legenda salva.')
+                    }
+                  >
+                    <Check size={14} aria-hidden /> Salvar legenda
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
-                    onPress={() =>
-                      window.open(
-                        `https://wa.me/?text=${encodeURIComponent(campaign.whatsapp)}`,
-                        '_blank',
-                        'noopener',
-                      )
-                    }
+                    isDisabled={rewriting}
+                    onPress={() => void rewrite()}
                   >
-                    <MessageCircle size={14} aria-hidden /> Mensagem no WhatsApp
+                    <Wand size={14} aria-hidden /> {rewriting ? 'Escrevendo…' : 'Refazer com IA'}
                   </Button>
-                ) : null}
-              </div>
-            </>
+                  <Button size="sm" variant="ghost" onPress={() => setDraft(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="mk-label">Legenda</span>
+                {caption ? <p className="mke-caption">{caption}</p> : null}
+                <div className="mk-row">
+                  {caption ? (
+                    <Button size="sm" variant="secondary" onPress={() => copy('caption', caption)}>
+                      <Copy size={14} aria-hidden />
+                      {copied === 'caption' ? 'Copiada' : 'Copiar legenda'}
+                    </Button>
+                  ) : null}
+                  {canManage ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        isDisabled={rewriting}
+                        onPress={() => void rewrite()}
+                      >
+                        <Wand size={14} aria-hidden />
+                        {rewriting ? 'Escrevendo…' : 'Refazer a legenda com IA'}
+                      </Button>
+                      <Button size="sm" variant="secondary" onPress={() => setDraft(caption)}>
+                        <Pencil size={14} aria-hidden /> Editar legenda
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </>
+            )
           ) : null}
 
           {canManage && missing.length && piece.imageUrl ? (
@@ -1052,41 +1113,6 @@ function PieceModal({
                 <Pencil size={15} aria-hidden /> Editar textos e cor
               </Button>
             )
-          ) : null}
-
-          {canManage ? (
-            <>
-              <span className="mk-label">Gostou?</span>
-              <div className="mk-row">
-                <Button
-                  size="sm"
-                  variant={rating === 1 ? 'primary' : 'secondary'}
-                  onPress={() => vote(1, [])}
-                >
-                  <ThumbsUp size={14} aria-hidden /> Gostei
-                </Button>
-                <Button
-                  size="sm"
-                  variant={rating === -1 ? 'primary' : 'secondary'}
-                  onPress={() => vote(-1)}
-                >
-                  <ThumbsDown size={14} aria-hidden /> Não gostei
-                </Button>
-              </div>
-              {rating === -1 ? (
-                <Chips
-                  label="O que não agradou"
-                  multiple
-                  value={tags}
-                  options={reasons.map((id) => ({ id, label: id }))}
-                  onChange={(id) => {
-                    const next = tags.includes(id) ? tags.filter((t) => t !== id) : [...tags, id]
-                    setTags(next)
-                    vote(-1, next)
-                  }}
-                />
-              ) : null}
-            </>
           ) : null}
         </div>
       </div>

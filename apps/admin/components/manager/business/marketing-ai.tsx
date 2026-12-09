@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Columns2,
   Copy,
+  Eye,
   Image as ImageIcon,
   Info,
   Layers,
@@ -28,6 +29,7 @@ import {
   CheckboxField,
   DateInputField,
   MoneyField,
+  SearchInput,
   SelectField,
   TextAreaField,
   TextInputField,
@@ -36,7 +38,14 @@ import { showToast } from '@/components/ui/toast-notice'
 import { QuickModal } from '../quick-modal'
 import { useWorkspaceSignals } from '../workspace/workspace-signals'
 import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
-import { apiMessage, type AiInfo, type FormatId } from './marketing-engine-model'
+import {
+  apiMessage,
+  type AiInfo,
+  type BeforeAfterPhoto,
+  type FormatId,
+} from './marketing-engine-model'
+import { Lightbox } from './marketing-lightbox'
+import { ServicePicker } from './marketing-service-picker'
 import './marketing-engine.css'
 
 export type AiKind = 'art' | 'text' | 'campaign' | 'beforeAfter' | 'banner' | 'free'
@@ -147,6 +156,8 @@ export function MarketingAiStudio({
   const [photo, setPhoto] = useState('')
   const [before, setBefore] = useState('')
   const [after, setAfter] = useState('')
+  // The client folder chosen for the "antes" stays open for the "depois".
+  const [folder, setFolder] = useState<string | null>(null)
   const [showPrice, setShowPrice] = useState(false)
   const [showContact, setShowContact] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -366,27 +377,24 @@ export function MarketingAiStudio({
               ))}
             </div>
             {objective === 'service' || objective === 'promotion' ? (
-              <SelectField
+              <ServicePicker
                 label={objective === 'promotion' ? 'Serviço da promoção' : 'Qual serviço?'}
+                services={data?.services ?? []}
                 value={serviceId}
-                placeholder="Escolha o serviço"
                 onChange={(value) => {
                   setServiceId(value)
                   setPromotionId('')
                 }}
-                options={(data?.services ?? []).map((item) => ({ id: item.id, label: item.name }))}
               />
             ) : null}
             {objective === 'booking' ? (
               <>
-                <SelectField
+                <ServicePicker
                   label="Qual serviço? (opcional)"
-                  value={serviceId || 'none'}
-                  onChange={(value) => setServiceId(value === 'none' ? '' : value)}
-                  options={[
-                    { id: 'none', label: 'Agenda em geral' },
-                    ...(data?.services ?? []).map((item) => ({ id: item.id, label: item.name })),
-                  ]}
+                  services={data?.services ?? []}
+                  value={serviceId}
+                  onChange={setServiceId}
+                  none="Agenda em geral"
                 />
                 {makesImage ? (
                   <DateInputField
@@ -436,7 +444,10 @@ export function MarketingAiStudio({
 
         {step === 'before' || step === 'after' ? (
           data?.beforeAfterPhotos.length ? (
-            <PhotoGrid
+            <ClientPhotos
+              key={step}
+              folder={folder}
+              onFolder={setFolder}
               label={step === 'before' ? 'Foto de antes' : 'Foto de depois'}
               photos={data.beforeAfterPhotos}
               value={step === 'before' ? before : after}
@@ -454,14 +465,12 @@ export function MarketingAiStudio({
         {step === 'details' ? (
           <>
             {kind === 'beforeAfter' ? (
-              <SelectField
+              <ServicePicker
                 label="Qual tratamento? (opcional)"
-                value={serviceId || 'none'}
-                onChange={(value) => setServiceId(value === 'none' ? '' : value)}
-                options={[
-                  { id: 'none', label: 'Não dizer' },
-                  ...(data?.services ?? []).map((item) => ({ id: item.id, label: item.name })),
-                ]}
+                services={data?.services ?? []}
+                value={serviceId}
+                onChange={setServiceId}
+                none="Não dizer"
               />
             ) : null}
             {kind === 'art' || kind === 'beforeAfter' ? (
@@ -593,6 +602,119 @@ function FormatPick({
             </button>
           ))}
       </div>
+    </div>
+  )
+}
+
+const folderOf = (photo: BeforeAfterPhoto) =>
+  photo.clientId ?? (photo.folder === 'before_after' ? 'before_after' : 'other')
+
+/**
+ * Before and after start by the client: one folder per client (plus the loose photos), then her
+ * photos, each of which can be seen large before being chosen.
+ */
+function ClientPhotos({
+  label,
+  photos,
+  value,
+  taken,
+  folder,
+  onFolder,
+  onChange,
+}: {
+  label: string
+  photos: BeforeAfterPhoto[]
+  value: string
+  taken?: string
+  folder: string | null
+  onFolder: (id: string | null) => void
+  onChange: (id: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [viewing, setViewing] = useState<number | null>(null)
+  const folders = new Map<string, { name: string; photos: BeforeAfterPhoto[] }>()
+  for (const photo of photos) {
+    const id = folderOf(photo)
+    const entry = folders.get(id) ?? {
+      name:
+        photo.clientName ??
+        (id === 'before_after' ? 'Pasta Antes e depois' : 'Outras fotos da galeria'),
+      photos: [],
+    }
+    entry.photos.push(photo)
+    folders.set(id, entry)
+  }
+  const open = folder ? folders.get(folder) : undefined
+  const needle = query.trim().toLocaleLowerCase('pt-BR')
+  const listed = [...folders.entries()]
+    .filter(([, entry]) => !needle || entry.name.toLocaleLowerCase('pt-BR').includes(needle))
+    .sort(([, a], [, b]) => a.name.localeCompare(b.name, 'pt-BR'))
+
+  if (!open)
+    return (
+      <div className="mk-form">
+        <span className="mk-label">{label}: de qual cliente?</span>
+        <SearchInput
+          ariaLabel="Buscar cliente"
+          placeholder="Buscar cliente"
+          value={query}
+          onChange={setQuery}
+        />
+        <ul className="mk-folders">
+          {listed.map(([id, entry]) => (
+            <li key={id}>
+              <button type="button" onClick={() => onFolder(id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={entry.photos[0]!.url} alt="" loading="lazy" />
+                <strong>{entry.name}</strong>
+                <small>
+                  {entry.photos.length} {entry.photos.length === 1 ? 'foto' : 'fotos'}
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!listed.length ? <p className="mk-muted">Nenhuma cliente com esse nome.</p> : null}
+      </div>
+    )
+  return (
+    <div className="mk-form">
+      <div className="mk-row">
+        <Button size="sm" variant="secondary" onPress={() => onFolder(null)}>
+          <ChevronLeft size={15} aria-hidden /> Outra cliente
+        </Button>
+        <strong>{open.name}</strong>
+      </div>
+      <span className="mk-label">{label}</span>
+      <div className="mk-pick" role="radiogroup" aria-label={label}>
+        {open.photos.map((item, index) => (
+          <div key={item.id}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={value === item.id}
+              aria-label={item.title || `Foto ${index + 1}`}
+              disabled={taken === item.id}
+              onClick={() => onChange(item.id)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.url} alt="" loading="lazy" />
+              {value === item.id ? <Check size={18} className="mka-photo-on" aria-hidden /> : null}
+              {taken === item.id ? <em>Já é o antes</em> : null}
+            </button>
+            <Button size="sm" variant="secondary" onPress={() => setViewing(index)}>
+              <Eye size={14} aria-hidden /> Ver foto
+            </Button>
+          </div>
+        ))}
+      </div>
+      {viewing !== null ? (
+        <Lightbox
+          start={viewing}
+          items={open.photos.map((item) => ({ url: item.url, label: item.title || open.name }))}
+          onClose={() => setViewing(null)}
+        />
+      ) : null}
     </div>
   )
 }

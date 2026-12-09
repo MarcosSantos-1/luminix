@@ -13,6 +13,17 @@ export type Post = {
   variables?: Record<string, string>
   /** AI art that goes with the post. */
   creativeId?: string | null
+  /** Internal notes of the team; never part of what is published. */
+  notes?: string
+  attachments?: Attachment[]
+}
+
+/** A photo from Mídia, a ready video or an AI art, in the order they are posted. */
+export type Attachment = {
+  kind: 'photo' | 'art' | 'video'
+  id: string
+  thumbUrl: string | null
+  url: string
 }
 
 export const channels = [

@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarDays, Check, Copy, Plus } from 'lucide-react'
+import { CalendarDays, Check, Copy, Plus, Wand } from 'lucide-react'
 import { useState } from 'react'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
@@ -11,6 +11,7 @@ import type { AiKind, AiPrefill } from './marketing-ai'
 import { MarketingEngine } from './marketing-engine'
 import { addDays, blankPost, dayText, formatLabel, type Post } from './marketing-model'
 import { PostEditor } from './marketing-post-editor'
+import { PostFiles } from './marketing-studio'
 import { Relationship } from './marketing-relationship'
 import { Channels, Panel, Poster, display, photoFor } from './marketing-visuals'
 
@@ -20,12 +21,49 @@ export type Person = {
   phone: string | null
   email: string | null
   optIn: boolean
+  /** May receive WhatsApp messages (marketing or WhatsApp consent). */
+  whatsappOk?: boolean
 }
-export type BirthdayAuto = { whatsapp: boolean; email: boolean; gift: string }
+export type AutoVoucher = {
+  type: 'percent' | 'fixed' | 'service'
+  value: number
+  serviceId?: string | null
+  days: number
+}
+export type BirthdayAuto = {
+  whatsapp: boolean
+  email: boolean
+  gift: string
+  voucher: AutoVoucher | null
+}
+export type WinbackAuto = {
+  whatsapp: boolean
+  email: boolean
+  days: number
+  voucher: AutoVoucher | null
+}
 export type MarketingData = {
   today: string
   site: { slug: string; published: boolean }
   birthdayAuto: BirthdayAuto
+  winbackAuto: WinbackAuto
+  /** Messages that already left (this year's birthdays, last 90 days of "sentimos falta"). */
+  sent: {
+    clientId: string
+    reason: 'birthday' | 'winback'
+    channel: 'whatsapp' | 'email'
+    sentAt: string
+  }[]
+  /** Automatic vouchers still within their validity. */
+  vouchers: {
+    clientId: string
+    reason: 'birthday' | 'winback'
+    expiresOn: string
+    used: boolean
+  }[]
+  canIssueVouchers: boolean
+  /** Which automatic WhatsApp messages can actually leave for this space. */
+  whatsappAuto: { birthday: boolean; winback: boolean }
   birthdays: (Person & { month: number; day: number })[]
   inactive: (Person & { lastVisit: string | null })[]
 }
@@ -40,6 +78,7 @@ export function MarketingHome({
   canCreate,
   onAi,
   onOpenCalendar,
+  onChanged,
 }: {
   api: ClinicApi
   data: MarketingData
@@ -49,7 +88,10 @@ export function MarketingHome({
   siteUrl: string
   canCreate: boolean
   onAi: (kind: AiKind, prefill?: AiPrefill) => void
-  onOpenCalendar: () => void
+  /** Opens the month of that day in the Calendário tab. */
+  onOpenCalendar: (date: string) => void
+  /** Reloads the page data after the automatic messages are saved. */
+  onChanged: () => void
 }) {
   const { today } = data
   const posts = useClinicResource<{ posts: Post[]; canManage: boolean }>(
@@ -90,7 +132,7 @@ export function MarketingHome({
         <div className="mk-col">
           <Panel
             title="Sua semana"
-            hint="Copie a legenda, poste e marque como publicado."
+            hint="O mesmo calendário, só os próximos 7 dias. Planeje, poste e marque como publicado."
             actions={
               <>
                 {canManage ? (
@@ -99,11 +141,11 @@ export function MarketingHome({
                     variant="secondary"
                     onPress={() => setEditing(blankPost(today, { scheduledOn: day }))}
                   >
-                    <Plus size={15} aria-hidden /> Nova postagem
+                    <Plus size={15} aria-hidden /> Planejar post
                   </Button>
                 ) : null}
-                <Button size="sm" variant="ghost" onPress={onOpenCalendar}>
-                  <CalendarDays size={15} aria-hidden /> Ver o mês
+                <Button size="sm" variant="ghost" onPress={() => onOpenCalendar(day)}>
+                  <CalendarDays size={15} aria-hidden /> Abrir no calendário
                 </Button>
               </>
             }
@@ -161,6 +203,10 @@ export function MarketingHome({
                           <Channels ids={post.channels} />
                         </span>
                         {post.caption.trim() ? <p>{post.caption}</p> : null}
+                        {post.notes?.trim() ? (
+                          <small className="mk-muted">📝 {post.notes}</small>
+                        ) : null}
+                        <PostFiles post={post} />
                         <div className="mk-row">
                           {post.status === 'published' ? (
                             <span className="mk-done">
@@ -204,14 +250,25 @@ export function MarketingHome({
                   {day === today ? 'hoje' : dayText(day, { weekday: 'long', day: 'numeric' })}.
                 </strong>
                 <small>Uma postagem simples já mantém o perfil vivo.</small>
-                {canCreate ? (
-                  <Button
-                    size="sm"
-                    onPress={() => onAi('art', { objective: 'booking', eventDate: day })}
-                  >
-                    <Plus size={15} aria-hidden /> Criar para este dia
-                  </Button>
-                ) : null}
+                <div className="mk-row">
+                  {canManage ? (
+                    <Button
+                      size="sm"
+                      onPress={() => setEditing(blankPost(today, { scheduledOn: day }))}
+                    >
+                      <Plus size={15} aria-hidden /> Planejar post
+                    </Button>
+                  ) : null}
+                  {canCreate ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => onAi('art', { objective: 'booking', eventDate: day })}
+                    >
+                      <Wand size={15} aria-hidden /> Criar arte com IA
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             )}
           </Panel>
@@ -221,6 +278,7 @@ export function MarketingHome({
             clinicName={clinicName}
             siteUrl={siteUrl}
             canManage={canCreate}
+            onChanged={onChanged}
           />
         </div>
       </div>
@@ -235,6 +293,14 @@ export function MarketingHome({
           isNew={!list.some((post) => post.id === editing.id)}
           canManage={canManage}
           logoUrl={logoUrl}
+          onCreateArt={
+            canCreate
+              ? () => {
+                  setEditing(null)
+                  onAi('art', { objective: 'booking', eventDate: day })
+                }
+              : undefined
+          }
           onClose={(changed) => {
             setEditing(null)
             if (changed) posts.reload()

@@ -124,13 +124,15 @@ export async function beforeAfterPhotos(connection: SqlConnection, clinicId: str
                  SELECT 1 FROM luminix.media_item_links l
                    JOIN luminix.media_folders lf ON lf.clinic_id = l.clinic_id AND lf.id = l.folder_id
                   WHERE l.clinic_id = i.clinic_id AND l.item_id = i.id
-                    AND lf.system_key = 'before_after')) AS in_before_after
+                    AND lf.system_key = 'before_after')) AS in_before_after,
+              i.client_id, cc.display_name AS client_name, i.created_at
          FROM luminix.media_items i
          JOIN luminix.media_folders f ON f.clinic_id = i.clinic_id AND f.id = i.folder_id
          JOIN luminix.media_assets a ON a.clinic_id = i.clinic_id AND a.id = i.asset_id
+         LEFT JOIN luminix.clinic_clients cc ON cc.clinic_id = i.clinic_id AND cc.id = i.client_id
         WHERE i.clinic_id = $1 AND i.status = 'active' AND a.status = 'ready'
           AND a.kind = 'library_photo' AND ($2::uuid IS NULL OR i.id = $2::uuid)
-        ORDER BY in_before_after DESC, i.created_at DESC LIMIT 80`,
+        ORDER BY in_before_after DESC, i.created_at DESC LIMIT 400`,
       [clinicId, id ?? null],
     )
   ).rows
