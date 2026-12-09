@@ -137,7 +137,8 @@ const emptyForm = {
   sex: '' as Sex | '',
   birthDate: '',
   marketingOptIn: false,
-  whatsappOptIn: false,
+  // Checked for new records: the link to sign up and fill in the file goes out on its own.
+  whatsappOptIn: true,
   notes: '',
 }
 

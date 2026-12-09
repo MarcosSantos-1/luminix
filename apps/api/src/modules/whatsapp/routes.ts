@@ -24,7 +24,7 @@ import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
 import { artDeliveries, ownerArt, type OwnerArtDeps, type OwnerSpace } from './owner-art.js'
 import { marketingConfig } from '../marketing/engine/config.js'
-import { channels, digest, matches, type Channel, type Message } from './provider.js'
+import { allows, channels, digest, matches, type Channel, type Message } from './provider.js'
 
 async function dispatch(
   db: SqlConnection,
@@ -135,16 +135,16 @@ export function whatsappRoutes(
     const human = !channel.clinicId && takenOver(event)
     if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
     const m = incoming(event)
-    if (!m || !channel.phones.includes(m.number)) return reply.code(204).send()
+    if (!m || !allows(channel, m.number)) return reply.code(204).send()
     const action = parseAction(m.text)
     if (action) {
       for (const space of configured) {
-        if (!space.clinicId || !space.identityId || !space.phones.includes(m.number)) continue
+        if (!space.clinicId || !space.identityId || !allows(space, m.number)) continue
         const outcome = await runAction(pool, space.clinicId, space.identityId, m.number, action)
         if (!outcome) continue
         await dispatch(db, channel, 'in:' + m.id, { number: m.number, text: outcome.reply })
         const also = outcome.also
-        if (also && space.phones.includes(also.number))
+        if (also && allows(space, also.number))
           await dispatch(db, space, 'also:' + m.id, also)
         return reply.code(204).send()
       }
@@ -288,8 +288,8 @@ export function whatsappRoutes(
   )
   if (official)
     cloudWebhook(app, official, async (m) => {
-      const allowed = official.channels.filter((c) =>
-        c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
+      const allowed = official.channels.filter(
+        (c) => c.open || c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
       )
       if (!allowed.length) return
       const answerOnce = async (message: Message) => {
@@ -310,7 +310,7 @@ export function whatsappRoutes(
           if (!outcome) continue
           await answerOnce({ number: m.number, text: outcome.reply })
           const also = outcome.also
-          if (also && space.phones.includes(also.number))
+          if (also && allows(space, also.number))
             await dispatch(db, space, 'also:' + m.id, also)
           return
         }
@@ -446,7 +446,7 @@ export function whatsappRoutes(
             },
           )
         for (const { via, build } of jobs) {
-          if (!via.phones.length) continue
+          if (!via.open && !via.phones.length) continue
           try {
             for (const notice of await build(pool, via, clinicId, identityId)) {
               const status = await dispatch(db, via, notice.key, notice.message)

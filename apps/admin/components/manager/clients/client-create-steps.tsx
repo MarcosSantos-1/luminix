@@ -254,8 +254,8 @@ export function ClientCreateSteps({
             <CheckboxField
               isSelected={form.whatsappOptIn}
               onChange={(whatsappOptIn) => setForm({ ...form, whatsappOptIn })}
-              label="📲 Autorizou receber avisos pelo WhatsApp"
-              description="Boas-vindas com o link da área dela, confirmações e lembretes. Marque só se ela concordou; a data fica registrada."
+              label="📲 Enviar o link de cadastro e os avisos pelo WhatsApp"
+              description="Ela recebe o link para confirmar o cadastro e preencher a própria ficha (você não precisa preencher a anamnese), além de confirmações e lembretes. Desmarque se ela não quiser; a data fica registrada."
             />
           </div>
         </section>

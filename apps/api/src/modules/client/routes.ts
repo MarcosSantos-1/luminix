@@ -547,7 +547,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       }),
   )
 
-  app.post<{ Body: { slug: string; shareAnamnesis: boolean } }>(
+  app.post<{ Body: { slug: string; shareAnamnesis: boolean; whatsappConsent?: boolean } }>(
     '/client/spaces',
     {
       bodyLimit: 1024,
@@ -559,15 +559,17 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           properties: {
             slug: { type: 'string', pattern: slug, maxLength: 80 },
             shareAnamnesis: { type: 'boolean' },
+            whatsappConsent: { type: 'boolean' },
           },
         },
       },
     },
     async (request, reply) =>
       asClient(request, reply, null, async (connection) => {
-        await connection.query('SELECT luminix.client_join_clinic($1, $2)', [
+        await connection.query('SELECT luminix.client_join_clinic($1, $2, $3)', [
           request.body.slug,
           request.body.shareAnamnesis,
+          request.body.whatsappConsent === true,
         ])
         return reply.code(201).send({ ok: true })
       }),

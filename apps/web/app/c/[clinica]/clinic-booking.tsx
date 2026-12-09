@@ -25,6 +25,7 @@ import {
 import {
   book,
   linkSpace,
+  setWhatsappConsent,
   rememberPendingSpace,
   signIn,
   signInWith,
@@ -691,9 +692,11 @@ function GuestAuth() {
   const [mode, setMode] = useState<'cadastro' | 'entrar'>('cadastro')
   const [busy, setBusy] = useState<'' | 'form' | 'google' | 'apple'>('')
   const [error, setError] = useState('')
+  const [whatsapp, setWhatsapp] = useState(true)
 
   async function social(kind: 'google' | 'apple') {
     setError('')
+    setWhatsappConsent(whatsapp)
     setBusy(kind)
     const problem = await signInWith(kind)
     setBusy('')
@@ -706,6 +709,7 @@ function GuestAuth() {
     const value = (key: string) => String(data.get(key) ?? '')
     setBusy('form')
     setError('')
+    setWhatsappConsent(whatsapp)
     const problem =
       mode === 'cadastro'
         ? !data.get('terms')
@@ -727,6 +731,17 @@ function GuestAuth() {
         Para confirmar, use sua conta Luminix. É rápido, vale para todos os espaços e você recebe
         lembretes do horário.
       </p>
+      <label className="cb-terms">
+        <input
+          type="checkbox"
+          checked={whatsapp}
+          onChange={(event) => setWhatsapp(event.target.checked)}
+        />
+        <span className="cb-box" aria-hidden>
+          <Check size={12} strokeWidth={3} />
+        </span>
+        <span>Quero receber confirmações e lembretes pelo WhatsApp</span>
+      </label>
       <div className="cb-social">
         <button
           type="button"

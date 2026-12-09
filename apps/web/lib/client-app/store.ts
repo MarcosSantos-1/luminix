@@ -877,10 +877,32 @@ export async function deleteAccount(password: string): Promise<string | null> {
   return null
 }
 
+const WHATSAPP_CONSENT_KEY = 'luminix:whatsapp-consent'
+
+/** The "receber avisos pelo WhatsApp" box on the sign-up screen; it travels with the first link. */
+export function setWhatsappConsent(value: boolean) {
+  try {
+    localStorage.setItem(WHATSAPP_CONSENT_KEY, value ? '1' : '0')
+  } catch {
+    // Without storage the box is simply not remembered.
+  }
+}
+
+function whatsappConsent() {
+  try {
+    return localStorage.getItem(WHATSAPP_CONSENT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 /** Links (or reopens) a space on the server and makes it the active one. */
 export async function linkSpace(summary: SpaceSummary, shareAnamnesis: boolean) {
   try {
-    await api('/client/spaces', { method: 'POST', body: { slug: summary.slug, shareAnamnesis } })
+    await api('/client/spaces', {
+      method: 'POST',
+      body: { slug: summary.slug, shareAnamnesis, whatsappConsent: whatsappConsent() },
+    })
     set({ summaries: { ...state.summaries, [summary.slug]: summary } })
     savePrefs({ activeSlug: summary.slug })
     await refreshMe()

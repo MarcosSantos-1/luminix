@@ -123,11 +123,12 @@ export function cloud(env = process.env): Cloud | undefined {
   }
   if (!Array.isArray(entries)) throw new Error('Invalid WhatsApp Cloud clinics')
   const seen = new Set<string>()
-  const channels = entries.map(({ clinicId, identityId, phones }): Channel => {
+  const channels = entries.map(({ clinicId, identityId, phones, open }): Channel => {
     if (
       !uuid.test(clinicId) ||
       !uuid.test(identityId) ||
       seen.has(clinicId) ||
+      (open !== undefined && typeof open !== 'boolean') ||
       !Array.isArray(phones) ||
       !phones.every((p) => typeof p === 'string' && /^[1-9]\d{7,14}$/.test(p))
     )
@@ -138,8 +139,10 @@ export function cloud(env = process.env): Cloud | undefined {
       clinicId,
       identityId,
       phones,
+      open: open === true,
       async send(message) {
-        if (!phones.includes(message.number)) throw new Error('Recipient outside pilot')
+        if (open !== true && !phones.includes(message.number))
+          throw new Error('Recipient outside pilot')
         await post(message)
       },
     }

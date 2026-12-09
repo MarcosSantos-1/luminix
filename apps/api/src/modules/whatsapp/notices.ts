@@ -1,7 +1,7 @@
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
-import type { Channel, Message } from './provider.js'
+import { allows, phoneFilter, type Channel, type Message } from './provider.js'
 import { newLinkToken } from '../client/appointment-links.js'
 import { newGiftToken } from '../client/gifts.js'
 import { inviteLinkUrl } from '../client/invites.js'
@@ -40,6 +40,19 @@ async function issuePaymentLink(
   }
 }
 
+// The `_link` templates (button to the space's site) exist on Meta only after review; the flag is
+// switched on once they are approved. Until then the official number sends the old ones.
+const linkTemplatesReady = () => process.env.WHATSAPP_LINK_TEMPLATES === '1'
+
+const linkedTemplates = new Set([
+  'agendamento_marcado',
+  'lembrete_atendimento',
+  'horario_remarcado',
+  'horario_cancelado',
+  'domicilio_aprovado',
+  'sinal_confirmado',
+])
+
 // To the space's clients, through the agenda number.
 export async function clientNotices(
   pool: TenantPool,
@@ -55,7 +68,8 @@ export async function clientNotices(
     async (conn, tenant) =>
       (
         await conn.query(
-          `SELECT a.id, a.starts_at, c.contact_phone, cl.name AS space, a.deposit_cents, a.deposit_due_at,
+          `SELECT a.id, a.starts_at, c.contact_phone, cl.name AS space,
+             CASE WHEN pr.public_enabled THEN cl.slug END AS slug, a.deposit_cents, a.deposit_due_at,
              a.deposit_status = 'awaiting' AND a.deposit_due_at > now() AS deposit_pending,
              a.deposit_status = 'confirmed' AND a.deposit_confirmed_at > now() - interval '24 hours' AS deposit_paid,
              a.deposit_status IS NULL AND a.booking_source <> 'import'
@@ -77,16 +91,17 @@ export async function clientNotices(
                AND a.starts_at BETWEEN now() + interval '15 minutes' AND now() + interval '24 hours' AS due_reminder
            FROM luminix.appointments a
            JOIN luminix.clinics cl ON cl.id = a.clinic_id
+           LEFT JOIN luminix.clinic_profiles pr ON pr.clinic_id = a.clinic_id
            JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
            JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
-           WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone = ANY($2::text[])
+           WHERE a.clinic_id = $1 AND c.status = 'active' AND (CASE WHEN $2::text[] IS NULL THEN c.whatsapp_opt_in_at IS NOT NULL ELSE c.contact_phone = ANY($2::text[]) END)
              AND a.starts_at > now()
              -- Canceled by the space or automatically (never by the client herself), in the last day.
              AND (a.status IN ('scheduled', 'confirmed')
                OR (a.status = 'canceled' AND a.cancellation_origin IS NOT NULL
                  AND a.canceled_at > now() - interval '24 hours'))
            ORDER BY a.starts_at`,
-          [tenant.clinicId, channel.phones.map((n) => '+' + n)],
+          [tenant.clinicId, phoneFilter(channel)],
         )
       ).rows,
     { guardWrites: true },
@@ -98,21 +113,33 @@ export async function clientNotices(
     const id = `${row.id}:${new Date(String(row.starts_at)).toISOString()}`
     const service = String(row.service)
     const code = String(row.id).slice(0, 8)
+    // Notices that carry the link to the space's site (follow and book by herself). The official
+    // number uses the `_link` version of the template, whose button ends in the space's slug.
+    const slug = row.slug ? String(row.slug) : undefined
+    const site = slug ? `https://luminix.beauty/c/${encodeURIComponent(slug)}` : undefined
     const notice = (
       key: string,
       text: string,
       name: string,
       params: string[],
       buttons?: Message['buttons'],
-    ): Notice => ({
-      key: `${key}:${id}`,
-      message: {
-        number,
-        text,
-        ...(buttons && { buttons }),
-        ...(channel.official && { template: { name, params } }),
-      },
-    })
+    ): Notice => {
+      const linked = Boolean(site) && linkedTemplates.has(name)
+      return {
+        key: `${key}:${id}`,
+        message: {
+          number,
+          text: linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
+          ...(buttons && { buttons }),
+          ...(channel.official && {
+            template:
+              linked && linkTemplatesReady()
+                ? { name: `${name}_link`, params, url: slug }
+                : { name, params },
+          }),
+        },
+      }
+    }
     const list: Notice[] = []
     if (row.canceled) {
       list.push(
@@ -226,7 +253,7 @@ export async function clientNotices(
   })
 }
 
-async function ownerPhone(conn: SqlConnection, clinicId: string, allowed: string[]) {
+async function ownerPhone(conn: SqlConnection, clinicId: string, allowed?: string[]) {
   const row = (
     await conn.query(
       `SELECT coalesce(whatsapp_phone, contact_phone) AS phone FROM luminix.clinic_profiles
@@ -235,7 +262,7 @@ async function ownerPhone(conn: SqlConnection, clinicId: string, allowed: string
     )
   ).rows[0]
   const number = String(row?.phone ?? '').slice(1)
-  return allowed.includes(number) ? number : undefined
+  return number && (!allowed || allowed.includes(number)) ? number : undefined
 }
 
 // A manual Pix the client says she paid: the space checks the bank and answers here.
@@ -251,7 +278,11 @@ export async function depositChecks(
     clinicId,
     'agenda:manage',
     async (conn, tenant) => {
-      const number = await ownerPhone(conn, tenant.clinicId, channel.phones)
+      const number = await ownerPhone(
+        conn,
+        tenant.clinicId,
+        channel.open ? undefined : channel.phones,
+      )
       if (!number) return []
       const rows = (
         await conn.query(
@@ -398,47 +429,71 @@ export async function welcomeNotices(
     async (conn, tenant) =>
       (
         await conn.query(
-          `SELECT c.id, c.contact_phone, cl.name AS space FROM luminix.clinic_clients c
+          `SELECT c.id, c.contact_phone, cl.name AS space, c.client_profile_id IS NULL AS invite,
+             CASE WHEN pr.public_enabled THEN cl.slug END AS slug
+           FROM luminix.clinic_clients c
            JOIN luminix.clinics cl ON cl.id = c.clinic_id
-           WHERE c.clinic_id = $1 AND c.status = 'active' AND c.client_profile_id IS NULL
+           LEFT JOIN luminix.clinic_profiles pr ON pr.clinic_id = c.clinic_id
+           WHERE c.clinic_id = $1 AND c.status = 'active'
+             -- A record the team created (invite link) or the client's own sign-up at the space.
+             AND (c.client_profile_id IS NULL OR c.source = 'client_app')
+             AND c.client_removed_at IS NULL
              AND c.whatsapp_opt_in_at > now() - interval '24 hours'
-             AND c.contact_phone = ANY($2::text[])`,
-          [tenant.clinicId, channel.phones.map((n) => '+' + n)],
+             AND (CASE WHEN $2::text[] IS NULL THEN c.whatsapp_opt_in_at IS NOT NULL ELSE c.contact_phone = ANY($2::text[]) END)`,
+          [tenant.clinicId, phoneFilter(channel)],
         )
       ).rows,
     { guardWrites: true },
   )
-  return rows.map((row) => ({
-    key: `welcome:${clinicId}:${row.id}`,
-    message: async () => {
-      const token = await withClinicTransaction(
-        pool,
-        identityId,
-        clinicId,
-        'client:manage',
-        async (conn, tenant) =>
-          String(
-            (
-              await conn.query('SELECT luminix.staff_invite_client($1, $2, $3) AS token', [
-                tenant.clinicId,
-                row.id,
-                newGiftToken(),
-              ])
-            ).rows[0]?.token,
-          ),
-      )
-      const url = inviteLinkUrl(token)
-      if (!url) throw new Error('Invite link unavailable')
-      const space = String(row.space)
-      return {
-        number: String(row.contact_phone).slice(1),
-        text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\nNa sua área você acompanha seus horários e preenche sua ficha:\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
-        ...(channel.official && {
-          template: { name: 'boas_vindas_espaco', params: [space], url: token },
-        }),
-      }
-    },
-  }))
+  return rows
+    .filter((row) => row.invite || !channel.official || linkTemplatesReady())
+    .map((row) => ({
+      key: `welcome:${clinicId}:${row.id}`,
+      message: async () => {
+        if (!row.invite) {
+          // She signed up herself: no invite to issue, only the way to follow and book at the space.
+          const space = String(row.space)
+          const slug = row.slug ? String(row.slug) : undefined
+          if (channel.official && !slug) throw new Error('Space site unavailable')
+          const site = slug
+            ? `https://luminix.beauty/c/${encodeURIComponent(slug)}`
+            : 'https://luminix.beauty/cliente'
+          return {
+            number: String(row.contact_phone).slice(1),
+            text: `✨ *${space}*\n\nSeu cadastro foi concluído!\n\nPelo site do espaço você acompanha seus agendamentos e agenda novos horários:\n${site}\n\nPara agendar por aqui, é só responder esta mensagem.`,
+            ...(channel.official && {
+              template: { name: 'boas_vindas_cadastro', params: [space], url: slug ?? '' },
+            }),
+          }
+        }
+        const token = await withClinicTransaction(
+          pool,
+          identityId,
+          clinicId,
+          'client:manage',
+          async (conn, tenant) =>
+            String(
+              (
+                await conn.query('SELECT luminix.staff_invite_client($1, $2, $3) AS token', [
+                  tenant.clinicId,
+                  row.id,
+                  newGiftToken(),
+                ])
+              ).rows[0]?.token,
+            ),
+        )
+        const url = inviteLinkUrl(token)
+        if (!url) throw new Error('Invite link unavailable')
+        const space = String(row.space)
+        return {
+          number: String(row.contact_phone).slice(1),
+          text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\nNa sua área você acompanha seus horários e preenche sua ficha:\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
+          ...(channel.official && {
+            template: { name: 'boas_vindas_espaco', params: [space], url: token },
+          }),
+        }
+      },
+    }))
 }
 
 /** Happy birthday on the day, for clients who accepted messages (the space switched it on). */
@@ -459,7 +514,7 @@ export async function birthdayNotices(
     connection.release()
   }
   return rows
-    .filter((row) => row.send_whatsapp && channel.phones.includes(String(row.phone).slice(1)))
+    .filter((row) => row.send_whatsapp && allows(channel, String(row.phone).slice(1)))
     .map((row) => {
       const space = String(row.clinic_name)
       const first = String(row.client_name).trim().split(/\s+/)[0]!
