@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { useId, useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
+  CheckboxField,
   DateInputField,
   SearchInput,
   SelectField,
@@ -1317,8 +1318,8 @@ export function QuickClientModal({
   offerInvite?: boolean
 }) {
   const formId = useId()
-  const [created, setCreated] = useState<BookingClient | null>(null)
-  const [form, setForm] = useState({ name: '', phone: '', birthDate: '', notes: '' })
+  const [created, setCreated] = useState<{ client: BookingClient; sent: boolean } | null>(null)
+  const [form, setForm] = useState({ name: '', phone: '', birthDate: '', notes: '', invite: true })
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null)
   const { attach: showRepeated, ready: repeatedSeen } = useRevealWarning(duplicates)
   const [saving, setSaving] = useState(false)
@@ -1327,7 +1328,7 @@ export function QuickClientModal({
   useEffect(() => {
     if (!isOpen) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a fresh form each time it opens
-    setForm({ name: '', phone: '', birthDate: '', notes: '' })
+    setForm({ name: '', phone: '', birthDate: '', notes: '', invite: true })
     setDuplicates(null)
     setError('')
     setCreated(null)
@@ -1347,10 +1348,12 @@ export function QuickClientModal({
         phone,
         birthDate: form.birthDate,
         notes: form.notes,
+        // The welcome with the sign-up and health-file link leaves on its own (ADR-052).
+        whatsappOptIn: Boolean(phone) && form.invite,
         confirmDuplicatePhone,
       })
       onCreated(`${form.name.trim()} cadastrada.`, client)
-      if (offerInvite) setCreated(client)
+      if (offerInvite) setCreated({ client, sent: Boolean(phone) && form.invite })
       else onOpenChange(false)
     } catch (caught) {
       const body =
@@ -1368,15 +1371,26 @@ export function QuickClientModal({
       <QuickModal
         isOpen={isOpen}
         onOpenChange={onOpenChange}
-        title={`${created.display_name.split(' ')[0]} cadastrada`}
-        subtitle="Convide para o app: ela cria a conta e já entra neste cadastro, sem duplicar."
+        title={`${created.client.display_name.split(' ')[0]} cadastrada`}
+        subtitle={
+          created.sent
+            ? 'A mensagem de boas-vindas sai sozinha pelo WhatsApp do Luminix, em instantes. Nada para fazer aqui.'
+            : 'Convide para o app: ela cria a conta e já entra neste cadastro, sem duplicar.'
+        }
         footer={<Button onPress={() => onOpenChange(false)}>Concluir</Button>}
       >
+        {created.sent ? (
+          <p className="invite-status">
+            Ela recebe o link para confirmar o cadastro e preencher a ficha de saúde pelo próprio
+            celular. Se preferir, copie o convite abaixo.
+          </p>
+        ) : null}
         <InviteClientActions
           api={api}
-          clientId={created.id}
-          name={created.display_name}
-          phone={created.contact_phone ?? null}
+          clientId={created.client.id}
+          name={created.client.display_name}
+          phone={created.client.contact_phone ?? null}
+          copyOnly={created.sent}
         />
       </QuickModal>
     )
@@ -1441,6 +1455,16 @@ export function QuickClientModal({
           value={form.birthDate}
           onChange={(birthDate) => setForm({ ...form, birthDate })}
         />
+        {form.phone ? (
+          <div className="manager-field-wide">
+            <CheckboxField
+              isSelected={form.invite}
+              onChange={(invite) => setForm({ ...form, invite })}
+              label="📲 Enviar o link de cadastro pelo WhatsApp"
+              description="A cliente confirma os dados e preenche a ficha de saúde pelo celular; você não precisa preencher. Desmarque se ela não quiser."
+            />
+          </div>
+        ) : null}
         <TextAreaField
           className="manager-field-wide"
           label="Observações (alergias, cuidados)"

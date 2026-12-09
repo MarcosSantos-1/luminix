@@ -16,12 +16,15 @@ export function InviteClientActions({
   name,
   phone,
   compact = false,
+  copyOnly = false,
 }: {
   api: ClinicApi
   clientId: string
   name: string
   phone: string | null
   compact?: boolean
+  /** The message already went out on its own; only the link to copy stays. */
+  copyOnly?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -65,9 +68,11 @@ export function InviteClientActions({
 
   return (
     <div className={compact ? 'invite-actions is-compact' : 'invite-actions'}>
-      <Button isDisabled={busy} onPress={() => void run('whatsapp')}>
-        <MessageCircle size={17} aria-hidden /> Enviar pelo meu WhatsApp
-      </Button>
+      {copyOnly ? null : (
+        <Button isDisabled={busy} onPress={() => void run('whatsapp')}>
+          <MessageCircle size={17} aria-hidden /> Enviar pelo meu WhatsApp
+        </Button>
+      )}
       <Button variant="ghost" isDisabled={busy} onPress={() => void run('copy')}>
         <Copy size={17} aria-hidden /> Copiar convite
       </Button>
