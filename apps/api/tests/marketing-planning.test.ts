@@ -15,6 +15,7 @@ let db: PGlite
 let connection: SqlConnection
 let app: Awaited<ReturnType<typeof buildApp>>
 const clinics = new Map<string, string>()
+const identities = new Map<string, string>()
 const clients = new Map<string, string>()
 const files = new Map<string, Buffer>()
 
@@ -57,6 +58,7 @@ beforeAll(async () => {
     )
     await connection.query("UPDATE luminix.clinics SET status = 'active' WHERE id = $1", [id])
     clinics.set(label, id)
+    identities.set(label, String(identity))
     await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [id])
     clients.set(
       label,
@@ -220,7 +222,7 @@ describe('voucher automático', () => {
       expect(message.text).not.toContain('voucher')
       await notice.sent!()
       // The voucher is a second message, with the space's note.
-      const [gift] = await voucherNotices(pool, channel(), clinics.get('a')!)
+      const [gift] = await voucherNotices(pool, channel(), clinics.get('a')!, identities.get('a')!)
       const inside = hour < 20
       expect(Boolean(gift)).toBe(inside)
       if (gift && typeof gift.message !== 'function') {

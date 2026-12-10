@@ -248,6 +248,7 @@ describe('versioned core migration', () => {
       { name: '0136_links_site_without_highlights.sql' },
       { name: '0137_anamnesis_identity.sql' },
       { name: '0138_marketing_limit_per_creative.sql' },
+      { name: '0139_client_voucher_redemption.sql' },
     ])
   })
 

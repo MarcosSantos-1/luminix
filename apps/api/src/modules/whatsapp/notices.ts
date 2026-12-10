@@ -670,9 +670,32 @@ export async function voucherNotices(
   pool: TenantPool,
   channel: Channel,
   clinicId: string,
+  identityId: string,
 ): Promise<Notice[]> {
   if (channel.official && !clientTemplatesReady()) return []
   const rows = await query(pool, 'SELECT * FROM luminix.voucher_messages_due($1)', [clinicId])
+  if (!rows.length) return []
+  // The space's public site; without one the button opens the client area.
+  const slug = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'client:read',
+    async (conn, tenant) => {
+      const row = (
+        await conn.query(
+          `SELECT cl.slug FROM luminix.clinics cl
+             JOIN luminix.clinic_profiles pr ON pr.clinic_id = cl.id AND pr.public_enabled
+            WHERE cl.id = $1`,
+          [tenant.clinicId],
+        )
+      ).rows[0]
+      return row?.slug ? String(row.slug) : undefined
+    },
+  )
+  const site = slug
+    ? `https://luminix.beauty/c/${encodeURIComponent(slug)}`
+    : 'https://luminix.beauty/cliente'
   return rows
     .filter((row) => allows(channel, String(row.phone).slice(1)))
     .slice(0, perPass)
@@ -697,14 +720,16 @@ export async function voucherNotices(
             `🎁 *${space}*`,
             `${first}, você recebeu um voucher: *${detail}*.`,
             note,
-            'Para usar, é só responder esta mensagem e agendar.',
+            `Escolha seu horário e use seu voucher: ${site}`,
           ]
             .filter(Boolean)
             .join('\n\n'),
           ...(channel.official && {
             template: {
-              name: 'voucher_cliente',
+              // The version with the button, once the `_link` templates are switched on.
+              name: linkTemplatesReady() ? 'voucher_cliente_link' : 'voucher_cliente',
               params: [first, space, detail, note || 'Esperamos você!'],
+              ...(linkTemplatesReady() && { url: slug ?? '_area' }),
             },
           }),
         },
