@@ -33,7 +33,10 @@ import {
   useClient,
   visitorAvailability,
   visitorOpenDays,
+  refreshSpace,
 } from '../../../lib/client-app/store'
+import { voucherFor } from '../../../lib/client-app/voucher'
+import { VoucherToggle } from '../../../components/client-app/voucher-toggle'
 import type { Availability } from '../../../lib/client-app/types'
 import { fetchSpace } from '../../../components/client-app/use-clinic'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
@@ -122,6 +125,12 @@ function BookingDialog({
   onClose: () => void
 }) {
   const { ready, account } = useClient()
+  const [useVoucher, setUseVoucher] = useState(true)
+  const linked = Boolean(account?.spaces[slug])
+  // Vouchers come with the space's data, loaded here for a linked client.
+  useEffect(() => {
+    if (linked) void refreshSpace(slug)
+  }, [linked, slug])
   // Evaluations first: they are the door for someone who does not know the space yet.
   const evaluations = services.filter(isEvaluation)
   const others = services.filter((service) => !isEvaluation(service))
@@ -192,6 +201,10 @@ function BookingDialog({
   // A team of two or more asks who comes first, once the day's times are known.
   const step: Step =
     rawStep === 'time' && picker && professional === null ? 'professional' : rawStep
+  const basePrice = service ? (service.promoPriceCents ?? service.priceCents) : 0
+  const voucher = service
+    ? voucherFor(account?.spaces[slug]?.vouchers ?? [], service, basePrice, day)
+    : null
   const who =
     professional && professional !== ANY ? team.find((item) => item.id === professional) : null
 
@@ -246,6 +259,12 @@ function BookingDialog({
       slug,
       { serviceId: service.id, professionalId: who ? who.id : null, start: `${day}T${time}` },
       'local',
+      'full',
+      null,
+      null,
+      null,
+      null,
+      useVoucher ? (voucher?.id ?? null) : null,
     )
     setBusy(false)
     if (booked.error) return setError(booked.error)
@@ -522,6 +541,14 @@ function BookingDialog({
                       Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
                       estiver instalado).
                     </p>
+                    {voucher && (
+                      <VoucherToggle
+                        voucher={voucher}
+                        baseCents={basePrice}
+                        checked={useVoucher}
+                        onChange={setUseVoucher}
+                      />
+                    )}
                     {error && (
                       <p className="cb-error" role="alert">
                         {error}

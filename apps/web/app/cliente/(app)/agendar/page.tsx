@@ -1,6 +1,8 @@
 'use client'
 
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
+import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
+import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
 import {
   AddressSearch,
   placeText,
@@ -145,6 +147,7 @@ export default function BookingPage() {
     data: Availability | null
   } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [useVoucher, setUseVoucher] = useState(true)
   const [at, setAt] = useState<Stage>('service')
   const [done, setDone] = useState<{
     start: string
@@ -437,12 +440,25 @@ export default function BookingPage() {
   // A package is paid as a whole: its price, not the session's.
   // The travel fee joins the amount of a home visit.
   const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
-  const price = pack ? pack.priceCents : service && priced ? effectivePrice(service) + homeFee : 0
+  const fullPrice = pack
+    ? pack.priceCents
+    : service && priced
+      ? effectivePrice(service) + homeFee
+      : 0
+  const voucher =
+    service && priced && !pack && !moving
+      ? voucherFor(space.vouchers, service, effectivePrice(service), picked)
+      : null
+  const applied = voucher && useVoucher ? voucher : null
+  const price =
+    applied && service ? fullPrice - voucherDiscount(applied, effectivePrice(service)) : fullPrice
+  // Covered by the voucher (or below Stripe's minimum): nothing to pay ahead.
+  const free = Boolean(applied) && price < MIN_ONLINE
   const packApp = Boolean(pack && packages?.payment.app)
   const packClinic = Boolean(pack && (packages?.payment.clinic ?? true))
   const start = picked && time ? `${picked}T${time}` : null
   // Deposit of this service (ADR-042), in the app (Stripe) or by the space's own Pix.
-  const depositRule = !moving && priced && !pack ? (current?.deposit ?? null) : null
+  const depositRule = !moving && priced && !pack && !free ? (current?.deposit ?? null) : null
   const depositCents =
     service && depositRule
       ? depositOf({ ...service, priceCents: price, promoPriceCents: null }, null, {
@@ -458,7 +474,7 @@ export default function BookingPage() {
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
   const payInApp = pack
     ? packApp
-    : Boolean(priced && !variable && current?.inAppPayments && !moving)
+    : Boolean(priced && !variable && !free && current?.inAppPayments && !moving)
   // A service with a deposit in the app (or a package only paid in the app) cannot be left for
   // the day: Pix or card now.
   const payMethod: Payment['method'] =
@@ -563,6 +579,7 @@ export default function BookingPage() {
       atHome && place ? placeText(place) : null,
       atHome && place ? { lat: place.match.lat, lng: place.match.lng } : null,
       ownPack?.id ?? null,
+      applied?.id ?? null,
     )
     setBusy(false)
     if (result.error) {
@@ -1283,6 +1300,15 @@ export default function BookingPage() {
               </div>
             )}
           </dl>
+          {voucher && service && (
+            <VoucherToggle
+              voucher={voucher}
+              baseCents={effectivePrice(service)}
+              extraCents={homeFee}
+              checked={useVoucher}
+              onChange={setUseVoucher}
+            />
+          )}
           {!moving && variable && (
             <p className="ca-note">O valor final é definido pelo espaço no atendimento.</p>
           )}

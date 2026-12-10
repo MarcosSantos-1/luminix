@@ -1,3 +1,4 @@
+import type { ClientVoucher } from './voucher'
 import type { AnamnesisRecord, Level, SpaceRules } from '@luminix/contracts/anamnesis'
 
 // Client area model, filled from the Luminix API (`/client/*`, ADR-029). Only view preferences,
@@ -156,6 +157,8 @@ export type SpaceLink = {
   loaded: boolean
   policy: BookingPolicy | null
   appointments: Appointment[]
+  /** Vouchers she can still use at this space. */
+  vouchers: ClientVoucher[]
   payments: Payment[]
   notices: Notice[]
 }

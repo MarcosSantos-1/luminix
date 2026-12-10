@@ -47,6 +47,7 @@ import type {
   GiftView,
   OwnPackage,
 } from './types'
+import type { ClientVoucher } from './voucher'
 
 type ApiAnamnesis = unknown
 type Me = {
@@ -120,7 +121,12 @@ type State = {
   summaries: Record<string, SpaceSummary>
   spaceData: Record<
     string,
-    { policy: BookingPolicy; appointments: Appointment[]; voucherNotices?: VoucherNotice[] }
+    {
+      policy: BookingPolicy
+      appointments: Appointment[]
+      voucherNotices?: VoucherNotice[]
+      vouchers?: ClientVoucher[]
+    }
   >
   prefs: Prefs
 }
@@ -236,6 +242,8 @@ const messages: Record<string, string> = {
     'Este espaço não recebe pacotes dessa forma. Escolha outra forma de pagamento.',
   'Package unavailable': 'Este pacote não está mais disponível. Fale com o espaço.',
   'Appointment closed': 'Este horário já passou ou foi encerrado.',
+  'Voucher unavailable':
+    'Esse voucher não vale para este horário. Desmarque o voucher ou escolha outro dia.',
   'Deposit required': 'Este serviço pede um sinal para reservar o horário. Escolha como pagar.',
   'Gift unavailable': 'Este presente não está mais disponível.',
   'Own gift': 'Este presente é seu. Envie o link para quem vai ganhar ou fique com ele.',
@@ -523,6 +531,7 @@ function accountOf(current: State): Account | null {
         loaded: Boolean(data),
         policy: data?.policy ?? null,
         appointments,
+        vouchers: data?.vouchers ?? [],
         payments: paymentsOf(appointments),
         notices: [
           ...noticesOf({ summary, linkedAt: link.linkedAt }, appointments),
@@ -575,6 +584,7 @@ export async function refreshSpace(slug: string) {
       policy: BookingPolicy
       appointments: ApiAppointment[]
       voucherNotices?: VoucherNotice[]
+      vouchers?: ClientVoucher[]
     }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`)
     set({
       spaceData: {
@@ -583,6 +593,7 @@ export async function refreshSpace(slug: string) {
           policy: data.policy,
           appointments: data.appointments.map(toAppointment),
           voucherNotices: data.voucherNotices,
+          vouchers: data.vouchers,
         },
       },
     })
@@ -1079,6 +1090,8 @@ export async function book(
   homePoint: { lat: number; lng: number } | null = null,
   /** A package she already has: the visit uses one of its sessions (0106). */
   ownedPackageId: string | null = null,
+  /** Her voucher, discounted from this booking. */
+  voucherId: string | null = null,
 ): Promise<{
   error: string | null
   status?: 'confirmed' | 'scheduled'
@@ -1100,6 +1113,7 @@ export async function book(
         ...(input.professionalId ? { professionalId: input.professionalId } : {}),
         localStartsAt: input.start,
         paymentMethod: method,
+        ...(voucherId ? { voucherId } : {}),
         ...(homeAddress ? { homeAddress } : {}),
         ...(homeAddress && homePoint ? { homeLat: homePoint.lat, homeLng: homePoint.lng } : {}),
         // This app shows the space's Pix code when the service asks for a deposit.

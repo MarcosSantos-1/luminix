@@ -560,6 +560,59 @@ describe('área do cliente', () => {
     expect(agenda.total).toBe(2)
   })
 
+  it('a cliente usa o próprio voucher ao agendar e o recebe de volta se cancelar', async () => {
+    const date = new Date(Date.parse(nextWeekday()) + 28 * 86400000).toISOString().slice(0, 10)
+    const user = 'cliente-resgate'
+    const path = `/client/spaces/${slugA}/appointments`
+    await call(user, 'PUT', '/client/me', { name: 'Cliente Resgate', phone: '11955552222' })
+    await call(user, 'PUT', '/client/me/anamnesis', {
+      ...anamnesis,
+      answers: { ...basic, ...health, cpf: '52998224725' },
+    })
+    await call(user, 'POST', '/client/spaces', { slug: slugA, shareAnamnesis: true })
+    const clients = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients
+    const clientId = clients.find(
+      (item: { display_name: string }) => item.display_name === 'Cliente Resgate',
+    ).id
+    const voucherId = randomUUID()
+    const issued = await call(
+      'owner-a',
+      'POST',
+      `/clinics/${clinicA}/clients/${clientId}/vouchers`,
+      {
+        id: voucherId,
+        type: 'fixed',
+        value: 3000,
+        expiresOn: date,
+      },
+    )
+    expect(issued.statusCode, issued.body).toBe(201)
+    const space = async () => (await call(user, 'GET', path)).json()
+    expect((await space()).vouchers).toEqual([
+      expect.objectContaining({ id: voucherId, type: 'fixed', value: 3000 }),
+    ])
+    const book = { serviceId: solo, localStartsAt: `${date}T09:00`, paymentMethod: 'local' }
+    // Another client cannot use it, and nothing is booked.
+    const stranger = await call('cliente-2', 'POST', path, { ...book, voucherId })
+    expect(stranger.statusCode).not.toBe(201)
+    const booked = await call(user, 'POST', path, { ...book, voucherId })
+    expect(booked.statusCode, booked.body).toBe(201)
+    const used = await space()
+    expect(used.vouchers).toEqual([])
+    expect(
+      used.appointments.find((entry: { id: string }) => entry.id === booked.json().id).priceCents,
+    ).toBe(5000)
+    const again = await call(user, 'POST', path, {
+      ...book,
+      localStartsAt: `${date}T10:00`,
+      voucherId,
+    })
+    expect(again.statusCode, again.body).toBe(409)
+    const canceled = await call(user, 'POST', `${path}/${booked.json().id}/cancel`, {})
+    expect(canceled.statusCode, canceled.body).toBe(200)
+    expect((await space()).vouchers).toHaveLength(1)
+  })
+
   it('remarca e cancela só o que é seu', async () => {
     const date = nextWeekday()
     const mine = (await call('cliente-1', 'GET', `/client/spaces/${slugA}/appointments`)).json()

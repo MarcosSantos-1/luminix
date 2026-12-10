@@ -290,6 +290,11 @@ function sqlFailure(error: unknown) {
     return { status: 409, error: 'Service unavailable' }
   if (message.includes('Cancellation closed')) return { status: 409, error: 'Cancellation closed' }
   if (message.includes('Rescheduling closed')) return { status: 409, error: 'Rescheduling closed' }
+  if (message.includes('Voucher covers the visit'))
+    return { status: 409, error: 'Pay at the clinic' }
+  if (message.includes('Voucher deposit required'))
+    return { status: 409, error: 'Deposit required' }
+  if (message.includes('Voucher unavailable')) return { status: 409, error: 'Voucher unavailable' }
   if (message.includes('Deposit unavailable')) return { status: 409, error: 'Deposit unavailable' }
   if (message.includes('Appointment closed')) return { status: 409, error: 'Appointment closed' }
   if (message.includes('Package unavailable')) return { status: 409, error: 'Package unavailable' }
@@ -921,7 +926,19 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
              FROM luminix.client_voucher_notices($1, $2)`,
           [scope!.clinicId, scope!.clientId],
         )
+        const { rows: usable } = await connection.query(
+          `SELECT id, discount_type, discount_value, expires_on::text, service_id
+             FROM luminix.client_vouchers_available($1, $2)`,
+          [scope!.clinicId, scope!.clientId],
+        )
         return {
+          vouchers: usable.map((row) => ({
+            id: row.id,
+            type: row.discount_type,
+            value: Number(row.discount_value),
+            expiresOn: row.expires_on,
+            serviceId: row.service_id ?? null,
+          })),
           voucherNotices: vouchers.map((row) => {
             const discount =
               row.discount_type === 'percent'
@@ -933,13 +950,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               return {
                 id: `voucher-${row.id}`,
                 title: 'Você ganhou um serviço grátis',
-                body: `${String(row.service_name ?? 'Um serviço')} por conta do espaço, até ${String(row.expires_on).split('-').reverse().join('/')}. Fale com o espaço para agendar.`,
+                body: `${String(row.service_name ?? 'Um serviço')} por conta do espaço, até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar pelo site.`,
                 at: row.created_at,
               }
             return {
               id: `voucher-${row.id}`,
               title: 'Você recebeu um voucher',
-              body: `${discount} de desconto até ${String(row.expires_on).split('-').reverse().join('/')}. Fale com o espaço para usar.`,
+              body: `${discount} de desconto até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar pelo site.`,
               at: row.created_at,
             }
           }),
@@ -1818,6 +1835,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       ownedPackageId?: string
       /** The phone app: Stripe sends her back into the app, not to the site. */
       returnTo?: 'app'
+      /** Her voucher, discounted from this booking. */
+      voucherId?: string
       homeAddress?: string
       /** The point picked in the address search (0098). */
       homeLat?: number
@@ -1844,6 +1863,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             // A package she already has (0106): the visit uses one of its sessions, no charge.
             ownedPackageId: { type: 'string', pattern: uuid },
             returnTo: { type: 'string', enum: ['app'] },
+            voucherId: { type: 'string', pattern: uuid },
             // Home visit (0095): the address makes it one.
             homeAddress: { type: 'string', minLength: 8, maxLength: 240 },
             homeLat: { type: 'number', minimum: -90, maximum: 90 },
@@ -1865,6 +1885,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         ownedPackageId &&
         (online || packageId || request.body.homeAddress !== undefined || request.body.payAmount)
       )
+        return reply.code(400).send({ error: 'Invalid request' })
+      const voucherId = request.body.voucherId ?? null
+      if (voucherId && (packageId || ownedPackageId))
         return reply.code(400).send({ error: 'Invalid request' })
       const onlineDeposit = online && request.body.payAmount === 'deposit'
       if ((!online || packageId) && request.body.payAmount === 'deposit')
@@ -1946,8 +1969,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           // Paying in the app (the deposit or the full price) covers it (ADR-042); the space's
           // own Pix only works when it has a key.
           const pix = needsDeposit && !online ? await spacePix(connection, scope!.clinicId) : null
-          if (needsDeposit && !online && (request.body.deposit !== 'pix' || !pix))
-            return reply.code(409).send({ error: 'Deposit required' })
+          // With a voucher the visit may end up free: checked again after the discount.
+          const missingPix = needsDeposit && !online && (request.body.deposit !== 'pix' || !pix)
+          if (missingPix && !voucherId) return reply.code(409).send({ error: 'Deposit required' })
           if (onlineDeposit && !needsDeposit)
             return reply.code(400).send({ error: 'Payment unavailable' })
           // "A combinar" and "a partir de": the clinic sets the amount at the visit, so these are
@@ -2051,6 +2075,20 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               id,
               ownedPackageId,
             ])
+          // Before any hold: deposit and payment are charged on the discounted price.
+          if (voucherId) {
+            const left = Number(
+              (
+                await connection.query(
+                  'SELECT luminix.client_redeem_voucher($1, $2, $3, $4) AS left_cents',
+                  [scope!.clinicId, scope!.clientId, id, voucherId],
+                )
+              ).rows[0]?.left_cents,
+            )
+            // Thrown, not replied: the booking is rolled back with it.
+            if (online && left < 50) throw new Error('Voucher covers the visit')
+            if (left > 0 && missingPix) throw new Error('Voucher deposit required')
+          }
           if (online) {
             const hold = (
               packageId
