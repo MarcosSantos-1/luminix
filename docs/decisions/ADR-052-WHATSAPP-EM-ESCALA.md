@@ -172,13 +172,13 @@ Todos em Português (BR), categoria Utilidade, com amostras fictícias. Variáve
 | `proposta_de_horario`           | espaço, serviço, horário proposto               | link fixo "Ver proposta": `/cliente/agenda`                       |
 | `boas_vindas_espaco`            | espaço                                          | link "Acessar minha área": `https://luminix.beauty/convite/{{1}}` |
 
-Em 2026-12-10 entrou no código `atendimento_concluido` (**falta criar na Meta**, categoria
+Em 2026-12-10 entrou no código `atendimento_concluido` (enviado à Meta no mesmo dia, categoria
 Utilidade), enviado até 24 h depois de concluir o atendimento. Variáveis: espaço, serviço,
 horário, resumo (pagamento recebido e sessão do pacote, ou “Registrado no seu histórico.”).
 Corpo:
 
 ```
-*{{1}}*
+✅ *{{1}}*
 
 Seu atendimento foi concluído.
 

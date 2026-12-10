@@ -164,15 +164,7 @@ export const scenes: Record<string, Scene[]> = {
       messages: [
         {
           from: 'in',
-          text: '*Bella Estética*\
-\
-Seu atendimento foi concluído.\
-\
-💆 Limpeza de pele\
-📅 12/12/2026, 14:00\
-🧾 Pagamento de R$ 180,00 recebido por Pix. Sessão 2 de 4 do pacote.\
-\
-Obrigada pela visita.',
+          text: '✅ *Bella Estética*\n\nSeu atendimento foi concluído.\n\n💆 Limpeza de pele\n📅 12/12/2026, 14:00\n🧾 Pagamento de R$ 180,00 recebido por Pix. Sessão 2 de 4 do pacote.\n\nObrigada pela visita.',
         },
         { from: 'out', text: 'Amei! Obrigada 💕' },
       ],

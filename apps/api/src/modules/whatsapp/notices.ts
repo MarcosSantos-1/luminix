@@ -466,7 +466,7 @@ export async function completedNotices(
         channel,
         undefined,
         String(row.contact_phone).slice(1),
-        `*${space}*\n\nSeu atendimento foi concluído.\n\n💆 ${service}\n📅 ${start}\n🧾 ${summary}\n\nObrigada pela visita.`,
+        `✅ *${space}*\n\nSeu atendimento foi concluído.\n\n💆 ${service}\n📅 ${start}\n🧾 ${summary}\n\nObrigada pela visita.`,
         'atendimento_concluido',
         [space, service, start, summary],
       ),
