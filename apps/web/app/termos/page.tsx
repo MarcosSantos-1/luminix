@@ -100,7 +100,7 @@ const sections: LegalSection[] = [
           Defesa do Consumidor).
         </p>
         <p>
-          O plano inclui limites de uso justo, como 30 criativos de marketing feitos por IA por mês
+          O plano inclui limites de uso justo, como 20 criativos de marketing feitos por IA por mês
           e por espaço (todos os formatos de um criativo contam uma vez; refazer conta como novo).
           Textos, legendas e ideias não entram nessa conta. Limites podem ser revistos com aviso
           prévio.

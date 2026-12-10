@@ -758,7 +758,7 @@ export const featureGroups: FeatureGroup[] = [
           {
             question: 'Tem limite de artes?',
             answer:
-              'Sim, 30 criativos por mês por espaço. Cada criativo conta uma vez, com todos os formatos (feed, story, quadrado); refazer conta como um novo. Textos, legendas e ideias não entram na conta.',
+              'Sim, 20 criativos por mês por espaço. Cada criativo conta uma vez, com todos os formatos (feed, story, quadrado); refazer conta como um novo. Textos, legendas e ideias não entram na conta.',
           },
         ],
       },

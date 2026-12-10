@@ -227,3 +227,4 @@ painel mostram a geração em andamento e o banner aguardando aprovação.
 
 O app instalado nos celulares só mostra o banner depois de uma nova build. Imagens públicas de
 banners retirados não são apagadas (ver TD-019).
+- Desde 2026-12-10 o limite padrão é de 20 criativos por mês e por espaço (antes 30).

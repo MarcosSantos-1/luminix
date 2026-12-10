@@ -1202,7 +1202,7 @@ const qaAi = {
   })),
   promotions: [],
   photos: [],
-  usage: { images: 4, imageLimit: 40 },
+  usage: { images: 4, imageLimit: 20 },
 }
 const qaPiece = (id: string, format: string, status: string) => ({
   id,

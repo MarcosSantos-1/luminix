@@ -20,7 +20,7 @@ export function marketingConfig(env: NodeJS.ProcessEnv = process.env) {
     globalDailyUsd: number(env.MARKETING_GLOBAL_DAILY_USD, 5),
     globalMonthlyUsd: number(env.MARKETING_GLOBAL_MONTHLY_USD, 30),
     clinicMonthlyUsd: number(env.MARKETING_CLINIC_MONTHLY_USD, 5),
-    clinicMonthlyImages: number(env.MARKETING_CLINIC_MONTHLY_IMAGES, 30),
+    clinicMonthlyImages: number(env.MARKETING_CLINIC_MONTHLY_IMAGES, 20),
     /** Novas tentativas automáticas quando a revisão reprova (nunca mais que 1). */
     maxAutoRetries: Math.min(1, number(env.MARKETING_MAX_AUTO_RETRIES, 1)),
   }
