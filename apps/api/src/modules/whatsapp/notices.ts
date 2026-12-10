@@ -135,17 +135,20 @@ export async function clientNotices(
       params: string[],
       buttons?: Message['buttons'],
     ): Notice => {
-      const linked = Boolean(site) && linkedTemplates.has(name)
+      // The official number always has the button: a space without a public site opens the client
+      // area (`/c/_area` redirects there; "_" never appears in a slug).
+      const linked =
+        linkedTemplates.has(name) && (Boolean(site) || (channel.official && linkTemplatesReady()))
       return {
         key: `${key}:${id}`,
         message: {
           number,
-          text: linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
+          text: site && linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
           ...(buttons && { buttons }),
           ...(channel.official && {
             template:
               linked && linkTemplatesReady()
-                ? { name: `${name}_link`, params, url: slug }
+                ? { name: `${name}_link`, params, url: slug ?? '_area' }
                 : { name, params },
           }),
         },

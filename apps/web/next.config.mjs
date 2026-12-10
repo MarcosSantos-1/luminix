@@ -14,6 +14,10 @@ const nextConfig = {
   // Dev only: 127.0.0.1 opens the site with its own storage, signed out, beside a localhost session.
   allowedDevOrigins: ['127.0.0.1'],
   // Google/Apple sign-in served from our own domain (see lib/client-app/firebase.ts, authDomain).
+  // Button of the WhatsApp templates for a space without a public site (whatsapp/notices.ts).
+  async redirects() {
+    return [{ source: '/c/_area', destination: '/cliente', permanent: false }]
+  },
   async rewrites() {
     return [
       {
