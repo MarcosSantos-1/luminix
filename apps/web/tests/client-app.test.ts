@@ -117,10 +117,14 @@ test('ficha: nível do espaço vem dos serviços e a ficha básica é reaproveit
     answers: { sex: 'male', birthDate: '1990-01-01', allergies: 'no', cosmeticAllergy: 'no' },
   }
   assert.equal(recordState(basic, 1), 'ok')
-  // CPF is asked on the next update, without invalidating what was already saved.
-  assert.ok(missingSteps(1, basic.answers, basic.photo).some((step) => step.id === 'cpf'))
-  const typo = { ...basic.answers, cpf: '12345678900' }
-  assert.ok(missingSteps(1, typo, basic.photo).some((step) => step.id === 'cpf'))
+  // Basic records never ask for identification; complete ones and waxing spaces do.
+  const asksCpf = (...args: Parameters<typeof missingSteps>) =>
+    missingSteps(...args).some((step) => step.id === 'cpf')
+  assert.ok(!asksCpf(1, basic.answers, basic.photo))
+  assert.ok(asksCpf(3, basic.answers, basic.photo))
+  assert.ok(asksCpf(1, { ...basic.answers, cpf: '12345678900' }, basic.photo, [], true))
+  assert.ok(!asksCpf(1, { ...basic.answers, identityDocument: 'sent' }, basic.photo, [], true))
+  assert.equal(recordState(basic, 1, { identityRequired: true }), 'incomplete')
   assert.equal(recordState(basic, 3), 'incomplete')
   // Upgrading to level III asks only what is missing, never photo or birth date again.
   const missing = missingSteps(3, basic.answers, basic.photo).map((step) => step.id)
