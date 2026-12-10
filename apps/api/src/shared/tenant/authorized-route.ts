@@ -59,6 +59,7 @@ export function createAuthorizedRoute(
         permission,
         async (connection, tenant) => {
           request.tenantContext = tenant
+          request.noticeClinic = tenant.clinicId
           try {
             const result = await work(connection, tenant)
             if (affectsPublicPage) {

@@ -608,6 +608,69 @@ export function whatsappRoutes(
       }
     },
   )
+  // Returns how many messages the provider accepted. Safe to run twice: each notice is claimed.
+  async function sendNotices(
+    via: Channel,
+    build: typeof clientNotices,
+    clinicId: string,
+    identityId: string,
+  ) {
+    let accepted = 0
+    if (!pool || (!via.open && !via.phones.length)) return accepted
+    try {
+      for (const notice of await build(pool, via, clinicId, identityId)) {
+        const status = await dispatch(db, via, notice.key, notice.message)
+        if (status !== 'accepted') continue
+        await notice.sent?.()
+        accepted++
+      }
+    } catch (error) {
+      app.log.warn({
+        event: 'whatsapp_notices_unavailable',
+        clinicId,
+        job: build.name,
+        error: (error as Error).message,
+      })
+    }
+    return accepted
+  }
+  // Booking, rescheduling and canceling go out right after the request that did it; the minute
+  // timer stays for reminders and as the retry. One clinic at a time, repeated writes coalesce.
+  const queued = new Set<string>()
+  let draining = false
+  async function noticesNow(clinicId: string) {
+    queued.add(clinicId)
+    if (draining) return
+    draining = true
+    try {
+      for (const next of queued) {
+        queued.delete(next)
+        const channel = configured.find((c) => c.clinicId === next)
+        if (!channel?.identityId) continue
+        for (const build of [clientNotices, depositChecks, depositReturns, welcomeNotices])
+          await sendNotices(channel, build, next, channel.identityId)
+      }
+    } finally {
+      draining = false
+    }
+  }
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.method === 'GET' || req.method === 'OPTIONS' || reply.statusCode >= 400) return
+    const url = req.routeOptions.url ?? ''
+    let clinicId = url.startsWith('/clinics/:clinicId/') ? req.noticeClinic : null
+    try {
+      if (url.startsWith('/client/spaces/:slug/'))
+        clinicId = ((
+          await db.query('SELECT luminix.public_booking_clinic($1) AS id', [
+            (req.params as { slug: string }).slug,
+          ])
+        ).rows[0]?.id ?? null) as string | null
+    } catch {
+      app.log.warn({ event: 'whatsapp_notices_unavailable' })
+    }
+    // Not awaited: the response is gone and the provider may take seconds.
+    if (clinicId) void noticesNow(clinicId)
+  })
   let running = false
   async function reminders() {
     if (running || !pool) return
@@ -641,21 +704,8 @@ export function whatsappRoutes(
             },
           )
         for (const { via, build } of jobs) {
-          if (!via.open && !via.phones.length) continue
-          try {
-            for (const notice of await build(pool, via, clinicId, identityId)) {
-              const status = await dispatch(db, via, notice.key, notice.message)
-              if (status === 'accepted') await notice.sent?.()
-              if (build === agendaNotices && status === 'accepted') mornings++
-            }
-          } catch (error) {
-            app.log.warn({
-              event: 'whatsapp_notices_unavailable',
-              clinicId,
-              job: build.name,
-              error: (error as Error).message,
-            })
-          }
+          const accepted = await sendNotices(via, build, clinicId, identityId)
+          if (build === agendaNotices) mornings += accepted
         }
       }
     } finally {

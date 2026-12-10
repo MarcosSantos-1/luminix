@@ -10,6 +10,8 @@ export type TenantContext = Readonly<{
 declare module 'fastify' {
   interface FastifyRequest {
     tenantContext: TenantContext | null
+    /** Clinic of an authorized staff request, kept for what runs after the response. */
+    noticeClinic: string | null
   }
 }
 
@@ -17,6 +19,7 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
   // Somente o futuro módulo de autenticação/autorização poderá preencher este valor
   // após validar identidade e membership. Headers enviados pelo cliente são ignorados.
   app.decorateRequest('tenantContext', null)
+  app.decorateRequest('noticeClinic', null)
 }
 
 export function requireTenantContext(request: FastifyRequest): TenantContext {
