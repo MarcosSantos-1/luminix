@@ -1,0 +1,209 @@
+.ck {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0;
+}
+.ck-window {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  min-height: 380px;
+  overflow: hidden;
+  border: 1px solid rgb(20 20 30 / 10%);
+  border-radius: 28px 12px 28px 12px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgb(60 10 30 / 14%);
+}
+.ck-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 28px;
+  color: #fff;
+  background: linear-gradient(160deg, #5c0f2c, #c2255c);
+}
+.ck-merchant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 26px;
+  font-weight: 700;
+}
+.ck-merchant b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #c2255c;
+  background: #fff;
+  font-size: 12px;
+}
+.ck-summary small {
+  opacity: 0.8;
+}
+.ck-summary > strong {
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+.ck-summary p {
+  margin: 0;
+  opacity: 0.8;
+  font-size: 14px;
+}
+.ck-powered {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  opacity: 0.85;
+  font-size: 12px;
+}
+.ck-powered b {
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.ck-form {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  padding: 28px;
+  color: #30313d;
+}
+.ck-methods,
+.ck-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ck-methods span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e3e3e8;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ck-methods span[data-on] {
+  border: 2px solid #635bff;
+  padding: 9px 11px;
+  color: #635bff;
+}
+.ck-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ck-input {
+  padding: 11px 12px;
+  border: 1px solid #e3e3e8;
+  border-radius: 8px;
+  color: #a2a2ae;
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.ck-input[data-typed='true'] {
+  color: #30313d;
+}
+.ck-pay {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  border-radius: 8px;
+  color: #fff;
+  background: #635bff;
+  font-weight: 700;
+}
+.ck-pay i {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / 40%);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ck-spin 0.7s linear infinite;
+}
+.ck-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  animation: ck-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ck-done p {
+  margin: 0;
+  color: #6b6b76;
+}
+.ck-done > strong {
+  font-size: 20px;
+}
+.ck-check {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  color: #fff;
+  background: #25a873;
+}
+.ck-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #157a50;
+  background: #eaf8f0;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.ck-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ck-tabs button {
+  padding: 8px 14px;
+  border: 1px solid rgb(20 20 30 / 12%);
+  border-radius: 999px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ck-tabs button[aria-selected='true'] {
+  border-color: #16161c;
+  color: #fff;
+  background: #16161c;
+}
+.ck figcaption {
+  font-size: 13px;
+  opacity: 0.7;
+}
+@keyframes ck-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes ck-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@media (max-width: 640px) {
+  .ck-window {
+    grid-template-columns: 1fr;
+  }
+  .ck-merchant {
+    margin-bottom: 10px;
+  }
+  .ck-powered {
+    margin-top: 10px;
+  }
+}

@@ -15,31 +15,55 @@ export type Scene = {
   title: string
   photo: string
   photoAlt: string
-  chat: { name: string; status: string; badge?: string; initial: string }
+  /** Without `initial`, the avatar is the Luminix logo. */
+  chat: { name: string; status: string; badge?: string; initial?: string }
   messages: SceneMessage[]
 }
 
+/** The client's messages leave from the official schedule number. */
+const agenda = (badge: string) => ({ name: 'Luminix Agenda', status: 'conta comercial', badge })
+const owner = (badge: string) => ({ name: 'Luminix', status: 'seu assistente', badge })
+
 export const scenes: Record<string, Scene[]> = {
+  'whatsapp-ia': [
+    {
+      step: 'Conversa',
+      title: 'Responde e marca por você',
+      photo: '/landing/atendimento2.webp',
+      photoAlt: 'Cliente usando o celular em um café',
+      chat: agenda('IA'),
+      messages: [
+        { from: 'out', text: 'Oi! Tem horário para limpeza de pele amanhã?' },
+        {
+          from: 'in',
+          text: '*Bella Estética*: tenho 10h, 14h e 16h30. A limpeza custa R$ 150 e leva 60 min. Qual prefere?',
+        },
+        { from: 'out', text: '14h!' },
+        {
+          from: 'in',
+          text: '✨ *Bella Estética*\n\nSeu horário está marcado!\n\n💆 Limpeza de pele\n📅 11/12/2026, 14:00',
+        },
+      ],
+    },
+  ],
   'whatsapp-avisos': [
     {
       step: 'Para a cliente',
       title: 'Confirma e lembra sozinho',
       photo: '/landing/atendimento.webp',
       photoAlt: 'Cliente sorrindo enquanto lê uma mensagem no celular',
-      chat: {
-        name: 'Luminix · Bella Estética',
-        status: 'conta comercial',
-        badge: 'Automático',
-        initial: 'L',
-      },
+      chat: agenda('Automático'),
       messages: [
         {
           from: 'in',
-          text: 'Oi, Carla! Seu horário está marcado: Limpeza de pele, quinta (12/12) às 14h com a Ana.',
+          text: '✨ *Bella Estética*\n\nSeu horário está marcado!\n\n💆 Limpeza de pele\n📅 12/12/2026, 14:00',
         },
-        { from: 'in', text: 'Amanhã é o seu dia! Responda SIM para confirmar presença.' },
+        {
+          from: 'in',
+          text: '⏰ *Bella Estética*\n\nVocê vem? Confirme seu horário.\n\nResponda *SIM* para confirmar ou *REMARCAR*.',
+        },
         { from: 'out', text: 'SIM' },
-        { from: 'in', text: 'Confirmado. Até amanhã! Endereço: Rua das Flores, 120.' },
+        { from: 'in', text: '✅ Presença confirmada!\n📅 12/12/2026, 14:00\nTe esperamos 💕' },
       ],
     },
     {
@@ -47,7 +71,7 @@ export const scenes: Record<string, Scene[]> = {
       title: 'Clientes do dia às 7h',
       photo: '/landing/foto-estetica.webp',
       photoAlt: 'Profissional de estética preparando a sala',
-      chat: { name: 'Luminix', status: 'seu assistente', badge: 'Todo dia', initial: 'L' },
+      chat: owner('Todo dia'),
       messages: [
         {
           from: 'in',
@@ -67,7 +91,7 @@ export const scenes: Record<string, Scene[]> = {
       title: 'Arte pronta no seu WhatsApp',
       photo: '/landing/foto-salao.webp',
       photoAlt: 'Salão de beleza com cadeiras e espelhos',
-      chat: { name: 'Luminix', status: 'seu assistente', badge: 'IA', initial: 'L' },
+      chat: owner('IA'),
       messages: [
         { from: 'out', text: 'Cria uma arte de escova para sábado, 15% off' },
         {
@@ -83,12 +107,7 @@ export const scenes: Record<string, Scene[]> = {
       title: 'Aniversário com presente',
       photo: '/landing/foto-manicure.webp',
       photoAlt: 'Mãos com unhas recém-feitas',
-      chat: {
-        name: 'Luminix · Studio Lis',
-        status: 'conta comercial',
-        badge: 'Com aceite',
-        initial: 'L',
-      },
+      chat: agenda('Com aceite'),
       messages: [
         {
           from: 'in',
@@ -141,14 +160,12 @@ export const scenes: Record<string, Scene[]> = {
       title: 'Fechou, e a cliente recebe',
       photo: '/landing/facial.webp',
       photoAlt: 'Tratamento facial em uma clínica de estética',
-      chat: {
-        name: 'Luminix · Bella Estética',
-        status: 'conta comercial',
-        badge: 'Automático',
-        initial: 'L',
-      },
+      chat: agenda('Automático'),
       messages: [
-        { from: 'in', text: 'Obrigada pela visita, Carla! Pagamento de R$ 180 recebido por Pix.' },
+        {
+          from: 'in',
+          text: '💖 *Bella Estética*\n\nObrigada pela visita, Carla!\nPagamento de R$ 180 recebido por Pix.',
+        },
         {
           from: 'in',
           text: 'Pacote Limpeza de pele:',
@@ -164,9 +181,9 @@ export const scenes: Record<string, Scene[]> = {
       title: 'Ela entra com a ficha pronta',
       photo: '/landing/atendimento2.webp',
       photoAlt: 'Cliente usando o celular em um café',
-      chat: { name: 'Studio Lis', status: 'online', initial: 'S' },
+      chat: agenda('Convite'),
       messages: [
-        { from: 'in', text: 'Júlia, agora você marca seus horários pelo nosso app!' },
+        { from: 'in', text: '✨ *Studio Lis*\n\nJúlia, agora você marca seus horários pelo app!' },
         {
           from: 'in',
           text: 'Seu histórico e o pacote já estão lá:',

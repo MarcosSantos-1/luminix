@@ -5,18 +5,23 @@ import {
   ArrowUpRight,
   BellRing,
   Boxes,
+  Camera,
+  Cpu,
   CalendarCheck,
   CalendarClock,
   CalendarX2,
   Check,
   ClipboardList,
   Download,
+  Gift,
+  Layers,
   Globe,
   HandCoins,
   House,
   Megaphone,
   MessageCircle,
   Package,
+  Palette,
   Percent,
   PiggyBank,
   Repeat,
@@ -83,6 +88,10 @@ const everyday: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Users, title: 'Equipe e férias', text: 'Agendas, folgas e fechamentos.' },
   { icon: TrendingUp, title: 'Relatórios', text: 'O que mais vende e quem mais volta.' },
   { icon: Smartphone, title: 'App da cliente', text: 'Horários, pacotes e avisos no celular.' },
+  { icon: Layers, title: 'Pacotes e combos', text: 'Sessões e parcelas sempre em dia.' },
+  { icon: Gift, title: 'Vouchers e presentes', text: 'Mimos que trazem a cliente de volta.' },
+  { icon: Cpu, title: 'Aparelhos alugados', text: 'A agenda abre só nos dias de aluguel.' },
+  { icon: Camera, title: 'Fotos antes e depois', text: 'A evolução na ficha de cada cliente.' },
 ]
 
 const later: { icon: LucideIcon; title: string; text: string }[] = [
@@ -183,10 +192,6 @@ const questions = [
     'Pela Área do cliente: você encontra o seu espaço, agenda, confirma presença e acompanha seus pacotes.',
   ],
 ]
-
-function Soon() {
-  return AI_FEATURES_LIVE ? null : <span className="hm-soon">Em breve</span>
-}
 
 export default function HomePage() {
   return (
@@ -301,8 +306,8 @@ export default function HomePage() {
                 <Globe size={18} aria-hidden /> Site próprio com o seu link e as suas cores
               </li>
               <li>
-                <MessageCircle size={18} aria-hidden /> WhatsApp com IA que responde e marca na
-                agenda <Soon />
+                <MessageCircle size={18} aria-hidden /> WhatsApp automático: confirma, lembra e
+                recebe a resposta
               </li>
               <li>
                 <BellRing size={18} aria-hidden /> Aviso no seu celular a cada novo horário
@@ -312,21 +317,30 @@ export default function HomePage() {
           <div className="hm-pillar-visual hm-chat-visual" aria-hidden>
             <div className="hm-phone">
               <div className="hm-chat-head">
-                <span className="hm-avatar">L</span>
+                <Image
+                  className="hm-avatar"
+                  src="/brand/app-icon-192.png"
+                  alt=""
+                  width={34}
+                  height={34}
+                />
                 <span>
-                  <b>Studio Lumière</b>
-                  <small>responde na hora</small>
+                  <b>Luminix Agenda</b>
+                  <small>conta comercial</small>
                 </span>
               </div>
               <div className="hm-chat">
-                <p className="is-in">Oi! Tem horário para limpeza de pele amanhã?</p>
-                <p className="is-out">
-                  Oi, Juliana! Amanhã tenho 10h, 14h e 16h30. A limpeza custa R$ 150 e leva 60 min.
-                  Qual prefere? 😊
+                {/* The text the API sends when a visit is booked (whatsapp/notices.ts). */}
+                <p className="is-in">
+                  ✨ <b>Studio Lumière</b>
+                  {'\n\n'}Seu horário está marcado!{'\n\n'}💆 Limpeza de pele{'\n'}📅 11/12/2026,
+                  14:00
+                  {'\n\n'}✅ Confirme ou remarque:{'\n'}
+                  <span>luminix.beauty/confirmar</span>
                 </p>
-                <p className="is-in">14h!</p>
-                <p className="is-out">
-                  Prontinho: amanhã às 14h. Para garantir, o sinal de R$ 40 é por este Pix 👇
+                <p className="is-out">Posso chegar 10 minutinhos antes?</p>
+                <p className="is-in">
+                  Pode sim, Juliana! Seu horário continua às 14h. Te esperamos 💕
                 </p>
                 <div className="hm-chat-card">
                   <CalendarCheck size={16} />
@@ -426,13 +440,16 @@ export default function HomePage() {
             </p>
             <ul className="hm-points">
               <li>
-                <Sparkles size={18} aria-hidden /> Artes e campanhas em diferentes formatos
+                <Megaphone size={18} aria-hidden /> Marketing do dia: o que postar e quem chamar
               </li>
               <li>
-                <Megaphone size={18} aria-hidden /> Calendário de posts e datas comemorativas
+                <Sparkles size={18} aria-hidden /> Antes e depois com IA, sem retocar o resultado
               </li>
               <li>
-                <Download size={18} aria-hidden /> Revise, aprove e baixe suas peças
+                <Palette size={18} aria-hidden /> Marca: suas cores e seu jeito de falar
+              </li>
+              <li>
+                <Download size={18} aria-hidden /> Suas artes para revisar, baixar e publicar
               </li>
             </ul>
             <Link className="lp-link hm-campaign-link" href="/funcionalidades#imagens-ia">
@@ -446,10 +463,8 @@ export default function HomePage() {
         <section className="lp-section hm-whole" aria-labelledby="whole-title">
           <div className="hm-whole-panel">
             <div className="hm-whole-head">
-              <div>
-                <p className="lp-kicker">E o dia a dia inteiro</p>
-                <h2 id="whole-title">Tudo o que o espaço precisa, já incluso.</h2>
-              </div>
+              <p className="lp-kicker">E o dia a dia inteiro</p>
+              <h2 id="whole-title">Tudo o que o espaço precisa, já incluso.</h2>
               <Link className="lp-link" href="/funcionalidades">
                 Ver todas as funcionalidades <ArrowUpRight size={17} aria-hidden />
               </Link>

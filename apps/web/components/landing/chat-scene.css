@@ -5,7 +5,7 @@
 }
 .cs-stage {
   position: relative;
-  min-height: 440px;
+  min-height: 540px;
   margin: 0;
   overflow: hidden;
   border-radius: 28px 12px 28px 12px;
@@ -89,6 +89,10 @@
   background: #25a873;
   font-weight: 700;
 }
+.lp img.cs-avatar {
+  width: 36px;
+  height: 36px;
+}
 .cs-who {
   display: grid;
   flex: 1;
@@ -145,6 +149,7 @@
 }
 .cs-messages p {
   margin: 0;
+  white-space: pre-line;
 }
 .cs-read {
   position: absolute;
@@ -229,7 +234,7 @@
 }
 @media (max-width: 640px) {
   .cs-stage {
-    min-height: 560px;
+    min-height: 640px;
   }
   .cs-title {
     max-width: none;

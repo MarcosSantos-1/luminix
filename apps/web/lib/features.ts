@@ -722,13 +722,15 @@ export const featureGroups: FeatureGroup[] = [
         title: 'Marketing do dia',
         status: 'disponivel',
         summary:
-          'A semana de postagens, quem está fazendo aniversário, quem sumiu e o seu site — tudo pronto para agir.',
+          'A semana de postagens, quem está fazendo aniversário e quem sumiu — tudo pronto para agir.',
         points: [
-          'Postagens da semana com legenda para copiar e botão "Publiquei".',
-          'Aniversariantes do mês e clientes sumidas há mais de 60 dias.',
-          'Mensagem pronta para mandar pelo WhatsApp em um toque.',
-          'Link do seu site para colocar na bio.',
+          'Postagens dos próximos 7 dias com legenda para copiar e botão "Publiquei".',
+          'Aniversariantes da semana e clientes sumidas há mais de 60 dias.',
+          'Voucher de presente em um toque, ou automático no aniversário.',
+          'Mensagem pronta para mandar pelo WhatsApp.',
+          'Artes aguardando a sua aprovação no topo da tela.',
         ],
+        media: shot('mk-hoje', 'Marketing do dia com a semana de postagens e clientes para chamar'),
         faq: [
           {
             question: 'O Luminix publica nas minhas redes?',
@@ -750,6 +752,7 @@ export const featureGroups: FeatureGroup[] = [
           'Ideias prontas a partir das promoções no ar, datas que vendem e seus serviços.',
           'A IA desenha a peça inteira, com os textos, nas cores da sua Marca.',
         ],
+        media: shot('mk-criar', 'Opções de criação com IA e banners do app'),
         faq: [
           {
             question: 'Alguma coisa é publicada sem eu ver?',
@@ -769,11 +772,12 @@ export const featureGroups: FeatureGroup[] = [
         summary:
           'Todas as artes criadas, no jeito de um post de rede social: imagem, legenda e os outros formatos agrupados.',
         points: [
-          'Busca, filtro por mês, por situação (prontas, aprovadas, no app) e por formato.',
+          'Busca, filtro por mês e separação por formato: feed, stories e WhatsApp.',
           'Baixar, copiar a legenda e mandar no WhatsApp em um toque.',
           '"Refazer": diga o que mudar e a IA cria outra versão, guardando a anterior.',
           'Gere a mesma campanha em feed, story, quadrado ou banner.',
         ],
+        media: shot('mk-artes', 'Suas artes separadas por formato'),
         faq: [
           {
             question: 'Refazer gasta um criativo do mês?',
@@ -792,6 +796,10 @@ export const featureGroups: FeatureGroup[] = [
           'As duas fotos ficam fiéis, lado a lado, com os rótulos Antes e Depois.',
           'Sem promessa de resultado no texto.',
         ],
+        media: shot(
+          'mk-antes-depois',
+          'Passo a passo do antes e depois escolhendo as fotos da cliente',
+        ),
         faq: [
           {
             question: 'Preciso da autorização da cliente?',
@@ -845,6 +853,7 @@ export const featureGroups: FeatureGroup[] = [
           'Avançado (opcional): letra, fotos, estilos, hashtags, palavras e regras da marca.',
           'Mudar as cores das artes não muda o site nem o app.',
         ],
+        media: shot('mk-marca', 'Marca do espaço com cores das artes e jeito de falar'),
         faq: [
           {
             question: 'Preciso preencher tudo?',

@@ -381,6 +381,14 @@ describe('aparelhos alugados', () => {
     })
     expect(rental.statusCode).toBe(201)
     expect(rental.json().financeEntry).toBeTruthy()
+    const twice = await call('pack-a', 'POST', clinicA, `catalog/equipment/${equipment}/rentals`, {
+      startsOn: '2030-03-01',
+      endsOn: '2030-03-04',
+      costCents: 80000,
+      registerExpense: true,
+    })
+    expect(twice.statusCode).toBe(409)
+    expect(twice.json()).toEqual({ error: 'Equipment already rented' })
     const inside = await call('pack-a', 'POST', clinicA, 'appointments', {
       clientId: clientA,
       serviceId: deviceServiceA,

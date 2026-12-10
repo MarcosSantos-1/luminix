@@ -247,14 +247,10 @@
   font-size: 0.72rem;
 }
 
-.hm-avatar {
-  display: grid;
-  place-items: center;
+.lp img.hm-avatar {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--grad);
-  font-weight: 800;
 }
 
 .hm-chat {
@@ -268,9 +264,14 @@
 
 .hm-chat p {
   max-width: 84%;
+  white-space: pre-line;
   padding: 8px 11px;
   border-radius: 14px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+}
+
+.hm-chat p span {
+  color: #0b6bcb;
 }
 
 .hm-chat .is-in {
@@ -309,7 +310,7 @@
 .hm-site-card {
   position: absolute;
   right: 12px;
-  bottom: 14px;
+  top: 40px;
   display: none;
   width: 210px;
   border-radius: 20px;
@@ -420,11 +421,18 @@
 .hm-whole-head {
   display: grid;
   gap: 14px;
+  justify-items: start;
   margin-bottom: 26px;
 }
 
+/* One line on wide screens: "balance" would break it in the middle of the sentence. */
+.lp .hm-whole-head h2 {
+  font-size: clamp(1.9rem, 3.5vw, 3rem);
+  text-wrap: pretty;
+}
+
 .hm-whole-head .lp-kicker {
-  margin-bottom: 10px !important;
+  margin-bottom: -4px !important;
 }
 
 .hm-feature-grid {
@@ -664,7 +672,17 @@
 
   .hm-whole-head {
     grid-template-columns: 1fr auto;
-    align-items: end;
+    align-items: center;
+  }
+
+  .hm-whole-head h2 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .hm-whole-head a {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   /* Tablet e notebook pequeno: carrossel com 2,5 cards à vista. */

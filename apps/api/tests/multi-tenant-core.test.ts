@@ -255,6 +255,7 @@ describe('versioned core migration', () => {
       { name: '0143_confirmation_self_service.sql' },
       { name: '0144_not_me_only_warns.sql' },
       { name: '0145_marketing_banner_archive.sql' },
+      { name: '0146_no_double_rental.sql' },
     ])
   })
 

@@ -462,19 +462,6 @@
   }
 }
 
-.docs-media-empty {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  aspect-ratio: 16 / 6;
-  background: none;
-  border: 1.5px dashed #e7b9c8;
-  color: #b88a9b;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
 .docs-points {
   display: grid;
   gap: 10px;

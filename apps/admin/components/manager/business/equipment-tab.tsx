@@ -934,7 +934,22 @@ function RentalEditor({
     }
   }
 
+  // One rental per day: the days already marked for this equipment cannot be rented again.
+  const clash = existing
+    ? undefined
+    : equipment.rentals.find(
+        (rental) => rental.startsOn <= form.endsOn && rental.endsOn >= form.startsOn,
+      )
+  const clashText = clash
+    ? `${equipment.name} já está alugado ${
+        clash.startsOn === clash.endsOn
+          ? `em ${dateBr(clash.startsOn)}`
+          : `de ${dateBr(clash.startsOn)} a ${dateBr(clash.endsOn)}`
+      }. Escolha outra data ou edite o aluguel que já existe.`
+    : ''
+
   async function save() {
+    if (clash) return setError(clashText)
     if ((!existing && form.startsOn < today) || !form.endsOn || form.endsOn < form.startsOn)
       return setError('Confira as datas.')
     if (duration && (!Number.isInteger(startMinute) || startMinute + duration * 60 > 1440))
@@ -995,8 +1010,12 @@ function RentalEditor({
           ? `Disponibilidade de ${equipment.name} atualizada.${canceledNote(saved)}`
           : `${equipment.name} marcado para ${dateBr(form.startsOn)}${form.endsOn !== form.startsOn ? ` a ${dateBr(form.endsOn)}` : ''}${form.available && form.exclusive ? ', dia exclusivo' : ''}${form.registerExpense ? ', despesa lançada no Financeiro' : ''}.${canceledNote(saved)}`,
       )
-    } catch {
-      setError('Não foi possível marcar. Confira as datas (até 2 meses por vez).')
+    } catch (reason) {
+      setError(
+        reason instanceof ClinicApiError && reason.message === 'Equipment already rented'
+          ? 'Este aparelho já está alugado nesses dias.'
+          : 'Não foi possível marcar. Confira as datas (até 2 meses por vez).',
+      )
     } finally {
       setSaving(false)
     }
@@ -1054,7 +1073,7 @@ function RentalEditor({
           <Button variant="secondary" onPress={() => onClose()}>
             Cancelar
           </Button>
-          <Button isDisabled={saving} onPress={() => void save()}>
+          <Button isDisabled={saving || Boolean(clash)} onPress={() => void save()}>
             {saving ? 'Salvando…' : existing ? 'Salvar disponibilidade' : 'Marcar aluguel'}
           </Button>
         </>
@@ -1078,6 +1097,11 @@ function RentalEditor({
           onChange={(endsOn) => setForm({ ...form, endsOn })}
         />
       </div>
+      {clash ? (
+        <p className="apt-error" role="alert">
+          {clashText}
+        </p>
+      ) : null}
       <div className="settings-grid">
         <SelectField
           label="Período do aparelho"

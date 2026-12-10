@@ -9,6 +9,10 @@ import './chat-scene.css'
 const STEP_MS = 1500
 const HOLD_MS = 2800
 
+/** WhatsApp's *bold*, as the messages are written by the API. */
+const rich = (text: string) =>
+  text.split(/\*([^*\n]+)\*/).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))
+
 /** Messages appear one by one while visible; then the next scene (or the same one) restarts. */
 export function ChatScenes({ scenes }: { scenes: Scene[] }) {
   const [index, setIndex] = useState(0)
@@ -63,9 +67,19 @@ export function ChatScenes({ scenes }: { scenes: Scene[] }) {
         </figcaption>
         <div className="cs-phone" aria-live="polite">
           <header>
-            <span className="cs-avatar" aria-hidden>
-              {scene.chat.initial}
-            </span>
+            {scene.chat.initial ? (
+              <span className="cs-avatar" aria-hidden>
+                {scene.chat.initial}
+              </span>
+            ) : (
+              <Image
+                className="cs-avatar"
+                src="/brand/app-icon-192.png"
+                alt=""
+                width={36}
+                height={36}
+              />
+            )}
             <span className="cs-who">
               <strong>{scene.chat.name}</strong>
               <small>{scene.chat.status}</small>
@@ -75,7 +89,7 @@ export function ChatScenes({ scenes }: { scenes: Scene[] }) {
           <ol className="cs-messages">
             {scene.messages.slice(0, shown).map((message, position) => (
               <li key={`${index}-${position}`} data-from={message.from}>
-                <p>{message.text}</p>
+                <p>{rich(message.text)}</p>
                 {message.card ? (
                   <span className="cs-card" data-tone={message.card.tone ?? 'pink'}>
                     <strong>{message.card.title}</strong>

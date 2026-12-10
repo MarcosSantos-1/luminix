@@ -734,6 +734,14 @@ export async function packageRoutes(
             )
           ).rows[0]?.name
           if (!name) return reply.code(404).send({ error: 'Equipment not found' })
+          // Checked before the expense is written; the trigger of 0146 covers two saves at once.
+          const taken = await connection.query(
+            `SELECT 1 FROM luminix.resource_rentals
+              WHERE clinic_id = $1 AND resource_id = $2
+                AND starts_on <= $4::date AND ends_on >= $3::date LIMIT 1`,
+            [tenant.clinicId, request.params.equipmentId, body.startsOn, body.endsOn],
+          )
+          if (taken.rows.length) return reply.code(409).send({ error: 'Equipment already rented' })
           const entry =
             body.registerExpense && body.costCents
               ? await financeEntry(connection, tenant, {
