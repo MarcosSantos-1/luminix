@@ -393,7 +393,11 @@ export async function artNotices(
     clinicId,
     'marketing:manage',
     async (conn, tenant) => {
-      const number = await ownerPhone(conn, tenant.clinicId, support.phones)
+      const number = await ownerPhone(
+        conn,
+        tenant.clinicId,
+        support.open ? undefined : support.phones,
+      )
       if (!number) return []
       const rows = (
         await conn.query(
@@ -434,7 +438,11 @@ export async function reportNotices(
     clinicId,
     'finance:manage',
     async (conn, tenant) => {
-      const number = await ownerPhone(conn, tenant.clinicId, support.phones)
+      const number = await ownerPhone(
+        conn,
+        tenant.clinicId,
+        support.open ? undefined : support.phones,
+      )
       if (!number) return []
       const row = (
         await conn.query(

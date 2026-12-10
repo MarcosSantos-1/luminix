@@ -30,13 +30,17 @@ export function zapster(env = process.env): Channel[] {
     )
       throw new Error('Invalid or duplicate Zapster channel')
     hooks.add(hook)
+    // The support number serves every space: each notice and command still checks the phone in the
+    // space's own profile. A space's own instance stays limited to its list.
+    const support = clinicId === undefined
     return {
+      open: support,
       hook,
       clinicId,
       identityId,
       phones,
       async send({ number, text, imageUrl, buttons }: Message) {
-        if (!phones.includes(number)) throw new Error('Recipient outside pilot')
+        if (!support && !phones.includes(number)) throw new Error('Recipient outside pilot')
         const post = async (extra: object) => {
           const response = await fetch('https://api.zapsterapi.com/v1/wa/messages', {
             method: 'POST',

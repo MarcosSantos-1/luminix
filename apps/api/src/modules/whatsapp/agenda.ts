@@ -1,7 +1,7 @@
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { recordPhone } from './booking-chat.js'
 import type { Notice } from './notices.js'
-import { digest, type Channel, type Message } from './provider.js'
+import { allows, digest, type Channel, type Message } from './provider.js'
 
 // The owner's agenda on the Luminix (support) number (ADR-052 §9): a good morning once a day and
 // the answer to "agenda". Only the phone in the space's own profile receives it.
@@ -199,7 +199,7 @@ export async function agendaNotices(
       ),
   )
   const number = phone.slice(1)
-  if (!support.phones.includes(number)) return []
+  if (!number || !allows(support, number)) return []
   return [
     {
       key: `agenda:${clinicId}:${date}`,

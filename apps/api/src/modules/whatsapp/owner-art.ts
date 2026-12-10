@@ -444,7 +444,7 @@ async function decide(
 export async function artDeliveries(
   pool: TenantPool,
   storage: MarketingStorage,
-  channel: { phones: string[] },
+  channel: { phones: string[]; open?: boolean },
   clinicId: string,
   identityId: string,
 ): Promise<Notice[]> {
@@ -460,7 +460,9 @@ export async function artDeliveries(
           [tenant.clinicId],
         )
       ).rows[0]
-      const number = channel.phones.find((p) => recordPhone(p) === profile?.phone)
+      const number = channel.open
+        ? String(profile?.phone ?? '').slice(1)
+        : channel.phones.find((p) => recordPhone(p) === profile?.phone)
       if (!number) return []
       const rows = (
         await conn.query(

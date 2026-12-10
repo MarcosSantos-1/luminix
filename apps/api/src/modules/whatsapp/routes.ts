@@ -164,6 +164,14 @@ export function whatsappRoutes(
         ? [{ clinicId: c.clinicId, identityId: c.identityId }]
         : [],
     )
+  // On the open support number any space may be the sender's: agenda and art then keep only the
+  // ones whose profile has this phone.
+  const supportSpaces = (channel: Channel, number: string): OwnerSpace[] =>
+    channel.open
+      ? configured.flatMap((c) =>
+          c.clinicId && c.identityId ? [{ clinicId: c.clinicId, identityId: c.identityId }] : [],
+        )
+      : spacesFor(number, configured)
   const chatDeps: BookingChatDeps = {
     db,
     get: async (url, query, chat) => {
@@ -195,7 +203,7 @@ export function whatsappRoutes(
     }
     // The support number: the space's owner asks for the agenda, art and banners.
     if (!channel.clinicId) {
-      const agenda = await ownerAgenda(pool, spacesFor(m.number, configured), {
+      const agenda = await ownerAgenda(pool, supportSpaces(channel, m.number), {
         number: m.number,
         text: m.raw,
       })
@@ -204,7 +212,7 @@ export function whatsappRoutes(
         return reply.code(204).send()
       }
       const art = await ownerArt(artDeps, {
-        spaces: spacesFor(m.number, configured),
+        spaces: supportSpaces(channel, m.number),
         number: m.number,
         text: m.raw,
         messageId: m.id,
