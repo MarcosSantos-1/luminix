@@ -756,7 +756,8 @@ export function ManagerHome({
         )}
         <footer className="manager-footer">
           <span>Luminix · tempo para o que importa.</span>
-          {isHome && (
+          {/* Shortcuts to simulate states: only on a developer's machine, never published. */}
+          {isHome && process.env.NODE_ENV === 'development' && (
             <Dropdown>
               <Dropdown.Trigger className="manager-debug-button" isDisabled={tourOpen}>
                 <Bug size={15} aria-hidden /> Debug <ChevronUp size={14} aria-hidden />
