@@ -422,7 +422,80 @@ export function clientVoucherEmail(
  * The space changed its agenda (hours, closed day, exclusive rental day) and the client's
  * time no longer exists. Sent after the manager confirms the list of affected clients.
  */
-export function appointmentCanceledBySpaceEmail(input: Appointment & { reason: string | null }) {
+/** What happens to what was paid; null when nothing was. `keptCents` stays with the space. */
+export function moneyLine(
+  money: { via: 'app' | 'pix' | null; paidCents: number } | null,
+  keptCents: number,
+) {
+  if (!money?.via || money.paidCents <= 0) return null
+  const brl = (cents: number) =>
+    (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const back = Math.max(0, money.paidCents - keptCents)
+  if (back === 0)
+    return `Não há estorno: pela regra do espaço, os ${brl(money.paidCents)} pagos ficam com ele.`
+  const how =
+    money.via === 'app'
+      ? 'O estorno é feito pelo Luminix: no Pix volta na hora; no cartão, em alguns dias.'
+      : 'O espaço faz a devolução por Pix.'
+  return keptCents > 0
+    ? `Você recebe de volta ${brl(back)} dos ${brl(money.paidCents)} pagos; o espaço fica com ${brl(keptCents)}. ${how}`
+    : `Você recebe de volta os ${brl(back)} pagos. ${how}`
+}
+
+export function appointmentNoShowEmail(input: Appointment & { money: string | null }) {
+  const first = firstName(input.clientName)
+  const clinic = escapeHtml(input.clinicName)
+  const rows = appointmentRows(input).filter((row) => row.label !== 'Valor')
+  return {
+    to: input.to,
+    tag: 'appointment_no_show',
+    subject: `Falta registrada: ${input.serviceName}, ${input.dateLabel} às ${input.timeLabel}`,
+    ...fromClinic(input),
+    ...renderEmail({
+      preheader: `O ${input.clinicName} registrou que você não compareceu.`,
+      eyebrow: 'Atendimento não realizado',
+      title: `${escapeHtml(first)}, sentimos sua falta`,
+      blocks: [
+        {
+          kind: 'paragraphs',
+          html: [
+            `O <strong>${clinic}</strong> registrou que você não compareceu a este horário.`,
+            ...(input.money ? [`<strong>${escapeHtml(input.money)}</strong>`] : []),
+            'Se foi um engano ou aconteceu um imprevisto, fale com o espaço.',
+          ],
+        },
+        { kind: 'details', rows },
+        ...(input.whatsapp
+          ? [
+              {
+                kind: 'whatsapp' as const,
+                label: 'Falar com o espaço',
+                href: whatsappLink(
+                  input.whatsapp,
+                  `Olá! Sobre meu horário de ${input.dateLabel} às ${input.timeLabel}:`,
+                ),
+              },
+            ]
+          : []),
+      ],
+      ...(input.siteUrl ? { button: { label: 'Escolher novo horário', href: input.siteUrl } } : {}),
+      footnote: `Você recebeu este e-mail porque tinha um horário marcado no ${clinic}.`,
+      signature: footer,
+    }),
+    text: [
+      `${first}, o ${input.clinicName} registrou que você não compareceu.`,
+      '',
+      ...rows.map((row) => `${row.label}: ${row.value}`),
+      ...(input.money ? ['', input.money] : []),
+      '',
+      ...contactText(input),
+    ].join('\n'),
+  } satisfies OutgoingEmail
+}
+
+export function appointmentCanceledBySpaceEmail(
+  input: Appointment & { reason: string | null; byClient?: boolean; money?: string | null },
+) {
   const first = firstName(input.clientName)
   const clinic = escapeHtml(input.clinicName)
   const rows = [
@@ -435,14 +508,21 @@ export function appointmentCanceledBySpaceEmail(input: Appointment & { reason: s
     subject: `Horário cancelado: ${input.serviceName}, ${input.dateLabel} às ${input.timeLabel}`,
     ...fromClinic(input),
     ...renderEmail({
-      preheader: `O ${input.clinicName} precisou cancelar seu horário de ${input.dateLabel}.`,
+      preheader: input.byClient
+        ? `Seu horário de ${input.dateLabel} foi cancelado a seu pedido.`
+        : `O ${input.clinicName} precisou cancelar seu horário de ${input.dateLabel}.`,
       eyebrow: 'Horário cancelado',
-      title: `${escapeHtml(first)}, precisamos remarcar`,
+      title: input.byClient
+        ? `${escapeHtml(first)}, horário cancelado`
+        : `${escapeHtml(first)}, precisamos remarcar`,
       blocks: [
         {
           kind: 'paragraphs',
           html: [
-            `O <strong>${clinic}</strong> mudou a agenda e precisou cancelar o seu horário. Pedimos desculpas pelo transtorno.`,
+            input.byClient
+              ? `O <strong>${clinic}</strong> cancelou o horário a seu pedido.`
+              : `O <strong>${clinic}</strong> mudou a agenda e precisou cancelar o seu horário. Pedimos desculpas pelo transtorno.`,
+            ...(input.money ? [`<strong>${escapeHtml(input.money)}</strong>`] : []),
             'Escolha um novo horário quando ficar bom para você.',
           ],
         },
@@ -465,9 +545,12 @@ export function appointmentCanceledBySpaceEmail(input: Appointment & { reason: s
       signature: footer,
     }),
     text: [
-      `${first}, precisamos remarcar.`,
+      input.byClient ? `${first}, horário cancelado.` : `${first}, precisamos remarcar.`,
       '',
-      `O ${input.clinicName} mudou a agenda e precisou cancelar o seu horário.`,
+      input.byClient
+        ? `O ${input.clinicName} cancelou o horário a seu pedido.`
+        : `O ${input.clinicName} mudou a agenda e precisou cancelar o seu horário.`,
+      ...(input.money ? ['', input.money] : []),
       ...rows.map((row) => `${row.label}: ${row.value}`),
       '',
       ...contactText(input),

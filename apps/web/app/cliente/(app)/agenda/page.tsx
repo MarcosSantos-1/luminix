@@ -518,6 +518,11 @@ export default function AgendaPage() {
                   <p>
                     <strong>Cancelar este horário?</strong>
                   </p>
+                  {asking.preview?.late ? (
+                    <p className="ca-flag-note is-strong">
+                      Você está cancelando depois do prazo combinado com o espaço.
+                    </p>
+                  ) : null}
                   <p>
                     {asking.preview === undefined
                       ? 'Conferindo o valor…'

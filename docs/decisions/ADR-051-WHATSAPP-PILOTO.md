@@ -97,3 +97,11 @@ Referências do provedor: [início rápido](https://docs.uazapi.com/docs/getting
 /clinics/:clinicId/appointments/:appointmentId/whatsapp`), no máximo um por minuto. O horário do
 envio fica no atendimento (migration 0140) e deixa de valer após remarcar. `SIM` com código vale
 para qualquer data futura; sem código, só nas próximas 48 h.
+
+## Confirmação, reconfirmação e recuperação (2026-12-10)
+
+Avisos de horário ainda não confirmado levam à tela `/confirmar/<token>` (no número oficial, pelo
+botão `/c/_ok-<token>` dos modelos `_link`). A tela pede a conta Luminix para confirmar, remarcar
+ou cancelar. Remarcação pela equipe exige nova confirmação (migration 0142). Recuperação de conta
+pela ficha envia o link só ao e-mail de login. Modelo opcional a criar na Meta:
+`confirme_presenca_link` (hoje o pedido de confirmação com botão usa `lembrete_atendimento_link`).

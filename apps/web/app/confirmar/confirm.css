@@ -428,3 +428,13 @@
   color: var(--confirm-muted);
   font-size: 12px;
 }
+
+/* Entrar / criar conta antes de confirmar. */
+a.confirm-primary,
+a.confirm-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+}

@@ -946,7 +946,9 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                   a.created_at, a.client_payment_method, ${appointmentRentalDates} AS rental_dates,
                   a.cancellation_origin, a.canceled_at, a.online_payment_status, a.online_payment_due_at,
                   a.online_payment_kind, a.online_payment_cents,
-                  (a.booking_source = 'client' OR a.client_confirmed_at IS NOT NULL OR EXISTS (
+                  (a.client_confirmed_at IS NOT NULL
+                    OR (a.reconfirm_starts_at IS DISTINCT FROM a.starts_at AND a.booking_source = 'client')
+                    OR EXISTS (
                     SELECT 1 FROM luminix.appointment_links l
                      WHERE l.clinic_id = a.clinic_id AND l.appointment_id = a.id
                        AND l.answer = 'confirmed')) AS presence_confirmed,
@@ -2495,6 +2497,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         const row = (
           await connection.query(
             `SELECT a.client_package_id IS NOT NULL AS package, op.amount_cents,
+                    now() > a.starts_at - make_interval(mins => coalesce(
+                      luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)) AS late,
                     CASE WHEN a.deposit_status = 'confirmed' AND a.online_payment_status IS NULL
                       THEN a.deposit_cents END AS pix_cents,
                     CASE WHEN now() > a.starts_at - make_interval(
@@ -2530,6 +2534,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         if (!row) return reply.code(404).send({ error: 'Appointment not found' })
         const paid = row.amount_cents == null ? null : Number(row.amount_cents)
         return {
+          late: Boolean(row.late),
           paidCents: paid,
           refundCents: paid == null ? null : Number(row.refund_cents),
           // Pix paid to the space: it is the space that sends it back.

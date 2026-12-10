@@ -16,6 +16,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react'
 import { expiresAt, type Level } from '@luminix/contracts/anamnesis'
 import { clinicTheme } from '../../../lib/public-clinic'
+import { useClient } from '../../../lib/client-app/store'
 
 type Answer = 'confirmed' | 'reschedule' | 'not_me' | 'canceled'
 
@@ -247,6 +248,7 @@ export function ConfirmView({ token }: { token: string }) {
           />
         ) : (
           <Ready
+            token={token}
             link={state.link}
             busy={busy}
             failure={failure}
@@ -274,6 +276,7 @@ function Message({ icon, title, text }: { icon: ReactNode; title: string; text: 
 }
 
 function Ready({
+  token,
   link,
   busy,
   failure,
@@ -281,6 +284,7 @@ function Ready({
   onAsk,
   onAnswer,
 }: {
+  token: string
   link: Link
   busy: Answer | null
   failure: string
@@ -288,8 +292,11 @@ function Ready({
   onAsk: (value: 'not_me' | 'canceled' | null) => void
   onAnswer: (value: Answer) => void
 }) {
+  // Confirming, moving or canceling asks for her Luminix account; "não sou eu" never does.
+  const { ready, account } = useClient()
   const visit = link.appointment
   if (!visit) return null
+  const back = `?voltar=${encodeURIComponent(`/confirmar/${token}`)}`
   const canceled = visit.status === 'canceled' || link.answer === 'canceled'
   const open = !canceled && ['scheduled', 'confirmed'].includes(visit.status)
   const confirmed = open && link.answer === 'confirmed'
@@ -451,9 +458,42 @@ function Ready({
             </button>
           </div>
         </div>
+      ) : open && !account ? (
+        <>
+          <div className="confirm-actions">
+            {ready ? (
+              <>
+                <p className="confirm-note">
+                  Para confirmar ou remarcar, entre na sua conta Luminix. Leva um minuto e você
+                  volta direto para este horário.
+                </p>
+                <a className="confirm-primary" href={`/cliente/entrar${back}`}>
+                  <Check size={19} aria-hidden /> Entrar e confirmar
+                </a>
+                <a className="confirm-secondary" href={`/cliente/cadastro${back}`}>
+                  <UserRound size={18} aria-hidden /> Criar minha conta
+                </a>
+              </>
+            ) : (
+              <p className="confirm-note" role="status">
+                Carregando…
+              </p>
+            )}
+          </div>
+          <div className="confirm-more">
+            <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
+              Não sou eu
+            </button>
+          </div>
+        </>
       ) : open ? (
         <>
           <div className="confirm-actions">
+            {reschedule && link.clinic.slug && account?.spaces[link.clinic.slug] ? (
+              <a className="confirm-primary" href="/cliente/agenda">
+                <CalendarClock size={18} aria-hidden /> Escolher outro horário
+              </a>
+            ) : null}
             {!confirmed && !reschedule ? (
               <button
                 type="button"

@@ -251,6 +251,7 @@ describe('versioned core migration', () => {
       { name: '0139_client_voucher_redemption.sql' },
       { name: '0140_appointment_whatsapp_sent.sql' },
       { name: '0141_client_known_identity.sql' },
+      { name: '0142_reconfirm_and_account_recovery.sql' },
     ])
   })
 

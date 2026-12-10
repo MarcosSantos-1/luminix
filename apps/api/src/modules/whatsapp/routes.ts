@@ -24,6 +24,7 @@ import {
   winbackNotices,
   markVisitMessage,
   visitMessage,
+  issueConfirmToken,
   type VisitMessageKind,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
@@ -430,7 +431,13 @@ export function whatsappRoutes(
       const { appointmentId } = request.params
       const { kind } = request.body
       let delivery:
-        { channel: Channel; clinicId: string; identityId: string; message: Message } | undefined
+        | {
+            channel: Channel
+            clinicId: string
+            identityId: string
+            visit: Parameters<typeof visitMessage>[2]
+          }
+        | undefined
       const result = await authorized(request, reply, 'agenda:manage', async (conn, tenant) => {
         const channel = configured.find((c) => c.clinicId === tenant.clinicId)
         if (!channel?.identityId) return { status: 'unavailable' }
@@ -458,20 +465,28 @@ export function whatsappRoutes(
           channel,
           clinicId: tenant.clinicId,
           identityId: channel.identityId,
-          message: visitMessage(channel, kind, {
+          visit: {
             id: appointmentId,
             phone,
             space: String(row.space),
             slug: row.slug ? String(row.slug) : undefined,
             service: String(row.service),
             startsAt: row.starts_at,
-          }),
+          },
         }
         return null
       })
       if (!delivery || reply.sent) return result
-      const { channel, clinicId, identityId, message } = delivery
+      const { channel, clinicId, identityId, visit } = delivery
       try {
+        const token = await issueConfirmToken(
+          pool,
+          clinicId,
+          identityId,
+          appointmentId,
+          visit.startsAt,
+        )
+        const message = visitMessage(channel, kind, visit, token)
         // One per minute: a double click does not send twice.
         const minute = Math.floor(Date.now() / 60000)
         const status = await dispatch(

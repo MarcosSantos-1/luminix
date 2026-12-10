@@ -31,6 +31,50 @@ export const noShowRefundSql = `(SELECT json_build_object(
      AND op.status = 'paid' AND op.kind <> 'package' AND op.refund_status IS NULL
    ORDER BY op.created_at DESC LIMIT 1)`
 
+/**
+ * Money already paid for the visit `a` and what the space's rule keeps of it, on a no-show or on
+ * a cancellation she asks for after the deadline. Same math as claim_due_refunds (app) and
+ * set_pix_deposit_return (Pix to the space).
+ */
+export const visitMoneySql = `(SELECT json_build_object(
+         'late', now() > a.starts_at - make_interval(mins =>
+           coalesce(luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)),
+         'via', CASE WHEN op.amount_cents IS NOT NULL THEN 'app'
+                     WHEN pix.cents IS NOT NULL THEN 'pix' END,
+         'paidCents', coalesce(op.amount_cents, pix.cents, 0),
+         'noShowKeptCents', coalesce(
+           least(op.deposit_cap_cents,
+             round(op.amount_cents * op.no_show_retention_percent / 100.0)::integer),
+           round(pix.cents * coalesce(s.no_show_retention_percent, b.no_show_retention_percent, 0)
+             / 100.0)::integer, 0),
+         'lateKeptCents', coalesce(
+           least(op.deposit_cap_cents,
+             round(op.amount_cents * op.late_retention_percent / 100.0)::integer),
+           round(pix.cents * coalesce(s.late_change_retention_percent, b.late_change_retention_percent, 0)
+             / 100.0)::integer, 0))
+    FROM (SELECT 1) one
+    LEFT JOIN LATERAL (
+      SELECT o.amount_cents, o.deposit_cap_cents, o.late_retention_percent,
+             o.no_show_retention_percent
+        FROM luminix.online_payments o
+       WHERE o.clinic_id = a.clinic_id AND o.appointment_id = a.id
+         AND o.status = 'paid' AND o.kind <> 'package' AND o.refund_status IS NULL
+       ORDER BY o.created_at DESC LIMIT 1) op ON true
+    LEFT JOIN LATERAL (
+      SELECT a.deposit_cents AS cents
+       WHERE a.deposit_status = 'confirmed' AND a.online_payment_status IS NULL
+         AND a.deposit_cents > 0) pix ON true
+    LEFT JOIN luminix.booking_policies b ON b.clinic_id = a.clinic_id
+    LEFT JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id)`
+
+export type VisitMoney = {
+  late: boolean
+  via: 'app' | 'pix' | null
+  paidCents: number
+  noShowKeptCents: number
+  lateKeptCents: number
+}
+
 export async function settleRefunds(
   database: SqlConnection,
   provider: OnlinePaymentsProvider,

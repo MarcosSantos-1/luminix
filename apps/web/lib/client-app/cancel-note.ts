@@ -1,4 +1,6 @@
 export type CancelPreview = {
+  /** The deadline to change without cost has passed. */
+  late?: boolean
   paidCents: number | null
   refundCents: number | null
   package: boolean

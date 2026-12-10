@@ -64,7 +64,8 @@ export async function runAction(
            AND ($2::text IS NULL OR left(a.id::text, 8) = $2)
            AND CASE WHEN $3 THEN a.deposit_status = 'reported'
                  OR (a.deposit_status = 'awaiting' AND a.deposit_disputed_at IS NOT NULL)
-               ELSE c.contact_phone = $4 AND a.booking_source = 'manager'
+               ELSE c.contact_phone = $4
+                 AND (a.booking_source = 'manager' OR a.reconfirm_starts_at = a.starts_at)
                  AND a.client_confirmed_at IS NULL
                  AND ($2::text IS NOT NULL OR a.starts_at < now() + interval '48 hours') END
          LIMIT 2`,

@@ -313,16 +313,19 @@ describe('avisos de agenda pelo WhatsApp', () => {
     await set(
       `UPDATE luminix.appointments SET previous_starts_at = starts_at,
          starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day',
-         rescheduled_at = now(), created_at = now() - interval '3 days' WHERE id = $1`,
+         rescheduled_at = now(), created_at = now() - interval '3 days',
+         client_confirmed_at = NULL, reconfirm_starts_at = starts_at + interval '1 day' WHERE id = $1`,
       [appointment],
     )
     const notice = (await clientNotices(pool(), channel, clinic, identity)).find(
       (n) => n.key.startsWith('rescheduled:') && n.key.includes(appointment),
     )!
-    if (typeof notice.message === 'function') throw new Error('expected a ready message')
-    expect(notice.message.template?.name).toBe('horario_remarcado')
-    expect(notice.message.template?.params).toHaveLength(4)
-    expect(notice.message.text).toContain('Antes:')
+    // Built when it is sent: it carries the confirmation screen of the new time.
+    const message = typeof notice.message === 'function' ? await notice.message() : notice.message
+    expect(message.template?.name).toBe('horario_remarcado')
+    expect(message.template?.params).toHaveLength(4)
+    expect(message.text).toContain('Antes:')
+    expect(message.text).toContain('/confirmar/')
   })
 
   it('approves a home visit once and offers the time the space proposed', async () => {

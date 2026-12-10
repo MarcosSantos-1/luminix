@@ -16,7 +16,11 @@ const nextConfig = {
   // Google/Apple sign-in served from our own domain (see lib/client-app/firebase.ts, authDomain).
   // Button of the WhatsApp templates for a space without a public site (whatsapp/notices.ts).
   async redirects() {
-    return [{ source: '/c/_area', destination: '/cliente', permanent: false }]
+    return [
+      { source: '/c/_area', destination: '/cliente', permanent: false },
+      // Button of the WhatsApp templates (they start at "/c/"): the confirmation screen.
+      { source: '/c/_ok-:token', destination: '/confirmar/:token', permanent: false },
+    ]
   },
   async rewrites() {
     return [

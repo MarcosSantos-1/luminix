@@ -55,6 +55,16 @@ export type AppointmentView = {
   depositReturn?: { cents: number; returned: boolean } | null
   /** Confirmation link (ADR-038): opened and/or answered by whoever received it. */
   link?: AppointmentLinkState | null
+  /** Moved by the team: waits for the client to confirm the new time. */
+  awaitingConfirmation?: boolean
+  /** What was paid and what the rule keeps on a no-show or a late cancellation. */
+  money?: {
+    late: boolean
+    via?: 'app' | 'pix' | null
+    paidCents?: number
+    noShowKeptCents?: number
+    lateKeptCents?: number
+  } | null
   /** When each WhatsApp message about this time last left. */
   whatsappSent?: { confirmationAt: string | null; reminderAt: string | null }
   /** Client paying in the app (ADR-040): awaiting holds the slot until dueAt. */
@@ -183,7 +193,14 @@ export function isQuote(item: Pick<AppointmentView, 'priceCents' | 'priceType' |
 export function visitBadge(
   item: Pick<
     AppointmentView,
-    'status' | 'checkedInAt' | 'bookingSource' | 'deposit' | 'link' | 'onlinePayment' | 'atHome'
+    | 'status'
+    | 'checkedInAt'
+    | 'bookingSource'
+    | 'deposit'
+    | 'link'
+    | 'onlinePayment'
+    | 'atHome'
+    | 'awaitingConfirmation'
   >,
 ): { tone: 'pending' | 'ok' | 'done' | 'bad'; label: string; key: string } {
   if (item.status === 'canceled') return { tone: 'bad', label: 'Cancelado', key: 'canceled' }
@@ -201,6 +218,8 @@ export function visitBadge(
   if (awaitingHomeApproval(item))
     return { tone: 'pending', label: 'Aguardando aprovação', key: 'approval' }
   if (presenceConfirmed(item)) return { tone: 'ok', label: 'Confirmado', key: 'confirmed' }
+  if (item.awaitingConfirmation)
+    return { tone: 'pending', label: 'Ainda não confirmou', key: 'scheduled' }
   return { tone: 'pending', label: 'Agendado', key: 'scheduled' }
 }
 
@@ -210,9 +229,9 @@ export function visitBadge(
  * until then, whatever its database status.
  */
 export function presenceConfirmed(
-  item: Pick<AppointmentView, 'status' | 'bookingSource' | 'link'>,
+  item: Pick<AppointmentView, 'status' | 'bookingSource' | 'link' | 'awaitingConfirmation'>,
 ) {
-  if (!isOpen(item.status)) return false
+  if (!isOpen(item.status) || item.awaitingConfirmation) return false
   if (item.link?.answer === 'confirmed') return true
   if (item.link?.answer === 'reschedule') return false
   return Boolean(

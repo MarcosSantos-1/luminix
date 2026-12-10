@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { signOut, useClient } from '../../../../lib/client-app/store'
 import { AccountSheets, Row, type Panel } from '../../../../components/client-app/account-sheets'
+import { SignInOptions } from '../../../../components/client-app/sign-in-options'
 import { Avatar, Lines, SpaceLogo } from '../../../../components/client-app/ui'
 
 export default function ProfilePage() {
@@ -182,6 +183,8 @@ export default function ProfilePage() {
           </ul>
         </section>
       </div>
+
+      <SignInOptions />
 
       <button
         type="button"

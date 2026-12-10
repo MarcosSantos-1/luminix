@@ -2,7 +2,7 @@ import type { SqlConnection } from '../../shared/database/migrations.js'
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { allows, phoneFilter, type Channel, type Message } from './provider.js'
-import { newLinkToken } from '../client/appointment-links.js'
+import { newLinkToken, visitLinkToken } from '../client/appointment-links.js'
 import { newGiftToken } from '../client/gifts.js'
 import { inviteLinkUrl } from '../client/invites.js'
 import { paymentLinkUrl } from '../client/payment-links.js'
@@ -44,20 +44,57 @@ function spaceMessage(
   name: string,
   params: string[],
   buttons?: Message['buttons'],
+  /** Opens the confirmation screen instead of the space's site. */
+  confirmToken?: string,
 ): Message {
   const site = slug ? `https://luminix.beauty/c/${encodeURIComponent(slug)}` : undefined
   const linked =
-    linkedTemplates.has(name) && (Boolean(site) || (channel.official && linkTemplatesReady()))
+    linkedTemplates.has(name) &&
+    (Boolean(confirmToken) || Boolean(site) || (channel.official && linkTemplatesReady()))
+  const footer = confirmToken
+    ? `\n\n✅ Confirme ou remarque: https://luminix.beauty/confirmar/${confirmToken}`
+    : site && linked
+      ? `\n\n🔗 Seu espaço: ${site}`
+      : ''
   return {
     number,
-    text: site && linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
+    text: `${text}${footer}`,
     ...(buttons && { buttons }),
     ...(channel.official && {
       template:
         linked && linkTemplatesReady()
-          ? { name: `${name}_link`, params, url: slug ?? '_area' }
+          ? {
+              name: `${name}_link`,
+              params,
+              // "/c/_ok-<token>" redirects to the confirmation screen: the approved button
+              // always starts at "/c/".
+              url: confirmToken ? `_ok-${confirmToken}` : (slug ?? '_area'),
+            }
           : { name, params },
     }),
+  }
+}
+
+/** Stores the visit's confirmation link and returns its token; none if it cannot be issued. */
+export async function issueConfirmToken(
+  pool: TenantPool,
+  clinicId: string,
+  identityId: string,
+  appointmentId: string,
+  startsAt: unknown,
+) {
+  const { token, hash } = visitLinkToken(appointmentId, startsAt)
+  try {
+    await withClinicTransaction(pool, identityId, clinicId, 'agenda:manage', (conn, tenant) =>
+      conn.query('SELECT luminix.staff_issue_appointment_link($1::uuid, $2::uuid, $3)', [
+        tenant.clinicId,
+        appointmentId,
+        hash,
+      ]),
+    )
+    return token
+  } catch {
+    return undefined
   }
 }
 
@@ -75,32 +112,33 @@ export function visitMessage(
     service: string
     startsAt: unknown
   },
+  confirmToken?: string,
 ): Message {
   const { space, service, slug } = visit
   const number = visit.phone.slice(1)
   const start = when(visit.startsAt)
   const code = visit.id.slice(0, 8)
-  return kind === 'confirm'
-    ? spaceMessage(
-        channel,
-        slug,
-        number,
-        `⏰ *${space}*\n\nVocê vem? Confirme seu horário:\n\n💆 ${service}\n📅 ${start}\n\nResponda *SIM ${code}* para confirmar ou *REMARCAR ${code}*.`,
-        'confirme_presenca',
-        [space, service, start, code],
-        [
-          { id: `sim ${code}`, label: 'Vou, sim ✅' },
-          { id: `remarcar ${code}`, label: 'Quero remarcar' },
-        ],
-      )
-    : spaceMessage(
-        channel,
-        slug,
-        number,
-        `⏰ *${space}*\n\nLembrete do seu atendimento:\n\n💆 ${service}\n📅 ${start}\n\nAté já! 💕`,
-        'lembrete_atendimento',
-        [space, service, start],
-      )
+  const send = (text: string, name: string, params: string[], buttons?: Message['buttons']) =>
+    spaceMessage(channel, slug, number, text, name, params, buttons, confirmToken)
+  if (kind === 'reminder')
+    return send(
+      `⏰ *${space}*\n\nLembrete do seu atendimento:\n\n💆 ${service}\n📅 ${start}\n\nAté já! 💕`,
+      'lembrete_atendimento',
+      [space, service, start],
+    )
+  const text = `⏰ *${space}*\n\nVocê vem? Confirme seu horário:\n\n💆 ${service}\n📅 ${start}\n\nResponda *SIM ${code}* para confirmar ou *REMARCAR ${code}*.`
+  // On the official number only a template with a link button opens the confirmation screen.
+  if (channel.official && confirmToken && linkTemplatesReady())
+    return send(text, 'lembrete_atendimento', [space, service, start])
+  return send(
+    text,
+    'confirme_presenca',
+    [space, service, start, code],
+    [
+      { id: `sim ${code}`, label: 'Vou, sim ✅' },
+      { id: `remarcar ${code}`, label: 'Quero remarcar' },
+    ],
+  )
 }
 
 /** Records that the message left, so the panel shows it. */
@@ -183,7 +221,8 @@ export async function clientNotices(
                AND a.updated_at > now() - interval '24 hours' AS home_approved,
              a.proposed_starts_at,
              s.name AS service, c.display_name AS client,
-             a.booking_source = 'manager' AND a.client_confirmed_at IS NULL
+             (a.booking_source = 'manager' OR a.reconfirm_starts_at = a.starts_at)
+               AND a.client_confirmed_at IS NULL
                AND NOT EXISTS (SELECT 1 FROM luminix.appointment_links l WHERE l.clinic_id = a.clinic_id
                  AND l.appointment_id = a.id AND l.answer = 'confirmed') AS unconfirmed,
              a.created_at < now() - interval '2 hours'
@@ -214,6 +253,10 @@ export async function clientNotices(
     // Notices that carry the link to the space's site (follow and book by herself). The official
     // number uses the `_link` version of the template, whose button ends in the space's slug.
     const slug = row.slug ? String(row.slug) : undefined
+    const confirmToken = () =>
+      row.unconfirmed
+        ? issueConfirmToken(pool, clinicId, identityId, String(row.id), row.starts_at)
+        : Promise.resolve(undefined)
     const notice = (
       key: string,
       text: string,
@@ -223,6 +266,12 @@ export async function clientNotices(
     ): Notice => ({
       key: `${key}:${id}`,
       message: spaceMessage(channel, slug, number, text, name, params, buttons),
+    })
+    // Built only when it is going to be sent (after the dispatch claim).
+    const confirmable = (key: string, text: string, name: string, params: string[]): Notice => ({
+      key: `${key}:${id}`,
+      message: async () =>
+        spaceMessage(channel, slug, number, text, name, params, undefined, await confirmToken()),
     })
     const list: Notice[] = []
     if (row.canceled) {
@@ -239,7 +288,7 @@ export async function clientNotices(
     if (row.just_rescheduled) {
       const before = when(row.previous_starts_at)
       list.push(
-        notice(
+        confirmable(
           'rescheduled',
           `🔁 *${space}*\n\nSeu horário foi remarcado:\n\n💆 ${service}\n📅 Novo horário: ${start}\n🕘 Antes: ${before}\n\nSe o novo horário não servir, fale com o espaço.`,
           'horario_remarcado',
@@ -304,7 +353,7 @@ export async function clientNotices(
       )
     else if (row.just_booked)
       list.push(
-        notice(
+        confirmable(
           'booked',
           `✨ *${space}*\n\nSeu horário está marcado!\n\n💆 ${service}\n📅 ${start}`,
           'agendamento_marcado',
@@ -315,14 +364,20 @@ export async function clientNotices(
       const kind: VisitMessageKind = row.unconfirmed ? 'confirm' : 'reminder'
       list.push({
         key: `reminder:${id}`,
-        message: visitMessage(channel, kind, {
-          id: String(row.id),
-          phone: String(row.contact_phone),
-          space,
-          slug,
-          service,
-          startsAt: row.starts_at,
-        }),
+        message: async () =>
+          visitMessage(
+            channel,
+            kind,
+            {
+              id: String(row.id),
+              phone: String(row.contact_phone),
+              space,
+              slug,
+              service,
+              startsAt: row.starts_at,
+            },
+            await confirmToken(),
+          ),
         sent: () => markVisitMessage(pool, clinicId, identityId, String(row.id), kind),
       })
     }

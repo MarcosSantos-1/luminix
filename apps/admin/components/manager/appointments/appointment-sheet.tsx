@@ -324,6 +324,7 @@ function useWhatsApp(
             id,
             patch: {
               status: String(row.status),
+              awaitingConfirmation: Boolean(row.awaiting_confirmation),
               link,
               whatsappSent: {
                 confirmationAt: row.whatsapp_confirmation_sent_at,
@@ -587,12 +588,21 @@ function SheetBody({
   // Home request still waiting: only the place and Aprovar/Recusar (0096).
   const homePending = awaitingHomeApproval(item)
   const markNoShow = () => void setStatus('no_show', `Falta registrada para ${item.client}.`)
-  // Paid in the app: the no-show moves money by itself, so it is confirmed first.
-  const refundsOnNoShow =
-    item.onlinePayment?.status === 'paid' &&
-    !item.onlinePayment.refundStatus &&
-    item.onlinePayment.kind !== 'package'
-  const noShowMoney = item.onlinePayment?.noShow
+  // What was paid (app or Pix) and what the space's rule keeps.
+  const paidAhead = item.money?.via ? item.money : null
+  const late = item.money?.late === true
+  const moneyNote = (kept: number | undefined) => {
+    if (!paidAhead || paidAhead.paidCents == null) return null
+    const back = Math.max(0, paidAhead.paidCents - (kept ?? 0))
+    const how =
+      paidAhead.via === 'app'
+        ? 'O estorno sai na hora e não dá para desfazer pelo painel.'
+        : 'A devolução é por Pix, feita por você; o painel lembra o valor.'
+    if (back === 0) return `Sem estorno: ${money(paidAhead.paidCents)} ficam com o espaço.`
+    return kept
+      ? `Estorno parcial: ${money(back)} voltam para a cliente e ${money(kept)} ficam com o espaço. ${how}`
+      : `Estorno total de ${money(back)} para a cliente. ${how}`
+  }
 
   function submitMove(confirmed: boolean) {
     if (
@@ -1046,7 +1056,7 @@ function SheetBody({
                   className="sh-miss"
                   variant="secondary"
                   isDisabled={busy}
-                  onPress={() => (refundsOnNoShow ? setView('noshow') : markNoShow())}
+                  onPress={() => setView('noshow')}
                 >
                   <UserX size={18} aria-hidden /> Não veio
                 </Button>
@@ -1143,15 +1153,18 @@ function SheetBody({
           {back}
           <h3>{item.client} não veio?</h3>
           <p>
-            {!noShowMoney
-              ? 'O pagamento feito pelo app será devolvido ou ficará com o espaço, conforme a sua regra.'
-              : noShowMoney.refundCents === 0
-                ? `Pela sua regra, ${money(noShowMoney.keptCents)} ficam com o espaço. Nada volta para a cliente.`
-                : noShowMoney.keptCents === 0
-                  ? `Pela sua regra, ${money(noShowMoney.refundCents)} voltam para a cliente. Nada fica com o espaço.`
-                  : `Pela sua regra, ${money(noShowMoney.keptCents)} ficam com o espaço e ${money(noShowMoney.refundCents)} voltam para a cliente.`}{' '}
-            Isso acontece na hora e não dá para desfazer pelo painel.
+            O atendimento fica como falta no histórico. Se a cliente tem e-mail no cadastro, ela é
+            avisada.
           </p>
+          {paidAhead ? (
+            <div className="manager-warning-box" role="alert">
+              <div>
+                <AlertTriangle size={20} />
+                <strong>Atenção ao dinheiro</strong>
+              </div>
+              <p>{moneyNote(paidAhead.noShowKeptCents) ?? 'Vale a sua regra de devolução.'}</p>
+            </div>
+          ) : null}
           <div className="apt-step-foot">
             <Button className="sh-move" variant="secondary" onPress={() => setView('main')}>
               Voltar
@@ -1194,17 +1207,32 @@ function SheetBody({
             value={cancelNote}
             onChange={setCancelNote}
           />
-          {refundsOnNoShow ? (
+          {late || paidAhead ? (
             <CheckboxField
               label="Foi a cliente que pediu para cancelar"
               description={
-                byClient
-                  ? 'Vale a sua regra: se o prazo já passou, o sinal pode ficar com o espaço.'
-                  : 'O valor pago pelo app volta inteiro para a cliente.'
+                late
+                  ? 'O prazo combinado já passou: vale a sua regra de retenção.'
+                  : 'Ainda dentro do prazo: o que foi pago volta inteiro.'
               }
               isSelected={byClient}
               onChange={setByClient}
             />
+          ) : null}
+          {late || paidAhead ? (
+            <div className="manager-warning-box" role="alert">
+              <div>
+                <AlertTriangle size={20} />
+                <strong>
+                  {late ? 'Cancelamento fora do prazo combinado' : 'Há valor já pago'}
+                </strong>
+              </div>
+              <p>
+                {moneyNote(byClient && late ? paidAhead?.lateKeptCents : 0) ??
+                  (paidAhead ? 'Vale a sua regra de devolução.' : 'Nada foi pago antes.')}{' '}
+                A cliente recebe o aviso por e-mail.
+              </p>
+            </div>
           ) : null}
           <div className="apt-step-foot">
             <Button className="sh-move" variant="secondary" onPress={() => setView('move')}>

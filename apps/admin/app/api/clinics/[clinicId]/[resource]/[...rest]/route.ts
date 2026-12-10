@@ -6,7 +6,7 @@ const id = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const videoPart = new RegExp(`^marketing/videos/${id}/parts/[0-9]{1,2}$`, 'i')
 const reads = [
   new RegExp(`^clients/${id}$`, 'i'),
-  new RegExp(`^clients/${id}/photo$`, 'i'),
+  new RegExp(`^clients/${id}/(photo|account-recovery)$`, 'i'),
   new RegExp(`^clients/${id}/identity-document$`, 'i'),
   new RegExp(`^catalog/services/${id}/supplies$`, 'i'),
   new RegExp(`^appointments/${id}/(supplies|home)$`, 'i'),
@@ -78,7 +78,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^appointments/${id}/(confirmation-link|whatsapp)$`, 'i'),
     new RegExp(`^appointments/${id}/refund$`, 'i'),
     new RegExp(`^clients/${id}/anamnesis-request$`, 'i'),
-    new RegExp(`^clients/${id}/invite$`, 'i'),
+    new RegExp(`^clients/${id}/(invite|account-recovery)$`, 'i'),
     /^billing\/(checkout|portal)$/,
   ],
 }

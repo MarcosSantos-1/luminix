@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createHmac, randomBytes } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import { publicMediaUrl } from '../clinics/media-storage.js'
@@ -15,6 +15,19 @@ export function hashLinkToken(token: string) {
 
 export function newLinkToken() {
   const token = randomBytes(32).toString('base64url')
+  return { token, hash: hashLinkToken(token) }
+}
+
+/**
+ * The link of one visit time as sent in messages: the same each time, so a later message does not
+ * break an earlier one. Without a server secret it falls back to a random one.
+ */
+export function visitLinkToken(visit: string, startsAt: unknown, env = process.env) {
+  const secret = env.WHATSAPP_APP_SECRET || env.CLINIC_CACHE_SECRET
+  if (!secret) return newLinkToken()
+  const token = createHmac('sha256', secret)
+    .update(`appointment-link:${visit}:${new Date(String(startsAt)).toISOString()}`)
+    .digest('base64url')
   return { token, hash: hashLinkToken(token) }
 }
 

@@ -34,6 +34,7 @@ import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { isValidBrazilianTaxId } from '@/lib/tax-id'
 import { CheckboxField, SearchInput } from '@/components/ui/fields'
 import { ClientAvatar } from '../appointments/appointment-sheet'
+import { AccountRecovery } from '../clients/account-recovery'
 import { BookingModal } from '../appointments/booking-modal'
 import { WhatsappSwitch } from '../clients/whatsapp-switch'
 import { InviteClientActions } from '../clients/invite-client'
@@ -943,32 +944,37 @@ export function ClientsPanel({
                   Carregando a ficha…
                 </p>
               ) : !(intake.on && intake.index >= 0) ? (
-                <ClientCreateSteps
-                  editing={Boolean(editing)}
-                  recordedTaxId={editing ? recordedTaxId : null}
-                  step={createStep}
-                  form={form}
-                  setForm={(next) => {
-                    if (next.phone !== form.phone) setDuplicates(null)
-                    if (next.taxId !== form.taxId || next.email !== form.email) setFieldErrors({})
-                    setForm(next)
-                  }}
-                  taxIdError={fieldErrors.taxId}
-                  emailError={fieldErrors.email}
-                  anamnesisLabel={levelNames[requiredLevel]}
-                  anamnesisSteps={staffSteps(requiredLevel, intake.answers, hiddenSteps).length}
-                  onGoTo={setCreateStep}
-                  onStartAnamnesis={() => {
-                    setIntake((current) => ({ ...current, on: true }))
-                    startIntake()
-                  }}
-                  onSkipAnamnesis={() => {
-                    setIntake((current) => ({ ...current, on: false, index: -1 }))
-                    setCreateStep('review')
-                  }}
-                  formatPhone={formatBrPhone}
-                  formatTaxId={formatCpf}
-                />
+                <>
+                  <ClientCreateSteps
+                    editing={Boolean(editing)}
+                    recordedTaxId={editing ? recordedTaxId : null}
+                    step={createStep}
+                    form={form}
+                    setForm={(next) => {
+                      if (next.phone !== form.phone) setDuplicates(null)
+                      if (next.taxId !== form.taxId || next.email !== form.email) setFieldErrors({})
+                      setForm(next)
+                    }}
+                    taxIdError={fieldErrors.taxId}
+                    emailError={fieldErrors.email}
+                    anamnesisLabel={levelNames[requiredLevel]}
+                    anamnesisSteps={staffSteps(requiredLevel, intake.answers, hiddenSteps).length}
+                    onGoTo={setCreateStep}
+                    onStartAnamnesis={() => {
+                      setIntake((current) => ({ ...current, on: true }))
+                      startIntake()
+                    }}
+                    onSkipAnamnesis={() => {
+                      setIntake((current) => ({ ...current, on: false, index: -1 }))
+                      setCreateStep('review')
+                    }}
+                    formatPhone={formatBrPhone}
+                    formatTaxId={formatCpf}
+                  />
+                  {editing && createStep === 'contact' ? (
+                    <AccountRecovery api={api} clientId={editing.id} />
+                  ) : null}
+                </>
               ) : null}
             </Modal.Body>
             <Modal.Footer className="qm-foot">

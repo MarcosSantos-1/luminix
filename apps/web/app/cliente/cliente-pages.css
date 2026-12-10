@@ -2760,3 +2760,8 @@
     animation: none;
   }
 }
+
+.ca .ca-signin-options {
+  display: grid;
+  gap: 8px;
+}

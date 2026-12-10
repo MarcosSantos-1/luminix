@@ -163,6 +163,23 @@ it('sends "Pedir confirmação" from the sheet, records it and accepts the SIM',
   )
   expect(confirmed.at).toBeTruthy()
   expect(confirmed.status).toBe('confirmed')
+
+  // The team moves it: confirmed no longer, until she says yes again.
+  await db.query(
+    "SELECT set_config('luminix.clinic_id', $1, false), set_config('luminix.identity_id', $2, false)",
+    [clinic, identity],
+  )
+  await db.query(
+    `SELECT luminix.reschedule_appointment($1, $2, now() + interval '5 days',
+       now() + interval '5 days 30 minutes', '{}')`,
+    [clinic, id],
+  )
+  const moved = `SELECT client_confirmed_at AS at,
+    coalesce(reconfirm_starts_at = starts_at, false)::text AS pending
+    FROM luminix.appointments WHERE id = $1`
+  expect(await one(moved, [id])).toEqual({ at: null, pending: 'true' })
+  await runAction(pool, clinic, identity, '5511987654321', { kind: 'yes', code: id.slice(0, 8) })
+  expect((await one(moved, [id])).at).toBeTruthy()
   await app.close()
   await db.close()
 }, 30_000)

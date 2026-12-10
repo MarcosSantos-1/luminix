@@ -7,6 +7,8 @@ import { useSyncExternalStore } from 'react'
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
+  linkWithPopup,
+  verifyBeforeUpdateEmail,
   OAuthProvider,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -763,6 +765,44 @@ export async function resetPassword(emailInput: string): Promise<string | null> 
 
 export function signOut() {
   void firebaseSignOut(clientAuth())
+}
+
+export const loginEmail = () => clientAuth().currentUser?.email ?? ''
+export const hasGoogle = () =>
+  (clientAuth().currentUser?.providerData ?? []).some((item) => item.providerId === 'google.com')
+
+const recentLogin = 'Por segurança, saia da conta, entre de novo e repita.'
+
+export async function connectGoogle(): Promise<string | null> {
+  const user = clientAuth().currentUser
+  if (!user) return 'Sessão encerrada. Entre de novo.'
+  try {
+    await linkWithPopup(user, new GoogleAuthProvider())
+    return null
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? ''
+    if (/popup-closed-by-user|cancelled-popup-request|user-cancelled/.test(code)) return null
+    if (code.includes('requires-recent-login')) return recentLogin
+    if (code.includes('credential-already-in-use'))
+      return 'Essa conta Google já é usada em outro cadastro.'
+    return firebaseMessage(error)
+  }
+}
+
+/** The change happens only after the link sent to the new address is opened. */
+export async function changeLoginEmail(email: string): Promise<string | null> {
+  const user = clientAuth().currentUser
+  const next = email.trim().toLowerCase()
+  if (!user) return 'Sessão encerrada. Entre de novo.'
+  if (!isEmail(next)) return 'Digite um e-mail válido.'
+  try {
+    await verifyBeforeUpdateEmail(user, next)
+    return null
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? ''
+    if (code.includes('requires-recent-login')) return recentLogin
+    return firebaseMessage(error)
+  }
 }
 
 /** Signed in with Google or Apple: the name came from there and was never confirmed. */

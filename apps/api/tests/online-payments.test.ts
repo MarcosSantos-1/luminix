@@ -611,6 +611,7 @@ describe('pagamento do atendimento pelo app', () => {
       `/client/spaces/${slug}/appointments/${id}/cancel`,
     )
     expect(preview.json()).toEqual({
+      late: false,
       paidCents: 14800,
       refundCents: 14800,
       package: false,

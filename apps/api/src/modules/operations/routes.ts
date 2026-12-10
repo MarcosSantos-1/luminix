@@ -5,13 +5,21 @@ import { appointmentPackage, lockPackagePayment, packageView } from '../catalog/
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
   appointmentCanceledBySpaceEmail,
+  appointmentNoShowEmail,
+  moneyLine,
   appointmentLinkEmail,
   clientVoucherEmail,
   clientWelcomeEmail,
 } from '../../shared/integrations/email/client-emails.js'
 import { appointmentLinkUrl, newLinkToken } from '../client/appointment-links.js'
 import { onlinePaymentsOf } from '../payments/online-checkout.js'
-import { noShowRefundSql, settleRefunds, type RefundRow } from '../payments/refunds.js'
+import {
+  noShowRefundSql,
+  settleRefunds,
+  visitMoneySql,
+  type RefundRow,
+  type VisitMoney,
+} from '../payments/refunds.js'
 import { loadClinicContact, sendLater, type ClinicMail } from '../notifications/clinic-mail.js'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import type { AuthDependencies } from '../../shared/auth/staff-session.js'
@@ -1370,6 +1378,9 @@ export async function operationRoutes(
                            THEN 'confirmed' ELSE link.answer END AS link_answer,
                       greatest(link.answered_at, a.client_confirmed_at) AS link_answered_at,
                       link.opened_at AS link_opened_at,
+                      a.reconfirm_starts_at = a.starts_at AND a.client_confirmed_at IS NULL
+                        AS awaiting_confirmation,
+                      ${visitMoneySql} AS money,
                       -- Messages about the previous time no longer count.
                       CASE WHEN a.whatsapp_confirmation_sent_at > coalesce(a.rescheduled_at, '-infinity')
                            THEN a.whatsapp_confirmation_sent_at END AS whatsapp_confirmation_sent_at,
@@ -1481,6 +1492,11 @@ export async function operationRoutes(
               paid: isPaid(row),
               paid_cents: seesMoney ? toNumber(row.paid_cents) : null,
               online_no_show: seesMoney ? row.online_no_show : null,
+              money: row.money
+                ? seesMoney
+                  ? row.money
+                  : { late: (row.money as VisitMoney).late }
+                : null,
               requested_package: row.requested_package
                 ? {
                     ...(row.requested_package as Record<string, unknown>),
@@ -1787,14 +1803,17 @@ export async function operationRoutes(
         reply,
         'agenda:manage',
         async (connection, tenant) => {
-          if (request.body.status === 'canceled') {
-            // Read before canceling: only an upcoming, still open visit is worth an e-mail.
-            const row =
-              mail?.mailer && !request.body.byClient
-                ? (
-                    await connection.query(
-                      `SELECT cc.display_name, cc.contact_email, s.name AS service_name,
+          const { status, byClient } = request.body
+          // Read before the change: only an open visit is worth telling the client about, and
+          // the money rule is the one in force at this moment.
+          const row =
+            mail?.mailer && (status === 'canceled' || status === 'no_show')
+              ? (
+                  await connection.query(
+                    `SELECT cc.display_name, cc.contact_email, s.name AS service_name,
                             p.display_name AS professional_name,
+                            a.starts_at > now() AS upcoming,
+                            ${visitMoneySql} AS money,
                             to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS local_date,
                             to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS local_time
                        FROM luminix.appointments a
@@ -1802,30 +1821,44 @@ export async function operationRoutes(
                        JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
                        LEFT JOIN luminix.professionals p ON p.clinic_id = a.clinic_id AND p.id = a.professional_id
                       WHERE a.clinic_id = $1 AND a.id = $2 AND a.status IN ('scheduled', 'confirmed')
-                        AND a.starts_at > now() AND cc.contact_email IS NOT NULL`,
-                      [tenant.clinicId, request.params.appointmentId],
-                    )
-                  ).rows[0]
-                : undefined
-            const email = row
-              ? appointmentCanceledBySpaceEmail({
-                  ...(await loadClinicContact(connection, tenant.clinicId)),
-                  to: String(row.contact_email),
-                  clientName: String(row.display_name),
-                  serviceName: String(row.service_name),
-                  professionalName: row.professional_name ? String(row.professional_name) : null,
-                  dateLabel: dateLabel(String(row.local_date)),
-                  timeLabel: String(row.local_time),
-                  priceLabel: null,
-                  reason: request.body.note?.trim() || null,
-                })
-              : null
+                        AND cc.contact_email IS NOT NULL`,
+                    [tenant.clinicId, request.params.appointmentId],
+                  )
+                ).rows[0]
+              : undefined
+          // A past visit canceled by the team is bookkeeping: no e-mail.
+          let email: Parameters<typeof sendLater>[1] = null
+          if (row && (status === 'no_show' || row.upcoming)) {
+            const visit = {
+              ...(await loadClinicContact(connection, tenant.clinicId)),
+              to: String(row.contact_email),
+              clientName: String(row.display_name),
+              serviceName: String(row.service_name),
+              professionalName: row.professional_name ? String(row.professional_name) : null,
+              dateLabel: dateLabel(String(row.local_date)),
+              timeLabel: String(row.local_time),
+              priceLabel: null,
+            }
+            const money = row.money as VisitMoney | null
+            email =
+              status === 'no_show'
+                ? appointmentNoShowEmail({
+                    ...visit,
+                    money: moneyLine(money, money?.noShowKeptCents ?? 0),
+                  })
+                : appointmentCanceledBySpaceEmail({
+                    ...visit,
+                    reason: request.body.note?.trim() || null,
+                    byClient: byClient === true,
+                    money: moneyLine(money, byClient && money?.late ? money.lateKeptCents : 0),
+                  })
+          }
+          if (status === 'canceled') {
             await connection.query(
               'SELECT luminix.cancel_appointment($1::uuid, $2::uuid, $3::text)',
               [tenant.clinicId, request.params.appointmentId, request.body.note ?? null],
             )
-            notice = email
-            if (request.body.byClient)
+            if (byClient)
               await connection.query(
                 'SELECT luminix.mark_client_requested_cancel($1::uuid, $2::uuid)',
                 [tenant.clinicId, request.params.appointmentId],
@@ -1833,8 +1866,9 @@ export async function operationRoutes(
           } else
             await connection.query(
               'SELECT luminix.set_appointment_status($1::uuid, $2::uuid, $3::text)',
-              [tenant.clinicId, request.params.appointmentId, request.body.status],
+              [tenant.clinicId, request.params.appointmentId, status],
             )
+          notice = email
           return { status: request.body.status }
         },
       )

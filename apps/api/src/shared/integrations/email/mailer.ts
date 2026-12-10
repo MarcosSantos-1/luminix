@@ -14,6 +14,7 @@ export type EmailTag =
   | 'client_voucher'
   | 'client_winback'
   | 'appointment_canceled_by_space'
+  | 'appointment_no_show'
   | 'appointment_link'
   | 'connect_status'
 

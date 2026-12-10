@@ -1,4 +1,5 @@
 import { appointmentRentalDates } from '../operations/rental-calendar.js'
+import { visitMoneySql } from '../payments/refunds.js'
 import { noShowRefundSql } from '../payments/refunds.js'
 import { appointmentPackage, packageView } from '../catalog/package-money.js'
 import type { FastifyInstance } from 'fastify'
@@ -85,6 +86,9 @@ const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_
                          THEN 'confirmed' ELSE link.answer END AS link_answer,
                     greatest(link.answered_at, a.client_confirmed_at) AS link_answered_at,
                     link.opened_at AS link_opened_at,
+                    a.reconfirm_starts_at = a.starts_at AND a.client_confirmed_at IS NULL
+                      AS awaiting_confirmation,
+                    ${visitMoneySql} AS money,
                     CASE WHEN a.whatsapp_confirmation_sent_at > coalesce(a.rescheduled_at, '-infinity')
                          THEN a.whatsapp_confirmation_sent_at END AS whatsapp_confirmation_sent_at,
                     CASE WHEN a.whatsapp_reminder_sent_at > coalesce(a.rescheduled_at, '-infinity')
@@ -202,6 +206,10 @@ export async function insightsRoutes(
                   : null,
               }
             : null,
+          awaitingConfirmation: row.awaiting_confirmation === true,
+          money: can.has('finance:manage')
+            ? (row.money ?? null)
+            : { late: (row.money as { late?: boolean } | null)?.late === true },
           whatsappSent: {
             confirmationAt: row.whatsapp_confirmation_sent_at
               ? new Date(String(row.whatsapp_confirmation_sent_at)).toISOString()

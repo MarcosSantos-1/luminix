@@ -41,6 +41,18 @@ function makeApp() {
     {
       database: connection,
       mailer: { send: async (email) => void outbox.push(email) },
+      staffDirectory: {
+        ensureAccount: async () => ({ uid: 'unused', created: false }),
+        signInLink: async () => null,
+        describe: async (uids) =>
+          new Map(
+            uids.map((uid) => [
+              uid,
+              { lastSignInAt: null, disabled: false, email: 'login@example.com' },
+            ]),
+          ),
+        passwordReset: async () => ({ code: 'codigo', name: 'Cliente' }),
+      },
       tenantPool: { connect: async () => ({ ...connection, release: () => {} }) },
       verifyToken: async (token) => ({
         uid: token,
@@ -346,6 +358,17 @@ describe('área do cliente', () => {
     const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
     const detail = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients/${client.id}`)).json()
     expect(detail.client.tax_id_masked).toBe('529.***.***-25')
+  })
+
+  it('recuperação de conta vai só para o e-mail de login, mostrado mascarado', async () => {
+    const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
+    const url = `/clinics/${clinicA}/clients/${client.id}/account-recovery`
+    expect((await call('owner-a', 'GET', url)).json()).toEqual({ email: 'lo••••@example.com' })
+    const before = outbox.length
+    expect((await call('owner-a', 'POST', url, {})).statusCode).toBe(200)
+    expect(outbox.slice(before)).toMatchObject([{ to: 'login@example.com' }])
+    expect((await call('owner-b', 'POST', url, {})).statusCode).toBeGreaterThanOrEqual(400)
+    expect(outbox).toHaveLength(before + 1)
   })
 
   it('recusa espaço não vinculado e espaço não publicado', async () => {

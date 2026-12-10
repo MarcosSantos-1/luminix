@@ -8,6 +8,7 @@ import { onlinePaymentRoutes } from './modules/payments/online-routes.js'
 import { healthRoutes } from './modules/health/routes.js'
 import { authRoutes, type AuthDependencies } from './modules/auth/routes.js'
 import { passwordResetRoutes } from './modules/auth/password-reset.js'
+import { accountRecoveryRoutes } from './modules/auth/account-recovery.js'
 import { registerTenantContext } from './shared/tenant/tenant-context.js'
 
 export async function buildApp(
@@ -52,6 +53,7 @@ export async function buildApp(
     await appointmentLinkRoutes(app, auth.database)
     await paymentLinkRoutes(app, auth.database, auth.onlinePayments)
     await passwordResetRoutes(app, auth)
+    await accountRecoveryRoutes(app, auth)
     await onlinePaymentRoutes(app, auth)
   }
 

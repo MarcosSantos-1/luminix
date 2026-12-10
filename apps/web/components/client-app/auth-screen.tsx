@@ -53,8 +53,20 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
     if (problem) setError(problem)
   }
 
+  // Came from a confirmation link: after signing in or up she goes back to that visit.
+  useEffect(() => {
+    const back = new URLSearchParams(window.location.search).get('voltar')
+    if (back && /^\/confirmar\/[A-Za-z0-9_-]{43}$/.test(back))
+      sessionStorage.setItem('luminix:voltar', back)
+  }, [])
+
   useEffect(() => {
     if (!ready || !account) return
+    const back = sessionStorage.getItem('luminix:voltar')
+    if (back) {
+      sessionStorage.removeItem('luminix:voltar')
+      return router.replace(back)
+    }
     // A gift link opened before signing in goes back to the gift (ADR-049).
     const gift = peekPendingGift()
     const invite = peekPendingInvite()
