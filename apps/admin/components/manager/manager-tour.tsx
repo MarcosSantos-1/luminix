@@ -54,7 +54,7 @@ const nav = (label: string): Target => ({
 })
 
 /** Label of the step whose task opens the site editor; the panel tour resumes after it. */
-const EDITOR_STEP = 'Vitrine e site'
+const EDITOR_STEP = 'Site'
 
 /**
  * Ordered by what fills the agenda first: what is sold, when, where clients book, who they are.

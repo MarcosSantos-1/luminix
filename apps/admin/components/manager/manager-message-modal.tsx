@@ -58,7 +58,7 @@ export function ManagerMessageModal({
       await navigator.clipboard.writeText(publicUrl)
       setCopied('Link copiado.')
     } catch {
-      setCopied('Abra a vitrine para copiar o endereço pelo navegador.')
+      setCopied('Abra o site para copiar o endereço pelo navegador.')
     }
   }
 
@@ -103,13 +103,13 @@ export function ManagerMessageModal({
                   <div className="manager-message-next">
                     <Globe size={20} aria-hidden="true" />
                     <div>
-                      <strong>Compartilhe sua vitrine</strong>
+                      <strong>Compartilhe seu site</strong>
                       <p>Revise o que aparece na página e personalize quando quiser.</p>
                       <div className="manager-message-links">
                         {publicUrl && (
                           <>
                             <a href={publicUrl} target="_blank" rel="noopener noreferrer">
-                              Abrir vitrine <ExternalLink size={13} aria-hidden="true" />
+                              Abrir site <ExternalLink size={13} aria-hidden="true" />
                             </a>
                             <Button size="sm" variant="ghost" onPress={() => void copyLink()}>
                               Copiar link

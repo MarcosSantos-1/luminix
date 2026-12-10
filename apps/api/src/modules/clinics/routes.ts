@@ -1225,6 +1225,13 @@ export async function clinicRoutes(
             audienceChosen: { type: 'boolean' },
             sensitive: { type: 'boolean' },
             evaluation: { type: 'boolean' },
+            depositMode: { type: 'string', enum: ['inherit', 'percent', 'fixed'] },
+            depositPercent: {
+              anyOf: [{ type: 'integer', minimum: 1, maximum: 100 }, { type: 'null' }],
+            },
+            depositCents: {
+              anyOf: [{ type: 'integer', minimum: 1, maximum: 99999999 }, { type: 'null' }],
+            },
             // Also done at the client's home (0098), when the space goes out.
             homeAvailable: { type: 'boolean' },
             resourceName: { type: 'string', maxLength: 160 },

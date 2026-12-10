@@ -1,5 +1,6 @@
 'use client'
 
+import { Checkbox, Label } from '@heroui/react'
 import { ExternalLink, Flower2, Settings2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DaySchedule, Payload } from '@/components/onboarding/model'
@@ -66,6 +67,28 @@ export function showcaseFromPayload(
       durationMinutes: service.durationMinutes,
       bookingMode: service.bookingMode,
     })),
+    // What the space gets on day one: the "links" page (migrations 0108/0135).
+    style: 'links',
+    links: [
+      {
+        kind: 'booking',
+        label: payload.services.some((service) => service.evaluation)
+          ? 'Agendar avaliação'
+          : 'Agendar horário',
+      },
+      { kind: 'client', label: 'Acessar Minha área' },
+      { kind: 'services', label: 'Serviços e valores' },
+      // Only what was filled in: an empty button never shows on the site.
+      ...[
+        { kind: 'whatsapp', label: 'Falar no WhatsApp', filled: clinic.whatsapp },
+        { kind: 'instagram', label: 'Instagram', filled: clinic.instagram },
+        { kind: 'facebook', label: 'Facebook', filled: clinic.facebook },
+        { kind: 'website', label: 'Site', filled: clinic.website },
+      ]
+        .filter((link) => publication.contacts && link.filled.trim())
+        .map(({ kind, label }) => ({ kind, label })),
+      ...(publication.address ? [{ kind: 'location', label: 'Como chegar' }] : []),
+    ],
     featured: [],
     gallery: [],
     servicePhotos: [],
@@ -83,18 +106,22 @@ export function defaultPublication(payload: Payload) {
 }
 
 /**
- * Last step: the showcase is already built from the previous steps and goes live on completion.
+ * Last step: the site is already built from the previous steps and goes live on completion.
  * A small live preview (the site's own /c/previa page, fed by postMessage); a click opens the
- * same preview in a new tab. Fine-tuning lives in Configurações → Vitrine e site.
+ * same preview in a new tab. Fine-tuning lives in Configurações → Site.
  */
 export function ShowcaseReady({
   payload,
   code,
   preview = false,
+  sendLink,
+  onSendLinkChange,
 }: {
   payload: Payload
   code: string
   preview?: boolean
+  sendLink: boolean
+  onSendLinkChange: (send: boolean) => void
 }) {
   const origin = publicSiteOrigin()
   const frame = useRef<HTMLIFrameElement>(null)
@@ -106,12 +133,12 @@ export function ShowcaseReady({
   const opened = useRef<Window | null>(null)
   const screen = useRef<HTMLSpanElement>(null)
 
-  // The site renders at 1280px wide and is scaled to the card, like a screenshot of the page.
+  // The site renders at a phone's width (how clients open it) and is scaled to the card.
   useEffect(() => {
     const element = screen.current
     if (!element) return
     const observer = new ResizeObserver(([entry]) => {
-      element.style.setProperty('--ob2-showcase-scale', String(entry.contentRect.width / 1280))
+      element.style.setProperty('--ob2-showcase-scale', String(entry.contentRect.width / 390))
     })
     observer.observe(element)
     return () => observer.disconnect()
@@ -147,36 +174,46 @@ export function ShowcaseReady({
     <section className="ob2-showcase" aria-labelledby="ob2-showcase-title">
       <div className="ob2-showcase-copy">
         <span className="ob2-showcase-eyebrow">
-          <Flower2 size={14} aria-hidden /> Vitrine do seu espaço
+          <Flower2 size={14} aria-hidden /> Site gratuito
         </span>
-        <h3 id="ob2-showcase-title">Sua vitrine já está pronta</h3>
+        <h3 id="ob2-showcase-title">Seu site já está pronto</h3>
         <p>
-          Montamos o site com o que você preencheu: nome, logo, cores, serviços com preços e
-          horários.{' '}
-          {preview
-            ? 'A vitrine aparece aqui como prévia.'
-            : 'Ele entra no ar assim que você concluir, com um link para mandar às clientes.'}
+          Uma página de links com o que você preencheu: logo, cores, serviços com preços,
+          agendamento, área da cliente e os seus contatos.{' '}
+          {preview ? 'Aqui ele aparece como prévia.' : 'Entra no ar assim que você concluir.'}
         </p>
         <p className="ob2-showcase-note">
           <Settings2 size={15} aria-hidden />
           <span>
-            Quer trocar capa, fotos ou o que aparece? Depois é só ir em{' '}
-            <strong>Configurações → Vitrine e site</strong>.
+            Quer outro formato, fotos ou galeria? Depois é só ir em{' '}
+            <strong>Configurações → Site</strong>.
           </span>
         </p>
+        {preview ? null : (
+          <Checkbox className="ob2-showcase-send" isSelected={sendLink} onChange={onSendLinkChange}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>
+                Enviar no meu WhatsApp o link e uma mensagem pronta para as clientes, ao concluir
+              </Label>
+            </Checkbox.Content>
+          </Checkbox>
+        )}
       </div>
       <button
         type="button"
         className="ob2-showcase-preview"
         onClick={openInNewTab}
-        aria-label="Abrir a prévia da vitrine em outra aba"
+        aria-label="Abrir a prévia do site em outra aba"
       >
         <span className="ob2-showcase-screen" aria-hidden ref={screen}>
           <iframe ref={frame} src={`${origin}/c/previa`} title="" tabIndex={-1} />
           {!frameReady ? <span className="ob2-showcase-loading">Montando a prévia…</span> : null}
         </span>
         <span className="ob2-showcase-open">
-          <ExternalLink size={15} aria-hidden /> Ver a vitrine em outra aba
+          <ExternalLink size={15} aria-hidden /> Ver o site em outra aba
         </span>
       </button>
     </section>

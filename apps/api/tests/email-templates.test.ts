@@ -96,7 +96,7 @@ describe('e-mail templates', () => {
 
   it('tells the space where to change the site and how to reach support', () => {
     const [, email] = all[1]
-    expect(email.html).toContain('Configurações → Vitrine e site')
+    expect(email.html).toContain('Configurações → Site')
     expect(email.html).toContain('https://wa.me/')
     expect(email.html).toContain(contact.siteUrl)
   })

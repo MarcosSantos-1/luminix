@@ -21,7 +21,7 @@ export const managerUpdates: readonly ManagerUpdate[] = [
   {
     id: '2026-11-vitrine',
     kind: 'release',
-    title: 'Sua vitrine já faz parte do painel',
+    title: 'Seu site já faz parte do painel',
     summary:
       'Ao concluir o cadastro, você pode publicar a página do seu espaço e compartilhar o link.',
     items: [

@@ -120,7 +120,7 @@ test('review counts deposits, specials and free bookings', () => {
   })
   assert.match(summary, /30% de sinal em 2 serviços \(1 especial\)/)
   assert.match(summary, /reserva gratuita/)
-  assert.match(summary, /Cobrança ainda não ativada/)
+  assert.match(summary, /Pago no Pix do espaço/)
   assert.match(depositSummary({ preferences: { depositScope: 'none' }, services: [] }), /Sem sinal/)
   assert.match(
     depositSummary({

@@ -22,7 +22,7 @@ export const managerSettingsSections = [
   { id: 'contato', label: 'Contato', icon: Mail, hint: 'Telefone, WhatsApp, e-mail e redes.' },
   {
     id: 'vitrine',
-    label: 'Vitrine e site',
+    label: 'Site',
     icon: Globe,
     hint: 'O que as clientes veem no seu site e no app.',
   },

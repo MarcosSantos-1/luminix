@@ -67,7 +67,7 @@ export function ClinicSiteView({
         ? 'cabelo'
         : dominantClinicCategory(clinic.services)
       : clinic.heroCategory
-  // Chosen artwork (Vitrine e site) wins; without a choice, the category portrait as before.
+  // Chosen artwork (Site) wins; without a choice, the category portrait as before.
   const custom = heroFiles(clinic.hero)
   const hero = custom.solo
     ? null

@@ -8,16 +8,11 @@ import {
 
 const catalog = JSON.parse(readFileSync(new URL('../lib/service-catalog.json', import.meta.url)))
 
-test('assessments lead facial and body categories with an explicitly free price', () => {
-  for (const [category, name] of [
-    ['Estética facial', 'Avaliação facial'],
-    ['Estética corporal', 'Avaliação corporal'],
-  ]) {
-    const first = catalog.find((item) => item.categoria === category)
-    assert.equal(first.nome, name)
-    assert.equal(first.preco_sugerido_brl, 0)
-    assert.equal(first.tipo_preco, 'fixed')
-  }
+test('the evaluation is not repeated per area in the catalog', () => {
+  assert.equal(
+    catalog.some((item) => item.nome.startsWith('Avaliação ')),
+    false,
+  )
   assert.equal(
     catalog.find((item) => item.nome === 'Limpeza de pele nas costas').categoria,
     'Estética corporal',

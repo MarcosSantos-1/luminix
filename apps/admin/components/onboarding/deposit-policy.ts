@@ -107,5 +107,5 @@ export function depositSummary(payload: Payload) {
   const rest = free ? ` Os demais: reserva gratuita.` : ''
   const percent =
     preferences.depositPercent == null ? 'Percentual a definir' : `${preferences.depositPercent}%`
-  return `${percent} de sinal em ${count}${specialNote}, abatido do total.${rest} Cobrança ainda não ativada.`
+  return `${percent} de sinal em ${count}${specialNote}, abatido do total.${rest} ${preferences.acceptInApp ? 'Cobrado no app.' : 'Pago no Pix do espaço.'}`
 }

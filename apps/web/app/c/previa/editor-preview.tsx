@@ -156,8 +156,8 @@ export function ClinicEditorPreview() {
   if (!clinic && orphan)
     return (
       <div className="clinic-preview-loading" role="status">
-        Esta prévia abre a partir do painel do Luminix. Volte à aba do cadastro e toque em “Ver a
-        vitrine em outra aba”.
+        Esta prévia abre a partir do painel do Luminix. Volte à aba do cadastro e toque em “Ver o
+        site em outra aba”.
       </div>
     )
   if (!clinic)

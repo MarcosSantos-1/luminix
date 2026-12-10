@@ -98,3 +98,18 @@ O sinal por Pix manual não vence: o horário fica reservado até o espaço conf
 painel ou pelo WhatsApp). Substitui os itens 2 a 5 acima quanto ao prazo. `deposit_due_at` passa a
 ser o início do atendimento. Cancelar com sinal pendente é permitido. Risco aceito: uma reserva
 nunca paga ocupa o horário até alguém cancelar. O prazo do pagamento pela Stripe não mudou.
+
+## Devolução, "não localizei" e cadastro (2026-12-09, migration 0135)
+
+- **Devolução:** ao cancelar ou marcar falta com sinal Pix confirmado, o banco grava quanto a regra
+  manda devolver (`deposit_return_cents`; cancelamento pelo espaço devolve tudo). O painel mostra
+  "Sinais para devolver" e o atendimento; "Já devolvi" lança a saída no Financeiro. A cliente vê no
+  site, antes de cancelar, quanto o espaço devolve. O app Expo ainda não mostra.
+- **"Não localizei":** nunca cancela. O sinal volta a aguardar, a reserva continua e pode ser
+  confirmada depois. No WhatsApp, liberar o horário exige responder `CANCELAR <código>`.
+- **Cadastro:** Pagamentos virou cinco sub-etapas (onde receber, conta, pacotes, sinal, faltas) e o
+  sinal próprio de um serviço (percentual ou valor fixo) é gravado na conclusão. As taxas e prazos
+  citados na tela são os públicos da Stripe Brasil em 2026-12-09 (`stripeFees` em
+  `payments-step.tsx`); revisar quando mudarem.
+- **Site:** o formato Links nasce com os contatos preenchidos, sem galeria; o último passo oferece
+  enviar o link pelo número de suporte (`POST .../whatsapp/site-link`, sujeito à lista do piloto).

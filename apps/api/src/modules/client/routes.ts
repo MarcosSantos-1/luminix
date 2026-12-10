@@ -2324,6 +2324,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         const row = (
           await connection.query(
             `SELECT a.client_package_id IS NOT NULL AS package, op.amount_cents,
+                    CASE WHEN a.deposit_status = 'confirmed' AND a.online_payment_status IS NULL
+                      THEN a.deposit_cents END AS pix_cents,
+                    CASE WHEN now() > a.starts_at - make_interval(
+                           mins => luminix.client_change_deadline_minutes(a.clinic_id, a.service_id))
+                      THEN coalesce(sv.late_change_retention_percent,
+                                    b.late_change_retention_percent, 0)
+                      ELSE 0 END AS pix_kept_percent,
                     -- Same condition that makes client_cancel_appointment refuse.
                     a.deposit_status IS DISTINCT FROM 'awaiting' AND b.clinic_id IS NOT NULL AND (
                       NOT b.allow_client_cancellation
@@ -2338,6 +2345,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                     END AS refund_cents
                FROM luminix.appointments a
                LEFT JOIN luminix.booking_policies b ON b.clinic_id = a.clinic_id
+               LEFT JOIN luminix.services sv ON sv.clinic_id = a.clinic_id AND sv.id = a.service_id
                LEFT JOIN LATERAL (
                  SELECT o.amount_cents, o.deposit_cap_cents, o.late_retention_percent
                    FROM luminix.online_payments o
@@ -2353,6 +2361,15 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         return {
           paidCents: paid,
           refundCents: paid == null ? null : Number(row.refund_cents),
+          // Pix paid to the space: it is the space that sends it back.
+          ...(row.pix_cents == null
+            ? {}
+            : {
+                pixDepositCents: Number(row.pix_cents),
+                pixReturnCents:
+                  Number(row.pix_cents) -
+                  Math.round((Number(row.pix_cents) * Number(row.pix_kept_percent)) / 100),
+              }),
           package: Boolean(row.package),
           closed: Boolean(row.closed),
         }

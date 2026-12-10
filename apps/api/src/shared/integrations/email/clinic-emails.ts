@@ -18,7 +18,7 @@ export function clinicWelcomeEmail(input: {
 }): OutgoingEmail {
   const first = firstName(input.ownerName)
   const clinic = escapeHtml(input.clinicName)
-  const settings = 'Configurações → Vitrine e site'
+  const settings = 'Configurações → Site'
   return {
     to: input.to,
     tag: 'clinic_welcome',

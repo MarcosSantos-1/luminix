@@ -16,6 +16,7 @@ import {
   artNotices,
   clientNotices,
   depositChecks,
+  depositReturns,
   reportNotices,
   welcomeNotices,
   birthdayNotices,
@@ -562,6 +563,51 @@ export function whatsappRoutes(
       }
     },
   )
+  // "Receber o link no meu WhatsApp": the new site and a ready text to forward to her clients.
+  app.post<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/whatsapp/site-link',
+    { schema: { params: clinicRefParams } },
+    async (req, reply) => {
+      let delivery: { channel: Channel; message: Message; clinicId: string } | undefined
+      const result = await authorized(req, reply, 'settings:manage', async (conn, tenant) => {
+        // The support number: free text, so never the official one.
+        const channel = configured.find((c) => !c.clinicId && !c.official)
+        if (!channel) return { status: 'unavailable' }
+        const row = (
+          await conn.query(
+            `SELECT c.name, c.slug, p.public_enabled,
+                    coalesce(p.whatsapp_phone, p.contact_phone) AS phone
+               FROM luminix.clinics c
+               JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
+              WHERE c.id = $1 AND c.status = 'active'`,
+            [tenant.clinicId],
+          )
+        ).rows[0]
+        const number = String(row?.phone ?? '').replace(/^\+/, '')
+        if (!row?.public_enabled || !number || !allows(channel, number))
+          return { status: 'unavailable' }
+        const site = `${(process.env.PUBLIC_CLINIC_WEB_ORIGIN || 'https://luminix.beauty').replace(/\/$/, '')}/c/${row.slug}`
+        delivery = {
+          channel,
+          clinicId: tenant.clinicId,
+          message: {
+            number,
+            text: `🎉 *Seu site está no ar!*\n${site}\n\nEncaminhe a mensagem abaixo para suas clientes 👇\n\n✨ *${row.name}* agora tem site! Confira nossos tratamentos, valores e novidades, entre na sua área de cliente e marque seu horário:\n${site}`,
+          },
+        }
+        return null
+      })
+      if (!delivery || reply.sent) return result
+      return {
+        status: await dispatch(
+          db,
+          delivery.channel,
+          'site-link:' + delivery.clinicId,
+          delivery.message,
+        ),
+      }
+    },
+  )
   let running = false
   async function reminders() {
     if (running || !pool) return
@@ -576,6 +622,7 @@ export function whatsappRoutes(
         const jobs = [
           { via: channel, build: clientNotices },
           { via: channel, build: depositChecks },
+          { via: channel, build: depositReturns },
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
           { via: channel, build: winbackNotices },

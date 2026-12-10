@@ -297,7 +297,8 @@ export async function depositChecks(
       if (!number) return []
       const rows = (
         await conn.query(
-          `SELECT a.id, a.starts_at, a.deposit_cents, s.name AS service, c.display_name AS client
+          `SELECT a.id, a.starts_at, a.deposit_cents, a.deposit_disputed_at, s.name AS service,
+                c.display_name AS client
          FROM luminix.appointments a
          JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
          JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
@@ -316,10 +317,12 @@ export async function depositChecks(
           code,
         ]
         return {
-          key: `deposit-reported:${row.id}`,
+          key: row.deposit_disputed_at
+            ? `deposit-reported:${row.id}:${new Date(String(row.deposit_disputed_at)).getTime()}`
+            : `deposit-reported:${row.id}`,
           message: {
             number,
-            text: `💰 *Novo pagamento informado*\n\n${params[0]} informou o pagamento do sinal.\n\n*Serviço:* ${params[1]}\n*Data:* ${params[2]}\n*Valor do sinal:* ${params[3]}\n\nConfira na sua conta e responda:\n✅ *RECEBI ${code}*\n❌ *NAO RECEBI ${code}* (cancela o horário)`,
+            text: `💰 *Novo pagamento informado*\n\n${params[0]} informou o pagamento do sinal.\n\n*Serviço:* ${params[1]}\n*Data:* ${params[2]}\n*Valor do sinal:* ${params[3]}\n\nConfira na sua conta e responda:\n✅ *RECEBI ${code}*\n❌ *NAO RECEBI ${code}* (o horário continua reservado e a cliente é avisada)`,
             buttons: [
               { id: `recebi ${code}`, label: 'Recebi ✅' },
               { id: `nao recebi ${code}`, label: 'Não localizado' },
@@ -328,6 +331,50 @@ export async function depositChecks(
           },
         }
       })
+    },
+  )
+}
+
+// The rule says a Pix deposit goes back, and only the space can send it. Free text: not for the
+// official number, which needs an approved template (the panel always shows it).
+export async function depositReturns(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  if (channel.official) return []
+  return withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:manage',
+    async (conn, tenant) => {
+      const number = await ownerPhone(
+        conn,
+        tenant.clinicId,
+        channel.open ? undefined : channel.phones,
+      )
+      if (!number) return []
+      const rows = (
+        await conn.query(
+          `SELECT a.id, a.starts_at, a.deposit_return_cents, s.name AS service,
+                  c.display_name AS client
+             FROM luminix.appointments a
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+            WHERE a.clinic_id = $1 AND a.deposit_return_cents IS NOT NULL
+              AND a.deposit_returned_at IS NULL AND a.updated_at > now() - interval '3 days'`,
+          [tenant.clinicId],
+        )
+      ).rows
+      return rows.map((row) => ({
+        key: `deposit-return:${row.id}`,
+        message: {
+          number,
+          text: `↩️ *Devolver sinal*\n\nPela sua regra, ${money(row.deposit_return_cents)} voltam para ${row.client}.\n${row.service} · ${when(row.starts_at)}\n\nFaça o Pix e marque “Já devolvi” no Início do painel.`,
+        },
+      }))
     },
   )
 }

@@ -51,6 +51,8 @@ export type AppointmentView = {
   requestedPackage?: RequestedPackage | null
   /** Sinal por Pix do espaço (ADR-037), when the client booked a service with deposit. */
   deposit?: AppointmentDeposit | null
+  /** Pix deposit the rule sends back to the client (the space sends it). */
+  depositReturn?: { cents: number; returned: boolean } | null
   /** Confirmation link (ADR-038): opened and/or answered by whoever received it. */
   link?: AppointmentLinkState | null
   /** Client paying in the app (ADR-040): awaiting holds the slot until dueAt. */

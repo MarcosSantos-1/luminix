@@ -347,10 +347,11 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
   const canOpenDashboard = permissions.includes('clinic:manage')
   const clinicPath = `/c/${encodeURIComponent(clinic.share_code || clinic.id)}`
   // The showcase is built from the previous steps and goes live on completion (no questions);
-  // fine-tuning lives in Configurações → Vitrine e site.
+  // fine-tuning lives in Configurações → Site.
   const willPublish = canPublish
   const [uploadingMedia, setUploadingMedia] = useState(false)
   const [logoMode, setLogoMode] = useState<LogoStudioMode>(null)
+  const [sendSiteLink, setSendSiteLink] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [retry, setRetry] = useState(0)
 
@@ -522,6 +523,10 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
       if (deposit) fields[deposit.field] = deposit.message
       // Sinal without payments in the app: the space's Pix receives it (ADR-037).
       const pix = payload.preferences.pix
+      if (!payload.preferences.acceptInApp && pix?.key.trim()) {
+        const typed = pixKeyProblem(pix.keyType, pix.key)
+        if (typed) fields.pix = typed
+      }
       if (
         (payload.preferences.depositScope ?? 'none') !== 'none' &&
         !payload.preferences.acceptInApp
@@ -758,6 +763,25 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
           signal: AbortSignal.timeout(10_000),
         }).catch(() => null)
       }
+      // Asked on the last card: the site link and a ready message, to her own WhatsApp.
+      if (sendSiteLink && willPublish) {
+        const sent = await fetch(`/api/clinics/${clinic.id}/whatsapp/site-link`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${await user.getIdToken()}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(15_000),
+        })
+          .then(async (reply) =>
+            reply.ok ? ((await reply.json()) as { status?: string }).status : null,
+          )
+          .catch(() => null)
+        if (sent === 'accepted') toast.success('Enviamos o link do site no seu WhatsApp.')
+        else toast.info('Não deu para enviar pelo WhatsApp. O link está em Configurações → Site.')
+      }
       setCompleted(true)
       if (canOpenDashboard) router.replace(`${clinicPath}?boas-vindas=1`)
       staff.refresh()
@@ -877,7 +901,7 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
                 ? preview
                   ? 'Simular conclusão'
                   : willPublish
-                    ? 'Concluir e publicar vitrine'
+                    ? 'Concluir e publicar o site'
                     : 'Concluir cadastro'
                 : editingFromReview
                   ? preview
@@ -969,6 +993,8 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
               publication={
                 canPublish && (
                   <ShowcaseReady
+                    sendLink={sendSiteLink}
+                    onSendLinkChange={setSendSiteLink}
                     payload={ready}
                     code={clinic.share_code || clinic.id}
                     preview={preview}

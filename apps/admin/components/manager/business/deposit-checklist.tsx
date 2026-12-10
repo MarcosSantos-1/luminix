@@ -38,6 +38,21 @@ export function DepositChecklist({
 }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [asking, setAsking] = useState('')
+
+  async function dispute(item: PendingDeposit) {
+    setBusy(item.id)
+    setError('')
+    try {
+      await api.post(`appointments/${item.id}/deposit/dispute`, {})
+      setAsking('')
+      onConfirmed(`Nada foi cancelado. O horário de ${item.client} continua reservado.`)
+    } catch {
+      setError('Não foi possível registrar. Tente novamente.')
+    } finally {
+      setBusy('')
+    }
+  }
 
   async function confirm(item: PendingDeposit) {
     setBusy(item.id)
@@ -90,6 +105,31 @@ export function DepositChecklist({
               <Button size="sm" isDisabled={busy !== ''} onPress={() => void confirm(item)}>
                 {busy === item.id ? 'Confirmando…' : 'Confirmar recebido'}
               </Button>
+              {item.status === 'reported' ? (
+                asking === item.id ? (
+                  <div className="deposit-list-ask" role="alert">
+                    <span>
+                      Conferiu o extrato pelo valor e pelo nome? O horário continua reservado e o
+                      sinal volta para “aguardando”.
+                    </span>
+                    <Button size="sm" variant="secondary" onPress={() => void dispute(item)}>
+                      Sim, não localizei
+                    </Button>
+                    <Button size="sm" variant="ghost" onPress={() => setAsking('')}>
+                      Voltar
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    isDisabled={busy !== ''}
+                    onPress={() => setAsking(item.id)}
+                  >
+                    Não localizei
+                  </Button>
+                )
+              ) : null}
             </li>
           ))}
         </ul>

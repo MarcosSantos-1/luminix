@@ -1299,6 +1299,7 @@ export async function operationRoutes(
           connection.query(
             `SELECT a.id, a.starts_at, a.ends_at, a.status, a.booking_source, a.checked_in_at,
                       a.status_note, a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_reported_at,
+                      a.deposit_return_cents, a.deposit_returned_at,
                       a.override_reasons, a.notes, a.previous_starts_at, a.price_cents,
                       a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at,
                       c.id AS client_id, c.display_name AS client_name,
@@ -1836,6 +1837,58 @@ export async function operationRoutes(
           request.params.appointmentId,
         ])
         return { confirmed: true }
+      }),
+  )
+
+  // Pix not found in the statement: nothing is canceled, the deposit goes back to waiting.
+  app.post<{ Params: { clinicId: string; appointmentId: string } }>(
+    '/clinics/:clinicId/appointments/:appointmentId/deposit/dispute',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: {
+            ...clinicParams.properties,
+            appointmentId: { type: 'string', pattern: uuid },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.staff_dispute_deposit($1::uuid, $2::uuid)', [
+          tenant.clinicId,
+          request.params.appointmentId,
+        ])
+        return { disputed: true }
+      }),
+  )
+
+  // The rule says the deposit goes back and the team has sent the Pix.
+  app.post<{ Params: { clinicId: string; appointmentId: string } }>(
+    '/clinics/:clinicId/appointments/:appointmentId/deposit/returned',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: {
+            ...clinicParams.properties,
+            appointmentId: { type: 'string', pattern: uuid },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.staff_mark_deposit_returned($1::uuid, $2::uuid)', [
+          tenant.clinicId,
+          request.params.appointmentId,
+        ])
+        return { returned: true }
       }),
   )
 

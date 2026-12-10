@@ -184,7 +184,7 @@ export function FirstSteps({
       setShared(
         url === undefined
           ? 'Carregando o endereço do site… toque de novo em instantes.'
-          : 'Não encontramos o endereço do site. Confira em Configurações → Vitrine.',
+          : 'Não encontramos o endereço do site. Confira em Configurações → Site.',
       )
       return
     }

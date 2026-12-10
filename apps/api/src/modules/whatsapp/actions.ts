@@ -3,7 +3,10 @@ import type { Message } from './provider.js'
 
 // What a WhatsApp reply may do (ADR-051). The sender's phone must match the record it acts on:
 // the space's own phone for deposits, the client's record for presence.
-export type Action = { kind: 'received' | 'missing' | 'yes' | 'reschedule'; code?: string }
+export type Action = {
+  kind: 'received' | 'missing' | 'release' | 'yes' | 'reschedule'
+  code?: string
+}
 
 export function parseAction(text: string): Action | null {
   const clean = text
@@ -12,8 +15,11 @@ export function parseAction(text: string): Action | null {
     .toLowerCase()
     .replace(/[*.!]/g, '')
     .trim()
-  const deposit = /^(nao recebi|recebi) ([a-f0-9]{8})$/.exec(clean)
-  if (deposit) return { kind: deposit[1] === 'recebi' ? 'received' : 'missing', code: deposit[2] }
+  const deposit = /^(nao recebi|recebi|cancelar) ([a-f0-9]{8})$/.exec(clean)
+  if (deposit) {
+    const kind = { recebi: 'received', 'nao recebi': 'missing', cancelar: 'release' } as const
+    return { kind: kind[deposit[1] as keyof typeof kind], code: deposit[2] }
+  }
   const presence = /^(sim|confirmo|remarcar)(?: ([a-f0-9]{8}))?$/.exec(clean)
   return presence
     ? { kind: presence[1] === 'remarcar' ? 'reschedule' : 'yes', code: presence[2] }
@@ -43,7 +49,7 @@ export async function runAction(
           [tenant.clinicId],
         )
       ).rows[0]?.phone
-      const deposit = action.kind === 'received' || action.kind === 'missing'
+      const deposit = ['received', 'missing', 'release'].includes(action.kind)
       if (deposit && owner !== phone) return null
       const rows = (
         await conn.query(
@@ -55,6 +61,7 @@ export async function runAction(
          WHERE a.clinic_id = $1 AND a.status IN ('scheduled', 'confirmed') AND a.starts_at > now()
            AND ($2::text IS NULL OR left(a.id::text, 8) = $2)
            AND CASE WHEN $3 THEN a.deposit_status = 'reported'
+                 OR (a.deposit_status = 'awaiting' AND a.deposit_disputed_at IS NOT NULL)
                ELSE c.contact_phone = $4 AND a.booking_source = 'manager'
                  AND a.client_confirmed_at IS NULL AND a.starts_at < now() + interval '48 hours' END
          LIMIT 2`,
@@ -70,6 +77,17 @@ export async function runAction(
         return { reply: `✅ Sinal de ${row.client} confirmado.\n${label}` }
       }
       if (action.kind === 'missing') {
+        // Never cancels on the first answer: a Pix can take long or be looked up wrong.
+        await conn.query('SELECT luminix.staff_dispute_deposit($1, $2)', [tenant.clinicId, row.id])
+        return {
+          reply: `⏳ Nada foi cancelado: o horário de ${row.client} continua reservado.\n${label}\n\nSe o Pix aparecer, responda *RECEBI ${action.code}*. Para liberar o horário, responda *CANCELAR ${action.code}*.`,
+          also: {
+            number: String(row.contact_phone ?? '').slice(1),
+            text: `🔎 O espaço ainda não localizou o Pix do sinal de ${row.start} (${row.service}). Seu horário continua reservado: envie o comprovante para o espaço.`,
+          },
+        }
+      }
+      if (action.kind === 'release') {
         await conn.query('SELECT luminix.cancel_appointment($1, $2, $3)', [
           tenant.clinicId,
           row.id,

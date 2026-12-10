@@ -35,7 +35,7 @@ export function MarketingPanel({
 }: {
   clinicId: string
   clinicName: string
-  /** Opens another page (Vitrine e site). */
+  /** Opens another page (Site). */
   onOpen?: (label: string) => void
   /** From Serviços → "Ver em Marketing": opens Promoções at that promotion. */
   focus?: SearchFocus | null

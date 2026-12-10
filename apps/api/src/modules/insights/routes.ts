@@ -317,6 +317,25 @@ export async function insightsRoutes(
               ORDER BY a.deposit_status = 'reported' DESC, a.starts_at LIMIT 30`,
             [tenant.clinicId],
           )
+          const returns = await connection.query(
+            `SELECT a.id, a.starts_at, a.deposit_return_cents, s.name AS service,
+                    c.display_name AS client, c.contact_phone AS phone
+               FROM luminix.appointments a
+               JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+               JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+              WHERE a.clinic_id = $1 AND a.deposit_return_cents IS NOT NULL
+                AND a.deposit_returned_at IS NULL
+              ORDER BY a.starts_at LIMIT 30`,
+            [tenant.clinicId],
+          )
+          result.depositReturns = returns.rows.map((row) => ({
+            id: String(row.id),
+            startsAt: new Date(String(row.starts_at)).toISOString(),
+            client: String(row.client),
+            service: String(row.service),
+            phone: row.phone ? String(row.phone) : null,
+            cents: toNumber(row.deposit_return_cents),
+          }))
           result.pendingDeposits = deposits.rows.map((row) => ({
             id: String(row.id),
             startsAt: new Date(String(row.starts_at)).toISOString(),

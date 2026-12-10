@@ -261,6 +261,78 @@ describe('sinal por Pix', () => {
   })
 })
 
+describe('devolução do sinal por Pix', () => {
+  async function paidVisit(nth: number) {
+    const booked = (
+      await call('ana-pix', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: laser,
+        localStartsAt: `${nextWeekday(nth)}T12:00`,
+        paymentMethod: 'local',
+        deposit: 'pix',
+      })
+    ).json()
+    await call('ana-pix', 'POST', `/client/spaces/${slug}/appointments/${booked.id}/deposit-paid`)
+    return String(booked.id)
+  }
+  const staff = (id: string, action: string) =>
+    call('dona-pix', 'POST', `/clinics/${clinic}/appointments/${id}/deposit/${action}`)
+  const row = async (id: string) =>
+    (
+      await sql(
+        'SELECT status, deposit_status, deposit_return_cents FROM luminix.appointments WHERE id = $1',
+        [id],
+      )
+    )[0]
+
+  it('"não localizei" keeps the slot and the deposit can still be confirmed', async () => {
+    const id = await paidVisit(8)
+    expect((await staff(id, 'dispute')).statusCode).toBe(200)
+    expect(await row(id)).toMatchObject({ status: 'scheduled', deposit_status: 'awaiting' })
+    expect((await staff(id, 'confirm')).statusCode).toBe(200)
+    expect(await row(id)).toMatchObject({ deposit_status: 'confirmed' })
+  })
+
+  it('owes the deposit back when the space cancels, until marked returned', async () => {
+    const id = await paidVisit(9)
+    await staff(id, 'confirm')
+    await db.exec('RESET ROLE')
+    await sql(
+      "UPDATE luminix.appointments SET status = 'canceled', cancellation_origin = 'clinic', canceled_at = now() WHERE id = $1",
+      [id],
+    )
+    await db.exec('SET ROLE luminix_api')
+    expect(await row(id)).toMatchObject({ deposit_return_cents: 4500 })
+    expect((await staff(id, 'returned')).statusCode).toBe(200)
+    await staff(id, 'returned')
+    const [out] = await sql(
+      "SELECT count(*)::integer AS n, sum(amount_cents)::integer AS total FROM luminix.finance_entries WHERE clinic_id = $1 AND kind = 'expense'",
+      [clinic],
+    )
+    expect(out).toEqual({ n: 1, total: 4500 })
+  })
+
+  it('keeps it on a no-show when the rule says so, and returns it when it does not', async () => {
+    const kept = await paidVisit(10)
+    const back = await paidVisit(11)
+    await staff(kept, 'confirm')
+    await staff(back, 'confirm')
+    await db.exec('RESET ROLE')
+    await sql(
+      'UPDATE luminix.booking_policies SET no_show_retention_percent = 100 WHERE clinic_id = $1',
+      [clinic],
+    )
+    await sql("UPDATE luminix.appointments SET status = 'no_show' WHERE id = $1", [kept])
+    await sql(
+      'UPDATE luminix.booking_policies SET no_show_retention_percent = 0 WHERE clinic_id = $1',
+      [clinic],
+    )
+    await sql("UPDATE luminix.appointments SET status = 'no_show' WHERE id = $1", [back])
+    await db.exec('SET ROLE luminix_api')
+    expect(await row(kept)).toMatchObject({ deposit_return_cents: null })
+    expect(await row(back)).toMatchObject({ deposit_return_cents: 4500 })
+  })
+})
+
 describe('chave Pix no onboarding', () => {
   it('copies the key of the completed draft into the rules', async () => {
     await db.exec('RESET ROLE')

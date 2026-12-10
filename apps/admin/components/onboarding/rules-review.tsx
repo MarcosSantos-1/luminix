@@ -39,7 +39,7 @@ import {
   withSinalOutcome,
 } from './attendance-policy'
 
-function SinalRules({
+export function SinalRules({
   payload,
   setPayload,
 }: {
@@ -114,7 +114,7 @@ function SinalRules({
         />
         <p className="ob2-rule-status">
           <ShieldCheck size={20} aria-hidden />
-          Você está salvando preferências. Este cadastro ainda não cobra nem devolve sinais.
+          Essas regras valem para as reservas feitas pela cliente, que as vê antes de pagar.
         </p>
       </Card.Content>
     </Card>
@@ -318,7 +318,7 @@ export function RulesStep({
         'É a antecedência para cancelar sem ser considerado tardio. Depois desse prazo, a cliente ainda pode avisar que não vai e liberar o horário.',
         `Do jeito que está agora, um atendimento às 14h pode ser cancelado ${sameDayHour(preferences.cancellationHours)}.`,
         'Até o horário do atendimento deixa a vaga vazia em cima da hora. 4 horas dão um intervalo para tentar encaixar outra pessoa. 24 ou 48 horas protegem mais a sua agenda e pedem que a cliente avise bem antes.',
-        'O que acontece com o sinal num aviso tardio é escolhido logo abaixo, em “E o sinal?”. O padrão é devolver. Se algum serviço tiver prazo próprio, ele vale no lugar deste.',
+        'O que acontece com o sinal num aviso tardio é escolhido em Pagamentos, em “Faltas e devoluções”. O padrão é devolver. Se algum serviço tiver prazo próprio, ele vale no lugar deste.',
         overrides.length
           ? `${overrides.length} serviço(s) já têm prazo próprio e não seguem esta regra: ${overrides.map((service) => service.name).join(' · ')}.`
           : 'Nenhum serviço está com prazo próprio. Esta regra vale para os atendimentos comuns.',
@@ -333,7 +333,7 @@ export function RulesStep({
         special.length
           ? `Serviços nesta regra: ${special.map((service) => service.name).join(' · ')}.`
           : 'Nenhum serviço especial está marcado agora.',
-        'Entrar nessa classificação não cria penalidade sozinho. Em Pagamentos, você escolhe em quais aparelhos cobrar sinal; o que acontece com ele segue a sua escolha em “E o sinal?”.',
+        'Entrar nessa classificação não cria penalidade sozinho. Em Pagamentos, você escolhe em quais aparelhos cobrar sinal; o que acontece com ele segue a sua escolha em “Faltas e devoluções”.',
       ],
     },
     reschedule: {
@@ -388,8 +388,7 @@ export function RulesStep({
         </dl>
         <p className="ob2-rule-status">
           <ShieldCheck size={20} aria-hidden />
-          As escolhas ficam salvas no cadastro. A aplicação automática dessas regras depende da
-          liberação do agendamento para clientes.
+          Os prazos valem para as reservas que as clientes fazem pelo app e pelo site.
         </p>
       </>
     )
@@ -498,7 +497,7 @@ export function RulesStep({
                 items={[
                   {
                     title: 'O que acontece depois do prazo?',
-                    text: 'A cliente poderá avisar e liberar a vaga. O cancelamento ou a remarcação serão considerados tardios. Logo abaixo, você escolhe o que acontece com o sinal.',
+                    text: 'A cliente poderá avisar e liberar a vaga. O cancelamento ou a remarcação serão considerados tardios. O que acontece com o sinal você escolhe em Pagamentos.',
                   },
                   {
                     title: 'Como funciona “o mesmo prazo”?',
@@ -508,7 +507,6 @@ export function RulesStep({
               />
             </Card.Content>
           </Card>
-          <SinalRules payload={payload} setPayload={setPayload} />
           <div className="ob2-rules-summary-mobile">
             <Accordion className="ob2-rules-help ob2-rules-summary">
               <Accordion.Item id="rules-summary">
@@ -913,7 +911,9 @@ export function ReviewStep({
                       (service) =>
                         `${service.name}: cancelar ${hours(service.cancellationHours ?? 0).toLocaleLowerCase('pt-BR')}.`,
                     ),
-                  'Preferências salvas; cobrança e devolução de sinal ainda não estão ativas.',
+                  payload.preferences.acceptInApp
+                    ? 'Pelo app, o que a regra manda devolver é estornado automaticamente.'
+                    : 'No Pix, a devolução é feita pelo espaço, que é avisado do valor.',
                   'Nunca se retém mais que o sinal, e o sinal é devolvido inteiro quando o espaço cancela. Direitos legais prevalecem.',
                 ]
                   .filter(Boolean)
@@ -1014,7 +1014,7 @@ export function ReviewStep({
           items={[
             {
               title: 'O que acontece ao concluir?',
-              text: 'O cadastro, os serviços, a equipe e as preferências ficam salvos para sua clínica, e a vitrine entra no ar com o link para suas clientes. Capa, fotos, galeria e o que aparece no site você ajusta depois em Configurações → Vitrine e site.',
+              text: 'O cadastro, os serviços, a equipe e as preferências ficam salvos para sua clínica, e o site entra no ar com o link para suas clientes. Capa, fotos, galeria e o que aparece no site você ajusta depois em Configurações → Site.',
             },
           ]}
         />

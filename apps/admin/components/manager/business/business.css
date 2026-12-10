@@ -5091,3 +5091,15 @@
 .biz-stats > div > strong {
   font-size: clamp(15px, calc(100cqi / 8.6), 24px);
 }
+.deposit-list-ask {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.deposit-list-ask span {
+  flex: 1 1 220px;
+  font-size: 13px;
+  color: var(--manager-muted);
+}

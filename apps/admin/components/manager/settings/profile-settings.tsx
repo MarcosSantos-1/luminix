@@ -349,10 +349,10 @@ function ProfileEditor({
         <SettingsCard
           icon={<MessageCircle size={20} />}
           title="Contatos para clientes"
-          description="Podem aparecer no seu site público, se você escolher mostrar em Vitrine e site."
+          description="Podem aparecer no seu site público, se você escolher mostrar em Site."
           help={{
             title: 'Onde estes contatos aparecem?',
-            text: 'No site do seu espaço, nos botões de WhatsApp e redes sociais. Você decide se eles aparecem em Configurações → Vitrine e site → “Mostrar WhatsApp e redes sociais”.',
+            text: 'No site do seu espaço, nos botões de WhatsApp e redes sociais. Você decide se eles aparecem em Configurações → Site → “Mostrar WhatsApp e redes sociais”.',
           }}
           badge={<StatusPill tone="info">Público (opcional)</StatusPill>}
         >
@@ -500,7 +500,7 @@ function ProfileEditor({
               error={errors.name}
               help={{
                 title: 'Trocar o nome muda o endereço do site?',
-                text: 'Não. O endereço do site continua o mesmo, para que links já compartilhados não quebrem. Se quiser, você muda o endereço em Vitrine e site.',
+                text: 'Não. O endereço do site continua o mesmo, para que links já compartilhados não quebrem. Se quiser, você muda o endereço em Site.',
               }}
               onChange={(name) => set({ name })}
             />
@@ -650,7 +650,7 @@ function ProfileEditor({
             />
           </div>
           <p className="settings-muted settings-address-note">
-            Aparece para as clientes só se você ligar “Mostrar endereço e mapa” em Vitrine e site.
+            Aparece para as clientes só se você ligar “Mostrar endereço e mapa” em Site.
           </p>
         </div>
       </details>

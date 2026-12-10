@@ -61,7 +61,7 @@ export type PublicClinic = {
   featured?: { serviceId: string; photoUrl: string | null }[]
   gallery?: string[]
   servicePhotos?: { serviceId: string; photoUrl: string }[]
-  /** Client area (portal /cliente) look, set in Vitrine e site: own color and pinned services. */
+  /** Client area (portal /cliente) look, set in Site: own color and pinned services. */
   clientApp?: { theme?: string; services?: string[] } | null
   /** Optional blocks hidden by the clinic: hours, foundedYear, app, socials. */
   hidden?: string[]

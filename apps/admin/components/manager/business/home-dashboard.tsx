@@ -25,6 +25,7 @@ import { useWorkspaceSignals, type GoTarget } from '../workspace/workspace-signa
 import { managerUpdates } from '../manager-updates'
 import { HomeBanner } from './home-banner'
 import { DepositChecklist, type PendingDeposit } from './deposit-checklist'
+import { DepositReturns, type DepositReturn } from './deposit-returns'
 import { AppointmentSheet, ClientAvatar } from '../appointments/appointment-sheet'
 import { BookingModal, QuickClientModal } from '../appointments/booking-modal'
 import {
@@ -62,6 +63,7 @@ type Dashboard = {
   activePromotions: number
   /** Sinais por Pix to check (ADR-037); only for who manages the agenda. */
   pendingDeposits?: PendingDeposit[]
+  depositReturns?: DepositReturn[]
   activity?: {
     entity: string
     action: string
@@ -258,7 +260,9 @@ export function HomeDashboard({
   const [handledFocus, setHandledFocus] = useState<number>()
   const [reviewedDate, setReviewedDate] = useState<string>()
   const [opened, setOpened] = useState<AppointmentView | null>(null)
-  const [quick, setQuick] = useState<'booking' | 'agenda' | 'client' | 'deposits' | null>(null)
+  const [quick, setQuick] = useState<
+    'booking' | 'agenda' | 'client' | 'deposits' | 'returns' | null
+  >(null)
   if (dashboard.error && !dashboard.data)
     return <LoadError message={dashboard.error} onRetry={dashboard.reload} />
   if (!dashboard.data) return <SettingsSkeleton cards={2} />
@@ -315,6 +319,7 @@ export function HomeDashboard({
       ? onGo({ section: 'marketing', tab: 'promotions' })
       : onNavigate(sections.includes('marketing') ? 'Marketing' : 'Serviços')
   const deposits = data.pendingDeposits ?? []
+  const returns = data.depositReturns ?? []
   const reported = deposits.filter((item) => item.status === 'reported').length
   const banners: (Parameters<typeof HomeBanner>[0] & { id: string })[] = [
     // First: money the client says she already sent is waiting for the team.
@@ -328,6 +333,20 @@ export function HomeDashboard({
               : `${deposits.length === 1 ? '1 reserva aguarda' : `${deposits.length} reservas aguardam`} o pagamento do sinal.`,
             icon: QrCode,
             action: { label: 'Conferir', onPress: () => setQuick('deposits') },
+          },
+        ]
+      : []),
+    ...(returns.length
+      ? [
+          {
+            id: 'returns',
+            title: 'Sinais para devolver',
+            text:
+              returns.length === 1
+                ? `Pela sua regra, o sinal de ${returns[0]!.client} volta por Pix.`
+                : `${returns.length} clientes têm sinal a receber de volta por Pix.`,
+            icon: QrCode,
+            action: { label: 'Ver', onPress: () => setQuick('returns') },
           },
         ]
       : []),
@@ -616,6 +635,13 @@ export function HomeDashboard({
         items={deposits}
         onOpenChange={(open) => setQuick(open ? 'deposits' : null)}
         onConfirmed={changed}
+      />
+      <DepositReturns
+        api={api}
+        isOpen={quick === 'returns'}
+        items={returns}
+        onOpenChange={(open) => setQuick(open ? 'returns' : null)}
+        onReturned={changed}
       />
       <QuickModal
         isOpen={quick === 'agenda'}

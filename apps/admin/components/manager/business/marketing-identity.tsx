@@ -225,7 +225,7 @@ export function MarketingIdentityEditor({
                 setFile(null)
               }}
             >
-              Voltar ao logo da vitrine
+              Voltar ao logo do site
             </Button>
           ) : null}
           {error ? (

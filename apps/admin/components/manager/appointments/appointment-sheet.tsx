@@ -750,6 +750,40 @@ function SheetBody({
         </section>
       ) : null}
 
+      {view === 'main' && item.depositReturn ? (
+        <section className="sh-deposit" aria-label="Devolução do sinal">
+          <span className="sh-deposit-icon" aria-hidden>
+            <QrCode size={20} />
+          </span>
+          <div>
+            <strong>
+              {item.depositReturn.returned
+                ? `Sinal de ${money(item.depositReturn.cents)} devolvido`
+                : `Devolva ${money(item.depositReturn.cents)} do sinal por Pix`}
+            </strong>
+            <small>
+              {item.depositReturn.returned
+                ? 'Saída lançada no Financeiro.'
+                : 'Pela sua regra, este valor volta para a cliente. Faça o Pix e marque aqui.'}
+            </small>
+          </div>
+          {!item.depositReturn.returned && access.manage ? (
+            <Button
+              size="sm"
+              isDisabled={busy}
+              onPress={() =>
+                void run(
+                  () => api.post(`appointments/${item.id}/deposit/returned`, {}),
+                  `Devolução para ${item.client} registrada.`,
+                )
+              }
+            >
+              <Check size={16} aria-hidden /> Já devolvi
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+
       {view === 'main' && item.requestedPackage && !item.package ? (
         <section className="sh-deposit" aria-label="Pacote pedido">
           <span className="sh-deposit-icon" aria-hidden>

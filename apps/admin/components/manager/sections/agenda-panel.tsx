@@ -93,6 +93,8 @@ type Row = {
   deposit_status?: AppointmentDeposit['status'] | null
   deposit_due_at?: string | null
   deposit_reported_at?: string | null
+  deposit_return_cents?: number | null
+  deposit_returned_at?: string | null
   price_type?: string
   rental_dates?: string[] | null
   service_name: string
@@ -205,6 +207,9 @@ function toView(row: Row): AppointmentView {
             reportedAt: row.deposit_reported_at ?? null,
           }
         : null,
+    depositReturn: row.deposit_return_cents
+      ? { cents: Number(row.deposit_return_cents), returned: Boolean(row.deposit_returned_at) }
+      : null,
   }
 }
 

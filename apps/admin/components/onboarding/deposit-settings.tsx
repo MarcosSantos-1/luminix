@@ -3,7 +3,7 @@ import { Banknote, CalendarCheck, Check, ChevronDown, Percent, Search, Star } fr
 import Image from 'next/image'
 import { useRef, useState, type ReactNode } from 'react'
 import type { Payload, Service } from './model'
-import { formatMoney } from './model'
+import { formatMoney, formatMoneyAmount } from './model'
 import {
   BlurDialog,
   ChoiceCard,
@@ -324,6 +324,177 @@ function FreeServices({ services }: { services: Service[] }) {
   )
 }
 
+/** The space's own Pix key: receives the deposit when payments are not taken in the app. */
+export function PixFields({
+  payload,
+  setPayload,
+  fieldErrors = {},
+}: {
+  payload: Payload
+  setPayload: (payload: Payload) => void
+  fieldErrors?: FieldErrors
+}) {
+  const preferences = payload.preferences
+  const pix = preferences.pix ?? { keyType: null, key: '', holderName: '', holdMinutes: 60 }
+  const [explain, setExplain] = useState(false)
+  const [typeLocked, setTypeLocked] = useState(Boolean(preferences.pix?.keyType))
+  const setPix = (patch: Partial<typeof pix>) =>
+    setPayload({ ...payload, preferences: { ...preferences, pix: { ...pix, ...patch } } })
+  return (
+    <div className="ob2-pix" data-field="pix">
+      <div className="ob2-pix-head">
+        <strong>Chave Pix do espaço</strong>
+        <QuietButton onPress={() => setExplain(true)}>Como funciona o sinal?</QuietButton>
+      </div>
+      <div className="ob2-pix-grid">
+        <GlassSelect
+          label="Tipo da chave"
+          value={pix.keyType ?? ''}
+          placeholder="Escolha"
+          options={(Object.keys(pixKeyLabels) as PixKeyType[]).map((id) => ({
+            id,
+            label: pixKeyLabels[id],
+          }))}
+          onChange={(value) => {
+            const type = value as PixKeyType
+            setTypeLocked(true)
+            setPix({ keyType: type, key: formatPixKey(type, pix.key) })
+          }}
+        />
+        <GlassField
+          label="Chave Pix"
+          field="pixKey"
+          value={formatPixKey(pix.keyType, pix.key)}
+          placeholder="CPF, CNPJ, celular, e-mail ou aleatória"
+          error={fieldErrors.pix}
+          onChange={(raw) => {
+            // The mask adds ( ) . / -: detect on the bare digits while typing.
+            const bare = /[a-z@]/i.test(raw) ? raw : raw.replace(/[^\d+]/g, '')
+            const type = typeLocked
+              ? pix.keyType
+              : (detectPixKeyType(bare) ?? (bare ? pix.keyType : null))
+            setPix({ keyType: type, key: formatPixKey(type, raw) })
+          }}
+        />
+        <GlassField
+          label="Nome que aparece no Pix"
+          value={pix.holderName}
+          maxLength={60}
+          placeholder="Opcional: usa o nome do espaço"
+          onChange={(holderName) => setPix({ holderName })}
+        />
+      </div>
+      {pix.key.trim() && pix.keyType ? (
+        <p className="ob2-copy">Reconhecida como {pixKeyLabels[pix.keyType]}.</p>
+      ) : null}
+      <BlurDialog
+        isOpen={explain}
+        onOpenChange={setExplain}
+        size="md"
+        title="Como funciona o sinal por Pix"
+        description="A cliente paga o sinal no Pix do seu espaço e você confirma."
+        footer={
+          <Button className="ob2-cta" fullWidth onPress={() => setExplain(false)}>
+            Entendi
+          </Button>
+        }
+      >
+        <DepositPixExplainer holdLabel={'1 h'} />
+      </BlurDialog>
+    </div>
+  )
+}
+
+const amountModes = [
+  { id: 'inherit', label: 'A porcentagem geral' },
+  { id: 'percent', label: 'Outra porcentagem' },
+  { id: 'fixed', label: 'Valor fixo' },
+]
+
+/** Each charged service can keep the general percent or have its own percent or amount. */
+export function DepositAmounts({
+  payload,
+  setPayload,
+}: {
+  payload: Payload
+  setPayload: (payload: Payload) => void
+}) {
+  const charged = payload.services.filter((service) =>
+    serviceNeedsDeposit(service, payload.preferences),
+  )
+  if (!charged.length) return null
+  const update = (id: string, patch: Partial<Service>) =>
+    setPayload({
+      ...payload,
+      services: payload.services.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    })
+  return (
+    <Card className="ob2-panel">
+      <Card.Content className="ob2-form">
+        <details className="ob2-deposit-amounts">
+          <summary>
+            Mudar o valor do sinal de um serviço específico
+            <ChevronDown size={16} aria-hidden />
+          </summary>
+          <ul>
+            {charged.map((service) => {
+              const mode = service.depositMode ?? 'inherit'
+              return (
+                <li key={service.id}>
+                  <strong>
+                    {service.name}
+                    {service.priceType === 'fixed' && service.priceCents > 0
+                      ? ` · ${formatMoney(service.priceCents)}`
+                      : ''}
+                  </strong>
+                  <GlassSelect
+                    label="Sinal deste serviço"
+                    value={mode}
+                    options={amountModes}
+                    onChange={(value) =>
+                      update(service.id, {
+                        depositMode: value as Service['depositMode'],
+                        depositPercent:
+                          value === 'percent' ? (payload.preferences.depositPercent ?? 30) : null,
+                        depositCents: null,
+                      })
+                    }
+                  />
+                  {mode === 'percent' ? (
+                    <GlassField
+                      label="Porcentagem"
+                      inputMode="numeric"
+                      maxLength={3}
+                      value={String(service.depositPercent ?? '')}
+                      onChange={(value) => {
+                        const number = Math.min(100, Number(value.replace(/\D/g, '')))
+                        update(service.id, { depositPercent: number || null })
+                      }}
+                    />
+                  ) : null}
+                  {mode === 'fixed' ? (
+                    <GlassField
+                      label="Valor do sinal (R$)"
+                      inputMode="numeric"
+                      value={service.depositCents ? formatMoneyAmount(service.depositCents) : ''}
+                      placeholder="0,00"
+                      onChange={(value) => {
+                        // Cash-register typing: the digits are cents.
+                        const cents = Math.min(99999999, Number(value.replace(/\D/g, '')))
+                        update(service.id, { depositCents: cents || null })
+                      }}
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        </details>
+      </Card.Content>
+    </Card>
+  )
+}
+
 export function DepositSettings({
   payload,
   setPayload,
@@ -340,13 +511,6 @@ export function DepositSettings({
   const regular = payload.services.filter((service) => !isSpecialService(service))
   const charged = payload.services.filter((service) => serviceNeedsDeposit(service, preferences))
   const free = payload.services.filter((service) => !serviceNeedsDeposit(service, preferences))
-  // Without payments in the app, the deposit goes to the space's own Pix (ADR-037).
-  const byPix = enabled && !preferences.acceptInApp
-  const pix = preferences.pix ?? { keyType: null, key: '', holderName: '', holdMinutes: 60 }
-  const [explain, setExplain] = useState(false)
-  const [typeLocked, setTypeLocked] = useState(Boolean(preferences.pix?.keyType))
-  const setPix = (patch: Partial<typeof pix>) =>
-    setPayload({ ...payload, preferences: { ...preferences, pix: { ...pix, ...patch } } })
   return (
     <Card className="ob2-panel">
       <Card.Content className="ob2-form">
@@ -375,24 +539,9 @@ export function DepositSettings({
             selection="single"
             onPress={() => {
               setPayload(withDepositEnabled(payload, true))
-              if (!enabled && !preferences.acceptInApp) setExplain(true)
             }}
           />
         </div>
-        <BlurDialog
-          isOpen={explain}
-          onOpenChange={setExplain}
-          size="md"
-          title="Como funciona o sinal por Pix"
-          description="Sem pagamento pelo app, a cliente paga o sinal no Pix do seu espaço e você confirma."
-          footer={
-            <Button className="ob2-cta" fullWidth onPress={() => setExplain(false)}>
-              Entendi
-            </Button>
-          }
-        >
-          <DepositPixExplainer holdLabel={'1 h'} />
-        </BlurDialog>
         {!enabled && special.length > 0 ? (
           <p className="ob2-rule-example">
             Você tem {special.length}{' '}
@@ -426,65 +575,6 @@ export function DepositSettings({
               />
               <DepositExample percent={percent} services={charged} />
             </div>
-            {byPix ? (
-              <div className="ob2-pix" data-field="pix">
-                <div className="ob2-pix-head">
-                  <strong>Pix que recebe o sinal</strong>
-                  <QuietButton onPress={() => setExplain(true)}>Como funciona?</QuietButton>
-                </div>
-                <div className="ob2-pix-grid">
-                  <GlassSelect
-                    label="Tipo da chave"
-                    value={pix.keyType ?? ''}
-                    placeholder="Escolha"
-                    options={(Object.keys(pixKeyLabels) as PixKeyType[]).map((id) => ({
-                      id,
-                      label: pixKeyLabels[id],
-                    }))}
-                    onChange={(value) => {
-                      const type = value as PixKeyType
-                      setTypeLocked(true)
-                      setPix({ keyType: type, key: formatPixKey(type, pix.key) })
-                    }}
-                  />
-                  <GlassField
-                    label="Chave Pix"
-                    required
-                    field="pixKey"
-                    value={formatPixKey(pix.keyType, pix.key)}
-                    placeholder="CPF, CNPJ, celular, e-mail ou aleatória"
-                    error={fieldErrors.pix}
-                    onChange={(raw) => {
-                      // The mask adds ( ) . / -: detect on the bare digits while typing.
-                      const bare = /[a-z@]/i.test(raw) ? raw : raw.replace(/[^\d+]/g, '')
-                      const type = typeLocked
-                        ? pix.keyType
-                        : (detectPixKeyType(bare) ?? (bare ? pix.keyType : null))
-                      setPix({ keyType: type, key: formatPixKey(type, raw) })
-                    }}
-                  />
-                  <GlassField
-                    label="Nome que aparece no Pix"
-                    value={pix.holderName}
-                    maxLength={60}
-                    placeholder="Opcional: usa o nome do espaço"
-                    onChange={(holderName) => setPix({ holderName })}
-                  />
-                  <p>O espaço tem até 1 hora para confirmar o Pix.</p>
-                </div>
-                <p className="ob2-copy">
-                  {pix.key.trim() && pix.keyType
-                    ? `Reconhecida como ${pixKeyLabels[pix.keyType]}. `
-                    : ''}
-                  A cliente paga direto para essa chave e você confirma na página Início, em “Sinais
-                  para conferir”.
-                </p>
-              </div>
-            ) : enabled ? (
-              <p className="ob2-rule-example">
-                Recebimento pelo app ativo: o sinal é pago no próprio app, sem chave Pix.
-              </p>
-            ) : null}
             <div className="ob2-booking-types" data-field="depositServices">
               {special.length > 0 ? (
                 <SpecialEquipment payload={payload} setPayload={setPayload} />
