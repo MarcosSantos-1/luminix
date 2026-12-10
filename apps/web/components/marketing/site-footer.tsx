@@ -32,6 +32,7 @@ export function SiteFooter() {
           <h2>Transparência</h2>
           <Link href="/termos">Termos de uso</Link>
           <Link href="/privacidade">Política de privacidade</Link>
+          <Link href="/cookies">Política de cookies</Link>
         </nav>
       </div>
       <div className="footer-bottom">

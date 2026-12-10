@@ -8,6 +8,7 @@ import {
   Easing,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -581,6 +582,7 @@ export function AnamnesisWizard({
   const [at, setIndex] = useState(-1)
   const [direction, setDirection] = useState<1 | -1>(1)
   const [consent, setConsent] = useState(false)
+  const [healthConsent, setHealthConsent] = useState(false)
   const [problem, setProblem] = useState('')
   // Long steps: tell the person there is more below the fold (it used to look hidden).
   const [box, setBox] = useState({ view: 0, content: 0, offset: 0 })
@@ -995,6 +997,36 @@ export function AnamnesisWizard({
                   </Text>
                 </View>
               </Press>
+              <Press
+                onPress={() => setHealthConsent(!healthConsent)}
+                selected={healthConsent}
+                style={[
+                  styles.toggle,
+                  { alignItems: 'flex-start', paddingVertical: 16 },
+                  healthConsent && { borderColor: palette.deep, borderWidth: 2 },
+                ]}
+              >
+                <View
+                  style={[styles.check, healthConsent && { ...deepFill(palette), borderWidth: 0 }]}
+                >
+                  {healthConsent && <Icon name="check" size={15} color="#fff" />}
+                </View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text style={type.strong}>Consinto o uso dos meus dados de saúde</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    Somente para {who} avaliar e cuidar do meu atendimento, como explica a{' '}
+                    <Text
+                      style={{ textDecorationLine: 'underline' }}
+                      onPress={() =>
+                        void Linking.openURL('https://luminix.beauty/privacidade#saude')
+                      }
+                    >
+                      Política de privacidade
+                    </Text>
+                    . Nunca para publicidade. Posso apagar a ficha quando quiser.
+                  </Text>
+                </View>
+              </Press>
             </>
           )}
         </Stage>
@@ -1051,7 +1083,7 @@ export function AnamnesisWizard({
             label={saving ? 'Salvando…' : 'Salvar ficha'}
             icon="check"
             palette={palette}
-            disabled={!preview && (!consent || saving)}
+            disabled={!preview && (!consent || !healthConsent || saving)}
             onPress={finish}
           />
         ) : (

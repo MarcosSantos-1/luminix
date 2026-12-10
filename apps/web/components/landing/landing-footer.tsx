@@ -40,6 +40,7 @@ export function LandingFooter() {
         </span>
         <Link href="/termos">Termos de uso</Link>
         <Link href="/privacidade">Privacidade</Link>
+        <Link href="/cookies">Cookies</Link>
       </div>
     </footer>
   )

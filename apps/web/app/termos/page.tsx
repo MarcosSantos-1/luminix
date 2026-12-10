@@ -30,9 +30,8 @@ const sections: LegalSection[] = [
           quem oferece o serviço, sem afastar as responsabilidades legais de cada parte.
         </p>
         <p>
-          Nesta fase de preparação, páginas demonstrativas usam exemplos. O portal autenticado do
-          cliente, aplicativos nativos, cobranças e outras funções futuras não devem ser
-          considerados disponíveis apenas por aparecerem em uma prévia.
+          O Luminix também oferece às clientes dos espaços um app e uma área no site para agendar,
+          pagar e guardar a própria ficha de anamnese.
         </p>
       </>
     ),
@@ -71,10 +70,14 @@ const sections: LegalSection[] = [
           divulgar dados sem autorização.
         </p>
         <p>
-          O estabelecimento é responsável por ter fundamento adequado para tratar as informações que
-          cadastra e por respeitar os direitos de clientes e profissionais. Durante os testes desta
-          fase inicial, utilize dados sintéticos; não insira prontuários, documentos ou informações
-          reais de saúde.
+          O estabelecimento é controlador dos dados das próprias clientes e responde por usá-los só
+          para o atendimento, respeitar os direitos delas, pedir o aceite antes de enviar promoções
+          e manter sigilo sobre fichas de saúde e documentos. A ficha apoia, mas não substitui, a
+          avaliação do profissional, que continua responsável pelo procedimento.
+        </p>
+        <p>
+          Não use a plataforma para spam, conteúdo ilegal, discriminação ou para guardar dados que
+          não tenham relação com o atendimento.
         </p>
         <p>
           Você conserva os direitos sobre seu conteúdo. Seu envio permite ao Luminix processá-lo e
@@ -90,18 +93,21 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          O cadastro financeiro e as preferências de pagamento estão em fase de teste. Configurar
-          sinal, retenção ou regras de reserva não realiza cobrança, não contrata automaticamente um
-          plano e não comprova pagamento.
+          A assinatura do Luminix começa com 12 dias grátis, sem cartão. Depois, é cobrada por mês
+          ou por ano, por Pix ou cartão, nos valores exibidos no momento da contratação. Pode ser
+          cancelada a qualquer momento no painel; o acesso segue até o fim do período pago. Na
+          primeira contratação, vale o direito de arrependimento de 7 dias (art. 49 do Código de
+          Defesa do Consumidor).
         </p>
         <p>
-          Antes de uma modalidade paga ser ativada, suas condições, preços, periodicidade,
-          cancelamento e eventuais custos deverão ser apresentados para contratação específica.
-          Estes termos não autorizam cobranças futuras não informadas.
+          O plano inclui limites de uso justo, como 30 artes de marketing criadas por IA por mês e
+          por espaço. Textos, legendas e ideias não entram nessa conta. Limites podem ser revistos
+          com aviso prévio.
         </p>
         <p>
-          Regras de atendimento e cancelamento de um estabelecimento deverão ser apresentadas antes
-          da contratação aplicável. Nenhuma configuração afasta direitos previstos na legislação.
+          Pagamentos de clientes a um espaço (sinal, pacotes, atendimentos) são processados pela
+          Stripe na conta do próprio estabelecimento. As regras de sinal, cancelamento e falta são
+          definidas pelo espaço e mostradas antes da reserva, sem afastar direitos do consumidor.
         </p>
       </>
     ),
@@ -168,8 +174,8 @@ const sections: LegalSection[] = [
           que contrarie a legislação.
         </p>
         <p>
-          Antes da abertura a clientes reais, serão completados os dados do responsável e o canal de
-          contato, revisadas as condições comerciais e implementado o registro da versão aceita.
+          A versão aceita da ficha de anamnese fica registrada com a data do aceite. Mudanças que
+          afetem dados de saúde exigirão novo aceite.
         </p>
       </>
     ),

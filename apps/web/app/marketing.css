@@ -964,3 +964,22 @@
     break-inside: avoid;
   }
 }
+
+.legal-table {
+  display: grid;
+  overflow-x: auto;
+  margin: 8px 0 14px;
+  border: 1px solid rgb(20 20 30 / 10%);
+  border-radius: 14px;
+  font-size: 14px;
+}
+.legal-table > div {
+  display: grid;
+  grid-template-columns: 1.1fr 2fr 0.9fr 1fr;
+  gap: 10px;
+  min-width: 560px;
+  padding: 10px 14px;
+}
+.legal-table > div + div {
+  border-top: 1px solid rgb(20 20 30 / 8%);
+}

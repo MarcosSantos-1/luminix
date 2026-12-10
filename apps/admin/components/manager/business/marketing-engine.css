@@ -1565,3 +1565,52 @@
     font-size: 10.5px;
   }
 }
+
+/* Monthly art quota */
+.mkg-quota {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--mk-line, #ffffff26);
+  border-radius: 20px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--space-accent, #ec287a) 18%, transparent),
+    #ffffff08 60%
+  );
+}
+.mkg-quota h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.mkg-quota p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.78;
+}
+.mkg-quota-ring {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  text-align: center;
+  background:
+    radial-gradient(closest-side, var(--mk-surface, #1c1d24) 78%, transparent 80%),
+    conic-gradient(#ffffff2e var(--used), var(--space-accent, #ec287a) 0);
+}
+.mkg-quota-ring strong {
+  font-size: 20px;
+  line-height: 1;
+}
+.mkg-quota-ring small {
+  font-size: 10.5px;
+  opacity: 0.7;
+}

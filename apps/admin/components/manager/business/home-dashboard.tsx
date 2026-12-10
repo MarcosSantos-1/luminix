@@ -21,6 +21,7 @@ import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { managerNavigation, type ManagerSectionId } from '../demo-data'
 import { money, shortName } from './format'
 import { activityDetail, activityKinds, activityTitle, timeAgo } from '../workspace/activity-copy'
+import { useDebugNews } from '@/lib/debug-news'
 import { useWorkspaceSignals, type GoTarget } from '../workspace/workspace-signals'
 import { managerUpdates } from '../manager-updates'
 import { HomeBanner } from './home-banner'
@@ -212,6 +213,7 @@ export function HomeDashboard({
 }) {
   const api = useClinicApi(clinicId)
   const signals = useWorkspaceSignals()
+  const showNews = useDebugNews()
   const [seenUpdate, setSeenUpdate] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null
     try {
@@ -350,7 +352,7 @@ export function HomeDashboard({
           },
         ]
       : []),
-    ...(latestUpdate && signals?.openUpdates && seenUpdate !== latestUpdate.id
+    ...(showNews && latestUpdate && signals?.openUpdates && seenUpdate !== latestUpdate.id
       ? [
           {
             id: 'update',

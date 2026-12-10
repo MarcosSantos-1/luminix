@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { ArrowRight, Check, ImagePlay } from 'lucide-react'
 import { CampaignShowcase } from '../../components/landing/campaign-showcase'
+import { ChatScenes } from '../../components/landing/chat-scene'
+import { scenes } from '../../lib/feature-scenes'
 import { LandingHeader } from '../../components/landing/landing-header'
 import { LandingFooter } from '../../components/landing/landing-footer'
 import { SupportFab } from '../../components/landing/support-fab'
@@ -19,6 +21,8 @@ export const metadata: Metadata = {
 
 function Media({ feature }: { feature: Feature }) {
   if (feature.id === 'imagens-ia') return <CampaignShowcase />
+  const scene = scenes[feature.id]
+  if (scene) return <ChatScenes scenes={scene} />
   if (!feature.media && !feature.gallery?.length) {
     return (
       <div className="docs-media docs-media-empty">

@@ -23,14 +23,10 @@ export function LegalPage({
           <h1>{title}</h1>
           <p>{intro}</p>
           <span className="legal-meta">
-            Versão preliminar 0.1 · Atualizada em 2 de novembro de 2026
+            Versão {LEGAL_VERSION} · Atualizada em 10 de dezembro de 2026
           </span>
         </div>
-        <aside className="legal-draft">
-          <strong>Documento preliminar.</strong> O Luminix está em preparação. O nome “Luminix
-          Tecnologia” é fictício e os dados do responsável e do canal de contato ainda precisam ser
-          preenchidos. Este texto será revisado e completado antes da abertura a clientes reais.
-        </aside>
+
         <div className="legal-layout">
           <nav className="legal-toc" aria-label="Nesta página">
             {sections.map((section) => (
@@ -54,23 +50,27 @@ export function LegalPage({
   )
 }
 
+/** Version of the terms and privacy policy recorded with each acceptance. */
+export const LEGAL_VERSION = '1.0'
+export const PRIVACY_CONTACT = 'contato@luminix.beauty'
+
 export function ResponsibleParty() {
   return (
     <>
       <p>
-        <strong>Responsável ilustrativo:</strong> Luminix Tecnologia (nome fictício, não identifica
-        uma empresa constituída).
+        <strong>Plataforma:</strong> Luminix, software de gestão para clínicas, salões, studios e
+        profissionais da beleza e do bem-estar.
       </p>
       <p>
-        <strong>Razão social, CPF/CNPJ e endereço:</strong> a preencher.
+        <strong>Responsável:</strong> KOMMITE DESENVOLVIMENTO DE SOFTWARE NAO CUSTOMIZAVEL LTDA,
+        CNPJ 70.483.681/0001-71, Rua Pais Leme, 215, conj. 1713, Pinheiros, São Paulo/SP, 05424-150.
         <br />
-        <strong>Canal de atendimento e privacidade:</strong> a definir. Não envie documentos ou
-        informações sensíveis a endereços não confirmados.
+        <strong>Canal de atendimento e privacidade (encarregado):</strong>{' '}
+        <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>
       </p>
       <p>
-        Durante a preparação, participantes dos testes devem usar o canal pelo qual foram
-        convidados. Para assuntos do atendimento de uma clínica ou studio, procure diretamente o
-        estabelecimento.
+        Para assuntos do atendimento prestado por um espaço (procedimento, horário, valores), fale
+        também diretamente com o estabelecimento.
       </p>
     </>
   )

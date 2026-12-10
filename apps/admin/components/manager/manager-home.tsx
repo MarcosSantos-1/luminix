@@ -21,6 +21,7 @@ import {
   Search,
   Settings2,
   UserRound,
+  Megaphone,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -44,6 +45,7 @@ import { InstallAppModal } from './install-app-modal'
 import { FirstSteps } from './first-steps'
 import { TourFinishModal } from './tour-finish-modal'
 import { setFlag } from '@/lib/first-steps'
+import { setDebugNews, useDebugNews } from '@/lib/debug-news'
 import { QuickModal } from './quick-modal'
 import { detectDevice, listenForInstallPrompt, shouldOfferInstall } from '@/lib/install-app'
 import {
@@ -296,6 +298,7 @@ export function ManagerHome({
   }, [])
   const [notice, setNotice] = useState<string | null>(null)
   const [announcement, setAnnouncement] = useState(true)
+  const showNews = useDebugNews()
   const [focus, setFocus] = useState<SearchFocus | null>(null)
   const [incomingMedia, setIncomingMedia] = useState<MediaIncoming | null>(null)
   const realClinic = shareCode !== undefined
@@ -714,7 +717,7 @@ export function ManagerHome({
         {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go, tourOpen }) : null}
         {section.id === 'inicio' && !realPanel && (
           <HomePanels
-            announcement={announcement}
+            announcement={announcement && showNews}
             onDismissAnnouncement={() => setAnnouncement(false)}
             onNavigate={navigate}
           />
@@ -767,6 +770,7 @@ export function ManagerHome({
                     if (key === 'welcome') message.openWelcome()
                     if (key === 'install') setInstallApp('debug')
                     if (key === 'finish') setFinishOpen(true)
+                    if (key === 'news') setDebugNews(!showNews)
                     if (key === 'steps') setFlag(firstStepsScope, 'hidden', false)
                   }}
                 >
@@ -790,6 +794,10 @@ export function ManagerHome({
                   </Dropdown.Item>
                   <Dropdown.Item id="steps" textValue="Reabrir primeiros passos">
                     <ListChecks size={16} aria-hidden /> Reabrir primeiros passos
+                  </Dropdown.Item>
+                  <Dropdown.Item id="news" textValue="Novidades Luminix">
+                    <Megaphone size={16} aria-hidden />{' '}
+                    {showNews ? 'Ocultar novidades Luminix' : 'Mostrar novidades Luminix'}
                   </Dropdown.Item>
                   <Dropdown.Item id="install" textValue="Simular baixar o app">
                     <Download size={16} aria-hidden /> Simular baixar o app

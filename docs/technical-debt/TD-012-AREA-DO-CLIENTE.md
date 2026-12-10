@@ -40,3 +40,14 @@ Quando deve ser resolvido: antes de clientes reais (1, 2, 5); com push/app nas l
 crescer a área (3, 6).
 Prioridade: P1
 Status: aberto
+
+## Revisão 2026-12-10
+
+- (2) resolvido: a equipe vê a ficha de qualquer nível e a foto na ficha da cliente (`AnamnesisView`).
+- (6) resolvido: o gestor escolhe o nível e adiciona perguntas (`settings/anamnesis`, migrations
+  0079 e 0092).
+- (8) parcial: atendimento a domicílio entra nos horários livres; salas/aparelhos e feriados da
+  profissional ainda não.
+- (7) continua: além de `requiredKeys`, a idade mínima (12 anos) também está repetida na API.
+- Novo: a foto do documento de quem não tem CPF (migration 0137) também fica como data URL no banco
+  (`client_profiles.identity_document`, até 600 kB). Mover para o bucket privado junto com (1).

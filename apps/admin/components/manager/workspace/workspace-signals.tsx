@@ -1,6 +1,7 @@
 'use client'
 
 import { PushSettings } from './push-settings'
+import { useDebugNews } from '@/lib/debug-news'
 import { Button, Popover } from '@heroui/react'
 import {
   Bell,
@@ -107,6 +108,7 @@ export function WorkspaceSignals({
   children: ReactNode
 }) {
   const [notices, setNotices] = useState<Notice[]>([])
+  const showNews = useDebugNews()
   const [dismissed, setDismissed] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readDismissed(clinicId),
   )
@@ -167,8 +169,11 @@ export function WorkspaceSignals({
     [clinicId],
   )
   const visible = useMemo(
-    () => [...notices, ...productNews].filter((notice) => !dismissed.includes(notice.id)),
-    [notices, dismissed],
+    () =>
+      [...notices, ...(showNews ? productNews : [])].filter(
+        (notice) => !dismissed.includes(notice.id),
+      ),
+    [notices, dismissed, showNews],
   )
   const value = useMemo<Signals>(
     () => ({

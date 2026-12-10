@@ -180,12 +180,17 @@ async function identityProblem(
   return false
 }
 
+/** Version of the privacy policy shown when the record is saved (apps/web legal-page). */
+const CONSENT_VERSION = '1.0'
+
 function record(body: AnamnesisBody) {
   return {
     version: 2,
     level: body.level,
     answeredAt: new Date().toISOString(),
     answers: body.answers,
+    // Specific consent for health data (LGPD art. 11), with the policy version shown.
+    consent: { at: new Date().toISOString(), version: CONSENT_VERSION },
   }
 }
 

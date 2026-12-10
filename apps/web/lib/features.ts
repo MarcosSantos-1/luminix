@@ -248,11 +248,12 @@ export const featureGroups: FeatureGroup[] = [
         title: 'Concluir atendimento',
         status: 'disponivel',
         summary:
-          'Ao terminar, o Luminix pergunta só o necessário: como foi pago, o que foi usado do estoque e as fotos do atendimento.',
+          'Ao terminar, o Luminix pergunta só o necessário em quatro toques: como foi pago, o que saiu do estoque, as fotos e pronto. O financeiro, o estoque e a ficha se atualizam sozinhos.',
         points: [
-          'Pagamento total, parcial ou depois, com a forma de pagamento.',
-          'Produtos usados baixados do estoque automaticamente.',
-          'Fotos de antes e depois guardadas na pasta da cliente.',
+          'Pagou tudo, uma parte ou vai pagar depois, com Pix, cartão ou dinheiro; o que falta fica a receber.',
+          'Produtos usados saem do estoque com a quantidade do serviço; ajuste se usou mais ou menos.',
+          'Fotos de resultado e de antes e depois vão para o álbum da cliente, só para a equipe.',
+          'Em pacote, mostra a sessão (2 de 4) e quanto falta pagar.',
           'Se fechar no meio, ele continua de onde você parou.',
         ],
         faq: [
@@ -261,6 +262,10 @@ export const featureGroups: FeatureGroup[] = [
             answer:
               'O valor é o do pacote. Na primeira sessão você escolhe se a cliente pagou à vista, parcelado no cartão ou por sessão; nas próximas, o Luminix mostra quanto falta.',
           },
+          {
+            question: 'Preciso tirar foto sempre?',
+            answer: 'Não. As fotos são opcionais; toque em "Pular fotos".',
+          },
         ],
       },
       {
@@ -268,17 +273,29 @@ export const featureGroups: FeatureGroup[] = [
         title: 'Atendimento em casa',
         status: 'disponivel',
         summary:
-          'Para quem atende a domicílio: a cliente pede pelo app, você vê a distância no mapa e aprova, recusa ou sugere outro horário.',
+          'Para quem atende a domicílio (massagem, manicure, maquiagem, depilação): a cliente pede pelo app, você vê onde é, quanto custa o deslocamento e aprova, recusa ou sugere outro horário.',
         points: [
-          'Taxa de deslocamento e raio de atendimento definidos por você.',
-          'Endereço com mapa e distância até o espaço.',
-          'A cliente só paga depois da sua aprovação.',
-          'Sugestão de outro horário, aceita pela cliente no app.',
+          'Você escolhe quais serviços vão até a casa, quais dias da semana e quem da equipe sai para atender.',
+          'Taxa de deslocamento e raio máximo: pedidos fora do raio nem aparecem para a cliente.',
+          'Endereço com mapa e distância até o espaço; o horário já reserva o tempo de ida e volta.',
+          'Nada é cobrado antes da sua aprovação. Depois de aprovar, a cliente paga pelo app ou na hora.',
+          'Sugira outro horário em um toque; a cliente aceita pelo app e a agenda se ajusta.',
+          'Ninguém da equipe atende em casa naquele dia? A opção some do app e o painel avisa.',
         ],
         faq: [
           {
             question: 'Posso atender em casa só alguns serviços?',
-            answer: 'Sim. Você escolhe quais serviços aceitam atendimento em casa.',
+            answer: 'Sim. Você marca quais serviços aceitam atendimento em casa.',
+          },
+          {
+            question: 'Como a cliente sabe a taxa?',
+            answer:
+              'O app mostra a taxa de deslocamento antes do pedido, somada ao valor do serviço.',
+          },
+          {
+            question: 'O endereço da cliente fica salvo?',
+            answer:
+              'Fica no atendimento para a equipe chegar. Se ela excluir a conta, o endereço é apagado.',
           },
         ],
       },
@@ -444,20 +461,52 @@ export const featureGroups: FeatureGroup[] = [
         ],
       },
       {
-        id: 'whatsapp-ia',
-        title: 'WhatsApp com IA',
-        status: 'em-breve',
-        summary: 'Um atendente virtual que responde seus clientes e marca horários por você.',
+        id: 'whatsapp-avisos',
+        title: 'Mensagens pelo WhatsApp',
+        status: 'disponivel',
+        summary:
+          'O número de atendimento do Luminix manda as mensagens do seu espaço no WhatsApp: confirmações, lembretes, o resumo do dia para você e as artes de marketing. Sem você precisar copiar e colar nada.',
         points: [
-          'Agendamento direto pela conversa.',
-          'Confirmações e lembretes automáticos.',
-          'Mensagem para aniversariantes e clientes sumidas.',
+          'Confirmação assim que a cliente marca, remarca ou cancela, com dia, hora, profissional e endereço.',
+          'Lembrete na véspera: a cliente responde SIM e a presença fica confirmada na agenda.',
+          'Clientes do dia: todo dia cedo você recebe a lista de atendimentos, o valor previsto, alertas da ficha (alergias, gestação) e sinais por Pix para conferir.',
+          'Artes pelo WhatsApp: peça "cria uma arte de escova para sábado" e a IA devolve a peça e a legenda.',
+          'Aniversário e "sentimos sua falta" com voucher de verdade, só para quem aceitou receber novidades.',
+          'Atendimento em casa: a cliente recebe o endereço confirmado e a profissional, a rota.',
+        ],
+        faq: [
+          {
+            question: 'Sai do meu número ou do número do Luminix?',
+            answer:
+              'Por enquanto, do número oficial de atendimento do Luminix, identificando o seu espaço em cada mensagem. Ligar o número do próprio espaço está nos planos.',
+          },
+          {
+            question: 'A cliente pode parar de receber?',
+            answer:
+              'Sim. Lembretes de horário dependem do aceite na ficha; promoções dependem de um aceite separado, que ela pode retirar a qualquer momento.',
+          },
+          {
+            question: 'Tem custo a mais?',
+            answer: 'Não. As mensagens fazem parte da assinatura, dentro do uso justo do plano.',
+          },
+        ],
+      },
+      {
+        id: 'whatsapp-ia',
+        title: 'Atendente com IA no WhatsApp',
+        status: 'em-breve',
+        summary:
+          'Um atendente virtual que responde dúvidas de preço e horário e marca pela conversa, até de madrugada.',
+        points: [
+          'Responde com os seus serviços, preços e regras, sem inventar.',
+          'Mostra os horários livres e marca direto na agenda.',
+          'Passa a conversa para você quando o assunto pede uma pessoa.',
         ],
         faq: [
           {
             question: 'Vai usar o meu número?',
             answer:
-              'Sim, o número do seu espaço. A configuração será guiada quando a função for liberada.',
+              'Começa pelo número do Luminix. O número do próprio espaço virá depois, com configuração guiada.',
           },
         ],
       },
@@ -684,7 +733,7 @@ export const featureGroups: FeatureGroup[] = [
           {
             question: 'O Luminix publica nas minhas redes?',
             answer:
-              'Ainda não. Você baixa a arte, copia a legenda e publica; depois toca em "Publiquei" para acompanhar.',
+              'No Instagram, sim: ligue a conta e publique a arte direto de Suas artes. Nas outras redes, baixe a arte, copie a legenda e toque em "Publiquei" para acompanhar.',
           },
         ],
       },
@@ -708,7 +757,8 @@ export const featureGroups: FeatureGroup[] = [
           },
           {
             question: 'Tem limite de artes?',
-            answer: 'Sim, um número de artes por mês. O painel mostra quantas ainda restam.',
+            answer:
+              'Sim, 30 artes por mês por espaço. Textos, legendas e ideias não entram na conta, e o painel mostra quantas restam.',
           },
         ],
       },

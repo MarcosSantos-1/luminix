@@ -442,6 +442,7 @@ export function AnamnesisWizard({
   const [at, setIndex] = useState(-1)
   const [direction, setDirection] = useState<1 | -1>(1)
   const [consent, setConsent] = useState(false)
+  const [healthConsent, setHealthConsent] = useState(false)
   const [problem, setProblem] = useState('')
 
   const visible = flowSteps({
@@ -705,6 +706,21 @@ export function AnamnesisWizard({
                 mudar.
               </span>
             </label>
+            <label className="ca-check ca-permission">
+              <input
+                type="checkbox"
+                checked={healthConsent}
+                onChange={(event) => setHealthConsent(event.target.checked)}
+              />
+              <span>
+                <strong>Consinto o uso dos meus dados de saúde</strong>
+                Somente para {who} avaliar e cuidar do meu atendimento, como explica a{' '}
+                <a href="/privacidade#saude" target="_blank" rel="noreferrer">
+                  Política de privacidade
+                </a>
+                . Nunca para publicidade. Posso apagar a ficha quando quiser.
+              </span>
+            </label>
           </div>
         )}
       </section>
@@ -729,7 +745,7 @@ export function AnamnesisWizard({
           <button
             type="button"
             className="ca-button"
-            disabled={!preview && (!consent || saving)}
+            disabled={!preview && (!consent || !healthConsent || saving)}
             onClick={finish}
           >
             {saving ? 'Salvando…' : 'Salvar ficha'} <Check size={18} aria-hidden />

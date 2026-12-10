@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { Figtree, Outfit } from 'next/font/google'
 
+import { CookieNotice } from '../components/legal/cookie-notice'
 import { ConnectionWatcher } from '../components/status/connection-watcher'
 import './globals.css'
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <ConnectionWatcher />
+        <CookieNotice />
       </body>
     </html>
   )

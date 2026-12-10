@@ -294,6 +294,30 @@ export function MarketingEngine({
           ) : null}
         </section>
       ) : null}
+      {canManage && usage ? (
+        <section className="mkg-quota" aria-label="Artes do mês">
+          <div
+            className="mkg-quota-ring"
+            aria-hidden
+            style={{
+              ['--used' as string]: `${Math.min(100, (usage.images / Math.max(1, usage.imageLimit)) * 100)}%`,
+            }}
+          >
+            <strong>{Math.max(0, usage.imageLimit - usage.images)}</strong>
+            <small>de {usage.imageLimit}</small>
+          </div>
+          <div>
+            <h3>
+              <ImageIcon size={16} aria-hidden /> {usage.imageLimit} artes por mês
+            </h3>
+            <p>
+              {usage.images >= usage.imageLimit
+                ? 'As artes deste mês acabaram. Voltam no dia 1º; textos e legendas continuam liberados.'
+                : `Restam ${Math.max(0, usage.imageLimit - usage.images)} artes até o fim do mês. Cada imagem desenhada pela IA conta uma; textos, legendas e ideias não entram na conta.`}
+            </p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="mkg mkg-banners" aria-label="Banners do app">
         <header className="mkg-head">

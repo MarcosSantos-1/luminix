@@ -947,6 +947,7 @@ export function CompleteVisit({
                 >
                   <span aria-hidden>{emoji}</span>
                   {label}
+                  <span className="cv-radio" aria-hidden />
                 </button>
               ))}
             </div>

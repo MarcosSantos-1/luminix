@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import {
   LegalPage,
+  PRIVACY_CONTACT,
   ResponsibleParty,
   type LegalSection,
 } from '../../components/marketing/legal-page'
@@ -8,217 +10,247 @@ import {
 export const metadata: Metadata = {
   title: 'Política de privacidade',
   description:
-    'Como o Luminix trata informações, utiliza fornecedores e organiza o exercício dos direitos sobre dados pessoais.',
+    'Como o Luminix trata dados pessoais, inclusive dados de saúde da ficha de anamnese, e como exercer seus direitos (LGPD).',
 }
 
 const sections: LegalSection[] = [
   { id: 'responsavel', title: '1. Responsável e contato', content: <ResponsibleParty /> },
   {
     id: 'papeis',
-    title: '2. Luminix e estabelecimentos',
+    title: '2. Quem decide sobre cada dado',
     content: (
       <>
         <p>
-          Para cadastro de gestão, autenticação e segurança da própria plataforma, o Luminix define
-          as finalidades e os meios do tratamento. Para informações de clientes inseridas por um
-          estabelecimento, a clínica, salão ou studio normalmente determina a finalidade do
-          atendimento, e o Luminix trata os dados conforme as instruções e o serviço contratado.
+          <strong>Luminix como controlador:</strong> contas de gestão (donas, equipe), contas de
+          clientes no app e no site, autenticação, segurança, faturamento da assinatura e a ficha
+          que a cliente guarda na própria conta para reaproveitar em vários espaços.
         </p>
         <p>
-          Esses papéis dependem da operação concreta. A plataforma não dá a uma clínica acesso aos
-          vínculos ou registros de clientes em outras clínicas. Para informações sobre o atendimento
-          prestado por um espaço, consulte também a política e o canal de contato dele.
+          <strong>Luminix como operador:</strong> dados que um estabelecimento cadastra ou recebe
+          para atender (agenda, histórico, fotos de procedimento, ficha da clínica, financeiro).
+          Nesses casos o estabelecimento é o controlador e o Luminix trata os dados conforme as
+          instruções dele e este documento.
+        </p>
+        <p>
+          Cada estabelecimento só vê os próprios clientes. A ficha guardada na conta da cliente só
+          chega a um espaço quando ela escolhe compartilhá-la, e pode deixar de compartilhar.
         </p>
       </>
     ),
   },
   {
     id: 'informacoes',
-    title: '3. Quais informações são tratadas',
+    title: '3. Quais dados tratamos',
+    content: (
+      <ul>
+        <li>
+          <strong>Cadastro:</strong> nome, e-mail, celular, foto, data de nascimento e sexo
+          biológico.
+        </li>
+        <li>
+          <strong>Identificação:</strong> CPF ou, para quem não tem CPF, a foto de um documento.
+          Pedimos só em fichas completas (estética, massagem e similares) e em espaços que fazem
+          depilação, para a segurança da cliente e da equipe. Fichas básicas (cabelo, unhas,
+          sobrancelhas, cílios) não pedem identificação.
+        </li>
+        <li>
+          <strong>Ficha de anamnese (dados de saúde):</strong> alergias, doenças, medicamentos,
+          gestação, condições de pele, hábitos e objetivos, conforme o nível que o espaço pede.
+        </li>
+        <li>
+          <strong>Atendimento:</strong> horários, serviços, profissional, valores, pagamentos,
+          pacotes, endereço do atendimento em domicílio e fotos de resultado e de antes e depois.
+        </li>
+        <li>
+          <strong>Mensagens:</strong> conversas e avisos por WhatsApp, e-mail e notificações do app.
+        </li>
+        <li>
+          <strong>Estabelecimento:</strong> dados do espaço, equipe, serviços, estoque, finanças,
+          marca e conteúdos de marketing.
+        </li>
+        <li>
+          <strong>Técnicos:</strong> registros de acesso, dispositivo, navegador e eventos de
+          segurança e auditoria.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'saude',
+    title: '4. Dados de saúde e de identificação',
     content: (
       <>
-        <ul>
-          <li>
-            <strong>Conta de gestão:</strong> nome, e-mail, dados de autenticação e celular
-            informado no cadastro. O celular pode ficar temporariamente no navegador para ser
-            reutilizado na configuração do espaço.
-          </li>
-          <li>
-            <strong>Estabelecimento:</strong> identificação, contato, endereço, marca, fotos,
-            equipe, serviços, disponibilidade e preferências cadastradas.
-          </li>
-          <li>
-            <strong>Operação:</strong> informações de clientes e atendimentos inseridas pelo
-            estabelecimento, quando o recurso é utilizado.
-          </li>
-          <li>
-            <strong>Segurança e uso:</strong> registros técnicos de acesso, eventos de autorização,
-            dispositivo, navegador e informações de navegação necessárias à operação e ao
-            diagnóstico.
-          </li>
-          <li>
-            <strong>Integrações:</strong> identificadores e situação do cadastro financeiro;
-            informações enviadas diretamente a fornecedores em seus componentes seguem também os
-            avisos desses fornecedores.
-          </li>
-        </ul>
         <p>
-          Durante a preparação, utilize dados sintéticos nos testes. O portal de clientes ainda não
-          solicita CPF ou senha. Não envie informações de saúde ou documentos reais nesta fase.
+          Dados de saúde são dados sensíveis (art. 11 da LGPD). Usamos a ficha apenas para que o
+          profissional ofereça um atendimento seguro: identificar contraindicações, alergias e
+          cuidados antes de um procedimento. Não usamos esses dados para publicidade, perfilamento,
+          venda ou treinamento de inteligência artificial.
+        </p>
+        <p>
+          Ao salvar a ficha, a cliente dá um consentimento específico e destacado para esse uso. A
+          data e a versão do aceite ficam registradas. O consentimento pode ser revogado a qualquer
+          momento apagando a ficha ou a conta; o espaço pode, nesse caso, recusar um procedimento
+          que dependa dessas informações.
+        </p>
+        <p>
+          O documento de identidade fica guardado de forma privada e só é exibido à equipe de um
+          espaço que exige identificação e com quem a cliente compartilhou a ficha, a pedido de
+          alguém com permissão para gerir clientes.
+        </p>
+        <p>
+          Menores de 18 anos devem preencher a ficha com um responsável. Não aceitamos ficha de
+          pessoas com menos de 12 anos.
         </p>
       </>
     ),
   },
   {
     id: 'finalidades',
-    title: '4. Para que usamos os dados',
+    title: '5. Para que usamos e com qual base legal',
+    content: (
+      <ul>
+        <li>
+          <strong>Prestar o serviço contratado</strong> (agenda, ficha, pagamentos, avisos):
+          execução de contrato.
+        </li>
+        <li>
+          <strong>Dados de saúde da ficha:</strong> consentimento específico e destacado da titular
+          e, quando aplicável, tutela da saúde por profissional da área.
+        </li>
+        <li>
+          <strong>Segurança, prevenção a fraude e auditoria:</strong> legítimo interesse e
+          cumprimento de obrigação legal (inclusive a guarda de registros de acesso pelo Marco Civil
+          da Internet).
+        </li>
+        <li>
+          <strong>Notas, recibos e registros financeiros:</strong> cumprimento de obrigação legal.
+        </li>
+        <li>
+          <strong>Mensagens promocionais</strong> do espaço (aniversário, saudade, campanhas):
+          somente com o aceite de novidades da cliente, que pode ser retirado a qualquer momento.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'whatsapp',
+    title: '6. WhatsApp, mensagens e inteligência artificial',
     content: (
       <>
         <p>
-          As finalidades incluem criar e autenticar contas, configurar espaços, executar os recursos
-          solicitados, controlar permissões, prevenir abuso, investigar falhas e prestar
-          atendimento. As bases aplicáveis podem incluir execução de contrato ou procedimentos
-          solicitados, cumprimento de obrigações, exercício de direitos e legítimo interesse, quando
-          cabível e avaliado.
+          Os avisos de agendamento, lembretes, clientes do dia e as artes de marketing são enviados
+          pelo número de atendimento do Luminix no WhatsApp. Mensagens promocionais só vão para quem
+          aceitou recebê-las.
         </p>
         <p>
-          Consentimento será utilizado quando necessário para uma finalidade específica, com
-          informação clara e possibilidade de revogação. O aceite dos termos não substitui esse
-          consentimento. Dados sensíveis exigem avaliação e fundamento próprios antes de habilitar
-          funcionalidades que os utilizem.
-        </p>
-        <p>
-          A preferência de novidades exibida no cadastro ainda não está integrada a campanhas. Não é
-          tratada como autorização persistida para envio de publicidade nesta fase.
+          Recursos de IA (criação de artes e textos de marketing, respostas do atendimento) usam
+          provedores de modelos de linguagem. Enviamos só o necessário para a tarefa, como serviços,
+          preços e a marca do espaço. Fichas de saúde e documentos nunca são enviados a esses
+          provedores.
         </p>
       </>
     ),
   },
   {
     id: 'fornecedores',
-    title: '5. Fornecedores e compartilhamento',
+    title: '7. Fornecedores e transferência internacional',
     content: (
       <>
         <p>
-          A infraestrutura utiliza Google Firebase para autenticação, Neon para banco de dados,
-          Vercel e Fly.io para hospedagem, Cloudflare R2 para mídia e Stripe para componentes
-          financeiros em teste. Consultas de endereço podem envolver serviços de CEP e Google Maps.
-          No admin publicado, Vercel Analytics fornece métricas de navegação.
+          Usamos Google Firebase (autenticação), Neon (banco de dados, em São Paulo), Fly.io e
+          Vercel (hospedagem), Cloudflare R2 (arquivos), Stripe (pagamentos), Resend (e-mails), Meta
+          (WhatsApp e Instagram), OpenAI (IA de marketing) e Google Maps (endereços). Cada um recebe
+          só o necessário para sua função.
         </p>
         <p>
-          O acesso de fornecedores deve se limitar ao necessário para a função contratada.
-          Informações também podem ser fornecidas para atender obrigações ou solicitações legalmente
-          válidas, com análise do alcance aplicável. Não há funcionalidade de venda de dados
-          pessoais.
-        </p>
-        <p>
-          Alguns fornecedores podem processar dados fora do Brasil. As condições e os mecanismos
-          aplicáveis às transferências internacionais deverão ser verificados e documentados antes
-          do uso com clientes reais, inclusive contratos, destinos e garantias.
+          Alguns desses fornecedores tratam dados fora do Brasil. Essas transferências se apoiam nas
+          cláusulas contratuais e garantias oferecidas por eles, conforme o art. 33 da LGPD e a
+          regulamentação da ANPD. Não vendemos dados pessoais.
         </p>
       </>
     ),
   },
   {
-    id: 'navegador',
-    title: '6. Sessão e armazenamento no navegador',
+    id: 'cookies',
+    title: '8. Cookies e armazenamento no navegador',
     content: (
-      <>
-        <p>
-          O serviço utiliza armazenamento local ou de sessão para autenticação, preferências visuais
-          e continuidade de etapas. No login da gestão, “Manter conectada” conserva a sessão entre
-          visitas; sem essa opção, a sessão é limitada à aba. Sair da conta encerra o acesso local.
-        </p>
-        <p>
-          Limpar os dados do navegador pode remover preferências e exigir novo login. Não instale
-          extensões desconhecidas nem compartilhe um dispositivo com a sessão aberta. A política não
-          pressupõe consentimento para rastreadores publicitários; novas tecnologias opcionais
-          deverão ser avaliadas e informadas antes de sua adoção.
-        </p>
-      </>
+      <p>
+        Usamos apenas cookies e armazenamento local essenciais: manter você conectada, lembrar
+        preferências e guardar etapas em andamento. Não usamos cookies de publicidade. Veja a lista
+        completa em <Link href="/cookies">Política de cookies</Link>.
+      </p>
     ),
   },
   {
     id: 'retencao',
-    title: '7. Conservação e proteção',
+    title: '9. Por quanto tempo guardamos',
     content: (
       <>
+        <ul>
+          <li>Conta e ficha: enquanto a conta existir.</li>
+          <li>
+            Ficha de saúde: segue a validade definida pelo espaço; a cliente pode apagá-la quando
+            quiser.
+          </li>
+          <li>Registros de acesso: pelo menos 6 meses, como exige o Marco Civil da Internet.</li>
+          <li>
+            Registros financeiros e fiscais: pelo prazo exigido pela legislação tributária (em geral
+            5 anos), sem o nome da cliente quando a conta for excluída.
+          </li>
+          <li>Cópias de segurança: apagadas no ciclo de retenção do provedor do banco.</li>
+        </ul>
         <p>
-          Os dados devem permanecer pelo tempo necessário à finalidade, à relação contratual e às
-          obrigações aplicáveis. Pedidos de exclusão podem ter exceções para obrigações legais,
-          prevenção a fraude e exercício regular de direitos. Não existe uma promessa de eliminação
-          instantânea de todos os registros e backups.
-        </p>
-        <p>
-          A cliente pode excluir a própria conta no aplicativo ou na área do cliente, em “Excluir
-          conta”. Horários futuros são cancelados, e valores pagos pelo app seguem a regra de
-          cancelamento do estabelecimento. São apagados o cadastro, o contato, a foto, as fichas de
-          saúde, o endereço de atendimento em casa, os cartões salvos e os avisos.
-        </p>
-        <p>
-          O estabelecimento conserva o histórico de atendimentos e valores sem o nome da pessoa,
-          para cumprir obrigações fiscais e exercer direitos. Fotos da cliente na biblioteca do
-          estabelecimento vão para a lixeira; o prazo de descarte definitivo desses arquivos, assim
-          como o calendário de retenção e de backups, ainda está sendo definido para o lançamento.
-        </p>
-        <p>
-          A proteção inclui autenticação, permissões por estabelecimento, restrições de acesso ao
-          banco e registros de auditoria. Nenhum sistema elimina todos os riscos. Incidentes serão
-          avaliados e comunicados conforme as obrigações aplicáveis.
+          Ao excluir a conta, apagamos cadastro, contato, foto, fichas, documento, endereço, cartões
+          salvos e avisos. Horários futuros são cancelados.
         </p>
       </>
     ),
   },
   {
+    id: 'seguranca',
+    title: '10. Segurança',
+    content: (
+      <p>
+        Usamos conexão criptografada, isolamento de dados por estabelecimento no próprio banco,
+        permissões por cargo, arquivos privados com links temporários e registros de auditoria. Em
+        caso de incidente com risco relevante, comunicaremos as pessoas afetadas e a ANPD nos prazos
+        previstos.
+      </p>
+    ),
+  },
+  {
     id: 'direitos',
-    title: '8. Seus direitos',
+    title: '11. Seus direitos',
     content: (
       <>
         <p>
-          Você pode solicitar confirmação do tratamento, acesso, correção e informações sobre
-          compartilhamento. Conforme as condições legais, pode pedir portabilidade, eliminação,
-          anonimização ou bloqueio, revogar consentimento e contestar tratamento irregular. Também
-          pode solicitar revisão de decisões exclusivamente automatizadas que afetem seus
-          interesses, quando aplicável.
+          Você pode pedir confirmação e acesso aos dados, correção, anonimização, bloqueio ou
+          eliminação, portabilidade, informação sobre compartilhamento e revogação do consentimento,
+          além de revisão de decisões automatizadas (art. 18 da LGPD). Boa parte disso está no
+          próprio app: editar dados, apagar a ficha, deixar de compartilhar com um espaço e excluir
+          a conta.
         </p>
         <p>
-          Use o canal confirmado do responsável para fazer a solicitação. Pode ser necessária uma
-          verificação proporcional de identidade para impedir que terceiros acessem seus dados. Para
-          registros de atendimento, procure o estabelecimento responsável; a plataforma deverá
-          colaborar dentro de sua função.
-        </p>
-        <p>
-          O canal público definitivo ainda está pendente nesta versão. Participantes de testes podem
-          usar o contato pelo qual foram convidados. A{' '}
-          <a href="https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares">
-            ANPD explica os direitos dos titulares
-          </a>{' '}
-          e disponibiliza orientações para reclamações.
+          Para o restante, escreva para <a href={`mailto:${PRIVACY_CONTACT}`}>{PRIVACY_CONTACT}</a>.
+          Respondemos em até 15 dias. Pode ser necessária uma verificação de identidade. Você também
+          pode reclamar à{' '}
+          <a href="https://www.gov.br/anpd/pt-br">Autoridade Nacional de Proteção de Dados</a>.
         </p>
       </>
     ),
   },
   {
     id: 'mudancas',
-    title: '9. Mudanças nesta política',
+    title: '12. Mudanças nesta política',
     content: (
-      <>
-        <p>
-          Esta versão descreve a fase atual e suas limitações. Mudanças relevantes no tratamento
-          serão refletidas nesta página e comunicadas pelos meios adequados. A ativação de funções
-          para menores de idade ou dados de saúde exige avaliação específica; não é autorizada
-          genericamente por este documento.
-        </p>
-        <p>
-          Antes da abertura a clientes reais, serão completados os dados do responsável, o canal
-          para direitos, a revisão jurídica e as políticas de retenção e transferência. Referência
-          legal:{' '}
-          <a href="https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html">
-            Lei Geral de Proteção de Dados Pessoais
-          </a>
-          .
-        </p>
-      </>
+      <p>
+        Mudanças relevantes serão avisadas no app e no painel. Quando uma mudança afetar o uso dos
+        dados de saúde, pediremos um novo consentimento. Referência:{' '}
+        <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm">
+          Lei 13.709/2018 (LGPD)
+        </a>
+        .
+      </p>
     ),
   },
 ]
@@ -227,7 +259,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Política de privacidade"
-      intro="Quais informações passam pelo Luminix, por que elas são necessárias e como você pode cuidar dos seus dados."
+      intro="Quais dados passam pelo Luminix, por que são necessários e como você cuida deles."
       sections={sections}
     />
   )
