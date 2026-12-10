@@ -90,3 +90,10 @@ Referências do provedor: [início rápido](https://docs.uazapi.com/docs/getting
 - Botões existem só na Zapster (recurso beta do provedor); sem eles vale a resposta escrita.
 - Na API oficial, aprovar também `sinal_informado` e `confirme_presenca`; os parâmetros atuais
   estão em `notices.ts`.
+
+## Envio pelo atendimento (2026-12-10)
+
+"Pedir confirmação" e "Enviar lembrete" enviam pelo canal do espaço (`POST
+/clinics/:clinicId/appointments/:appointmentId/whatsapp`), no máximo um por minuto. O horário do
+envio fica no atendimento (migration 0140) e deixa de valer após remarcar. `SIM` com código vale
+para qualquer data futura; sem código, só nas próximas 48 h.

@@ -1,4 +1,4 @@
-import { escapeHtml, firstName, renderEmail, support } from './layout.js'
+import { agendaWhatsapp, escapeHtml, firstName, renderEmail, support } from './layout.js'
 import type { OutgoingEmail } from './mailer.js'
 
 /**
@@ -87,6 +87,11 @@ export function clinicWelcomeEmail(input: {
               icon: 'calendar',
               title: 'Agenda e lembretes',
               text: 'Marque, remarque e confirme atendimentos; a cliente vê tudo pelo site e pelo app.',
+            },
+            {
+              icon: 'whatsapp',
+              title: 'Mensagens pelo WhatsApp',
+              text: `Confirmações e lembretes saem do número Luminix Agenda, ${agendaWhatsapp}.`,
             },
             {
               icon: 'settings',

@@ -23,19 +23,15 @@ import {
   UserX,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { showToast } from '@/components/ui/toast-notice'
 import type { Answers } from '@luminix/contracts/anamnesis'
 import { ClientAvatar } from '../client-photo'
 import { AnamnesisAlerts } from '../clients/anamnesis'
 import { ConfirmationLink } from './confirmation-link'
 import { HomeVisitCard } from './home-visit-card'
-import {
-  CheckboxField,
-  DateInputField,
-  SelectField,
-  TextAreaField,
-  TimeInputField,
-} from '@/components/ui/fields'
+import { ReschedulePicker } from './reschedule-picker'
+import { CheckboxField, TextAreaField } from '@/components/ui/fields'
 import { formatBrPhone } from '@/lib/phone'
 import { appointmentStatus, dateBr, money } from '../business/format'
 import { whatsapp } from '../business/format'
@@ -46,7 +42,6 @@ import { ChargeVisit } from './charge-visit'
 import { CompleteVisit, payment } from './complete-visit'
 import {
   clock,
-  confirmationText,
   dayLabel,
   awaitingHomeApproval,
   isOpen,
@@ -55,7 +50,6 @@ import {
   visitBadge,
   serviceTitle,
   localDate,
-  reminderText,
   warningCopy,
   type AppointmentAccess,
   type AppointmentView,
@@ -189,8 +183,9 @@ export function AppointmentSheet({
   onOpenClient?: (client: { id: string; name: string }) => void
 }) {
   // Keeps the last appointment on screen while the pop-up animates out.
-  const [shown, setShown] = useState(item)
-  if (item && item !== shown) setShown(item)
+  const [last, setLast] = useState(item)
+  if (item && item !== last) setLast(item)
+  const { shown, send, sending } = useWhatsApp(api, last, Boolean(item), onChanged)
   const status = shown ? (appointmentStatus[shown.status] ?? appointmentStatus.confirmed) : null
   return (
     <QuickModal
@@ -231,7 +226,7 @@ export function AppointmentSheet({
               ) : null}
               {visitBadge(shown).label}
             </span>
-            <WhatsAppMenu item={shown} today={today} />
+            <WhatsAppMenu item={shown} sending={sending} onSend={send} />
           </span>
         ) : (
           'Atendimento'
@@ -255,22 +250,141 @@ export function AppointmentSheet({
   )
 }
 
+type SendKind = 'confirm' | 'reminder'
+
+const sendProblem: Record<string, string> = {
+  already_claimed: 'Essa mensagem acabou de ser enviada.',
+  consent: 'Marque no cadastro que a cliente aceita receber WhatsApp.',
+  no_phone: 'A cliente está sem WhatsApp no cadastro.',
+  closed: 'Este horário já passou ou foi encerrado.',
+  template_unavailable: 'Esse modelo de mensagem ainda está em análise na Meta.',
+  unavailable: 'O envio automático não está disponível para esta cliente. Use "Abrir conversa".',
+}
+
 /**
- * Confirmation and reminder by WhatsApp. The dot shows where it stands: green when the client
- * confirmed, amber while it waits. Messages open ready in WhatsApp (no automatic sending yet).
+ * Keeps the open appointment up to date: sends the WhatsApp messages and, while the client has
+ * not confirmed, looks again every few seconds so her SIM turns the dot green on screen.
  */
-function WhatsAppMenu({ item, today }: { item: AppointmentView; today: string }) {
+function useWhatsApp(
+  api: ClinicApi,
+  base: AppointmentView | null,
+  isOpened: boolean,
+  onChanged: (message: string) => void,
+) {
+  const [fresh, setFresh] = useState<{ id: string; patch: Partial<AppointmentView> } | null>(null)
+  const [sending, setSending] = useState(false)
+  const shown = base && fresh?.id === base.id ? { ...base, ...fresh.patch } : base
+  const waiting = Boolean(isOpened && shown && isOpen(shown.status) && !presenceConfirmed(shown))
+  const notify = useRef(onChanged)
+  useEffect(() => {
+    notify.current = onChanged
+  })
+
+  const id = base?.id
+  const startsAt = base?.startsAt
+  useEffect(() => {
+    if (!waiting || !id || !startsAt) return
+    const at = Date.parse(startsAt)
+    let active = true
+    const look = () =>
+      void api
+        .get<{ appointments: Record<string, string | null>[] }>('agenda', {
+          from: new Date(at - 3600000).toISOString(),
+          to: new Date(at + 3600000).toISOString(),
+        })
+        .then((data) => {
+          const row = data.appointments.find((entry) => entry.id === id)
+          if (!active || !row) return
+          const link =
+            row.link_answer || row.link_opened_at
+              ? {
+                  answer: row.link_answer as 'confirmed' | 'reschedule' | null,
+                  answeredAt: row.link_answered_at,
+                  openedAt: row.link_opened_at,
+                }
+              : null
+          setFresh({
+            id,
+            patch: {
+              status: String(row.status),
+              link,
+              whatsappSent: {
+                confirmationAt: row.whatsapp_confirmation_sent_at,
+                reminderAt: row.whatsapp_reminder_sent_at,
+              },
+            },
+          })
+          if (link?.answer === 'confirmed') notify.current(`${row.client_name} confirmou presença.`)
+        })
+        .catch(() => undefined)
+    const timer = setInterval(look, 10000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [api, waiting, id, startsAt])
+
+  async function send(kind: SendKind) {
+    if (!shown) return
+    setSending(true)
+    try {
+      const { status } = await api.post<{ status: string }>(`appointments/${shown.id}/whatsapp`, {
+        kind,
+      })
+      if (status !== 'accepted')
+        return showToast(sendProblem[status] ?? 'Não foi possível enviar agora.', 'error')
+      const sent = shown.whatsappSent ?? { confirmationAt: null, reminderAt: null }
+      const now = new Date().toISOString()
+      setFresh({
+        id: shown.id,
+        patch: {
+          ...(fresh?.id === shown.id ? fresh.patch : {}),
+          whatsappSent:
+            kind === 'confirm' ? { ...sent, confirmationAt: now } : { ...sent, reminderAt: now },
+        },
+      })
+      onChanged(
+        `${kind === 'confirm' ? 'Pedido de confirmação' : 'Lembrete'} enviado para ${shown.client}.`,
+      )
+    } catch {
+      showToast('Não foi possível enviar agora.', 'error')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return { shown, send, sending }
+}
+
+/**
+ * Confirmation and reminder by WhatsApp, sent by the space's channel. The dot shows where it
+ * stands: green when the client confirmed, amber while it waits.
+ */
+function WhatsAppMenu({
+  item,
+  sending,
+  onSend,
+}: {
+  item: AppointmentView
+  sending: boolean
+  onSend: (kind: SendKind) => void
+}) {
+  const [menu, setMenu] = useState(false)
   const phone = item.phone
-  const open = isOpen(item.status)
-  if (!phone || !open) return null
-  // Green only when the client herself confirmed (own booking or the link), never by default.
+  if (!phone || !isOpen(item.status)) return null
+  // Green only when the client herself confirmed (own booking, SIM or the link), never by default.
   const confirmed = presenceConfirmed(item)
+  const send = (kind: SendKind) => {
+    setMenu(false)
+    onSend(kind)
+  }
   return (
-    <Popover>
+    <Popover isOpen={menu} onOpenChange={setMenu}>
       <Button
         isIconOnly
         variant="ghost"
         className="sh-whats"
+        isDisabled={sending}
         aria-label={confirmed ? 'WhatsApp: presença confirmada' : 'WhatsApp: confirmação pendente'}
       >
         <MessageCircle size={21} aria-hidden />
@@ -289,24 +403,14 @@ function WhatsAppMenu({ item, today }: { item: AppointmentView; today: string })
               </>
             )}
           </p>
-          <a
-            className="filter-option"
-            href={whatsapp(phone, confirmationText(item, today)) ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <button type="button" className="filter-option" onClick={() => send('confirm')}>
             <MessageCircle size={17} aria-hidden />
             <span>{confirmed ? 'Pedir confirmação de novo' : 'Pedir confirmação'}</span>
-          </a>
-          <a
-            className="filter-option"
-            href={whatsapp(phone, reminderText(item, today)) ?? undefined}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          </button>
+          <button type="button" className="filter-option" onClick={() => send('reminder')}>
             <BellRing size={17} aria-hidden />
             <span>Enviar lembrete</span>
-          </a>
+          </button>
           <a
             className="filter-option"
             href={whatsapp(phone, '') ?? undefined}
@@ -347,16 +451,8 @@ function SheetBody({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState<ClientDetail | null>(null)
-  const [move, setMove] = useState({
-    date: item.rentalDates
-      ? (item.rentalDates.find((day) => day === localDate(item.startsAt) && day >= today) ??
-        item.rentalDates.find((day) => day >= today) ??
-        '')
-      : localDate(item.startsAt) < today
-        ? today
-        : localDate(item.startsAt),
-    time: clock(item.startsAt),
-  })
+  // Nothing chosen: a new day and time are always picked from the calendar.
+  const [move, setMove] = useState({ date: '', time: '' })
   const [warnings, setWarnings] = useState<BookingWarning[]>([])
   const { attach: showMoveWarning, ready: moveWarningSeen } = useRevealWarning(
     warnings.length ? warnings : null,
@@ -897,13 +993,7 @@ function SheetBody({
       ) : null}
 
       {view === 'main' && !homePending && (open || item.link) ? (
-        <ConfirmationLink
-          item={item}
-          api={api}
-          today={today}
-          canSend={access.manage && open}
-          hasEmail={Boolean(detail?.client.contact_email)}
-        />
+        <ConfirmationLink item={item} api={api} today={today} canSend={access.manage && open} />
       ) : null}
 
       {view === 'main' && access.manage && !homePending && !depositPending && !depositExpired ? (
@@ -985,39 +1075,17 @@ function SheetBody({
               passa para o novo horário já aprovado; se recusar, continua como está.
             </p>
           ) : null}
-          <div className="apt-step-fields">
-            {item.rentalDates ? (
-              <SelectField
-                label="Dia com aparelho disponível"
-                value={move.date}
-                options={item.rentalDates
-                  .filter((day) => day >= today)
-                  .map((day) => ({ id: day, label: dateBr(day) }))}
-                onChange={(date) => {
-                  setMove({ ...move, date })
-                  setWarnings([])
-                }}
-              />
-            ) : (
-              <DateInputField
-                min={today}
-                label="Novo dia"
-                value={move.date}
-                onChange={(date) => {
-                  setMove({ ...move, date })
-                  setWarnings([])
-                }}
-              />
-            )}
-            <TimeInputField
-              label="Novo horário"
-              value={move.time}
-              onChange={(time) => {
-                setMove({ ...move, time })
-                setWarnings([])
-              }}
-            />
-          </div>
+          <ReschedulePicker
+            api={api}
+            item={item}
+            today={today}
+            value={move}
+            onChange={(next) => {
+              setMove(next)
+              setWarnings([])
+              setError('')
+            }}
+          />
           {warnings.length ? (
             <div ref={showMoveWarning} className="manager-warning-box" role="alert">
               <div>
@@ -1033,7 +1101,7 @@ function SheetBody({
           ) : null}
           <div className="apt-step-foot">
             <Button
-              isDisabled={busy || !moveWarningSeen}
+              isDisabled={busy || !moveWarningSeen || !move.date || !move.time}
               onPress={() => submitMove(warnings.length > 0)}
             >
               {busy

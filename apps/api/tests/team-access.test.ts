@@ -433,9 +433,7 @@ describe('access levels and options', () => {
     expect(decodeURIComponent(outbox[0].text)).toContain(
       `https://app.luminix.beauty/login?acesso=link&c=${clinic('b').id}`,
     )
-    // The logo travels with the message (cid), not as a remote image.
-    expect(outbox[0].html).toContain('src="cid:luminix-logo"')
-    expect(outbox[0].inline?.[0]).toMatchObject({ contentId: 'luminix-logo' })
+    expect(outbox[0].html).toContain('src="https://luminix.beauty/email/luminix.png"')
     pro = accounts.get('carla@example.com')!
 
     const members = (

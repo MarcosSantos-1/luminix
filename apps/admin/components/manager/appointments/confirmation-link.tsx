@@ -7,34 +7,49 @@ import {
   Check,
   Copy,
   Link2,
-  Mail,
+  Send,
   MessageCircle,
   UserX,
 } from 'lucide-react'
 import { useState } from 'react'
 import { whatsapp } from '../business/format'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
-import { reminderText, type AppointmentView } from './model'
+import { presenceConfirmed, reminderText, type AppointmentView } from './model'
 
-type Issued = { url: string; emailed: boolean; hasEmail: boolean }
+type Issued = { url: string }
 
-/** What happened with the link so far, for the team (ADR-038). */
-function linkState(item: AppointmentView) {
+const at = (value: string) =>
+  new Date(value).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
+/** Where the confirmation of this visit stands: sent to the client, and answered or not. */
+function confirmationState(item: AppointmentView) {
   const answer = item.link?.answer
-  if (answer === 'confirmed')
-    return { tone: 'ok', icon: Check, title: 'Confirmou pelo link', hint: null }
+  const sent = [
+    item.whatsappSent?.confirmationAt
+      ? `Confirmação enviada em ${at(item.whatsappSent.confirmationAt)}`
+      : null,
+    item.whatsappSent?.reminderAt ? `Lembrete em ${at(item.whatsappSent.reminderAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const history = sent || 'Nenhuma mensagem enviada ainda.'
   if (answer === 'reschedule')
     return {
       tone: 'wait',
       icon: CalendarClock,
-      title: 'Pediu para remarcar pelo link',
+      title: 'Pediu para remarcar',
       hint: 'Chame a cliente para combinar outro horário.',
     }
   if (answer === 'canceled')
     return {
       tone: 'bad',
       icon: CalendarX2,
-      title: 'Cancelado pela cliente pelo link',
+      title: 'Cancelado pela cliente',
       hint: 'O horário foi liberado na agenda.',
     }
   if (answer === 'not_me')
@@ -42,57 +57,53 @@ function linkState(item: AppointmentView) {
       tone: 'bad',
       icon: UserX,
       title: 'Quem recebeu o link disse que não é a cliente',
-      hint: 'Confira o celular e o e-mail do cadastro antes de mandar de novo.',
+      hint: 'Confira o celular do cadastro antes de mandar de novo.',
     }
-  if (item.link?.openedAt)
-    return { tone: 'wait', icon: Link2, title: 'Link aberto, sem resposta ainda', hint: null }
-  return null
+  if (presenceConfirmed(item)) {
+    const when = item.link?.answeredAt
+    return {
+      tone: 'ok',
+      icon: Check,
+      title: 'Presença confirmada',
+      hint: when
+        ? `A cliente confirmou em ${at(when)}. ${sent}`
+        : 'A própria cliente marcou o horário.',
+    }
+  }
+  if (sent)
+    return { tone: 'wait', icon: Send, title: 'Enviado, aguardando resposta', hint: history }
+  return { tone: 'idle', icon: Link2, title: 'Confirmação não enviada', hint: history }
 }
 
 /**
- * Confirmation link of an upcoming visit: generate it (optionally e-mailing it right away), then
- * copy it or open WhatsApp with it in the text. Generating again replaces the previous link, so
- * e-mail is chosen before generating, never after (it would kill the link already shared).
+ * Confirmation of an upcoming visit: what was sent and whether the client answered. A link can
+ * still be generated to be copied or sent from the person's own WhatsApp.
  */
 export function ConfirmationLink({
   item,
   api,
   today,
   canSend,
-  hasEmail,
 }: {
   item: AppointmentView
   api: ClinicApi
   today: string
   canSend: boolean
-  /** The client has an e-mail on the record (known once the record loads). */
-  hasEmail: boolean
 }) {
   const [issued, setIssued] = useState<Issued | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [copied, setCopied] = useState(false)
-  const state = linkState(item)
+  const state = confirmationState(item)
   // Read once when the sheet opens (no clock reads during render).
   const [upcoming] = useState(() => Date.parse(item.startsAt) > Date.now())
-  if (!state && (!canSend || !upcoming)) return null
+  if (state.tone === 'idle' && (!canSend || !upcoming)) return null
 
-  async function issue(sendEmail: boolean) {
+  async function issue() {
     setBusy(true)
     setNote('')
     try {
-      const result = await api.post<Issued>(`appointments/${item.id}/confirmation-link`, {
-        sendEmail,
-      })
-      setIssued(result)
-      if (sendEmail)
-        setNote(
-          result.emailed
-            ? 'E-mail enviado com o link.'
-            : result.hasEmail
-              ? 'Link criado, mas o envio de e-mail não está configurado.'
-              : 'Esta cliente não tem e-mail no cadastro.',
-        )
+      setIssued(await api.post<Issued>(`appointments/${item.id}/confirmation-link`, {}))
     } catch (caught) {
       const body = caught instanceof ClinicApiError ? (caught.body as { error?: string }) : null
       setNote(
@@ -119,21 +130,16 @@ export function ConfirmationLink({
     ? `${reminderText(item, today)} Confirme ou remarque por aqui: ${issued.url}`
     : ''
   const wa = issued ? whatsapp(item.phone, message) : null
-  const Icon = state?.icon ?? Link2
+  const Icon = state.icon
 
   return (
-    <section className={`sh-link is-${state?.tone ?? 'idle'}`} aria-label="Link de confirmação">
+    <section className={`sh-link is-${state.tone}`} aria-label="Confirmação do atendimento">
       <span className="sh-link-icon" aria-hidden>
         <Icon size={19} />
       </span>
       <div>
-        <strong>{state?.title ?? 'Link de confirmação'}</strong>
-        <small>
-          {state?.hint ??
-            (issued
-              ? 'Mande pelo WhatsApp ou copie. Gerar de novo troca o link anterior.'
-              : 'A cliente confirma, pede para remarcar ou avisa que não é ela, sem login.')}
-        </small>
+        <strong>{state.title}</strong>
+        <small>{issued ? 'Mande pelo WhatsApp ou copie o link abaixo.' : state.hint}</small>
         {issued ? (
           <code className="sh-link-url" title={issued.url}>
             {issued.url}
@@ -156,21 +162,9 @@ export function ConfirmationLink({
               ) : null}
             </>
           ) : (
-            <>
-              <Button size="sm" isDisabled={busy} onPress={() => void issue(false)}>
-                <Link2 size={15} aria-hidden /> {state ? 'Gerar novo link' : 'Gerar link'}
-              </Button>
-              {hasEmail ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  isDisabled={busy}
-                  onPress={() => void issue(true)}
-                >
-                  <Mail size={15} aria-hidden /> Gerar e mandar por e-mail
-                </Button>
-              ) : null}
-            </>
+            <Button size="sm" variant="secondary" isDisabled={busy} onPress={() => void issue()}>
+              <Link2 size={15} aria-hidden /> Gerar link
+            </Button>
           )}
         </div>
       ) : null}

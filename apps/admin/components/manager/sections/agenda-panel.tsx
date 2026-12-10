@@ -74,6 +74,8 @@ type Row = {
   link_answer?: 'confirmed' | 'reschedule' | 'not_me' | 'canceled' | null
   link_answered_at?: string | null
   link_opened_at?: string | null
+  whatsapp_confirmation_sent_at?: string | null
+  whatsapp_reminder_sent_at?: string | null
   online_payment_status?: 'awaiting' | 'paid' | 'expired' | 'refunded' | 'partially_refunded' | null
   online_refund_status?: 'pending' | 'refunded' | 'failed' | null
   online_no_show?: { refundCents: number; keptCents: number } | null
@@ -173,6 +175,10 @@ function toView(row: Row): AppointmentView {
     paidCents: row.paid_cents ?? null,
     bookingSource: row.booking_source,
     checkedInAt: row.checked_in_at ?? null,
+    whatsappSent: {
+      confirmationAt: row.whatsapp_confirmation_sent_at ?? null,
+      reminderAt: row.whatsapp_reminder_sent_at ?? null,
+    },
     link:
       row.link_answer || row.link_opened_at
         ? {

@@ -55,6 +55,8 @@ export type AppointmentView = {
   depositReturn?: { cents: number; returned: boolean } | null
   /** Confirmation link (ADR-038): opened and/or answered by whoever received it. */
   link?: AppointmentLinkState | null
+  /** When each WhatsApp message about this time last left. */
+  whatsappSent?: { confirmationAt: string | null; reminderAt: string | null }
   /** Client paying in the app (ADR-040): awaiting holds the slot until dueAt. */
   onlinePayment?: {
     status: 'awaiting' | 'paid' | 'expired' | 'refunded' | 'partially_refunded'

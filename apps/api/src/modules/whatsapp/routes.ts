@@ -22,6 +22,9 @@ import {
   birthdayNotices,
   voucherNotices,
   winbackNotices,
+  markVisitMessage,
+  visitMessage,
+  type VisitMessageKind,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
@@ -399,6 +402,93 @@ export function whatsappRoutes(
       await official.reply({ number: m.number, text })
       await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
     })
+  // "Pedir confirmação" and "Enviar lembrete" of the appointment sheet: sent right away by the
+  // space's WhatsApp channel. The client's SIM comes back through the webhook.
+  app.post<{
+    Params: { clinicId: string; appointmentId: string }
+    Body: { kind: VisitMessageKind }
+  }>(
+    '/clinics/:clinicId/appointments/:appointmentId/whatsapp',
+    {
+      bodyLimit: 128,
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clinicId', 'appointmentId'],
+          properties: { ...clinicRefParams.properties, appointmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: { kind: { type: 'string', enum: ['confirm', 'reminder'] } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { appointmentId } = request.params
+      const { kind } = request.body
+      let delivery:
+        { channel: Channel; clinicId: string; identityId: string; message: Message } | undefined
+      const result = await authorized(request, reply, 'agenda:manage', async (conn, tenant) => {
+        const channel = configured.find((c) => c.clinicId === tenant.clinicId)
+        if (!channel?.identityId) return { status: 'unavailable' }
+        const row = (
+          await conn.query(
+            `SELECT a.starts_at, c.contact_phone, c.whatsapp_opt_in_at, cl.name AS space,
+                    CASE WHEN p.public_enabled THEN cl.slug END AS slug, s.name AS service
+               FROM luminix.appointments a
+               JOIN luminix.clinics cl ON cl.id = a.clinic_id
+               LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = a.clinic_id
+               JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+               JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+              WHERE a.clinic_id = $1 AND a.id = $2 AND c.status = 'active'
+                AND a.status IN ('scheduled', 'confirmed') AND a.starts_at > now()`,
+            [tenant.clinicId, appointmentId],
+          )
+        ).rows[0]
+        if (!row) return { status: 'closed' }
+        const phone = String(row.contact_phone ?? '')
+        if (!phone) return { status: 'no_phone' }
+        // The open official number only writes to who agreed to receive WhatsApp.
+        if (channel.open && !row.whatsapp_opt_in_at) return { status: 'consent' }
+        if (!allows(channel, phone.slice(1))) return { status: 'unavailable' }
+        delivery = {
+          channel,
+          clinicId: tenant.clinicId,
+          identityId: channel.identityId,
+          message: visitMessage(channel, kind, {
+            id: appointmentId,
+            phone,
+            space: String(row.space),
+            slug: row.slug ? String(row.slug) : undefined,
+            service: String(row.service),
+            startsAt: row.starts_at,
+          }),
+        }
+        return null
+      })
+      if (!delivery || reply.sent) return result
+      const { channel, clinicId, identityId, message } = delivery
+      try {
+        // One per minute: a double click does not send twice.
+        const minute = Math.floor(Date.now() / 60000)
+        const status = await dispatch(
+          db,
+          channel,
+          `manual-${kind}:${appointmentId}:${minute}`,
+          message,
+        )
+        if (status === 'accepted')
+          await markVisitMessage(pool, clinicId, identityId, appointmentId, kind)
+        return { status }
+      } catch (error) {
+        app.log.warn({ event: 'whatsapp_manual_failed', error: (error as Error).message })
+        return { status: 'failed' }
+      }
+    },
+  )
   // The manager's switch (on by default for every space).
   app.get<{ Params: { clinicId: string } }>(
     '/clinics/:clinicId/whatsapp/settings',

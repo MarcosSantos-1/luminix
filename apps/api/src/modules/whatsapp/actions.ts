@@ -13,8 +13,10 @@ export function parseAction(text: string): Action | null {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
-    .replace(/[*.!]/g, '')
+    .replace(/[*.!,✅]/g, '')
     .trim()
+    .replace(/^vou sim$/, 'sim')
+    .replace(/^quero remarcar$/, 'remarcar')
   const deposit = /^(nao recebi|recebi|cancelar) ([a-f0-9]{8})$/.exec(clean)
   if (deposit) {
     const kind = { recebi: 'received', 'nao recebi': 'missing', cancelar: 'release' } as const
@@ -63,7 +65,8 @@ export async function runAction(
            AND CASE WHEN $3 THEN a.deposit_status = 'reported'
                  OR (a.deposit_status = 'awaiting' AND a.deposit_disputed_at IS NOT NULL)
                ELSE c.contact_phone = $4 AND a.booking_source = 'manager'
-                 AND a.client_confirmed_at IS NULL AND a.starts_at < now() + interval '48 hours' END
+                 AND a.client_confirmed_at IS NULL
+                 AND ($2::text IS NOT NULL OR a.starts_at < now() + interval '48 hours') END
          LIMIT 2`,
           [tenant.clinicId, action.code ?? null, deposit, phone],
         )

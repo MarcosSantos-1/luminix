@@ -32,6 +32,94 @@ const when = (value: unknown) =>
 const money = (cents: unknown) =>
   (Number(cents ?? 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+/**
+ * A notice to the space's client. The official number always has the button: a space without a
+ * public site opens the client area (`/c/_area` redirects there; "_" never appears in a slug).
+ */
+function spaceMessage(
+  channel: Channel,
+  slug: string | undefined,
+  number: string,
+  text: string,
+  name: string,
+  params: string[],
+  buttons?: Message['buttons'],
+): Message {
+  const site = slug ? `https://luminix.beauty/c/${encodeURIComponent(slug)}` : undefined
+  const linked =
+    linkedTemplates.has(name) && (Boolean(site) || (channel.official && linkTemplatesReady()))
+  return {
+    number,
+    text: site && linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
+    ...(buttons && { buttons }),
+    ...(channel.official && {
+      template:
+        linked && linkTemplatesReady()
+          ? { name: `${name}_link`, params, url: slug ?? '_area' }
+          : { name, params },
+    }),
+  }
+}
+
+export type VisitMessageKind = 'confirm' | 'reminder'
+
+/** "Você vem?" (answered with SIM or REMARCAR) or the plain reminder of one visit. */
+export function visitMessage(
+  channel: Channel,
+  kind: VisitMessageKind,
+  visit: {
+    id: string
+    phone: string
+    space: string
+    slug?: string
+    service: string
+    startsAt: unknown
+  },
+): Message {
+  const { space, service, slug } = visit
+  const number = visit.phone.slice(1)
+  const start = when(visit.startsAt)
+  const code = visit.id.slice(0, 8)
+  return kind === 'confirm'
+    ? spaceMessage(
+        channel,
+        slug,
+        number,
+        `⏰ *${space}*\n\nVocê vem? Confirme seu horário:\n\n💆 ${service}\n📅 ${start}\n\nResponda *SIM ${code}* para confirmar ou *REMARCAR ${code}*.`,
+        'confirme_presenca',
+        [space, service, start, code],
+        [
+          { id: `sim ${code}`, label: 'Vou, sim ✅' },
+          { id: `remarcar ${code}`, label: 'Quero remarcar' },
+        ],
+      )
+    : spaceMessage(
+        channel,
+        slug,
+        number,
+        `⏰ *${space}*\n\nLembrete do seu atendimento:\n\n💆 ${service}\n📅 ${start}\n\nAté já! 💕`,
+        'lembrete_atendimento',
+        [space, service, start],
+      )
+}
+
+/** Records that the message left, so the panel shows it. */
+export async function markVisitMessage(
+  pool: TenantPool,
+  clinicId: string,
+  identityId: string,
+  appointmentId: string,
+  kind: VisitMessageKind,
+) {
+  await withClinicTransaction(pool, identityId, clinicId, 'agenda:manage', (conn, tenant) =>
+    conn.query('SELECT luminix.mark_appointment_whatsapp($1, $2, $3)', [
+      tenant.clinicId,
+      appointmentId,
+      kind,
+    ]),
+  )
+}
+
 /** Server-side issue of the deposit's payment link; false when nothing is owed anymore. */
 async function issuePaymentLink(
   pool: TenantPool,
@@ -123,37 +211,19 @@ export async function clientNotices(
     const start = when(row.starts_at)
     const id = `${row.id}:${new Date(String(row.starts_at)).toISOString()}`
     const service = String(row.service)
-    const code = String(row.id).slice(0, 8)
     // Notices that carry the link to the space's site (follow and book by herself). The official
     // number uses the `_link` version of the template, whose button ends in the space's slug.
     const slug = row.slug ? String(row.slug) : undefined
-    const site = slug ? `https://luminix.beauty/c/${encodeURIComponent(slug)}` : undefined
     const notice = (
       key: string,
       text: string,
       name: string,
       params: string[],
       buttons?: Message['buttons'],
-    ): Notice => {
-      // The official number always has the button: a space without a public site opens the client
-      // area (`/c/_area` redirects there; "_" never appears in a slug).
-      const linked =
-        linkedTemplates.has(name) && (Boolean(site) || (channel.official && linkTemplatesReady()))
-      return {
-        key: `${key}:${id}`,
-        message: {
-          number,
-          text: site && linked ? `${text}\n\n🔗 Seu espaço: ${site}` : text,
-          ...(buttons && { buttons }),
-          ...(channel.official && {
-            template:
-              linked && linkTemplatesReady()
-                ? { name: `${name}_link`, params, url: slug ?? '_area' }
-                : { name, params },
-          }),
-        },
-      }
-    }
+    ): Notice => ({
+      key: `${key}:${id}`,
+      message: spaceMessage(channel, slug, number, text, name, params, buttons),
+    })
     const list: Notice[] = []
     if (row.canceled) {
       list.push(
@@ -241,28 +311,21 @@ export async function clientNotices(
           [space, service, start],
         ),
       )
-    if (row.due_reminder && row.unconfirmed)
-      list.push(
-        notice(
-          'reminder',
-          `⏰ *${space}*\n\nVocê vem? Confirme seu horário:\n\n💆 ${service}\n📅 ${start}\n\nResponda *SIM ${code}* para confirmar ou *REMARCAR ${code}*.`,
-          'confirme_presenca',
-          [space, service, start, code],
-          [
-            { id: `sim ${code}`, label: 'Vou, sim ✅' },
-            { id: `remarcar ${code}`, label: 'Quero remarcar' },
-          ],
-        ),
-      )
-    else if (row.due_reminder)
-      list.push(
-        notice(
-          'reminder',
-          `⏰ *${space}*\n\nLembrete do seu atendimento:\n\n💆 ${service}\n📅 ${start}\n\nAté já! 💕`,
-          'lembrete_atendimento',
-          [space, service, start],
-        ),
-      )
+    if (row.due_reminder) {
+      const kind: VisitMessageKind = row.unconfirmed ? 'confirm' : 'reminder'
+      list.push({
+        key: `reminder:${id}`,
+        message: visitMessage(channel, kind, {
+          id: String(row.id),
+          phone: String(row.contact_phone),
+          space,
+          slug,
+          service,
+          startsAt: row.starts_at,
+        }),
+        sent: () => markVisitMessage(pool, clinicId, identityId, String(row.id), kind),
+      })
+    }
     return list
   })
 }

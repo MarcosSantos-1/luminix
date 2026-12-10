@@ -43,7 +43,7 @@ describe('password reset', () => {
     expect(sent[0].html).toContain(
       'https://app.luminix.beauty/nova-senha?oobCode=code-ana%40example.com',
     )
-    expect(sent[0].inline?.some((image) => image.contentId === 'luminix-logo')).toBe(true)
+    expect(sent[0].html).toContain('https://luminix.beauty/email/luminix.png')
   })
 
   it('answers the same for an unknown e-mail and sends nothing', async () => {

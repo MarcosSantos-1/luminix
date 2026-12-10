@@ -249,6 +249,7 @@ describe('versioned core migration', () => {
       { name: '0137_anamnesis_identity.sql' },
       { name: '0138_marketing_limit_per_creative.sql' },
       { name: '0139_client_voucher_redemption.sql' },
+      { name: '0140_appointment_whatsapp_sent.sql' },
     ])
   })
 

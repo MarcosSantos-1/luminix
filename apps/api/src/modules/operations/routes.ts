@@ -4,6 +4,7 @@ import { inviteLinkUrl } from '../client/invites.js'
 import { appointmentPackage, lockPackagePayment, packageView } from '../catalog/package-money.js'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
+  appointmentCanceledBySpaceEmail,
   appointmentLinkEmail,
   clientVoucherEmail,
   clientWelcomeEmail,
@@ -237,6 +238,8 @@ async function bookingWarnings(
     timezone: string
     professionalId: string | null
     serviceId: string
+    /** Combo visits: every rented device of the package must be in the space. */
+    packageId?: string | null
   },
   ignoreAppointmentId: string | null,
 ): Promise<BookingWarning[]> {
@@ -247,7 +250,7 @@ async function bookingWarnings(
   const hours = await connection.query(
     `SELECT dates.day::text, coalesce(o.is_available, w.is_available, false) AS is_available,
             coalesce(o.periods, w.periods, '[]'::jsonb) AS periods,
-            NOT luminix.rental_fits($1,$4,NULL,$5::timestamptz AT TIME ZONE $7,$6::timestamptz AT TIME ZONE $7) AS missing_equipment
+            NOT luminix.rental_fits($1,$4,$8,$5::timestamptz AT TIME ZONE $7,$6::timestamptz AT TIME ZONE $7) AS missing_equipment
        FROM (VALUES ($2::date), ($3::date)) AS dates(day)
        LEFT JOIN luminix.schedule_overrides o ON o.clinic_id = $1 AND o.local_date = dates.day
        LEFT JOIN luminix.weekly_availability w ON w.clinic_id = $1 AND w.weekday = extract(dow FROM dates.day)`,
@@ -259,6 +262,7 @@ async function bookingWarnings(
       slot.startsAt.toISOString(),
       slot.endsAt.toISOString(),
       slot.timezone,
+      slot.packageId ?? null,
     ],
   )
   if (hours.rows[0]?.missing_equipment)
@@ -815,7 +819,7 @@ export async function operationRoutes(
               ? 'email'
               : 'manual'
           const email =
-            issued && destination === 'email'
+            issued && client.contact_email && client.marketing_opt_in && mail?.mailer
               ? clientVoucherEmail({
                   ...(await loadClinicContact(connection, tenant.clinicId)),
                   to: String(client.contact_email),
@@ -1346,7 +1350,12 @@ export async function operationRoutes(
                             AND a.client_confirmed_at > coalesce(link.answered_at, '-infinity')
                            THEN 'confirmed' ELSE link.answer END AS link_answer,
                       greatest(link.answered_at, a.client_confirmed_at) AS link_answered_at,
-                      link.opened_at AS link_opened_at
+                      link.opened_at AS link_opened_at,
+                      -- Messages about the previous time no longer count.
+                      CASE WHEN a.whatsapp_confirmation_sent_at > coalesce(a.rescheduled_at, '-infinity')
+                           THEN a.whatsapp_confirmation_sent_at END AS whatsapp_confirmation_sent_at,
+                      CASE WHEN a.whatsapp_reminder_sent_at > coalesce(a.rescheduled_at, '-infinity')
+                           THEN a.whatsapp_reminder_sent_at END AS whatsapp_reminder_sent_at
                  FROM luminix.appointments a
                  JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
                  JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
@@ -1752,25 +1761,68 @@ export async function operationRoutes(
         },
       },
     },
-    async (request, reply) =>
-      authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
-        if (request.body.status === 'canceled') {
-          await connection.query(
-            'SELECT luminix.cancel_appointment($1::uuid, $2::uuid, $3::text)',
-            [tenant.clinicId, request.params.appointmentId, request.body.note ?? null],
-          )
-          if (request.body.byClient)
+    async (request, reply) => {
+      let notice: Parameters<typeof sendLater>[1] = null
+      const result = await authorized(
+        request,
+        reply,
+        'agenda:manage',
+        async (connection, tenant) => {
+          if (request.body.status === 'canceled') {
+            // Read before canceling: only an upcoming, still open visit is worth an e-mail.
+            const row =
+              mail?.mailer && !request.body.byClient
+                ? (
+                    await connection.query(
+                      `SELECT cc.display_name, cc.contact_email, s.name AS service_name,
+                            p.display_name AS professional_name,
+                            to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS local_date,
+                            to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS local_time
+                       FROM luminix.appointments a
+                       JOIN luminix.clinic_clients cc ON cc.clinic_id = a.clinic_id AND cc.id = a.clinic_client_id
+                       JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+                       LEFT JOIN luminix.professionals p ON p.clinic_id = a.clinic_id AND p.id = a.professional_id
+                      WHERE a.clinic_id = $1 AND a.id = $2 AND a.status IN ('scheduled', 'confirmed')
+                        AND a.starts_at > now() AND cc.contact_email IS NOT NULL`,
+                      [tenant.clinicId, request.params.appointmentId],
+                    )
+                  ).rows[0]
+                : undefined
+            const email = row
+              ? appointmentCanceledBySpaceEmail({
+                  ...(await loadClinicContact(connection, tenant.clinicId)),
+                  to: String(row.contact_email),
+                  clientName: String(row.display_name),
+                  serviceName: String(row.service_name),
+                  professionalName: row.professional_name ? String(row.professional_name) : null,
+                  dateLabel: dateLabel(String(row.local_date)),
+                  timeLabel: String(row.local_time),
+                  priceLabel: null,
+                  reason: request.body.note?.trim() || null,
+                })
+              : null
             await connection.query(
-              'SELECT luminix.mark_client_requested_cancel($1::uuid, $2::uuid)',
-              [tenant.clinicId, request.params.appointmentId],
+              'SELECT luminix.cancel_appointment($1::uuid, $2::uuid, $3::text)',
+              [tenant.clinicId, request.params.appointmentId, request.body.note ?? null],
             )
-        } else
-          await connection.query(
-            'SELECT luminix.set_appointment_status($1::uuid, $2::uuid, $3::text)',
-            [tenant.clinicId, request.params.appointmentId, request.body.status],
-          )
-        return { status: request.body.status }
-      }),
+            notice = email
+            if (request.body.byClient)
+              await connection.query(
+                'SELECT luminix.mark_client_requested_cancel($1::uuid, $2::uuid)',
+                [tenant.clinicId, request.params.appointmentId],
+              )
+          } else
+            await connection.query(
+              'SELECT luminix.set_appointment_status($1::uuid, $2::uuid, $3::text)',
+              [tenant.clinicId, request.params.appointmentId, request.body.status],
+            )
+          return { status: request.body.status }
+        },
+      )
+      // After commit.
+      if (!reply.sent) sendLater(mail, notice, request.log)
+      return result
+    },
   )
 
   // The client arrived ("check-in"); it stays open until it is completed.
@@ -2399,7 +2451,7 @@ export async function operationRoutes(
       authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
         const current = (
           await connection.query(
-            `SELECT a.professional_id, a.status, coalesce(cp.duration_minutes, s.duration_minutes) AS duration_minutes, a.service_id
+            `SELECT a.professional_id, a.status, coalesce(cp.duration_minutes, s.duration_minutes) AS duration_minutes, a.service_id, a.client_package_id
                FROM luminix.appointments a
                JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
                LEFT JOIN luminix.client_packages cp ON cp.clinic_id = a.clinic_id
@@ -2432,6 +2484,7 @@ export async function operationRoutes(
             timezone,
             professionalId: current.professional_id ? String(current.professional_id) : null,
             serviceId: String(current.service_id),
+            packageId: current.client_package_id ? String(current.client_package_id) : null,
           },
           request.params.appointmentId,
         )

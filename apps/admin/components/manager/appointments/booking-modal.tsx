@@ -88,7 +88,7 @@ export type BookingOptions = {
   professionals: BookingProfessional[]
   timezone: string
 }
-type WindowData = BookingOptions & {
+export type WindowData = BookingOptions & {
   appointments: {
     id?: string
     client_name?: string
@@ -215,8 +215,11 @@ export function buildSlots(
     }))
   const starts = new Set<number>()
   if (rentalPeriods) {
+    // A rental without a set time covers the whole day: the space's own range still applies, so
+    // the middle of the night is never offered.
     for (const [from, to] of rentalPeriods)
-      for (let start = from; start + duration <= to; start += step) starts.add(start)
+      for (let start = from; start + duration <= to; start += step)
+        if (start >= first && start + duration <= last) starts.add(start)
   } else {
     for (let start = 0; start + duration <= spillover; start += step) starts.add(start)
     for (let start = first; start < 1440 && start + duration <= last; start += step)

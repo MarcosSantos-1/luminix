@@ -1,11 +1,11 @@
-import { emailIcons, type EmailIcon } from './icons.js'
+import type { EmailIcon } from './icons.js'
 import { emailLogo } from './logo.js'
 import type { OutgoingEmail } from './mailer.js'
 
 /**
  * Shared look of every Luminix e-mail. Table layout and inline styles because e-mail clients
- * ignore most CSS; images (logo, icons) travel inline (Content-ID) so they show even when remote
- * images are blocked. Texts are passed already escaped where they contain markup.
+ * ignore most CSS; images (logo, icons) are public files of
+ * the site: some mail viewers do not draw attached images. Texts are passed already escaped where they contain markup.
  */
 export const brand = {
   ink: '#371a29',
@@ -17,11 +17,14 @@ export const brand = {
   green: '#25d366',
 }
 
-/** Luminix support shown in e-mails to spaces. Fictitious until the real channel exists. */
+/** "Luminix Agenda": the official API number that sends the schedule messages. */
+export const agendaWhatsapp = '(11) 92820-7105'
+
+/** Luminix support shown in e-mails to spaces (WhatsApp Business app, not the API). */
 export const support = {
-  whatsappLabel: '(11) 99999-0000',
+  whatsappLabel: '(11) 99170-3410',
   whatsappLink:
-    'https://wa.me/5511999990000?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20Luminix',
+    'https://wa.me/5511991703410?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20com%20o%20Luminix',
   email: 'suporte@luminix.beauty',
   hours: 'Segunda a sábado, das 9h às 19h',
 }
@@ -48,6 +51,8 @@ export function whatsappLink(phone: string, text?: string) {
   const number = phone.replace(/\D/g, '')
   return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`
 }
+
+const assets = 'https://luminix.beauty/email'
 
 const font = "font-family:Inter,'Helvetica Neue',Arial,sans-serif;"
 
@@ -90,7 +95,7 @@ export type EmailContent = {
 }
 
 function icon(name: EmailIcon, size = 40) {
-  return `<img src="cid:icon-${name}" width="${size}" height="${size}" alt="" style="display:block;border:0;width:${size}px;height:${size}px;">`
+  return `<img src="${assets}/icon-${name}.png" width="${size}" height="${size}" alt="" style="display:block;border:0;width:${size}px;height:${size}px;">`
 }
 
 function renderBlock(block: EmailBlock): string {
@@ -160,7 +165,7 @@ ${block.rows
       return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr>
   <td style="border-radius:12px;background:${brand.green};">
     <a href="${escapeHtml(block.href)}" style="display:inline-block;padding:12px 20px 12px 14px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">
-      <img src="cid:icon-whatsapp" width="24" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0;width:24px;height:24px;border-radius:6px;margin-right:8px;">${escapeHtml(block.label)}
+      <img src="${assets}/icon-whatsapp.png" width="24" height="24" alt="" style="display:inline-block;vertical-align:middle;border:0;width:24px;height:24px;border-radius:6px;margin-right:8px;">${escapeHtml(block.label)}
     </a>
   </td>
 </tr></table>${block.note ? `<p style="margin:-8px 0 20px;font-size:13px;line-height:19px;color:${brand.muted};">${block.note}</p>` : ''}`
@@ -174,7 +179,7 @@ ${block.rows
   <table role="presentation" cellpadding="0" cellspacing="0"><tr>
     <td style="border-radius:12px;background:${brand.green};">
       <a href="${support.whatsappLink}" style="display:inline-block;padding:10px 18px 10px 12px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">
-        <img src="cid:icon-whatsapp" width="22" height="22" alt="" style="display:inline-block;vertical-align:middle;border:0;width:22px;height:22px;border-radius:6px;margin-right:8px;">WhatsApp ${escapeHtml(support.whatsappLabel)}
+        <img src="${assets}/icon-whatsapp.png" width="22" height="22" alt="" style="display:inline-block;vertical-align:middle;border:0;width:22px;height:22px;border-radius:6px;margin-right:8px;">WhatsApp ${escapeHtml(support.whatsappLabel)}
       </a>
     </td>
   </tr></table>
@@ -183,18 +188,8 @@ ${block.rows
   }
 }
 
-function usedIcons(blocks: EmailBlock[]) {
-  const names = new Set<EmailIcon>()
-  for (const block of blocks) {
-    if (block.kind === 'items') block.items.forEach((item) => names.add(item.icon))
-    if (block.kind === 'highlight') names.add(block.icon)
-    if (block.kind === 'whatsapp' || block.kind === 'support') names.add('whatsapp')
-  }
-  return [...names]
-}
-
-/** HTML plus the inline images it references (logo and the icons actually used). */
-export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html' | 'inline'> {
+/** The HTML of one e-mail. */
+export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html'> {
   const button = content.button
   const link = button ? escapeHtml(button.href) : ''
   const html = `<!doctype html>
@@ -211,7 +206,7 @@ export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html' |
 <tr><td align="center" style="padding:32px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;">
     <tr><td style="padding:0 0 20px;">
-      <img src="cid:${emailLogo.contentId}" width="${emailLogo.width}" height="${emailLogo.height}" alt="Luminix" style="display:block;border:0;width:${emailLogo.width}px;height:${emailLogo.height}px;">
+      <img src="${assets}/${emailLogo.filename}" width="${emailLogo.width}" height="${emailLogo.height}" alt="Luminix" style="display:block;border:0;width:${emailLogo.width}px;height:${emailLogo.height}px;">
     </td></tr>
     <tr><td style="background:#ffffff;border:1px solid ${brand.line};border-radius:20px;overflow:hidden;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -257,15 +252,5 @@ export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html' |
 </table>
 </body>
 </html>`
-  return {
-    html,
-    inline: [
-      { contentId: emailLogo.contentId, filename: emailLogo.filename, base64: emailLogo.base64 },
-      ...usedIcons(content.blocks).map((name) => ({
-        contentId: `icon-${name}`,
-        filename: `${name}.png`,
-        base64: emailIcons[name],
-      })),
-    ],
-  }
+  return { html }
 }

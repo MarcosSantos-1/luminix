@@ -80,8 +80,15 @@ const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_
                         WHERE op.clinic_id = a.clinic_id AND op.appointment_id = a.id
                           AND op.status IN ('paid', 'paid_late')
                         ORDER BY op.created_at DESC LIMIT 1) AS online_refund_status,
-                    link.answer AS link_answer, link.answered_at AS link_answered_at,
-                    link.opened_at AS link_opened_at
+                    CASE WHEN a.client_confirmed_at IS NOT NULL
+                          AND a.client_confirmed_at > coalesce(link.answered_at, '-infinity')
+                         THEN 'confirmed' ELSE link.answer END AS link_answer,
+                    greatest(link.answered_at, a.client_confirmed_at) AS link_answered_at,
+                    link.opened_at AS link_opened_at,
+                    CASE WHEN a.whatsapp_confirmation_sent_at > coalesce(a.rescheduled_at, '-infinity')
+                         THEN a.whatsapp_confirmation_sent_at END AS whatsapp_confirmation_sent_at,
+                    CASE WHEN a.whatsapp_reminder_sent_at > coalesce(a.rescheduled_at, '-infinity')
+                         THEN a.whatsapp_reminder_sent_at END AS whatsapp_reminder_sent_at
                FROM luminix.appointments a
                JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
                JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
@@ -195,6 +202,14 @@ export async function insightsRoutes(
                   : null,
               }
             : null,
+          whatsappSent: {
+            confirmationAt: row.whatsapp_confirmation_sent_at
+              ? new Date(String(row.whatsapp_confirmation_sent_at)).toISOString()
+              : null,
+            reminderAt: row.whatsapp_reminder_sent_at
+              ? new Date(String(row.whatsapp_reminder_sent_at)).toISOString()
+              : null,
+          },
           // Confirmation link (ADR-038): the client's own answer drives "Confirmado" and the dot.
           link:
             row.link_answer || row.link_opened_at

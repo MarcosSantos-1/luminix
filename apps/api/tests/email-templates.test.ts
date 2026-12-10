@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   passwordResetEmail,
@@ -74,13 +75,15 @@ const all: [string, OutgoingEmail][] = [
 
 describe('e-mail templates', () => {
   it.each(all)(
-    '%s: every inline image it references is attached, names are escaped',
+    '%s: every image it references is published by the site, names are escaped',
     (_, email) => {
-      const referenced = [...email.html.matchAll(/src="cid:([^"]+)"/g)].map((match) => match[1])
-      const attached = (email.inline ?? []).map((image) => image.contentId)
-      expect(referenced.length).toBeGreaterThan(0)
-      for (const id of referenced) expect(attached).toContain(id)
-      expect(new Set(attached).size).toBe(attached.length)
+      const referenced = [
+        ...email.html.matchAll(/src="https:\/\/luminix\.beauty\/email\/([^"]+)"/g),
+      ].map((match) => match[1]!)
+      expect(referenced).toContain('luminix.png')
+      for (const file of referenced)
+        expect(existsSync(new URL(`../../web/public/email/${file}`, import.meta.url))).toBe(true)
+      expect(email.html).not.toContain('cid:')
       expect(email.html).not.toContain('<Lumière>')
       expect(email.text.length).toBeGreaterThan(20)
     },
