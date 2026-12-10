@@ -75,7 +75,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^catalog/rentals/${id}/(remove|exclusive|availability)$`, 'i'),
     new RegExp(`^marketing/(posts|creatives)/${id}/remove$`, 'i'),
     new RegExp(`^appointments/${id}/deposit/(confirm|dispute|returned)$`, 'i'),
-    new RegExp(`^appointments/${id}/confirmation-link$`, 'i'),
+    new RegExp(`^appointments/${id}/(confirmation-link|whatsapp)$`, 'i'),
     new RegExp(`^appointments/${id}/refund$`, 'i'),
     new RegExp(`^clients/${id}/anamnesis-request$`, 'i'),
     new RegExp(`^clients/${id}/invite$`, 'i'),

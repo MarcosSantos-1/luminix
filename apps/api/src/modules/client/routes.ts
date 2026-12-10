@@ -11,6 +11,8 @@ import { connectReady, createConnectProvider } from '../payments/stripe-connect.
 import { refundDue } from '../payments/refunds.js'
 import { searchAddresses } from '../../shared/integrations/maps.js'
 import { giftRoutes } from './gifts.js'
+import { loadClinicContact, sendLater } from '../notifications/clinic-mail.js'
+import { clientWelcomeEmail } from '../../shared/integrations/email/client-emails.js'
 import { inviteRoutes } from './invites.js'
 import { isValidBrazilianTaxId } from '../clinics/tax-id.js'
 import {
@@ -156,6 +158,20 @@ function validRecord(body: AnamnesisBody, hidden: string[] = []) {
 }
 
 const validCpf = (cpf: unknown) => cpf !== undefined && isValidBrazilianTaxId('cpf', String(cpf))
+
+type KnownIdentity = { sex?: string; birthDate?: string; cpf?: string }
+
+async function knownIdentity(connection: SqlConnection, space: string | null) {
+  const { rows } = await connection.query('SELECT luminix.client_known_identity($1) AS known', [
+    space,
+  ])
+  return (rows[0]?.known ?? {}) as KnownIdentity
+}
+
+/** Sex, birth date and CPF already known cannot be changed from the client area. */
+async function keepIdentity(connection: SqlConnection, body: AnamnesisBody, space: string | null) {
+  Object.assign(body.answers, await knownIdentity(connection, space))
+}
 
 /** Saves the document sent with the record and checks what the space asks to identify her. */
 async function identityProblem(
@@ -468,6 +484,25 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     }),
   )
 
+  // What the record screen must not ask again. The CPF itself never leaves the server.
+  app.get<{ Querystring: { space?: string } }>(
+    '/client/me/identity',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { space: { type: 'string', pattern: slug, maxLength: 80 } },
+        },
+      },
+    },
+    async (request, reply) =>
+      asClient(request, reply, null, async (connection) => {
+        const { cpf, ...known } = await knownIdentity(connection, request.query.space ?? null)
+        return { ...known, cpf: Boolean(cpf) }
+      }),
+  )
+
   app.put<{ Body: { name: string; email?: string; phone?: string } }>(
     '/client/me',
     {
@@ -585,6 +620,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     { bodyLimit: 1_100_000, schema: { body: anamnesisBody } },
     async (request, reply) =>
       asClient(request, reply, request.body.space ?? null, async (connection, scope) => {
+        await keepIdentity(connection, request.body, request.body.space ?? null)
         if (!validRecord(request.body, scope?.hidden))
           return reply.code(400).send({ error: 'Invalid birth date' })
         if (await identityProblem(connection, request.body, scope?.clinicId ?? null))
@@ -602,6 +638,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     { bodyLimit: 1_100_000, schema: { params: slugParams, body: anamnesisBody } },
     async (request, reply) =>
       asClient(request, reply, request.params.slug, async (connection, scope) => {
+        await keepIdentity(connection, request.body, request.params.slug)
         if (!validRecord(request.body, scope!.hidden))
           return reply.code(400).send({ error: 'Invalid birth date' })
         if (await identityProblem(connection, request.body, scope!.clinicId))
@@ -632,15 +669,48 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         },
       },
     },
-    async (request, reply) =>
-      asClient(request, reply, null, async (connection) => {
+    async (request, reply) => {
+      const result = await asClient(request, reply, null, async (connection) => {
+        const linked = async () =>
+          (
+            await connection.query('SELECT * FROM luminix.client_clinic_scope($1)', [
+              request.body.slug,
+            ])
+          ).rows[0]
+        // Welcome only for a new sign-up (or a return after leaving), never on a repeated call.
+        const before = await linked()
         await connection.query('SELECT luminix.client_join_clinic($1, $2, $3)', [
           request.body.slug,
           request.body.shareAnamnesis,
           request.body.whatsappConsent === true,
         ])
-        return reply.code(201).send({ ok: true })
-      }),
+        const joined = before || !dependencies.mailer ? undefined : await linked()
+        if (!joined) return { email: null }
+        await connection.query("SELECT set_config('luminix.clinic_id', $1, true)", [
+          String(joined.clinic_id),
+        ])
+        const person = (
+          await connection.query(
+            `SELECT display_name, contact_email FROM luminix.clinic_clients
+              WHERE clinic_id = $1 AND id = $2`,
+            [joined.clinic_id, joined.clinic_client_id],
+          )
+        ).rows[0]
+        return {
+          email: person?.contact_email
+            ? clientWelcomeEmail({
+                ...(await loadClinicContact(connection, String(joined.clinic_id))),
+                to: String(person.contact_email),
+                clientName: String(person.display_name),
+              })
+            : null,
+        }
+      })
+      if (!result || reply.sent) return result
+      // After commit: the e-mail never holds or undoes the sign-up.
+      sendLater({ mailer: dependencies.mailer }, result.email, request.log)
+      return reply.code(201).send({ ok: true })
+    },
   )
 
   app.delete<{ Params: { slug: string } }>(

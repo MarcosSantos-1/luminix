@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
-import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { buildApp } from '../src/app.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 
@@ -14,6 +14,7 @@ let pair: string
 let ana: string
 let bia: string
 const deletedSignIns: string[] = []
+const outbox: { to: string; tag: string }[] = []
 
 // Tiny valid JPEG data URL, enough for the record photo.
 const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q=='
@@ -39,6 +40,7 @@ function makeApp() {
     {},
     {
       database: connection,
+      mailer: { send: async (email) => void outbox.push(email) },
       tenantPool: { connect: async () => ({ ...connection, release: () => {} }) },
       verifyToken: async (token) => ({
         uid: token,
@@ -188,6 +190,10 @@ describe('área do cliente', () => {
       shareAnamnesis: true,
     })
     expect(joined.statusCode).toBe(201)
+    await call('cliente-1', 'POST', '/client/spaces', { slug: slugA, shareAnamnesis: true })
+    // One welcome, from the space, even when the join is repeated.
+    await vi.waitFor(() => expect(outbox).toHaveLength(1))
+    expect(outbox[0]).toMatchObject({ to: 'um@example.com', tag: 'client_welcome' })
     const me = (await call('cliente-1', 'GET', '/client/me')).json()
     expect(me.profile).toMatchObject({ name: 'Cliente Um', phone: '+5511988887777' })
     expect(me.profile.anamnesis).toMatchObject({ version: 2, level: 1, answers: basic })
@@ -287,7 +293,15 @@ describe('área do cliente', () => {
         ...extra,
       })
     const young = await save({}, { birthDate: `${new Date().getFullYear() - 8}-01-01` })
-    expect(young.statusCode).toBe(400)
+    // The birth date on record stays: the client area cannot change it.
+    expect(young.statusCode).toBe(200)
+    const kept = (await call('cliente-1', 'GET', '/client/me')).json()
+    expect(kept.profile.anamnesis.answers.birthDate).not.toContain(
+      `${new Date().getFullYear() - 8}`,
+    )
+    expect(
+      (await call('cliente-1', 'GET', `/client/me/identity?space=${slugA}`)).json(),
+    ).toMatchObject({ sex: 'female', cpf: false })
     expect((await save({})).statusCode).toBe(200)
 
     const setCategory = async (category: string | null) => {
@@ -331,7 +345,7 @@ describe('área do cliente', () => {
     expect(saved.statusCode).toBe(200)
     const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
     const detail = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients/${client.id}`)).json()
-    expect(detail.client.tax_id).toBe('52998224725')
+    expect(detail.client.tax_id_masked).toBe('529.***.***-25')
   })
 
   it('recusa espaço não vinculado e espaço não publicado', async () => {
@@ -720,7 +734,8 @@ describe('área do cliente', () => {
     expect(saved.statusCode).toBe(200)
     const me = (await call('cliente-2', 'GET', '/client/me')).json()
     expect(me.spaces[0]).toMatchObject({ shareAnamnesis: false })
-    expect(me.spaces[0].ownAnamnesis).toMatchObject({ level: 2, answers: { sex: 'male' } })
+    // Her own record for this space, with the sex already known (not the one sent now).
+    expect(me.spaces[0].ownAnamnesis).toMatchObject({ level: 2, answers: { sex: 'female' } })
     expect(me.profile.anamnesis).toMatchObject({ answers: { sex: 'female' } })
   })
 

@@ -55,3 +55,5 @@ conta (cadastro rápido), quem tem conta e quem será convidada, sem burocracia 
 - Busca por CPF consulta apenas a própria clínica; não existe consulta global por CPF.
 - Os testes dividem o app por teste porque o autenticador limita 30 requisições/min por IP
   (ver TD-003); o limite de produção não foi alterado.
+- Desde 2026-12-10 a ficha devolve o CPF mascarado (3 primeiros e dígitos); campo vazio na edição mantém o salvo.
+- Desde 2026-12-10 a ficha devolve o CPF mascarado (3 primeiros e dígitos); campo vazio na edição mantém o salvo.

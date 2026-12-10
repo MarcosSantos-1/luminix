@@ -390,9 +390,12 @@ const clientBodySchema = {
   },
 } as const
 
-// Full detail, including the whole CPF. Only served to staff who can manage clients.
+// Full detail, for staff who can manage clients. The CPF only as its first three and check digits:
+// it is typed again to be changed, never read back.
 const clientDetailColumns = `id, display_name, contact_phone, contact_email, birth_date, notes,
-  status, created_at, tax_id, sex, source, marketing_opt_in, marketing_opt_in_at,
+  status, created_at,
+  CASE WHEN tax_id IS NULL THEN NULL
+       ELSE left(tax_id, 3) || '.***.***-' || right(tax_id, 2) END AS tax_id_masked, sex, source, marketing_opt_in, marketing_opt_in_at,
   whatsapp_opt_in_at, client_profile_id IS NOT NULL AS linked`
 
 /** The 512px copy of a client photo, from the key of its 128px copy. */
@@ -923,6 +926,7 @@ export async function operationRoutes(
           } | null
           settings?: { hidden?: string[]; validityMonths?: number } | null
         }
+        delete (anamnesis?.record as { answers?: Record<string, unknown> } | null)?.answers?.cpf
         return {
           client,
           canSeeMoney,
@@ -1113,6 +1117,14 @@ export async function operationRoutes(
           missingKeys(level, answers, hidden?.hidden).length
         )
           return reply.code(400).send({ error: 'Incomplete anamnesis' })
+        // The team never receives the CPF of the record, so saving must not drop it.
+        const current = (
+          await connection.query('SELECT luminix.staff_client_anamnesis($1, $2) AS record', [
+            tenant.clinicId,
+            request.params.clientId,
+          ])
+        ).rows[0]?.record as { answers?: { cpf?: string } } | null
+        if (!answers.cpf && current?.answers?.cpf) answers.cpf = current.answers.cpf
         const record = { version: 2, level, answeredAt: new Date().toISOString(), answers }
         await connection.query('SELECT luminix.staff_save_client_anamnesis($1, $2, $3::jsonb)', [
           tenant.clinicId,
@@ -1188,7 +1200,14 @@ export async function operationRoutes(
             v.email,
             v.birthDate,
             v.notes,
-            v.taxId,
+            v.taxId ??
+              (
+                await connection.query(
+                  'SELECT tax_id FROM luminix.clinic_clients WHERE clinic_id = $1 AND id = $2',
+                  [tenant.clinicId, request.params.clientId],
+                )
+              ).rows[0]?.tax_id ??
+              null,
             v.sex,
             v.marketingOptIn,
           ],

@@ -105,7 +105,7 @@ type Client = {
   anamnesis?: AnamnesisSummary
 }
 
-type ClientDetail = { tax_id: string | null }
+type ClientDetail = { tax_id_masked: string | null }
 
 type HistoryItem = {
   id: string
@@ -224,6 +224,7 @@ export function ClientsPanel({
   const [duplicates, setDuplicates] = useState<Duplicate[] | null>(null)
   const { attach: showRepeated, ready: repeatedSeen } = useRevealWarning(duplicates)
   const [fieldErrors, setFieldErrors] = useState<{ taxId?: string; email?: string }>({})
+  const [recordedTaxId, setRecordedTaxId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [mountedAt] = useState(() => Date.now())
   const [sheet, setSheet] = useState<{ id: string; from: DOMRect | null } | null>(null)
@@ -354,6 +355,7 @@ export function ClientsPanel({
   async function openEdit(client: Client) {
     setSheet(null)
     setEditing({ id: client.id, status: client.status })
+    setRecordedTaxId(null)
     setForm({
       name: client.display_name,
       phone: client.contact_phone ? formatBrPhone(client.contact_phone) : '',
@@ -374,8 +376,8 @@ export function ClientsPanel({
     setOpen(true)
     try {
       const body = await api.get<{ client: ClientDetail }>(`clients/${client.id}`)
-      // The list only has a masked CPF; the whole number comes from the detail record.
-      setForm((current) => ({ ...current, taxId: formatCpf(body.client.tax_id ?? '') }))
+      // The recorded CPF is only shown masked; the field stays empty unless it is being changed.
+      setRecordedTaxId(body.client.tax_id_masked)
     } catch {
       setError('Não foi possível carregar a ficha completa. Feche e tente novamente.')
     } finally {
@@ -943,6 +945,7 @@ export function ClientsPanel({
               ) : !(intake.on && intake.index >= 0) ? (
                 <ClientCreateSteps
                   editing={Boolean(editing)}
+                  recordedTaxId={editing ? recordedTaxId : null}
                   step={createStep}
                   form={form}
                   setForm={(next) => {

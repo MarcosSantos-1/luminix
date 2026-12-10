@@ -143,7 +143,10 @@ export function ClientCreateSteps({
   formatPhone,
   formatTaxId,
   editing = false,
+  recordedTaxId = null,
 }: {
+  /** Masked CPF already on the record. */
+  recordedTaxId?: string | null
   step: CreateStep
   form: ClientDraft
   setForm: (form: ClientDraft) => void
@@ -298,7 +301,11 @@ export function ClientCreateSteps({
             maxLength={14}
             value={form.taxId}
             error={taxIdError}
-            description="Opcional. Evita cadastro repetido."
+            description={
+              recordedTaxId
+                ? `CPF salvo: ${recordedTaxId}. Para trocar, digite o novo inteiro.`
+                : 'Opcional. Evita cadastro repetido.'
+            }
             onChange={(taxId) => setForm({ ...form, taxId: formatTaxId(taxId) })}
           />
         </section>

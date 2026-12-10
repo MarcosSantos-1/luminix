@@ -296,7 +296,7 @@ describe('client registry: CPF, consent, duplicates, edit and archive', () => {
     expect(created.statusCode).toBe(201)
     const client = created.json().client
     registryClient = client.id
-    expect(client.tax_id).toBe('52998224725')
+    expect(client.tax_id_masked).toBe('529.***.***-25')
     expect(client.sex).toBe('female')
     expect(client.source).toBe('manager')
     expect(client.linked).toBe(false)
@@ -370,7 +370,8 @@ describe('client registry: CPF, consent, duplicates, edit and archive', () => {
   it('serves the full record only through the detail route', async () => {
     const detail = await call('agenda-a', 'GET', clinicA, `clients/${registryClient}`)
     expect(detail.statusCode).toBe(200)
-    expect(detail.json().client.tax_id).toBe('52998224725')
+    expect(detail.json().client.tax_id_masked).toBe('529.***.***-25')
+    expect(detail.json().client).not.toHaveProperty('tax_id')
     expect(Array.isArray(detail.json().history)).toBe(true)
   })
 

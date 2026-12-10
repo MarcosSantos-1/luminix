@@ -943,6 +943,18 @@ export async function unlinkSpace(slug: string) {
 
 export type SpaceAnamnesis = { level: number; extra: ExtraQuestion[]; hidden?: string[] }
 
+/** Sex, birth date and CPF already on record (the CPF only as "there is one"). */
+export async function loadKnownIdentity(slug: string | null) {
+  try {
+    return await api<{ sex?: string; birthDate?: string; cpf: boolean }>(
+      `/client/me/identity${slug ? `?space=${encodeURIComponent(slug)}` : ''}`,
+    )
+  } catch {
+    // The server keeps the recorded values anyway; the screen just asks.
+    return {}
+  }
+}
+
 /** Extra questions and steps turned off by the space. */
 export async function loadSpaceAnamnesis(slug: string) {
   try {

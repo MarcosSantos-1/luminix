@@ -75,6 +75,23 @@ function age(birth: string) {
   return now.getFullYear() - year - (had ? 0 : 1)
 }
 
+/** Birthday on the visit's day or up to 3 days around it; null otherwise. */
+function birthdayNear(birth: string, visit: string, today: string) {
+  const [year, month, day] = visit.split('-').map(Number)
+  const at = Date.UTC(year, month - 1, day)
+  const [, birthMonth, birthDay] = birth.slice(0, 10).split('-').map(Number)
+  // The neighbour years cover a visit around New Year.
+  const days = [year - 1, year, year + 1]
+    .map((each) => Math.round((Date.UTC(each, birthMonth - 1, birthDay) - at) / 86400000))
+    .find((diff) => Math.abs(diff) <= 3)
+  if (days === undefined) return null
+  if (days === 0)
+    return visit === today ? 'Hoje é aniversário!' : 'Faz aniversário no dia do atendimento!'
+  const when = `${String(birthDay).padStart(2, '0')}/${String(birthMonth).padStart(2, '0')}`
+  const count = Math.abs(days) === 1 ? '1 dia' : `${Math.abs(days)} dias`
+  return `Aniversário em ${when}, ${count} ${days > 0 ? 'depois' : 'antes'} do atendimento.`
+}
+
 /** Big action card (used by the client sheet). */
 export function Action({
   icon: Icon,
@@ -489,7 +506,7 @@ function SheetBody({
   const phone = item.phone ?? detail?.client.contact_phone ?? null
   const clientNotes = item.clientNotes ?? detail?.client.notes ?? null
   const birth = detail?.client.birth_date ?? null
-  const birthday = birth ? birth.slice(5, 10) === today.slice(5, 10) : false
+  const birthdayText = birth ? birthdayNear(birth, localDate(item.startsAt), today) : null
   const history = (detail?.history ?? []).filter((entry) => entry.id !== item.id)
   const visits = history.filter((entry) => entry.status === 'completed').length
   const attention = [
@@ -713,13 +730,16 @@ function SheetBody({
           onPropose={view === 'main' && access.manage ? () => setView('move') : undefined}
         />
       ) : null}
-      {attention.length || birthday ? (
+      {birthdayText ? (
+        <p className="sh-attention sh-birthday">
+          <span aria-hidden>🎂</span>
+          <span>{birthdayText}</span>
+        </p>
+      ) : null}
+      {attention.length ? (
         <p className="sh-attention">
           <AlertTriangle size={16} aria-hidden />
-          <span>
-            {birthday ? 'Hoje é aniversário. ' : ''}
-            {attention.map((entry) => entry.text).join(' · ')}
-          </span>
+          <span>{attention.map((entry) => entry.text).join(' · ')}</span>
         </p>
       ) : null}
       {detail?.anamnesis?.record?.answers ? (

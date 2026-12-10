@@ -2326,9 +2326,11 @@ html[data-perf='lite'] :is(.animate-element, .animate-slide-right, .animate-test
   transform: rotate(-45deg) translateY(-1px);
 }
 
+/* Above the dialogs (their backdrop uses 100000): a result of an action must be seen. */
+.toast-region,
 [data-slot='toast-region'],
 [data-toast-region] {
-  z-index: 400;
+  z-index: 100002;
 }
 
 [data-slot='toast'],

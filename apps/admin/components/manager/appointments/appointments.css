@@ -4383,3 +4383,20 @@ button.sh-client-link:focus-visible {
   color: var(--manager-muted);
   font-size: 12px;
 }
+
+/* Aniversário: motivo de comemorar, não um alerta. */
+.sh-attention.sh-birthday {
+  align-items: center;
+  border: 1px solid color-mix(in srgb, #a855f7 55%, transparent);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, #a855f7 32%, transparent),
+    color-mix(in srgb, #ec4899 20%, transparent)
+  );
+  color: #f3e8ff;
+  font-weight: 700;
+}
+.sh-birthday > span:first-child {
+  font-size: 20px;
+  line-height: 1;
+}

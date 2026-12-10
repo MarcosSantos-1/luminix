@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import { recordState, type Level } from '@luminix/contracts/anamnesis'
 import {
+  loadKnownIdentity,
   loadSpaceAnamnesis,
   saveAnamnesis,
   saveDiscovery,
@@ -15,6 +16,7 @@ import { Splash } from '../../../components/client-app/shell'
 import { Preparing } from '../../../components/client-app/ui'
 import {
   AnamnesisWizard,
+  type LockedIdentity,
   type WizardMode,
   type WizardResult,
 } from '../../../components/client-app/anamnesis-wizard'
@@ -104,6 +106,15 @@ function Form(props: {
       live = false
     }
   }, [slug])
+  // Sex, birth date and CPF already on record are not asked again.
+  const [locked, setLocked] = useState<LockedIdentity>()
+  useEffect(() => {
+    let live = true
+    void loadKnownIdentity(slug).then((found) => live && setLocked(found))
+    return () => {
+      live = false
+    }
+  }, [slug])
   const goHome = useCallback(() => router.replace('/cliente'), [router])
   const initial = own ? (space?.anamnesis ?? null) : (account?.anamnesis ?? null)
 
@@ -121,7 +132,7 @@ function Form(props: {
   }
 
   if (done && space) return <Preparing space={space.summary} onDone={goHome} />
-  if (!account || settings === undefined) return <Splash />
+  if (!account || settings === undefined || locked === undefined) return <Splash />
 
   return (
     <div className="ca ca-flow" data-theme={space?.summary.theme ?? 'luminix'}>
@@ -129,6 +140,7 @@ function Form(props: {
         <AnamnesisWizard
           mode={mode}
           level={level}
+          locked={locked}
           initial={initial}
           space={space?.summary ?? null}
           saving={saving}

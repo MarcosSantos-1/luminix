@@ -141,6 +141,9 @@ beforeAll(async () => {
     consent: true,
   })
   await call('ana-connect', 'POST', '/client/spaces', { slug, shareAnamnesis: true })
+  // Her welcome e-mail is not what these tests count.
+  await settle()
+  emails.length = 0
 })
 
 afterAll(async () => {

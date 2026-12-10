@@ -40,6 +40,9 @@ import { SpaceLogo } from './ui'
 
 export type WizardMode = 'new' | 'upgrade' | 'renew' | 'edit'
 
+/** Already on record: not asked again, and only the space can change it. */
+export type LockedIdentity = { sex?: string; birthDate?: string; cpf?: boolean }
+
 /** Square, small JPEG: enough for the record and light enough for the API. */
 async function toPortrait(file: File) {
   const bitmap = await createImageBitmap(file)
@@ -397,7 +400,9 @@ export function AnamnesisWizard({
   account,
   onContact,
   preview,
+  locked = {},
 }: {
+  locked?: LockedIdentity
   mode: WizardMode
   level: Level
   initial: AnamnesisRecord | null
@@ -421,9 +426,11 @@ export function AnamnesisWizard({
   /** Admin preview: shows the asked screen and never saves. */
   preview?: string
 }) {
-  const [answers, setAnswers] = useState<Answers>(
-    mode === 'new' ? {} : { ...(initial?.answers ?? {}) },
-  )
+  const [answers, setAnswers] = useState<Answers>(() => ({
+    ...(mode === 'new' ? {} : initial?.answers),
+    ...(locked.sex ? { sex: locked.sex } : {}),
+    ...(locked.birthDate ? { birthDate: locked.birthDate } : {}),
+  }))
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
   const [contact, setContact] = useState<Contact>(account)
   const [busy, setBusy] = useState(false)
@@ -453,13 +460,19 @@ export function AnamnesisWizard({
     discovery,
     extra,
     identity,
-  }).filter(
-    (step) =>
-      !plan ||
-      plan.includes(step.id) ||
-      step.id === 'discovery' ||
-      (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
-  )
+  })
+    .filter(
+      (step) =>
+        !plan ||
+        plan.includes(step.id) ||
+        step.id === 'discovery' ||
+        (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
+    )
+    .filter(
+      (step) =>
+        !(step.id === 'cpf' && locked.cpf) &&
+        !(step.id === 'about' && locked.sex && locked.birthDate),
+    )
   const total = visible.length
   const index = preview
     ? preview === 'intro'
@@ -640,53 +653,59 @@ export function AnamnesisWizard({
             </span>
             <h1>{step.title}</h1>
             <p className="ca-lead">{step.subtitle}</p>
-            {step.questions.map((question, position) =>
-              question.kind === 'cpf' ? (
-                <IdentityField
-                  key="cpf"
-                  answers={answers}
-                  set={set}
-                  document={documentPhoto}
-                  onDocument={setDocumentPhoto}
-                />
-              ) : question.kind === 'contact' ? (
-                <div
-                  key="contact"
-                  className="ca-form"
-                  onChange={(event) => {
-                    const input = event.target as HTMLInputElement
-                    setProblem('')
-                    setContact((current) => ({ ...current, [input.name]: input.value }))
-                  }}
-                >
-                  <ContactFields {...contact} />
-                </div>
-              ) : question.kind === 'photo' ? (
-                <div key="photo" className="aw-photo" data-filled={photo ? true : undefined}>
-                  <span className="aw-photo-frame">
-                    {photo ? (
-                      <img src={photo} alt="Sua foto" />
-                    ) : (
-                      <UserRound size={64} aria-hidden />
-                    )}
-                  </span>
-                  <div className="aw-photo-buttons">
-                    <label className="aw-photo-button is-primary">
-                      <Camera size={20} aria-hidden />
-                      {photo ? 'Tirar outra' : 'Tirar foto'}
-                      <input type="file" accept="image/*" capture="user" onChange={pickPhoto} />
-                    </label>
-                    <label className="aw-photo-button">
-                      <ImagePlus size={20} aria-hidden />
-                      Escolher da galeria
-                      <input type="file" accept="image/*" onChange={pickPhoto} />
-                    </label>
+            {step.questions
+              .filter(
+                (question) =>
+                  !('key' in question && question.key === 'sex' && locked.sex) &&
+                  !('key' in question && question.key === 'birthDate' && locked.birthDate),
+              )
+              .map((question, position) =>
+                question.kind === 'cpf' ? (
+                  <IdentityField
+                    key="cpf"
+                    answers={answers}
+                    set={set}
+                    document={documentPhoto}
+                    onDocument={setDocumentPhoto}
+                  />
+                ) : question.kind === 'contact' ? (
+                  <div
+                    key="contact"
+                    className="ca-form"
+                    onChange={(event) => {
+                      const input = event.target as HTMLInputElement
+                      setProblem('')
+                      setContact((current) => ({ ...current, [input.name]: input.value }))
+                    }}
+                  >
+                    <ContactFields {...contact} />
                   </div>
-                </div>
-              ) : (
-                <QuestionField key={position} question={question} answers={answers} set={set} />
-              ),
-            )}
+                ) : question.kind === 'photo' ? (
+                  <div key="photo" className="aw-photo" data-filled={photo ? true : undefined}>
+                    <span className="aw-photo-frame">
+                      {photo ? (
+                        <img src={photo} alt="Sua foto" />
+                      ) : (
+                        <UserRound size={64} aria-hidden />
+                      )}
+                    </span>
+                    <div className="aw-photo-buttons">
+                      <label className="aw-photo-button is-primary">
+                        <Camera size={20} aria-hidden />
+                        {photo ? 'Tirar outra' : 'Tirar foto'}
+                        <input type="file" accept="image/*" capture="user" onChange={pickPhoto} />
+                      </label>
+                      <label className="aw-photo-button">
+                        <ImagePlus size={20} aria-hidden />
+                        Escolher da galeria
+                        <input type="file" accept="image/*" onChange={pickPhoto} />
+                      </label>
+                    </div>
+                  </div>
+                ) : (
+                  <QuestionField key={position} question={question} answers={answers} set={set} />
+                ),
+              )}
           </div>
         )}
 
