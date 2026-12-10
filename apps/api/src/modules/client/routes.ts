@@ -950,13 +950,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               return {
                 id: `voucher-${row.id}`,
                 title: 'Você ganhou um serviço grátis',
-                body: `${String(row.service_name ?? 'Um serviço')} por conta do espaço, até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar pelo site.`,
+                body: `${String(row.service_name ?? 'Um serviço')} por conta do espaço, até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar um horário.`,
                 at: row.created_at,
               }
             return {
               id: `voucher-${row.id}`,
               title: 'Você recebeu um voucher',
-              body: `${discount} de desconto até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar pelo site.`,
+              body: `${discount} de desconto até ${String(row.expires_on).split('-').reverse().join('/')}. Use ao agendar um horário.`,
               at: row.created_at,
             }
           }),

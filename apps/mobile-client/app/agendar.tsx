@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
 import { groupServices } from '../src/service-order'
 import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
+import { voucherDiscount, voucherFor, voucherLabel } from '../src/voucher'
 import {
   fetchOpenDays,
   fetchOwnPackages,
@@ -136,8 +137,17 @@ export default function Book() {
     /** A package she already has (0106): the visit uses one of its sessions. */
     meuPacote?: string
   }>()
-  const { space, appointments, availability, book, reschedule, appointmentAction, policy } =
-    useStore()
+  const {
+    space,
+    appointments,
+    availability,
+    book,
+    reschedule,
+    appointmentAction,
+    policy,
+    vouchers,
+  } = useStore()
+  const [useVoucher, setUseVoucher] = useState(true)
   const services = useServices(true)
   const moving = appointments?.find((item) => item.id === params.remarcar) ?? null
   const [serviceId, setServiceId] = useState<string | null>(params.servico ?? null)
@@ -300,19 +310,26 @@ export default function Book() {
         (service.promoPriceCents ?? service.priceCents) > 0))
   // The travel fee joins the amount of a home visit.
   const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
-  const price = pack?.priceCents ?? (service?.promoPriceCents ?? service?.priceCents ?? 0) + homeFee
+  const serviceCents = service?.promoPriceCents ?? service?.priceCents ?? 0
+  const voucher =
+    service && priced && !pack && !moving ? voucherFor(vouchers, service, serviceCents, day) : null
+  const applied = voucher && useVoucher ? voucher : null
+  const fullPrice = pack?.priceCents ?? serviceCents + homeFee
+  const price = applied ? fullPrice - voucherDiscount(applied, serviceCents) : fullPrice
+  // Covered by the voucher (or below Stripe's minimum): nothing to pay ahead.
+  const free = Boolean(applied) && price < 50
   const start = day && time ? `${day}T${time}` : null
   // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
   const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
-  const rule = !pack && !moving && !ownPack ? current?.deposit : null
+  const rule = !pack && !moving && !ownPack && !free ? current?.deposit : null
   const deposit = Math.min(
     price,
     rule?.cents ?? Math.max(1, Math.round((price * (rule?.percent ?? 0)) / 100)),
   )
   const payInApp = pack
     ? Boolean(packages?.payment.app)
-    : Boolean(priced && !variable && current?.inAppPayments && !moving)
+    : Boolean(priced && !variable && !free && current?.inAppPayments && !moving)
   const allowLocal = pack ? Boolean(packages?.payment.clinic) : !rule?.online
   const method = !payInApp
     ? 'local'
@@ -478,6 +495,7 @@ export default function Book() {
       payAmount,
       packageId: pack?.id,
       ownedPackageId: ownPack?.id,
+      voucherId: applied?.id,
       homeAddress: atHome && place ? placeText(place) : undefined,
       homePoint: atHome && place ? { lat: place.match.lat, lng: place.match.lng } : undefined,
     })
@@ -1185,6 +1203,38 @@ export default function Book() {
                 </View>
               ))}
             </View>
+            {voucher && (
+              <Press
+                selected={useVoucher}
+                onPress={() => setUseVoucher(!useVoucher)}
+                label={`Usar meu voucher: ${voucherLabel(voucher)}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 14,
+                  borderRadius: 18,
+                  backgroundColor: colors.card,
+                  borderWidth: useVoucher ? 2 : 1.5,
+                  borderColor: useVoucher ? palette.deep : colors.line,
+                }}
+              >
+                <Icon name="gift" size={20} color={palette.deep} />
+                <View style={{ flex: 1 }}>
+                  <Text style={type.strong}>Usar meu voucher: {voucherLabel(voucher)}</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    {useVoucher
+                      ? `De ${money(fullPrice)} por ${money(price)}`
+                      : 'Fica guardado para outro horário'}
+                  </Text>
+                </View>
+                <Icon
+                  name={useVoucher ? 'check-circle' : 'circle'}
+                  size={22}
+                  color={useVoucher ? palette.deep : colors.line}
+                />
+              </Press>
+            )}
             {variable && !moving && (
               <Text style={[type.small, { color: palette.muted }]}>
                 O valor final é definido pelo espaço no atendimento.

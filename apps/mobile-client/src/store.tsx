@@ -29,6 +29,7 @@ import {
 import { loadSpace, type SpaceSummary } from './api'
 import { clientAuth } from './firebase'
 import type { CancelPreview } from './cancel-note'
+import type { ClientVoucher } from './voucher'
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://luminix-api.fly.dev').replace(
   /\/$/,
@@ -464,6 +465,8 @@ const messages: Record<string, string> = {
   'Home service unavailable':
     'O atendimento em casa não está disponível nesse dia. Escolha outro ou marque no espaço.',
   'Slot taken': 'Esse horário acabou de ser ocupado. Escolha outro.',
+  'Voucher unavailable':
+    'Esse voucher não vale para este horário. Desmarque o voucher ou escolha outro dia.',
   'Booking paused':
     'O agendamento online deste espaço está pausado no momento. Fale direto com o espaço para marcar.',
   'Cancellation closed': 'O prazo para cancelar pelo app já passou. Fale com o espaço.',
@@ -704,6 +707,8 @@ type Store = {
   anamnesis: Anamnesis | null
   appointments: Appointment[] | null
   policy: Policy | null
+  /** Vouchers she can still use at this space. */
+  vouchers: ClientVoucher[]
   payments: Payment[]
   notices: Notice[]
   unreadBySpace: Record<string, number>
@@ -757,6 +762,8 @@ type Store = {
     /** A package she already has (0106): the visit uses one of its sessions. */
     ownedPackageId?: string
     payAmount?: 'deposit' | 'full'
+    /** Her voucher, discounted from this booking. */
+    voucherId?: string
     homeAddress?: string
     /** The point picked in the address search (0098). */
     homePoint?: { lat: number; lng: number }
@@ -805,7 +812,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<
     Record<
       string,
-      { policy: Policy; appointments: Appointment[]; voucherNotices?: VoucherNotice[] }
+      {
+        policy: Policy
+        appointments: Appointment[]
+        voucherNotices?: VoucherNotice[]
+        vouchers?: ClientVoucher[]
+      }
     >
   >({})
   const [refreshing, setRefreshing] = useState(false)
@@ -836,6 +848,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         policy: Policy
         appointments: ApiAppointment[]
         voucherNotices?: VoucherNotice[]
+        vouchers?: ClientVoucher[]
       }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`)
       if (clientAuth().currentUser?.uid !== owner) return
       setData((current) => ({
@@ -844,6 +857,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           policy: result.policy,
           appointments: result.appointments.map(toAppointment),
           voucherNotices: result.voucherNotices,
+          vouchers: result.vouchers,
         },
       }))
     } catch {
@@ -1023,6 +1037,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           : account.anamnesis,
       appointments,
       policy: current?.policy ?? null,
+      vouchers: current?.vouchers ?? [],
       payments: appointments ? paymentsOf(appointments) : [],
       notices,
       unreadBySpace,
@@ -1244,6 +1259,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         payAmount,
         homeAddress,
         homePoint,
+        voucherId,
       }) {
         if (!slug) return { error: 'Escolha um espaço.' }
         try {
@@ -1259,6 +1275,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ...(professionalId ? { professionalId } : {}),
               localStartsAt: start,
               paymentMethod: method,
+              ...(voucherId ? { voucherId } : {}),
               ...(method !== 'local' ? { returnTo: 'app' } : {}),
               ...(homeAddress ? { homeAddress } : {}),
               ...(homeAddress && homePoint
