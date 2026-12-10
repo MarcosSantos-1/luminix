@@ -5,6 +5,7 @@ import { parseAction, runAction } from '../src/modules/whatsapp/actions.js'
 import {
   artNotices,
   clientNotices,
+  completedNotices,
   depositChecks,
   reportNotices,
 } from '../src/modules/whatsapp/notices.js'
@@ -85,6 +86,28 @@ it('derives client and owner notices from stored state', async () => {
     "UPDATE luminix.appointments SET starts_at = now() + interval '5 hours', ends_at = now() + interval '6 hours'",
   )
   expect((await runAction(pool, clinic, identity, phones[0]!, yes))?.reply).toContain('Presença')
+
+  // Completed: thank-you with only what was recorded, once per visit.
+  expect(await completedNotices(pool, agenda, clinic, identity)).toEqual([])
+  await db.query(
+    "UPDATE luminix.appointments SET status = 'completed', starts_at = now() - interval '1 hour', ends_at = now(), updated_at = now()",
+  )
+  const [done] = await completedNotices(pool, agenda, clinic, identity)
+  expect(done!.key).toMatch(/^completed:/)
+  const thanks = done!.message
+  if (typeof thanks === 'function') throw new Error('unexpected')
+  expect(thanks.text).toContain('Seu atendimento foi concluído.')
+  // The Pix deposit already confirmed above counts as received.
+  expect(thanks.text.replace(/\u00a0/g, ' ')).toContain('Pagamento de R$ 20,00 recebido por Pix.')
+  await db.query(
+    `INSERT INTO luminix.finance_entries
+       (clinic_id, kind, amount_cents, occurred_on, description, method, appointment_id)
+     SELECT clinic_id, 'income', 8000, current_date, 'Serviço', 'pix', id FROM luminix.appointments`,
+  )
+  const [paidNotice] = await completedNotices(pool, agenda, clinic, identity)
+  const paid = paidNotice!.message
+  if (typeof paid === 'function') throw new Error('unexpected')
+  expect(paid.text.replace(/\u00a0/g, ' ')).toContain('Pagamento de R$ 100,00 recebido por Pix.')
 
   expect(await artNotices(pool, support, clinic, identity)).toEqual([])
   const report = await reportNotices(pool, support, clinic, identity)

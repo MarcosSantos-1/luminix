@@ -15,6 +15,7 @@ import { agendaNotices, ownerAgenda } from './agenda.js'
 import {
   artNotices,
   clientNotices,
+  completedNotices,
   depositChecks,
   depositReturns,
   reportNotices,
@@ -758,7 +759,13 @@ export function whatsappRoutes(
         queued.delete(next)
         const channel = configured.find((c) => c.clinicId === next)
         if (!channel?.identityId) continue
-        for (const build of [clientNotices, depositChecks, depositReturns, welcomeNotices])
+        for (const build of [
+          clientNotices,
+          completedNotices,
+          depositChecks,
+          depositReturns,
+          welcomeNotices,
+        ])
           await sendNotices(channel, build, next, channel.identityId)
       }
     } finally {
@@ -795,6 +802,7 @@ export function whatsappRoutes(
         if (!identityId || !clinicId) continue
         const jobs = [
           { via: channel, build: clientNotices },
+          { via: channel, build: completedNotices },
           { via: channel, build: depositChecks },
           { via: channel, build: depositReturns },
           { via: channel, build: welcomeNotices },

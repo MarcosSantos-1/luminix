@@ -387,6 +387,93 @@ export async function clientNotices(
   })
 }
 
+const paidBy: Record<string, string> = {
+  pix: ' por Pix',
+  cash: ' em dinheiro',
+  credit: ' no cartão de crédito',
+  debit: ' no cartão de débito',
+  transfer: ' por transferência',
+}
+
+/**
+ * Thank-you and summary once the visit is completed. Only what was actually recorded is said:
+ * the amount received and the package session. Neutral wording, so Meta keeps it as "utility".
+ */
+export async function completedNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  const rows = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:read',
+    async (conn, tenant) =>
+      (
+        await conn.query(
+          `SELECT a.id, a.starts_at, c.contact_phone, cl.name AS space, s.name AS service,
+                  luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents,
+                  (SELECT e.method FROM luminix.finance_entries e
+                    WHERE e.clinic_id = a.clinic_id AND e.appointment_id = a.id
+                      AND e.status = 'active' AND e.kind = 'income'
+                    ORDER BY e.created_at DESC LIMIT 1) AS paid_method,
+                  CASE WHEN cp.kind = 'combo' THEN cp.sessions_total
+                    ELSE coalesce(pi.sessions, cp.sessions_total) END AS package_sessions,
+                  (SELECT count(*)::integer FROM luminix.appointments v
+                    WHERE v.clinic_id = a.clinic_id AND v.client_package_id = a.client_package_id
+                      AND (cp.kind = 'combo' OR v.service_id = a.service_id)
+                      AND v.status IN ('scheduled', 'confirmed', 'completed', 'no_show')
+                      AND (v.starts_at, v.id) <= (a.starts_at, a.id)) AS package_session
+             FROM luminix.appointments a
+             JOIN luminix.clinics cl ON cl.id = a.clinic_id
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+             LEFT JOIN luminix.client_packages cp
+               ON cp.clinic_id = a.clinic_id AND cp.id = a.client_package_id
+             LEFT JOIN luminix.client_package_items pi ON pi.clinic_id = cp.clinic_id
+               AND pi.client_package_id = cp.id AND pi.service_id = a.service_id
+            WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone IS NOT NULL
+              AND ($2::text[] IS NULL OR c.contact_phone = ANY($2::text[]))
+              AND a.status = 'completed' AND a.booking_source <> 'import'
+              -- Completed now: editing an old visit later does not thank her again.
+              AND a.updated_at > now() - interval '24 hours'
+              AND a.starts_at > now() - interval '3 days'
+            ORDER BY a.starts_at`,
+          [tenant.clinicId, phoneFilter(channel)],
+        )
+      ).rows,
+    { guardWrites: true },
+  )
+  return rows.map((row) => {
+    const space = String(row.space)
+    const service = String(row.service)
+    const start = when(row.starts_at)
+    const paid = Number(row.paid_cents ?? 0)
+    // One line without breaks: it is also a template variable.
+    const summary =
+      [
+        paid > 0 && `Pagamento de ${money(paid)} recebido${paidBy[String(row.paid_method)] ?? ''}.`,
+        row.package_sessions &&
+          `Sessão ${row.package_session} de ${row.package_sessions} do pacote.`,
+      ]
+        .filter(Boolean)
+        .join(' ') || 'Registrado no seu histórico.'
+    return {
+      key: `completed:${row.id}`,
+      message: spaceMessage(
+        channel,
+        undefined,
+        String(row.contact_phone).slice(1),
+        `*${space}*\n\nSeu atendimento foi concluído.\n\n💆 ${service}\n📅 ${start}\n🧾 ${summary}\n\nObrigada pela visita.`,
+        'atendimento_concluido',
+        [space, service, start, summary],
+      ),
+    }
+  })
+}
+
 async function ownerPhone(conn: SqlConnection, clinicId: string, allowed?: string[]) {
   const row = (
     await conn.query(

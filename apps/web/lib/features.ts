@@ -255,6 +255,7 @@ export const featureGroups: FeatureGroup[] = [
           'Fotos de resultado e de antes e depois vão para o álbum da cliente, só para a equipe.',
           'Em pacote, mostra a sessão (2 de 4) e quanto falta pagar.',
           'Se fechar no meio, ele continua de onde você parou.',
+          'A cliente recebe pelo WhatsApp o resumo do atendimento e do pagamento.',
         ],
         faq: [
           {

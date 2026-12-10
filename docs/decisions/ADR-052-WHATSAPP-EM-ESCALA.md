@@ -172,6 +172,23 @@ Todos em Português (BR), categoria Utilidade, com amostras fictícias. Variáve
 | `proposta_de_horario`           | espaço, serviço, horário proposto               | link fixo "Ver proposta": `/cliente/agenda`                       |
 | `boas_vindas_espaco`            | espaço                                          | link "Acessar minha área": `https://luminix.beauty/convite/{{1}}` |
 
+Em 2026-12-10 entrou no código `atendimento_concluido` (**falta criar na Meta**, categoria
+Utilidade), enviado até 24 h depois de concluir o atendimento. Variáveis: espaço, serviço,
+horário, resumo (pagamento recebido e sessão do pacote, ou “Registrado no seu histórico.”).
+Corpo:
+
+```
+*{{1}}*
+
+Seu atendimento foi concluído.
+
+💆 {{2}}
+📅 {{3}}
+🧾 {{4}}
+
+Obrigada pela visita.
+```
+
 Lições da análise: a palavra "Código" levou a Meta a sugerir a categoria Autenticação (usar
 "Referência"); tom afetivo ("💖 … Até lá!") levou a reclassificação como Marketing (usar texto de
 aviso). No código, trocar `sinal_recebido` por `sinal_confirmado` e `pedido_de_sinal` por
