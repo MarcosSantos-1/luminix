@@ -684,11 +684,13 @@ export function BookingModal({
           {lists.canOpenClients ? (
             <Button
               className="bk-new-client"
-              variant="ghost"
-              size="sm"
+              variant="secondary"
               onPress={() => setClientForm(true)}
             >
-              <Plus size={16} aria-hidden /> Novo cliente
+              <span aria-hidden>
+                <Plus size={18} />
+              </span>
+              Novo cliente
             </Button>
           ) : null}
           <SearchInput

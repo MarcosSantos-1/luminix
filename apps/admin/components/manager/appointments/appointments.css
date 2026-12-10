@@ -3596,8 +3596,29 @@ button.sh-client-link:focus-visible {
   cursor: default;
 }
 
+/* Primeiro passo de quem não está na lista: largura toda, com cara de botão. */
 .bk-new-client {
-  justify-self: start;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid var(--space-highlight, #ffb5d3);
+  border-radius: 16px;
+  color: var(--manager-text);
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 28%, transparent);
+  font-weight: 700;
+}
+.bk-new-client:hover {
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 45%, transparent);
+}
+.bk-new-client > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 .bk-client-row {
   display: flex;
