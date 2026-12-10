@@ -1,4 +1,5 @@
 import type { Brief } from './brief.js'
+import { clipWords, treatmentName } from './treatment.js'
 import { families, familyIds, fontPairs } from './families.js'
 import type { StructuredRequest } from './openai.js'
 import type { Reference } from './reference-schema.js'
@@ -353,7 +354,8 @@ export function readDirection(
     copy.kicker = ''
     copy.accent = ''
     copy.subtitle = ''
-    copy.headline = [clip(minimal.headline, 40)]
+    // Also fixes headlines stored before ("... a laser por sessão" was cut at "por").
+    copy.headline = [clipWords(treatmentName(minimal.headline), 60)]
     copy.cta = clip(minimal.cta, 32)
   }
   if (brief.request.family !== 'auto') direction.family = brief.request.family

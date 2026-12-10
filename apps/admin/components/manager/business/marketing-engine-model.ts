@@ -63,6 +63,8 @@ export type Piece = {
   appBanner: 'pending' | 'approved' | 'removed' | null
   /** A banner whose rental or promotion ended: hidden unless the archive is open. */
   archived?: boolean
+  /** Set aside by the manager (it can be restored). */
+  archivedByHand?: boolean
   /** Last day on the app (rental day or end of the promotion). */
   bannerUntil?: string | null
   /** Days on the app since it was turned on. */

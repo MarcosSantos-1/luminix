@@ -19,7 +19,7 @@ export function maskEmail(email: string) {
  */
 export async function accountRecoveryRoutes(app: FastifyInstance, dependencies: AuthDependencies) {
   const authorized = createAuthorizedRoute(
-    createStaffAuthenticator(dependencies),
+    createStaffAuthenticator(dependencies, 30, 120),
     dependencies.tenantPool,
   )
   const sends = new Map<string, { count: number; until: number }>()

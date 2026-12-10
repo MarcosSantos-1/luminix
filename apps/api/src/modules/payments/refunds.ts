@@ -36,7 +36,7 @@ export const noShowRefundSql = `(SELECT json_build_object(
  * a cancellation she asks for after the deadline. Same math as claim_due_refunds (app) and
  * set_pix_deposit_return (Pix to the space).
  */
-export const visitMoneySql = `(SELECT json_build_object(
+export const visitMoneySql = `CASE WHEN a.status IN ('scheduled', 'confirmed') THEN (SELECT json_build_object(
          'late', now() > a.starts_at - make_interval(mins =>
            coalesce(luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)),
          'via', CASE WHEN op.amount_cents IS NOT NULL THEN 'app'
@@ -65,7 +65,7 @@ export const visitMoneySql = `(SELECT json_build_object(
        WHERE a.deposit_status = 'confirmed' AND a.online_payment_status IS NULL
          AND a.deposit_cents > 0) pix ON true
     LEFT JOIN luminix.booking_policies b ON b.clinic_id = a.clinic_id
-    LEFT JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id)`
+    LEFT JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id) END`
 
 export type VisitMoney = {
   late: boolean

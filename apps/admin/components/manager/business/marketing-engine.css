@@ -1648,3 +1648,20 @@
     white-space: normal;
   }
 }
+
+.mkg-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mkg-approvals .mkg-card {
+  border-color: var(--space-highlight, #ffb5d3);
+}
+/* Posts list on very narrow phones. */
+@media (max-width: 360px) {
+  .mk-row,
+  .mk-row > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

@@ -56,7 +56,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     /^whatsapp\/(creative|creative-to-space|site-link)$/,
     /^marketing\/ai\/(campaigns|captions|app-banners)$/,
     /^marketing\/ai\/instagram\/(connect|complete|disconnect|publish)$/,
-    new RegExp(`^marketing/ai/app-banners/${id}$`, 'i'),
+    new RegExp(`^marketing/ai/app-banners/${id}(/archive)?$`, 'i'),
     new RegExp(`^marketing/ai/campaigns/${id}/materials$`, 'i'),
     new RegExp(`^marketing/ai/generations/${id}/(feedback|redo)$`, 'i'),
     /^push\/unsubscribe$/,

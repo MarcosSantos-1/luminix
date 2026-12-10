@@ -1,5 +1,6 @@
 'use client'
 
+import { createPortal } from 'react-dom'
 import { Button, Spinner } from '@heroui/react'
 import {
   Archive,
@@ -82,7 +83,10 @@ export function MarketingEngine({
   clinicName,
   today,
   onCreate,
+  topSlot,
 }: {
+  /** Top of the page, where banners waiting for approval are drawn. */
+  topSlot?: HTMLElement | null
   api: ClinicApi
   clinicName: string
   today: string
@@ -132,11 +136,19 @@ export function MarketingEngine({
     (art) => art.piece.format === shelf && Boolean(art.piece.archived) === archive,
   )
   const bannerState = (art: Art) =>
-    art.piece.archived ? 'archived' : art.piece.appBanner === 'approved' ? 'live' : 'off'
+    art.piece.archived
+      ? 'archived'
+      : art.piece.appBanner === 'approved'
+        ? 'live'
+        : art.piece.appBanner === 'removed'
+          ? 'off'
+          : 'pending'
   const banners = campaigns
     .flatMap((campaign) => campaign.pieces.map((piece) => ({ campaign, piece })))
     .filter((art) => art.piece.format === 'banner')
   const shownBanners = banners.filter((art) => bannerState(art) === bannerShelf)
+  // Waiting for approval (or still being made): they come first on the page.
+  const awaiting = banners.filter((art) => bannerState(art) === 'pending')
   const aloneOnApp = (piece: Piece) =>
     !banners.some(
       ({ piece: other }) =>
@@ -154,6 +166,22 @@ export function MarketingEngine({
         .sort()
         .reverse(),
     [campaigns, today],
+  )
+
+  const bannerCard = ({ campaign: item, piece: art }: Art) => (
+    <ArtCard
+      key={art.id}
+      api={api}
+      campaign={item}
+      piece={art}
+      canManage={list.data?.canManage === true}
+      canGenerate={Boolean(info.data?.enabled)}
+      alone={aloneOnApp(art)}
+      onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
+      onRedo={() => setRedo(art)}
+      onRemove={() => setRemoving({ campaign: item, piece: art })}
+      onChanged={list.reload}
+    />
   )
 
   if (list.error && !list.data) return <LoadError message={list.error} onRetry={list.reload} />
@@ -239,6 +267,22 @@ export function MarketingEngine({
 
   return (
     <div className="mke">
+      {topSlot && awaiting.length
+        ? createPortal(
+            <section className="mkg mkg-approvals" aria-label="Banners aguardando aprovação">
+              <header className="mkg-head">
+                <h3 className={display.className}>
+                  <RectangleHorizontal size={18} aria-hidden /> Aguardando sua aprovação
+                </h3>
+                <small className="mk-muted">
+                  Só depois de aprovado o banner aparece para as clientes.
+                </small>
+              </header>
+              <div className="mkg-grid">{awaiting.map(bannerCard)}</div>
+            </section>,
+            topSlot,
+          )
+        : null}
       {canManage ? (
         <section className="mkg-create" aria-label="Criar com IA">
           <div className="mkg-create-head">
@@ -331,7 +375,7 @@ export function MarketingEngine({
             [
               ['live', 'No app agora', 'Ativos, as clientes veem'],
               ['off', 'Fora do app', 'Prontos, as clientes não veem'],
-              ['archived', 'Arquivados', 'Locação ou promoção acabou'],
+              ['archived', 'Arquivados', 'Arquivados ou já encerrados'],
             ] as const
           ).map(([id, label, hint]) => (
             <button
@@ -348,23 +392,7 @@ export function MarketingEngine({
           ))}
         </div>
         {shownBanners.length ? (
-          <div className="mkg-grid">
-            {shownBanners.map(({ campaign: item, piece: art }) => (
-              <ArtCard
-                key={art.id}
-                api={api}
-                campaign={item}
-                piece={art}
-                canManage={canManage}
-                canGenerate={Boolean(info.data?.enabled)}
-                alone={aloneOnApp(art)}
-                onOpen={() => setOpen({ campaign: item.id, piece: art.id })}
-                onRedo={() => setRedo(art)}
-                onRemove={() => setRemoving({ campaign: item, piece: art })}
-                onChanged={list.reload}
-              />
-            ))}
-          </div>
+          <div className="mkg-grid">{shownBanners.map(bannerCard)}</div>
         ) : (
           <p className="mk-muted mkg-banners-none">
             {bannerShelf === 'live'
@@ -567,7 +595,9 @@ function ArtCard({
           ? null
           : piece.appBanner === 'approved'
             ? { id: 'app', label: 'No app' }
-            : { id: 'off', label: 'Fora do app' }
+            : piece.appBanner === 'removed'
+              ? { id: 'off', label: 'Fora do app' }
+              : { id: 'working', label: 'Aguardando aprovação' }
 
   return (
     <article className={`mkg-card${banner ? ' is-wide' : ''}`}>
@@ -609,7 +639,11 @@ function ArtCard({
         <div className="mkg-banner">
           {facts.until ? <small>{facts.until}</small> : null}
           {facts.active ? <small>{facts.active}</small> : null}
-          {canManage && piece.imageUrl && !piece.archived ? (
+          {canManage ? <BannerDecision api={api} piece={piece} onChanged={onChanged} /> : null}
+          {canManage &&
+          piece.imageUrl &&
+          !piece.archived &&
+          (piece.appBanner === 'approved' || piece.appBanner === 'removed') ? (
             <BannerSwitch api={api} piece={piece} alone={alone} onChanged={onChanged} />
           ) : null}
         </div>
@@ -643,6 +677,66 @@ function ArtCard({
       </div>
     </article>
   )
+}
+
+/** Approve or reject a new banner; archive or restore one that is off the app. */
+function BannerDecision({
+  api,
+  piece,
+  onChanged,
+}: {
+  api: ClinicApi
+  piece: Piece
+  onChanged: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const waitingDecision =
+    !piece.archived && piece.appBanner !== 'approved' && piece.appBanner !== 'removed'
+  async function send(path: string, body: object, done: string) {
+    setBusy(true)
+    try {
+      await api.post(`marketing/ai/app-banners/${piece.id}${path}`, body)
+      showToast(done)
+      onChanged()
+    } catch (reason) {
+      showToast(apiMessage(reason instanceof ClinicApiError ? reason.message : ''), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const archive = (archived: boolean) =>
+    void send('/archive', { archived }, archived ? 'Banner arquivado.' : 'Banner restaurado.')
+
+  if (waitingDecision)
+    return piece.imageUrl ? (
+      <div className="mkg-decision">
+        <Button
+          size="sm"
+          isDisabled={busy}
+          onPress={() => void send('', { approved: true }, 'Banner aprovado: já está no app.')}
+        >
+          <Check size={15} aria-hidden /> Aprovar
+        </Button>
+        <Button size="sm" variant="secondary" isDisabled={busy} onPress={() => archive(true)}>
+          <Archive size={15} aria-hidden /> Não aprovar
+        </Button>
+      </div>
+    ) : null
+  if (piece.archivedByHand)
+    return (
+      <div className="mkg-decision">
+        <Button size="sm" variant="secondary" isDisabled={busy} onPress={() => archive(false)}>
+          Restaurar
+        </Button>
+      </div>
+    )
+  return piece.appBanner === 'removed' && !piece.archived ? (
+    <div className="mkg-decision">
+      <Button size="sm" variant="secondary" isDisabled={busy} onPress={() => archive(true)}>
+        <Archive size={15} aria-hidden /> Arquivar
+      </Button>
+    </div>
+  ) : null
 }
 
 const redoIdeas = [

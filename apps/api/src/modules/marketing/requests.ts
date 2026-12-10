@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { treatmentName } from './engine/treatment.js'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import { isoDate } from '../../shared/tenant/route-helpers.js'
@@ -22,8 +23,7 @@ export const limitsOf = (config: MarketingConfig) => ({
 })
 
 /** "Depilação a laser: axilas" → "Depilação a laser": a machine banner is about the treatment. */
-export const treatmentName = (value: string) =>
-  value.split(/\s*[:(|–—]\s*|\s+-\s+/)[0]!.trim() || value.trim()
+export { treatmentName }
 
 // The main piece goes first: the others reuse its image to keep the campaign together.
 const priority: Format[] = ['portrait', 'square', 'story', 'banner']

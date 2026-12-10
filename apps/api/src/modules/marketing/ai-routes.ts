@@ -335,7 +335,8 @@ export async function marketingAiRoutes(
                     CASE WHEN b.status = 'approved'
                       THEN greatest(0, luminix.clinic_today() - b.decided_at::date) END AS active_days,
                     b.rental_id IS NOT NULL AS rental_banner,
-                    coalesce(
+                    b.archived_at IS NOT NULL AS archived_by_hand,
+                    b.archived_at IS NOT NULL OR coalesce(
                       b.expires_on < luminix.clinic_today()
                       OR (b.rental_id IS NOT NULL AND coalesce(r.ends_on < luminix.clinic_today(), true)),
                       false) AS archived
@@ -383,6 +384,7 @@ export async function marketingAiRoutes(
               rating: row.rating == null ? null : Number(row.rating),
               appBanner: row.app_banner ? String(row.app_banner) : null,
               archived: row.archived === true,
+              archivedByHand: row.archived_by_hand === true,
               bannerUntil: row.banner_until ? isoDate(row.banner_until) : null,
               activeDays: row.active_days == null ? null : Number(row.active_days),
               rentalBanner: row.rental_banner === true,
@@ -721,6 +723,40 @@ export async function marketingAiRoutes(
     },
   )
 
+  // "Arquivar" (and rejecting one that waits for approval); "Restaurar" brings it back.
+  app.post<{
+    Params: { clinicId: string; generationId: string }
+    Body: { archived: boolean }
+  }>(
+    '/clinics/:clinicId/marketing/ai/app-banners/:generationId/archive',
+    {
+      schema: {
+        params: clinicItemParams('generationId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['archived'],
+          properties: { archived: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'marketing:manage',
+        async (connection, tenant) => {
+          await connection.query(
+            'SELECT luminix.archive_marketing_app_banner($1::uuid, $2::uuid, $3)',
+            [tenant.clinicId, request.params.generationId, request.body.archived],
+          )
+          return { saved: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+
   // Removes an art from the screens (and from the app, when it is a banner).
   app.delete<{ Params: { clinicId: string; generationId: string } }>(
     '/clinics/:clinicId/marketing/ai/generations/:generationId',
@@ -755,6 +791,7 @@ export async function marketingAiRoutes(
                LEFT JOIN luminix.resources e ON e.clinic_id = r.clinic_id AND e.id = r.resource_id
               WHERE g.clinic_id = $1 AND g.format = 'banner' AND g.hidden_at IS NULL
                 AND g.final_key IS NOT NULL
+                AND b.archived_at IS NULL
                 AND NOT coalesce(
                   b.expires_on < luminix.clinic_today()
                   OR (b.rental_id IS NOT NULL

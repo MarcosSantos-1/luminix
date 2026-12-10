@@ -102,6 +102,8 @@ export function MarketingHome({
   )
   const [day, setDay] = useState(today)
   const [editing, setEditing] = useState<Post | null>(null)
+  // Where banners waiting for approval are drawn: above everything else on the page.
+  const [topSlot, setTopSlot] = useState<HTMLDivElement | null>(null)
   const [copiedId, setCopiedId] = useState<string>()
   const canManage = posts.data?.canManage === true
   const list = posts.data?.posts ?? []
@@ -130,6 +132,7 @@ export function MarketingHome({
 
   return (
     <>
+      <div ref={setTopSlot} />
       <div className="mk-grid is-single">
         <div className="mk-col">
           <Panel
@@ -285,7 +288,13 @@ export function MarketingHome({
         </div>
       </div>
 
-      <MarketingEngine api={api} clinicName={clinicName} today={today} onCreate={onAi} />
+      <MarketingEngine
+        api={api}
+        clinicName={clinicName}
+        today={today}
+        onCreate={onAi}
+        topSlot={topSlot}
+      />
 
       {editing ? (
         <PostEditor

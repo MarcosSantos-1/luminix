@@ -25,3 +25,9 @@ catalog:
 
 minimumReleaseAgeExclude:
   - '@aws-sdk/client-s3@3.1132.0'
+
+# Patched versions of transitive packages with published advisories (audit of 2026-12-10).
+overrides:
+  'websocket-driver@<0.8.3': '^0.8.3'
+  'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
+  'shell-quote@<1.11.0': '^1.11.0'

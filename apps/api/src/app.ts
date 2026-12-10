@@ -44,6 +44,17 @@ export async function buildApp(
     done(null, body)
   })
 
+  // An unexpected error never tells the caller what broke (SQL, provider). 4xx keep their answer.
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    const status = error.statusCode ?? 500
+    if (status < 500) return reply.send(error)
+    request.log.error({ event: 'request_failed', err: error.message })
+    return reply.code(status).send({ error: 'Internal error' })
+  })
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff')
+    reply.header('Strict-Transport-Security', 'max-age=31536000')
+  })
   await registerTenantContext(app)
   await app.register(healthRoutes)
   if (auth) {
