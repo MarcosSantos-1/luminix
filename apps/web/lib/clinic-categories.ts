@@ -72,3 +72,28 @@ export function serviceCategoryArt(service: PublicService) {
   if (!category) return null
   return `/clinic/categories/${category === 'barbearia' ? 'cabelo' : category}.webp`
 }
+
+const linksBackgrounds: Record<ClinicCategory, string> = {
+  cabelo: 'salao-flores',
+  barbearia: 'tatuagem-sofisticado',
+  tatuagem: 'tatuagem-luz-baixa',
+  piercing: 'tatuagem-sofisticado',
+  unhas: 'unhas-acolhedor',
+  depilacao: 'clinica-espelho',
+  massoterapia: 'clinica-espelho',
+  quiropraxia: 'clinica-espelho',
+  'estetica-avancada': 'clinica-espelho',
+  'estetica-facial': 'facial-elegante',
+  'estetica-corporal': 'clinica-espelho',
+  sobrancelhas: 'facial-elegante',
+  cilios: 'facial-elegante',
+}
+
+/** Photo behind the "links" page when the space has none; the theme color tints it. */
+export function defaultLinksBackground(category: string | null | undefined) {
+  const id =
+    category && Object.hasOwn(linksBackgrounds, category)
+      ? linksBackgrounds[category as ClinicCategory]
+      : 'salao-flores'
+  return `/clinic/hero-bg/${id}.webp`
+}

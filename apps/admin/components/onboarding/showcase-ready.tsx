@@ -69,6 +69,9 @@ export function showcaseFromPayload(
     })),
     // What the space gets on day one: the "links" page (migrations 0108/0135).
     style: 'links',
+    layout: { linksFeatured: false, linksGallery: false },
+    // The category chosen in "Espaço" picks the background; empty follows the services.
+    heroCategory: clinic.category,
     links: [
       {
         kind: 'booking',

@@ -245,6 +245,7 @@ describe('versioned core migration', () => {
       { name: '0133_whatsapp_release_unsent.sql' },
       { name: '0134_onboarding_clinic_category.sql' },
       { name: '0135_pix_deposit_return_and_onboarding_payments.sql' },
+      { name: '0136_links_site_without_highlights.sql' },
     ])
   })
 

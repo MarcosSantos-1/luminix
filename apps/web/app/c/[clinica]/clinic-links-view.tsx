@@ -17,7 +17,11 @@ import {
 import { isMainSiteLink, resolveSiteLinks } from '@luminix/contracts/site-links'
 import { heroFiles } from '@luminix/contracts/hero-art'
 import { siteLayout } from '@luminix/contracts/site-layout'
-import { serviceCategoryArt } from '../../../lib/clinic-categories'
+import {
+  defaultLinksBackground,
+  dominantClinicCategory,
+  serviceCategoryArt,
+} from '../../../lib/clinic-categories'
 import { Brand } from '../../../components/brand'
 import {
   allGalleryPhotos,
@@ -79,7 +83,11 @@ export function ClinicLinksView({
         .filter(Boolean)
         .join(', ')
     : ''
-  const background = clinic.linksBgUrl ?? heroFiles(clinic.hero).bg
+  // Without a photo of its own, the page takes one that matches the kind of space.
+  const background =
+    clinic.linksBgUrl ??
+    heroFiles(clinic.hero).bg ??
+    defaultLinksBackground(clinic.heroCategory || dominantClinicCategory(clinic.services))
   const layout = siteLayout(clinic.layout)
   const fit = background ? layout.bgFit : 'cover'
   const focus = { top: 'center top', center: 'center', bottom: 'center bottom' }[layout.bgFocus]
@@ -374,7 +382,7 @@ export function ClinicLinksView({
         )}
       </main>
       <footer className="clinic-links-foot">
-        <Link href="/" aria-label="Luminix">
+        <Link href="https://luminix.beauty" aria-label="Site do Luminix">
           <Brand variant="white" />
         </Link>
       </footer>

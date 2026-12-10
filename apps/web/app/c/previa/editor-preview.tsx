@@ -109,7 +109,9 @@ export function ClinicEditorPreview() {
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null
       const link = target?.closest('a')
-      if (link && !link.getAttribute('href')?.startsWith('#')) event.preventDefault()
+      // The Luminix logo works in the tab opened by itself; inside the editor nothing navigates.
+      const home = window.parent === window && link?.closest('.clinic-links-foot')
+      if (link && !home && !link.getAttribute('href')?.startsWith('#')) event.preventDefault()
       // "links" page: a button (or its hover actions) opens that button's own settings.
       const item = target?.closest<HTMLElement>('[data-link-target]')
       if (item && parentOrigin.current) {

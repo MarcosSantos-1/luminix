@@ -1462,10 +1462,10 @@ button.clinic-button {
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--clinic-deep) 55%, transparent),
-      color-mix(in srgb, var(--clinic-deep) 88%, transparent)
+      color-mix(in srgb, var(--clinic-accent) 38%, transparent),
+      color-mix(in srgb, var(--clinic-deep) 72%, transparent)
     ),
-    radial-gradient(circle at 50% 0%, transparent, #0006);
+    radial-gradient(circle at 50% 0%, transparent, #0003);
 }
 .clinic-links-main {
   flex: 1;

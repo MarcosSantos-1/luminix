@@ -32,13 +32,20 @@ export function OnboardingShell({
     <main className="ob2" data-surface="glass">
       <div className="ob2-top">
         <div className="ob2-brand-row">
-          <Image
-            className="ob2-logo"
-            src="/brand/logo-letter-white.webp"
-            alt="Luminix"
-            width={190}
-            height={34}
-          />
+          <a
+            href="https://luminix.beauty"
+            target="_blank"
+            rel="noopener"
+            aria-label="Site do Luminix"
+          >
+            <Image
+              className="ob2-logo"
+              src="/brand/logo-letter-white.webp"
+              alt="Luminix"
+              width={190}
+              height={34}
+            />
+          </a>
           <div className="ob2-brand-actions">
             <Button
               className="ob2-icon ob2-back-desktop"
