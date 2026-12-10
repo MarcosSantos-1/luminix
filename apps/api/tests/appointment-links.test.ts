@@ -201,20 +201,28 @@ describe('link de confirmação', () => {
     expect(item).toMatchObject({ status: 'confirmed', link_answer: 'reschedule' })
   })
 
-  it('"não sou eu" closes the link and hides the details', async () => {
+  it('"não sou eu" only warns the team; the link keeps working', async () => {
     const appointment = await visit('scheduled')
     const token = tokenOf((await issue(appointment)).json().url)
-    expect(
-      (await call(null, 'POST', `/client/appointment-links/${token}`, { answer: 'not_me' }))
-        .statusCode,
-    ).toBe(200)
-    expect((await call(null, 'GET', `/client/appointment-links/${token}`)).statusCode).toBe(404)
-    expect(
-      (await call(null, 'POST', `/client/appointment-links/${token}`, { answer: 'confirmed' }))
-        .statusCode,
-    ).toBe(404)
+    const url = `/client/appointment-links/${token}`
+    expect((await call(null, 'POST', url, { answer: 'not_me' })).statusCode).toBe(200)
+    const read = await call(null, 'GET', url)
+    expect(read.statusCode).toBe(200)
+    expect(read.json().appointment).toMatchObject({ service: 'Limpeza de pele' })
     const [row] = await sql('SELECT status FROM luminix.appointments WHERE id = $1', [appointment])
     expect(row.status).toBe('scheduled')
+    const warned = await asOwner(async () => {
+      await sql("SELECT set_config('luminix.push_worker', 'on', false)")
+      const found = await sql(
+        "SELECT title FROM luminix.push_outbox WHERE title = 'Confira o celular da cliente'",
+      )
+      await sql("SELECT set_config('luminix.push_worker', 'off', false)")
+      return found
+    })
+    expect(warned).toHaveLength(1)
+    const notices = await call('dona-link', 'GET', `/clinics/${clinic}/notices`)
+    expect(JSON.stringify(notices.json())).toContain(`wrong-person-${appointment}`)
+    expect((await call(null, 'POST', url, { answer: 'confirmed' })).statusCode).toBe(200)
   })
 
   it('cancels within the space rules and refuses when the space does not allow it', async () => {

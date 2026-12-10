@@ -58,11 +58,7 @@ type Link = {
 }
 
 type State =
-  | { kind: 'loading' }
-  | { kind: 'missing' }
-  | { kind: 'error' }
-  | { kind: 'ready'; link: Link }
-  | { kind: 'not_me'; clinic: Clinic }
+  { kind: 'loading' } | { kind: 'missing' } | { kind: 'error' } | { kind: 'ready'; link: Link }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'https://luminix-api.fly.dev').replace(
   /\/$/,
@@ -189,7 +185,6 @@ export function ConfirmView({ token }: { token: string }) {
       if (response.status === 404) return setState({ kind: 'missing' })
       if (!response.ok) throw new Error('answer failed')
       setAsking(null)
-      if (value === 'not_me') return setState({ kind: 'not_me', clinic: state.link.clinic })
       const visit = state.link.appointment
       setState({
         kind: 'ready',
@@ -214,8 +209,7 @@ export function ConfirmView({ token }: { token: string }) {
     }
   }
 
-  const clinic =
-    state.kind === 'ready' ? state.link.clinic : state.kind === 'not_me' ? state.clinic : null
+  const clinic = state.kind === 'ready' ? state.link.clinic : null
 
   return (
     <main className="confirm" data-theme={clinicTheme(clinic?.theme ?? 'rosa')}>
@@ -256,12 +250,6 @@ export function ConfirmView({ token }: { token: string }) {
             icon={<ShieldAlert size={26} aria-hidden />}
             title="Não conseguimos abrir agora"
             text="Verifique sua internet e tente de novo em alguns instantes."
-          />
-        ) : state.kind === 'not_me' ? (
-          <Message
-            icon={<Check size={26} aria-hidden />}
-            title="Obrigado por avisar"
-            text={`Avisamos o ${state.clinic.name} que esta mensagem chegou para a pessoa errada. Este link não mostra mais nada.`}
           />
         ) : (
           <Ready
@@ -505,7 +493,11 @@ function Ready({
         </div>
       ) : null}
 
-      {open ? (
+      {link.answer === 'not_me' ? (
+        <p className="confirm-note" role="status">
+          <Check size={16} aria-hidden /> Obrigado! Avisamos o espaço para conferir o cadastro.
+        </p>
+      ) : open ? (
         <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
           Não sou eu
         </button>
@@ -541,7 +533,7 @@ function Ready({
                 ) : null}
               </>
             ) : (
-              <p>Vamos avisar o espaço e fechar este link.</p>
+              <p>Vamos só avisar o espaço para conferir o cadastro.</p>
             )}
             {asking === 'not_me' || link.terms?.canCancel ? (
               <button

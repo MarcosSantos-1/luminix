@@ -232,7 +232,9 @@ export async function clientNotices(
            LEFT JOIN luminix.clinic_profiles pr ON pr.clinic_id = a.clinic_id
            JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
            JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
-           WHERE a.clinic_id = $1 AND c.status = 'active' AND (CASE WHEN $2::text[] IS NULL THEN c.whatsapp_opt_in_at IS NOT NULL ELSE c.contact_phone = ANY($2::text[]) END)
+           WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone IS NOT NULL
+             -- Messages about her own visit go to every registered client (no marketing opt-in).
+             AND ($2::text[] IS NULL OR c.contact_phone = ANY($2::text[]))
              AND a.starts_at > now()
              -- Canceled by the space or automatically (never by the client herself), in the last day.
              AND (a.status IN ('scheduled', 'confirmed')

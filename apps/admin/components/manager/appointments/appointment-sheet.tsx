@@ -271,7 +271,6 @@ type SendKind = 'confirm' | 'reminder'
 
 const sendProblem: Record<string, string> = {
   already_claimed: 'Essa mensagem acabou de ser enviada.',
-  consent: 'Marque no cadastro que a cliente aceita receber WhatsApp.',
   no_phone: 'A cliente está sem WhatsApp no cadastro.',
   closed: 'Este horário já passou ou foi encerrado.',
   template_unavailable: 'Esse modelo de mensagem ainda está em análise na Meta.',

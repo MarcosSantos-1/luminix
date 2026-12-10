@@ -575,6 +575,27 @@ export async function workspaceRoutes(
               action: { label: 'Abrir Marketing', target: 'marketing' },
             })
         }
+        if (can.has('agenda:read')) {
+          const wrong = (
+            await connection.query(
+              `SELECT a.id, c.display_name FROM luminix.appointment_links l
+                 JOIN luminix.appointments a ON a.clinic_id = l.clinic_id AND a.id = l.appointment_id
+                 JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+                WHERE l.clinic_id = $1 AND l.answer = 'not_me' AND a.starts_at > now()
+                  AND a.status IN ('scheduled', 'confirmed')
+                ORDER BY a.starts_at LIMIT 3`,
+              [tenant.clinicId],
+            )
+          ).rows
+          for (const row of wrong)
+            notices.push({
+              id: `wrong-person-${String(row.id)}`,
+              tone: 'warning',
+              title: `Confira o celular de ${String(row.display_name)}`,
+              text: 'Quem recebeu o aviso disse que não é a cliente.',
+              action: { label: 'Abrir Agenda', target: 'agenda' },
+            })
+        }
         return { notices }
       }),
   )

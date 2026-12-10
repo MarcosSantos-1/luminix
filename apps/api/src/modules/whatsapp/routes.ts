@@ -443,7 +443,7 @@ export function whatsappRoutes(
         if (!channel?.identityId) return { status: 'unavailable' }
         const row = (
           await conn.query(
-            `SELECT a.starts_at, c.contact_phone, c.whatsapp_opt_in_at, cl.name AS space,
+            `SELECT a.starts_at, c.contact_phone, cl.name AS space,
                     CASE WHEN p.public_enabled THEN cl.slug END AS slug, s.name AS service
                FROM luminix.appointments a
                JOIN luminix.clinics cl ON cl.id = a.clinic_id
@@ -458,8 +458,6 @@ export function whatsappRoutes(
         if (!row) return { status: 'closed' }
         const phone = String(row.contact_phone ?? '')
         if (!phone) return { status: 'no_phone' }
-        // The open official number only writes to who agreed to receive WhatsApp.
-        if (channel.open && !row.whatsapp_opt_in_at) return { status: 'consent' }
         if (!allows(channel, phone.slice(1))) return { status: 'unavailable' }
         delivery = {
           channel,

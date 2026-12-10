@@ -105,3 +105,10 @@ botão `/c/_ok-<token>` dos modelos `_link`). A tela pede a conta Luminix para c
 ou cancelar. Remarcação pela equipe exige nova confirmação (migration 0142). Recuperação de conta
 pela ficha envia o link só ao e-mail de login. Modelo opcional a criar na Meta:
 `confirme_presenca_link` (hoje o pedido de confirmação com botão usa `lembrete_atendimento_link`).
+
+## Mensagens de atendimento sem aceite prévio (2026-12-10)
+
+Por decisão do dono do produto, avisos do próprio atendimento (marcação, remarcação, cancelamento,
+confirmação e lembrete) vão para toda cliente cadastrada com celular. Divulgação, aniversário,
+voucher e retorno continuam exigindo aceite. Riscos: a Meta exige opt-in e pedido de parada, e
+reclamações afetam o número compartilhado; hoje não há opção por cliente para parar lembretes.
