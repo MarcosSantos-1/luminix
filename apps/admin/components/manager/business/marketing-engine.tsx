@@ -250,7 +250,7 @@ export function MarketingEngine({
               <p>
                 A IA cria a arte inteira e os textos
                 {usage
-                  ? ` · ${Math.max(0, usage.imageLimit - usage.images)} de ${usage.imageLimit} artes no mês`
+                  ? ` · ${Math.max(0, usage.imageLimit - usage.images)} de ${usage.imageLimit} criativos no mês`
                   : ''}
                 .
               </p>
@@ -308,12 +308,12 @@ export function MarketingEngine({
           </div>
           <div>
             <h3>
-              <ImageIcon size={16} aria-hidden /> {usage.imageLimit} artes por mês
+              <ImageIcon size={16} aria-hidden /> {usage.imageLimit} criativos por mês
             </h3>
             <p>
               {usage.images >= usage.imageLimit
-                ? 'As artes deste mês acabaram. Voltam no dia 1º; textos e legendas continuam liberados.'
-                : `Restam ${Math.max(0, usage.imageLimit - usage.images)} artes até o fim do mês. Cada imagem desenhada pela IA conta uma; textos, legendas e ideias não entram na conta.`}
+                ? 'Os criativos deste mês acabaram. Voltam no dia 1º; textos e legendas continuam liberados.'
+                : `Restam ${Math.max(0, usage.imageLimit - usage.images)} criativos até o fim do mês. Cada criativo conta uma vez, com todos os formatos; refazer conta como novo; textos, legendas e ideias não entram na conta.`}
             </p>
           </div>
         </section>

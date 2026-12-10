@@ -15,6 +15,7 @@ Registrado em 2026-12-05.
   tatuagem/urbano e edição de posições. A revisão automática deixa passar sobreposições.
 - **Preços da OpenAI:** tabela fixa em `engine/pricing.ts`; conferir ao trocar de modelo
   (`gpt-image-2` desliga em 2027-02-10 e não é usado).
-- **Limite mensal (2026-12-10):** 30 artes por mês por espaço (`MARKETING_CLINIC_MONTHLY_IMAGES`,
-  padrão 30). Conta cada imagem gerada, inclusive cada formato de uma campanha e cada "refazer";
-  textos e legendas não contam. O painel mostra o saldo no card "artes por mês".
+- **Limite mensal (2026-12-10):** 30 criativos por mês por espaço (`MARKETING_CLINIC_MONTHLY_IMAGES`,
+  padrão 30, migration 0138). Um criativo é uma campanha: todos os formatos e materiais extras contam
+  uma vez. "Refazer" cria outra campanha e conta como novo criativo. Textos e legendas não contam. Os tetos de custo em dólar
+  continuam limitando cada imagem (refazer muitas vezes esbarra neles).

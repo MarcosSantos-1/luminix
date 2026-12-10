@@ -247,6 +247,7 @@ describe('versioned core migration', () => {
       { name: '0135_pix_deposit_return_and_onboarding_payments.sql' },
       { name: '0136_links_site_without_highlights.sql' },
       { name: '0137_anamnesis_identity.sql' },
+      { name: '0138_marketing_limit_per_creative.sql' },
     ])
   })
 

@@ -382,17 +382,26 @@ describe('marketing engine', () => {
     expect(calls.filter((name) => name.startsWith('image'))).toHaveLength(images)
   })
 
-  it('stops at the monthly limit of the space', async () => {
-    const full = await post(
-      'owner-a',
-      'a',
-      '/campaigns',
-      request({ formats: ['square', 'portrait', 'story', 'banner'] }),
-    )
-    expect(full.statusCode).toBe(200)
-    const over = await post('owner-a', 'a', '/campaigns', request())
-    expect(over.statusCode).toBe(409)
-    expect(over.json().error).toBe('Marketing clinic limit')
+  it('counts one creative per campaign, whatever its formats, up to the monthly limit', async () => {
+    // A campaign in four formats counts once; the limit (7) is reached by campaigns.
+    const accepted: number[] = []
+    for (let index = 0; index < 10; index++) {
+      const response = await post(
+        'owner-a',
+        'a',
+        '/campaigns',
+        request({ formats: ['square', 'portrait', 'story', 'banner'] }),
+      )
+      if (response.statusCode !== 200) {
+        expect(response.statusCode).toBe(409)
+        expect(response.json().error).toBe('Marketing clinic limit')
+        break
+      }
+      accepted.push(index)
+    }
+    // Counting images, a second four-format campaign would not fit (4 + 4 > 7).
+    expect(accepted.length).toBeGreaterThanOrEqual(2)
+    expect(accepted.length).toBeLessThan(10)
     await drain()
   })
 

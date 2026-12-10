@@ -559,7 +559,7 @@ export function MarketingAiStudio({
         {makesImage && data && (step === 'details' || step === 'free') ? (
           <small className="mk-muted mka-foot">
             A IA desenha a peça inteira com as cores da sua Marca. Restam {left} de{' '}
-            {data.usage.imageLimit} artes neste mês. Nada é publicado sem você aprovar.
+            {data.usage.imageLimit} criativos neste mês. Nada é publicado sem você aprovar.
           </small>
         ) : null}
       </div>

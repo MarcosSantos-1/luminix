@@ -758,7 +758,7 @@ export const featureGroups: FeatureGroup[] = [
           {
             question: 'Tem limite de artes?',
             answer:
-              'Sim, 30 artes por mês por espaço. Textos, legendas e ideias não entram na conta, e o painel mostra quantas restam.',
+              'Sim, 30 criativos por mês por espaço. Cada criativo conta uma vez, com todos os formatos (feed, story, quadrado); refazer conta como um novo. Textos, legendas e ideias não entram na conta.',
           },
         ],
       },
@@ -776,8 +776,8 @@ export const featureGroups: FeatureGroup[] = [
         ],
         faq: [
           {
-            question: 'Refazer gasta uma arte do mês?',
-            answer: 'Sim, cada nova versão conta como uma arte criada.',
+            question: 'Refazer gasta um criativo do mês?',
+            answer: 'Sim, cada nova versão conta como um criativo do mês.',
           },
         ],
       },
