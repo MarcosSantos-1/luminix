@@ -1,3 +1,7 @@
+import { formatPhoneInput } from '@luminix/contracts/anamnesis'
+
+export { contactProblem } from '@luminix/contracts/anamnesis'
+
 /** Name, phone and contact e-mail, as asked after Google/Apple and edited in "Meus dados". */
 export function ContactFields({
   name,
@@ -16,7 +20,19 @@ export function ContactFields({
       </label>
       <label>
         Celular (obrigatório)
-        <input name="phone" type="tel" required defaultValue={phone} autoComplete="tel" />
+        <input
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          required
+          placeholder="(11) 91234-5678"
+          defaultValue={formatPhoneInput(phone)}
+          autoComplete="tel"
+          onInput={(event) => {
+            const input = event.currentTarget
+            input.value = formatPhoneInput(input.value)
+          }}
+        />
       </label>
       <label>
         E-mail (opcional)
@@ -34,14 +50,3 @@ export function readContact(form: HTMLFormElement) {
 }
 
 export type Contact = ReturnType<typeof readContact>
-
-/** Name and phone (with DDD) are required; e-mail is optional. */
-export function contactProblem({ name, phone, email }: Contact) {
-  if (name.trim().length < 2) return 'Informe seu nome.'
-  const digits = phone.replace(/\D/g, '')
-  if (!(digits.length === 10 || digits.length === 11 || /^55\d{10,11}$/.test(digits)))
-    return 'Informe o celular com DDD.'
-  if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
-    return 'Confira o e-mail ou deixe em branco.'
-  return ''
-}

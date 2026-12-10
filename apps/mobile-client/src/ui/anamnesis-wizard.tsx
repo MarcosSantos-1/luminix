@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import logoWord from '../../assets/brand/logo-word-pink.png'
 import {
+  birthDateProblem,
   flowSteps,
   formatCpf,
   isValidCpf,
@@ -36,6 +37,7 @@ import {
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../api'
 import { deepFill, colors, fonts, paletteFor, radius, type Palette } from '../theme'
+import { BirthDateField } from './birth-date-field'
 import { ContactFields, contactProblem, type Contact } from './contact-fields'
 import { Button, ErrorText, Icon, Press, SpaceLogo, type } from './index'
 
@@ -62,26 +64,106 @@ async function portrait(uri: string, width: number, height: number) {
   return `data:image/jpeg;base64,${result.base64}`
 }
 
-/** DD/MM/AAAA while typing ↔ YYYY-MM-DD stored. */
-const maskDate = (text: string) => {
-  const digits = text.replace(/\D/g, '').slice(0, 8)
-  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/')
+/** Whole image of an identity document, readable but small enough for the API. */
+async function documentImage(uri: string, width: number, height: number) {
+  const scale = Math.min(1, 1200 / Math.max(width, height))
+  const result = await manipulateAsync(
+    uri,
+    [{ resize: { width: Math.round(width * scale), height: Math.round(height * scale) } }],
+    { compress: 0.7, format: SaveFormat.JPEG, base64: true },
+  )
+  return `data:image/jpeg;base64,${result.base64}`
 }
-const toIso = (masked: string) => {
-  const match = masked.match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
-  if (!match) return ''
-  const iso = `${match[3]}-${match[2]}-${match[1]}`
-  const date = new Date(`${iso}T12:00:00Z`)
-  return date.getUTCDate() === Number(match[1]) &&
-    iso >= '1900-01-01' &&
-    date.getTime() < Date.now()
-    ? iso
-    : ''
+
+/** CPF or, for who has none (foreigners), a photo of a document. */
+function IdentityField({
+  answers,
+  set,
+  image,
+  onImage,
+  palette,
+}: {
+  answers: Answers
+  set: (key: string, value: AnswerValue | undefined) => void
+  image: string
+  onImage: (image: string) => void
+  palette: Palette
+}) {
+  const sent = answers.identityDocument === 'sent'
+  const [byDocument, setByDocument] = useState(sent)
+  const [failure, setFailure] = useState('')
+  const digits = String(answers.cpf ?? '')
+
+  async function pick() {
+    setFailure('')
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.9,
+      })
+      const asset = result.canceled ? null : result.assets[0]
+      if (!asset) return
+      onImage(await documentImage(asset.uri, asset.width, asset.height))
+      set('identityDocument', 'sent')
+    } catch {
+      setFailure('Não foi possível usar essa imagem. Tente outra.')
+    }
+  }
+
+  return (
+    <View style={styles.field}>
+      {byDocument ? (
+        <>
+          <Text style={styles.label}>Foto de um documento (passaporte, RNM, RG ou CNH)</Text>
+          {image ? (
+            <Image
+              source={{ uri: image }}
+              resizeMode="contain"
+              style={{ width: '100%', height: 200 }}
+            />
+          ) : null}
+          <Press onPress={() => void pick()} style={[styles.chip, { ...deepFill(palette) }]}>
+            <Icon name="image" size={17} color="#fff" />
+            <Text style={[styles.chipText, { color: '#fff' }]}>
+              {sent ? 'Trocar documento' : 'Enviar documento'}
+            </Text>
+          </Press>
+          {sent && !image ? <Text style={type.small}>Documento já enviado.</Text> : null}
+          {failure ? <Text style={[type.small, { color: '#c0392b' }]}>{failure}</Text> : null}
+        </>
+      ) : (
+        <>
+          <Text style={styles.label}>CPF</Text>
+          <TextInput
+            value={formatCpf(digits)}
+            onChangeText={(text) => set('cpf', text.replace(/\D/g, '').slice(0, 11) || undefined)}
+            placeholder="000.000.000-00"
+            placeholderTextColor="#a2a2ae"
+            keyboardType="number-pad"
+            maxLength={14}
+            style={styles.input}
+          />
+          {digits.length === 11 && !isValidCpf(digits) ? (
+            <Text style={[type.small, { color: '#c0392b' }]}>
+              Esse CPF não é válido. Confira os números.
+            </Text>
+          ) : null}
+        </>
+      )}
+      <Press
+        onPress={() => {
+          set(byDocument ? 'identityDocument' : 'cpf', undefined)
+          if (byDocument) onImage('')
+          setByDocument(!byDocument)
+        }}
+      >
+        <Text style={[type.strong, { textDecorationLine: 'underline' }]}>
+          {byDocument ? 'Usar o CPF' : 'Não tenho CPF: enviar um documento'}
+        </Text>
+      </Press>
+    </View>
+  )
 }
-const fromIso = (iso: unknown) =>
-  typeof iso === 'string' && iso.length === 10
-    ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
-    : ''
 
 const brands: Record<string, { name: string; color: string }> = {
   instagram: { name: 'instagram', color: '#e1306c' },
@@ -212,7 +294,6 @@ function QuestionField({
   set: (key: string, value: AnswerValue | undefined) => void
   palette: Palette
 }) {
-  const [birth, setBirth] = useState(question.kind === 'date' ? fromIso(answers[question.key]) : '')
   if (!questionVisible(question, answers)) return null
   const label =
     'label' in question && question.label ? (
@@ -337,44 +418,14 @@ function QuestionField({
           </Text>
         </View>
       )
-    case 'cpf': {
-      const digits = String(answers.cpf ?? '')
-      return (
-        <View style={styles.field}>
-          {label}
-          <TextInput
-            value={formatCpf(digits)}
-            onChangeText={(text) => set('cpf', text.replace(/D/g, '').slice(0, 11) || undefined)}
-            placeholder="000.000.000-00"
-            placeholderTextColor="#a2a2ae"
-            keyboardType="number-pad"
-            maxLength={14}
-            style={styles.input}
-          />
-          {digits.length === 11 && !isValidCpf(digits) ? (
-            <Text style={[type.small, { color: '#c0392b' }]}>
-              Esse CPF não é válido. Confira os números.
-            </Text>
-          ) : null}
-        </View>
-      )
-    }
     case 'date':
       return (
         <View style={styles.field}>
           {label}
-          <TextInput
-            value={birth}
-            onChangeText={(text) => {
-              const masked = maskDate(text)
-              setBirth(masked)
-              set(question.key, toIso(masked) || undefined)
-            }}
-            placeholder="DD/MM/AAAA"
-            placeholderTextColor="#a2a2ae"
-            keyboardType="number-pad"
-            maxLength={10}
-            style={styles.input}
+          <BirthDateField
+            value={String(answers[question.key] ?? '')}
+            onChange={(value) => set(question.key, value)}
+            palette={palette}
           />
         </View>
       )
@@ -464,6 +515,8 @@ export type WizardResult = {
   discovery?: string
   /** Nothing in the record changed: only "como descobriu" was asked. */
   discoveryOnly?: boolean
+  /** Identity document photo chosen now (no CPF). */
+  document?: string
 }
 
 export function AnamnesisWizard({
@@ -478,6 +531,7 @@ export function AnamnesisWizard({
   extra = [],
   hidden = [],
   discovery = null,
+  identity,
   account,
   onContact,
   preview,
@@ -488,6 +542,8 @@ export function AnamnesisWizard({
   hidden?: string[]
   /** Space name when it still wants to know how she found it. */
   discovery?: string | null
+  /** The space asks for CPF or a document; by default only complete records do. */
+  identity?: boolean
   /** Name, phone and e-mail already known (Google/Apple or typed before). */
   account: Contact
   onContact: (contact: Contact) => Promise<string | null>
@@ -510,11 +566,12 @@ export function AnamnesisWizard({
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
   const [contact, setContact] = useState<Contact>(account)
   const [busy, setBusy] = useState(false)
+  const [documentPhoto, setDocumentPhoto] = useState('')
   // Upgrades ask only what is missing (and the phone, when the account still has none).
   const [plan] = useState(() =>
     mode === 'upgrade'
       ? [
-          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden).map(
+          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden, identity).map(
             (step) => step.id,
           ),
           ...(account.phone ? [] : ['contact']),
@@ -538,6 +595,7 @@ export function AnamnesisWizard({
     hidden,
     discovery,
     extra,
+    identity,
   }).filter(
     (step) =>
       !plan ||
@@ -605,6 +663,7 @@ export function AnamnesisWizard({
       photo,
       discovery: typeof source === 'string' && discovery ? source : undefined,
       discoveryOnly,
+      document: documentPhoto || undefined,
     })
   }
   /** "Nada mudou" still stops at what was never answered (como descobriu, a new question). */
@@ -614,11 +673,17 @@ export function AnamnesisWizard({
   }
   async function next() {
     if (preview) return
+    if (step?.id === 'about' && answers.birthDate) {
+      const young = birthDateProblem(String(answers.birthDate))
+      if (young) return setProblem(young)
+    }
     if (step && !stepComplete(step, answers, photo))
       return setProblem(
         step.id === 'cpf' && answers.cpf
           ? 'Confira o CPF: os números não conferem.'
-          : 'Responda para continuar.',
+          : step.id === 'cpf'
+            ? 'Informe o CPF ou envie um documento.'
+            : 'Responda para continuar.',
       )
     if (step?.id === 'contact') {
       const invalid = contactProblem(contact)
@@ -829,7 +894,16 @@ export function AnamnesisWizard({
               <Text style={type.h1}>{step.title}</Text>
               <Text style={[type.body, { color: palette.muted }]}>{step.subtitle}</Text>
               {step.questions.map((question, position) =>
-                question.kind === 'contact' ? (
+                question.kind === 'cpf' ? (
+                  <IdentityField
+                    key="cpf"
+                    answers={answers}
+                    set={set}
+                    image={documentPhoto}
+                    onImage={setDocumentPhoto}
+                    palette={palette}
+                  />
+                ) : question.kind === 'contact' ? (
                   <ContactFields
                     key="contact"
                     value={contact}

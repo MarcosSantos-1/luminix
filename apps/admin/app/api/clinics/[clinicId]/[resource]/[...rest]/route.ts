@@ -7,6 +7,7 @@ const videoPart = new RegExp(`^marketing/videos/${id}/parts/[0-9]{1,2}$`, 'i')
 const reads = [
   new RegExp(`^clients/${id}$`, 'i'),
   new RegExp(`^clients/${id}/photo$`, 'i'),
+  new RegExp(`^clients/${id}/identity-document$`, 'i'),
   new RegExp(`^catalog/services/${id}/supplies$`, 'i'),
   new RegExp(`^appointments/${id}/(supplies|home)$`, 'i'),
   /^catalog\/extras$/,

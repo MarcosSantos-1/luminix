@@ -1806,8 +1806,47 @@ function AnamnesisTab({
           </strong>
         </p>
       ) : null}
+      {record?.answers.identityDocument === 'sent' ? (
+        <IdentityDocument api={api} clientId={client.id} />
+      ) : null}
       {record ? <AnamnesisView record={record} extra={extraQuestions} /> : null}
     </section>
+  )
+}
+
+/** Document of a client without CPF, loaded only when the team asks to see it. */
+function IdentityDocument({ api, clientId }: { api: ClinicApi; clientId: string }) {
+  const [image, setImage] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+
+  async function open() {
+    setMessage('')
+    try {
+      const body = await api.get<{ document: string | null }>(
+        `clients/${clientId}/identity-document`,
+      )
+      if (body.document) setImage(body.document)
+      else setMessage('O documento não está disponível para este espaço.')
+    } catch {
+      setMessage('Não foi possível abrir o documento. Tente de novo.')
+    }
+  }
+
+  return (
+    <div className="anm-request">
+      <span>{message || 'Sem CPF: a cliente enviou um documento.'}</span>
+      <Button size="sm" variant="secondary" onPress={() => (image ? setImage(null) : void open())}>
+        {image ? 'Ocultar' : 'Ver documento'}
+      </Button>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- private data URL
+        <img
+          src={image}
+          alt="Documento de identidade"
+          style={{ width: '100%', borderRadius: 12 }}
+        />
+      ) : null}
+    </div>
   )
 }
 

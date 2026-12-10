@@ -246,6 +246,7 @@ describe('versioned core migration', () => {
       { name: '0134_onboarding_clinic_category.sql' },
       { name: '0135_pix_deposit_return_and_onboarding_payments.sql' },
       { name: '0136_links_site_without_highlights.sql' },
+      { name: '0137_anamnesis_identity.sql' },
     ])
   })
 

@@ -135,6 +135,7 @@ function Form(props: {
           error={error}
           extra={settings?.extra}
           hidden={settings?.hidden ?? space?.rules.hidden}
+          identity={space?.rules.identityRequired}
           discovery={discoveryPending ? (space?.summary.name ?? null) : null}
           account={{ name: account.name, phone: account.phone, email: account.email }}
           onContact={updateAccount}

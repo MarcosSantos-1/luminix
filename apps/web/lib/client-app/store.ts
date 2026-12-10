@@ -68,6 +68,7 @@ type Me = {
     hidden?: string[]
     validityMonths?: number
     requestedAt?: string | null
+    identityRequired?: boolean
     discoveryPending?: boolean
   }[]
 }
@@ -516,6 +517,7 @@ function accountOf(current: State): Account | null {
           hidden: link.hidden ?? [],
           validityMonths: link.validityMonths,
           requestedAt: link.requestedAt,
+          identityRequired: link.identityRequired === true,
         },
         discoveryPending: link.discoveryPending === true,
         loaded: Boolean(data),
@@ -995,7 +997,7 @@ export async function saveDiscovery(slug: string, source: string) {
  */
 export async function saveAnamnesis(
   slug: string | null,
-  record: { level: Level; answers: Answers; photo: string },
+  record: { level: Level; answers: Answers; photo: string; document?: string },
   space?: string | null,
 ) {
   try {

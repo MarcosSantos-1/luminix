@@ -3482,3 +3482,91 @@ html:has(body .ca) body {
   display: inline-flex;
   gap: 4px;
 }
+
+/* Birth date wheel (day, month, year) */
+.aw-birth {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 0 15px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.aw-wheel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--card);
+}
+.aw-wheel-columns {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1.3fr;
+  gap: 6px;
+  position: relative;
+}
+.aw-wheel-columns::before {
+  content: '';
+  position: absolute;
+  inset: 80px 0 auto;
+  height: 40px;
+  border-radius: 10px;
+  background: rgb(20 20 30 / 6%);
+  pointer-events: none;
+}
+.aw-wheel-column {
+  height: 200px;
+  padding: 80px 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
+}
+.aw-wheel-column > div {
+  height: 40px;
+  line-height: 40px;
+  text-align: center;
+  scroll-snap-align: center;
+  color: #8b8b96;
+  cursor: pointer;
+  position: relative;
+}
+.aw-wheel-column > div[data-active] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.aw-wheel-done {
+  justify-self: end;
+  border: 0;
+  border-radius: 999px;
+  padding: 9px 18px;
+  background: var(--deep);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.aw-link {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.aw-document img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 14px;
+}

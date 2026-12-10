@@ -841,6 +841,20 @@ export async function operationRoutes(
     },
   )
 
+  // Identity document of who has no CPF; only spaces that ask for identification get it.
+  app.get<{ Params: { clinicId: string; clientId: string } }>(
+    '/clinics/:clinicId/clients/:clientId/identity-document',
+    { schema: { params: clientParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        const found = await connection.query(
+          'SELECT luminix.staff_client_identity_document($1, $2) AS document',
+          [tenant.clinicId, request.params.clientId],
+        )
+        return { document: (found.rows[0]?.document as string | null) ?? null }
+      }),
+  )
+
   // Detail for editing: whole CPF and recent history, so it needs client:manage.
   app.get<{ Params: { clinicId: string; clientId: string } }>(
     '/clinics/:clinicId/clients/:clientId',

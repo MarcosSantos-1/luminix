@@ -91,7 +91,7 @@ export const steps: Step[] = [
     level: 1,
     title: 'Qual é o seu CPF?',
     subtitle:
-      'Identifica o seu cadastro e evita fichas repetidas. Só os espaços que você permitir veem.',
+      'Este atendimento pede que você se identifique, para a segurança de todos. Só os espaços que você permitir veem.',
     required: ['cpf'],
     questions: [{ kind: 'cpf', key: 'cpf', label: 'CPF' }],
   },
@@ -457,6 +457,8 @@ export const daysForMonths = (months: number) => Math.round(months * 30.42)
 export type SpaceRules = {
   hidden?: string[]
   validityMonths?: number | null
+  /** The space asks for a CPF or an identity document (complete records and waxing). */
+  identityRequired?: boolean
   /** The team asked for a new answer at this moment. */
   requestedAt?: string | null
 }
@@ -475,10 +477,19 @@ export function questionVisible(question: Question, answers: Answers) {
   return true
 }
 
-export function stepsFor(level: Level, answers: Answers, hidden: string[] = []) {
+/** Basic records (hair, nails, brows, lashes) never ask for identification. */
+export const needsIdentity = (level: Level) => level >= 3
+
+export function stepsFor(
+  level: Level,
+  answers: Answers,
+  hidden: string[] = [],
+  identity = needsIdentity(level),
+) {
   return steps.filter(
     (step) =>
       step.level <= level &&
+      (step.id !== 'cpf' || identity) &&
       !(hidden.includes(step.id) && optionalSteps.includes(step.id)) &&
       (!step.when || step.when(answers)),
   )
@@ -489,9 +500,71 @@ export function stepComplete(step: Step, answers: Answers, photo?: string) {
     key === 'photo'
       ? Boolean(photo)
       : key === 'cpf'
-        ? isValidCpf(String(answers.cpf ?? ''))
+        ? hasIdentity(answers)
         : answered(answers[key]),
   )
+}
+
+/** A valid CPF, or (no CPF, e.g. foreigners) a document photo sent to the account. */
+export const hasIdentity = (answers: Answers) =>
+  isValidCpf(String(answers.cpf ?? '')) || answers.identityDocument === 'sent'
+
+/** Youngest age that can have a record of their own. */
+export const MIN_AGE = 12
+
+/** Latest birth date accepted today, as YYYY-MM-DD. */
+export function latestBirthDate(now = new Date()) {
+  const date = new Date(Date.UTC(now.getFullYear() - MIN_AGE, now.getMonth(), now.getDate()))
+  return date.toISOString().slice(0, 10)
+}
+
+export function birthDateProblem(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1900-01-01')
+    return 'Escolha a data de nascimento.'
+  if (value > latestBirthDate()) return `É preciso ter pelo menos ${MIN_AGE} anos.`
+  return ''
+}
+
+/**
+ * Brazilian mobile as (11) 99999-9999 while typing. A number starting with "+" is from another
+ * country and keeps only its digits.
+ */
+export function formatPhoneInput(value: string) {
+  const international = value.trim().startsWith('+')
+  let digits = value.replace(/\D/g, '')
+  if (international && !digits.startsWith('55')) return `+${digits.slice(0, 15)}`
+  if (international && digits.length <= 2) return `+${digits}`
+  if (digits.length > 11 && digits.startsWith('55')) digits = digits.slice(2)
+  digits = digits.slice(0, 11)
+  if (digits.length <= 2) return digits
+  const rest = digits.slice(2)
+  const area = `(${digits.slice(0, 2)}) `
+  return rest.length <= 5 ? area + rest : `${area}${rest.slice(0, 5)}-${rest.slice(5)}`
+}
+
+export function phoneProblem(value: string) {
+  const text = formatPhoneInput(value)
+  const digits = text.replace(/\D/g, '')
+  if (text.startsWith('+'))
+    return digits.length >= 8 ? '' : 'Confira o celular com o código do país.'
+  // DDD from 11 to 99 (no zeros) and a mobile number, which starts with 9.
+  if (!/^[1-9][1-9]9\d{8}$/.test(digits) || /^(\d)\1{8}$/.test(digits.slice(2)))
+    return 'Informe um celular válido com DDD, como (11) 91234-5678.'
+  return ''
+}
+
+export const isValidEmail = (value: string) =>
+  /^[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/.test(value) &&
+  !value.includes('..')
+
+/** Name and mobile are required; e-mail is optional. */
+export function contactProblem(contact: { name: string; phone: string; email: string }) {
+  if (contact.name.trim().length < 2) return 'Informe seu nome.'
+  const phone = phoneProblem(contact.phone)
+  if (phone) return phone
+  if (contact.email.trim() && !isValidEmail(contact.email.trim()))
+    return 'Confira o e-mail ou deixe em branco.'
+  return ''
 }
 
 /** Check digits of a Brazilian CPF; punctuation is ignored. */
@@ -518,8 +591,16 @@ export function formatCpf(value: string) {
 }
 
 /** Steps still unanswered for a level: what to ask when an existing record is reused. */
-export function missingSteps(level: Level, answers: Answers, photo?: string, hidden?: string[]) {
-  return stepsFor(level, answers, hidden).filter((step) => !stepComplete(step, answers, photo))
+export function missingSteps(
+  level: Level,
+  answers: Answers,
+  photo?: string,
+  hidden?: string[],
+  identity?: boolean,
+) {
+  return stepsFor(level, answers, hidden, identity).filter(
+    (step) => !stepComplete(step, answers, photo),
+  )
 }
 
 export function expiresAt(
@@ -548,10 +629,14 @@ export function recordState(
   if (!record) return 'missing'
   if (
     record.level < level ||
-    // A record saved before the CPF step stays valid: it is asked on the next update.
-    missingSteps(level, record.answers, record.photo, rules?.hidden).some(
-      (step) => step.id !== 'cpf',
-    )
+    // Identification only blocks where the space asks for it.
+    missingSteps(
+      level,
+      record.answers,
+      record.photo,
+      rules?.hidden,
+      rules?.identityRequired === true,
+    ).length > 0
   )
     return 'incomplete'
   if (rules?.requestedAt && Date.parse(record.answeredAt) < Date.parse(rules.requestedAt))
@@ -926,10 +1011,11 @@ export function flowSteps(input: {
   hidden?: string[]
   discovery?: string | null
   extra?: ExtraQuestion[]
+  identity?: boolean
 }) {
   const own = extraStep(input.extra ?? [], input.level)
   return [
-    ...stepsFor(input.level, input.answers, input.hidden),
+    ...stepsFor(input.level, input.answers, input.hidden, input.identity),
     ...(input.discovery ? [discoveryStep(input.discovery)] : []),
     ...(own ? [own] : []),
   ]
@@ -945,7 +1031,7 @@ export function recordSummary(answers: Answers, level: Level, extra: ExtraQuesti
     emoji: string
     items: { label: string; value: string }[]
   }[] = []
-  for (const step of flowSteps({ level, answers, extra })) {
+  for (const step of flowSteps({ level, answers, extra, identity: true })) {
     const items: { label: string; value: string }[] = []
     const detail = (key?: string) => {
       const text = key ? String(answers[key] ?? '').trim() : ''
@@ -958,6 +1044,10 @@ export function recordSummary(answers: Answers, level: Level, extra: ExtraQuesti
         const on = question.items.filter((item) => answers[item.key] === true)
         for (const item of on)
           items.push({ label: item.label, value: `Sim${detail(item.details?.key)}` })
+        continue
+      }
+      if (question.kind === 'cpf' && !answers.cpf && answers.identityDocument === 'sent') {
+        items.push({ label: 'Documento de identidade', value: 'Enviado' })
         continue
       }
       const raw = answers[question.key]

@@ -277,6 +277,42 @@ describe('área do cliente', () => {
     expect(me.spaces[0].ownAnamnesis).toBeNull()
   })
 
+  it('pede CPF ou documento só onde há depilação ou ficha completa', async () => {
+    const save = (extra: object, answers: object = {}) =>
+      call('cliente-1', 'PUT', `/client/spaces/${slugA}/anamnesis`, {
+        level: 2,
+        consent: true,
+        photo,
+        answers: { ...basic, ...health, ...answers },
+        ...extra,
+      })
+    const young = await save({}, { birthDate: `${new Date().getFullYear() - 8}-01-01` })
+    expect(young.statusCode).toBe(400)
+    expect((await save({})).statusCode).toBe(200)
+
+    const setCategory = async (category: string | null) => {
+      await db.exec('RESET ROLE')
+      await connection.query('UPDATE luminix.services SET category = $1 WHERE clinic_id = $2', [
+        category,
+        clinicA,
+      ])
+      await db.exec('SET ROLE luminix_api')
+    }
+    await setCategory('Depilação')
+    onTestFinished(() => setCategory(null))
+    const me = (await call('cliente-1', 'GET', '/client/me')).json()
+    expect(me.spaces[0].identityRequired).toBe(true)
+    expect((await save({})).statusCode).toBe(400)
+    // The marker alone is not a document.
+    expect((await save({}, { identityDocument: 'sent' })).statusCode).toBe(400)
+    expect((await save({ document: photo }, { identityDocument: 'sent' })).statusCode).toBe(200)
+
+    const client = (await call('owner-a', 'GET', `/clinics/${clinicA}/clients`)).json().clients[0]
+    const url = `/clinics/${clinicA}/clients/${client.id}/identity-document`
+    expect((await call('owner-a', 'GET', url)).json().document).toBe(photo)
+    expect((await call('owner-b', 'GET', url)).statusCode).toBeGreaterThanOrEqual(400)
+  })
+
   it('valida o CPF da ficha e leva para o cadastro do espaço', async () => {
     const body = (cpf: string) => ({
       level: 1,
@@ -704,6 +740,7 @@ describe('área do cliente', () => {
       waterIntake: 'medium',
       skinType: 'oily',
       previousAesthetic: 'no',
+      cpf: '52998224725',
       goals: ['acne'],
     }
     expect(
@@ -747,6 +784,7 @@ describe('área do cliente', () => {
         physicalActivity: 'no',
         waterIntake: 'high',
         skinType: 'dry',
+        cpf: '11144477735',
         previousAesthetic: 'no',
       },
     })
@@ -903,6 +941,7 @@ describe('área do cliente', () => {
       waterIntake: 'medium',
       skinType: 'dry',
       previousAesthetic: 'no',
+      cpf: '52998224725',
     }
     const body = { level: 3, answers: full, photo, consent: true }
     expect((await call('cliente-5', 'PUT', '/client/me/anamnesis', body)).statusCode).toBe(400)

@@ -72,6 +72,7 @@ export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? ''
 /** "(11) 99300-5062" from what is stored (+55…) or being typed. Brazilian numbers only. */
 export function formatPhone(value: string) {
   let digits = value.replace(/\D/g, '')
+  if (value.startsWith('+') && !digits.startsWith('55')) return `+${digits}`
   if (digits.length > 11 && digits.startsWith('55')) digits = digits.slice(2)
   digits = digits.slice(0, 11)
   if (digits.length <= 2) return digits

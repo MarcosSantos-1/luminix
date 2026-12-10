@@ -86,6 +86,12 @@ const anamnesisBody = {
       maxLength: 400000,
     },
     consent: { type: 'boolean', const: true },
+    // Identity document photo, for who has no CPF.
+    document: {
+      type: 'string',
+      pattern: '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$',
+      maxLength: 600000,
+    },
     // Space whose rules (steps turned off) apply when saving the account record.
     space: { type: 'string', pattern: '^[a-z0-9-]{1,80}$' },
   },
@@ -97,6 +103,7 @@ type AnamnesisBody = {
   answers: Record<string, string | boolean | number | string[]>
   photo: string
   consent: true
+  document?: string
   space?: string
 }
 
@@ -127,6 +134,13 @@ export function missingKeys(
   return keys.filter((key) => answers[key] === undefined || answers[key] === '')
 }
 
+/** Nobody under 12 has a record of their own (same limit as `@luminix/contracts`). */
+function latestBirthDate(now = new Date()) {
+  return new Date(Date.UTC(now.getFullYear() - 12, now.getMonth(), now.getDate()))
+    .toISOString()
+    .slice(0, 10)
+}
+
 function validRecord(body: AnamnesisBody, hidden: string[] = []) {
   const { sex, birthDate, cpf } = body.answers
   // Checked when sent; not demanded, so app versions without the CPF step keep saving.
@@ -136,9 +150,34 @@ function validRecord(body: AnamnesisBody, hidden: string[] = []) {
   const birth = Date.parse(`${birthDate}T12:00:00Z`)
   return (
     birth > Date.parse('1900-01-01') &&
-    birth < Date.now() &&
+    birthDate <= latestBirthDate() &&
     !missingKeys(body.level, body.answers, hidden).length
   )
+}
+
+const validCpf = (cpf: unknown) => cpf !== undefined && isValidBrazilianTaxId('cpf', String(cpf))
+
+/** Saves the document sent with the record and checks what the space asks to identify her. */
+async function identityProblem(
+  connection: SqlConnection,
+  body: AnamnesisBody,
+  clinicId: string | null,
+) {
+  const hasDocument =
+    Boolean(body.document) ||
+    (await connection.query('SELECT luminix.client_has_identity_document() AS found')).rows[0]
+      ?.found === true
+  // The marker is only true when there is a document behind it.
+  if (body.answers.identityDocument !== undefined && !hasDocument) return true
+  if (clinicId && !validCpf(body.answers.cpf) && !hasDocument) {
+    const rule = await connection.query('SELECT luminix.clinic_requires_identity($1) AS required', [
+      clinicId,
+    ])
+    if (rule.rows[0]?.required === true) return true
+  }
+  if (body.document)
+    await connection.query('SELECT luminix.client_save_identity_document($1)', [body.document])
+  return false
 }
 
 function record(body: AnamnesisBody) {
@@ -328,20 +367,32 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           await connection.query('ROLLBACK')
           return reply.code(404).send({ error: 'Space not linked' })
         }
+        const identity = (
+          await connection.query(
+            `SELECT luminix.clinic_requires_identity($1) AS required,
+                    luminix.client_has_identity_document() AS document`,
+            [found.clinic_id],
+          )
+        ).rows[0]
+        const answers = (found.anamnesis as { answers?: Record<string, unknown> } | null)?.answers
+        const unidentified =
+          identity?.required === true && identity.document !== true && !validCpf(answers?.cpf)
         scope = {
           clinicId: String(found.clinic_id),
           clientId: String(found.clinic_client_id),
           sex: found.client_sex ? String(found.client_sex) : null,
-          recordProblem: recordProblem(
-            found.anamnesis,
-            Boolean(found.has_photo),
-            Number(found.required_level ?? 1),
-            {
-              hidden: (found.hidden_steps as string[] | null) ?? [],
-              validityMonths: Number(found.validity_months ?? 6),
-              requestedAt: found.requested_at ? new Date(found.requested_at as string) : null,
-            },
-          ),
+          recordProblem:
+            (unidentified ? 'Record required' : null) ??
+            recordProblem(
+              found.anamnesis,
+              Boolean(found.has_photo),
+              Number(found.required_level ?? 1),
+              {
+                hidden: (found.hidden_steps as string[] | null) ?? [],
+                validityMonths: Number(found.validity_months ?? 6),
+                requestedAt: found.requested_at ? new Date(found.requested_at as string) : null,
+              },
+            ),
           hidden: (found.hidden_steps as string[] | null) ?? [],
         }
         await connection.query("SELECT set_config('luminix.clinic_id', $1, true)", [scope.clinicId])
@@ -426,14 +477,17 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     },
     async (request, reply) => {
       const digits = (request.body.phone ?? '').replace(/\D/g, '')
-      // Brazilian numbers typed without country code become E.164.
+      // Brazilian numbers typed without country code become E.164; "+" is another country.
+      const abroad = request.body.phone?.trim().startsWith('+') && !digits.startsWith('55')
       const phone = !digits
         ? null
-        : digits.length >= 12 && digits.startsWith('55')
+        : abroad && digits.length >= 8 && digits.length <= 15
           ? `+${digits}`
-          : digits.length === 10 || digits.length === 11
-            ? `+55${digits}`
-            : null
+          : digits.length >= 12 && digits.startsWith('55')
+            ? `+${digits}`
+            : digits.length === 10 || digits.length === 11
+              ? `+55${digits}`
+              : null
       if (digits && !phone) return reply.code(400).send({ error: 'Invalid phone' })
       return asClient(request, reply, null, async (connection) => {
         await connection.query('SELECT luminix.client_save_profile($1, $2, $3)', [
@@ -518,11 +572,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
 
   app.put<{ Body: AnamnesisBody }>(
     '/client/me/anamnesis',
-    { bodyLimit: 450_000, schema: { body: anamnesisBody } },
+    { bodyLimit: 1_100_000, schema: { body: anamnesisBody } },
     async (request, reply) =>
       asClient(request, reply, request.body.space ?? null, async (connection, scope) => {
         if (!validRecord(request.body, scope?.hidden))
           return reply.code(400).send({ error: 'Invalid birth date' })
+        if (await identityProblem(connection, request.body, scope?.clinicId ?? null))
+          return reply.code(400).send({ error: 'Identification required' })
         await connection.query('SELECT luminix.client_save_anamnesis(NULL, $1::jsonb, $2)', [
           JSON.stringify(record(request.body)),
           request.body.photo,
@@ -533,11 +589,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
 
   app.put<{ Params: { slug: string }; Body: AnamnesisBody }>(
     '/client/spaces/:slug/anamnesis',
-    { bodyLimit: 450_000, schema: { params: slugParams, body: anamnesisBody } },
+    { bodyLimit: 1_100_000, schema: { params: slugParams, body: anamnesisBody } },
     async (request, reply) =>
       asClient(request, reply, request.params.slug, async (connection, scope) => {
         if (!validRecord(request.body, scope!.hidden))
           return reply.code(400).send({ error: 'Invalid birth date' })
+        if (await identityProblem(connection, request.body, scope!.clinicId))
+          return reply.code(400).send({ error: 'Identification required' })
         await connection.query('SELECT luminix.client_save_anamnesis($1, $2::jsonb, $3)', [
           request.params.slug,
           JSON.stringify(record(request.body)),

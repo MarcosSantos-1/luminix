@@ -203,6 +203,7 @@ type Me = {
     hidden?: string[]
     validityMonths?: number
     requestedAt?: string | null
+    identityRequired?: boolean
     discoveryPending?: boolean
   }[]
 }
@@ -727,7 +728,7 @@ type Store = {
   saveDiscovery: (slug: string, source: string) => Promise<string | null>
   saveAnamnesis: (
     slug: string | null,
-    record: { level: Level; answers: Answers; photo: string },
+    record: { level: Level; answers: Answers; photo: string; document?: string },
     /** Space that asked for it: its rules apply to the account record. */
     space?: string | null,
   ) => Promise<string | null>
@@ -940,6 +941,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           hidden: item.hidden ?? [],
           validityMonths: item.validityMonths,
           requestedAt: item.requestedAt,
+          identityRequired: item.identityRequired === true,
         },
         discoveryPending: item.discoveryPending === true,
       })),

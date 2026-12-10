@@ -15,6 +15,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import {
+  birthDateProblem,
   flowSteps,
   formatCpf,
   isValidCpf,
@@ -32,6 +33,7 @@ import {
   type Question,
 } from '@luminix/contracts/anamnesis'
 import type { SpaceSummary } from '../../lib/client-app/types'
+import { BirthDateField } from './birth-date-field'
 import { brandIcons } from './brand-icons'
 import { ContactFields, contactProblem, type Contact } from './contact-fields'
 import { SpaceLogo } from './ui'
@@ -58,6 +60,93 @@ async function toPortrait(file: File) {
       360,
     )
   return canvas.toDataURL('image/jpeg', 0.82)
+}
+
+/** Whole image, readable but small enough for the API. */
+async function toDocument(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', 0.7)
+}
+
+/** CPF or, for who has none (foreigners), a photo of a document. */
+function IdentityField({
+  answers,
+  set,
+  document: image,
+  onDocument,
+}: {
+  answers: Answers
+  set: (key: string, value: AnswerValue | undefined) => void
+  document: string
+  onDocument: (image: string) => void
+}) {
+  const sent = answers.identityDocument === 'sent'
+  const [byDocument, setByDocument] = useState(sent)
+  const [failure, setFailure] = useState('')
+  const digits = String(answers.cpf ?? '')
+  const invalid = digits.length === 11 && !isValidCpf(digits)
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    try {
+      onDocument(await toDocument(file))
+      set('identityDocument', 'sent')
+      setFailure('')
+    } catch {
+      setFailure('Não foi possível ler essa imagem. Tente outra.')
+    }
+  }
+
+  return (
+    <div className="aw-field">
+      {byDocument ? (
+        <div className="aw-field aw-photo aw-document">
+          <span className="aw-legend">Foto de um documento (passaporte, RNM, RG ou CNH)</span>
+          {image ? <img src={image} alt="Documento escolhido" /> : null}
+          <label className="aw-photo-button">
+            <ImagePlus size={20} aria-hidden />
+            {sent ? 'Trocar documento' : 'Enviar documento'}
+            <input type="file" accept="image/*" onChange={pick} />
+          </label>
+          {sent && !image ? <small>Documento já enviado.</small> : null}
+          {failure ? <small className="ca-error">{failure}</small> : null}
+        </div>
+      ) : (
+        <label className="aw-field">
+          <span className="aw-legend">CPF</span>
+          <input
+            className="aw-reveal"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="000.000.000-00"
+            aria-invalid={invalid || undefined}
+            value={formatCpf(digits)}
+            onChange={(event) => set('cpf', event.target.value.replace(/\D/g, '').slice(0, 11))}
+          />
+          {invalid ? (
+            <small className="ca-error">Esse CPF não é válido. Confira os números.</small>
+          ) : null}
+        </label>
+      )}
+      <button
+        type="button"
+        className="aw-link"
+        onClick={() => {
+          set(byDocument ? 'identityDocument' : 'cpf', undefined)
+          if (byDocument) onDocument('')
+          setByDocument(!byDocument)
+        }}
+      >
+        {byDocument ? 'Usar o CPF' : 'Não tenho CPF: enviar um documento'}
+      </button>
+    </div>
+  )
 }
 
 /** Answer card: picture, label and a radio (one answer) or checkbox (many). */
@@ -225,38 +314,13 @@ function QuestionField({
           <small>Nada se aplica? É só continuar.</small>
         </fieldset>
       )
-    case 'cpf': {
-      const digits = String(answers.cpf ?? '')
-      const invalid = digits.length === 11 && !isValidCpf(digits)
-      return (
-        <label className="aw-field">
-          <span className="aw-legend">{question.label}</span>
-          <input
-            className="aw-reveal"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="000.000.000-00"
-            aria-invalid={invalid || undefined}
-            value={formatCpf(digits)}
-            onChange={(event) => set('cpf', event.target.value.replace(/\D/g, '').slice(0, 11))}
-          />
-          {invalid ? (
-            <small className="ca-error">Esse CPF não é válido. Confira os números.</small>
-          ) : null}
-        </label>
-      )
-    }
     case 'date':
       return (
-        <label className="aw-field">
-          <span className="aw-legend">{question.label}</span>
-          <input
-            type="date"
-            value={String(answers[question.key] ?? '')}
-            max={new Date().toISOString().slice(0, 10)}
-            onChange={(event) => set(question.key, event.target.value)}
-          />
-        </label>
+        <BirthDateField
+          label={question.label}
+          value={String(answers[question.key] ?? '')}
+          onChange={(value) => set(question.key, value)}
+        />
       )
     case 'text':
       return (
@@ -313,6 +377,8 @@ export type WizardResult = {
   discovery?: string
   /** Nothing in the record changed: only "como descobriu" was asked. */
   discoveryOnly?: boolean
+  /** Identity document photo chosen now (no CPF). */
+  document?: string
 }
 
 export function AnamnesisWizard({
@@ -327,6 +393,7 @@ export function AnamnesisWizard({
   extra = [],
   hidden = [],
   discovery = null,
+  identity,
   account,
   onContact,
   preview,
@@ -346,6 +413,8 @@ export function AnamnesisWizard({
   hidden?: string[]
   /** Space name when it still wants to know how she found it. */
   discovery?: string | null
+  /** The space asks for CPF or a document; by default only complete records do. */
+  identity?: boolean
   /** Name, phone and e-mail already known (Google/Apple or typed before). */
   account: Contact
   onContact: (contact: Contact) => Promise<string | null>
@@ -358,11 +427,12 @@ export function AnamnesisWizard({
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
   const [contact, setContact] = useState<Contact>(account)
   const [busy, setBusy] = useState(false)
+  const [documentPhoto, setDocumentPhoto] = useState('')
   // Upgrades ask only what is missing (and the phone, when the account still has none).
   const [plan] = useState(() =>
     mode === 'upgrade'
       ? [
-          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden).map(
+          ...missingSteps(level, initial?.answers ?? {}, initial?.photo, hidden, identity).map(
             (step) => step.id,
           ),
           ...(account.phone ? [] : ['contact']),
@@ -381,6 +451,7 @@ export function AnamnesisWizard({
     hidden,
     discovery,
     extra,
+    identity,
   }).filter(
     (step) =>
       !plan ||
@@ -425,6 +496,7 @@ export function AnamnesisWizard({
       photo,
       discovery: typeof source === 'string' && discovery ? source : undefined,
       discoveryOnly,
+      document: documentPhoto || undefined,
     })
   }
 
@@ -436,13 +508,19 @@ export function AnamnesisWizard({
 
   async function next() {
     if (preview) return
+    if (step?.id === 'about' && answers.birthDate) {
+      const young = birthDateProblem(String(answers.birthDate))
+      if (young) return setProblem(young)
+    }
     if (step && !stepComplete(step, answers, photo))
       return setProblem(
         step.id === 'cpf' && answers.cpf
           ? 'Confira o CPF: os números não conferem.'
           : step.id === 'photo'
             ? 'Adicione uma foto para continuar.'
-            : 'Responda para continuar.',
+            : step.id === 'cpf'
+              ? 'Informe o CPF ou envie um documento.'
+              : 'Responda para continuar.',
       )
     if (step?.id === 'contact') {
       const invalid = contactProblem(contact)
@@ -562,7 +640,15 @@ export function AnamnesisWizard({
             <h1>{step.title}</h1>
             <p className="ca-lead">{step.subtitle}</p>
             {step.questions.map((question, position) =>
-              question.kind === 'contact' ? (
+              question.kind === 'cpf' ? (
+                <IdentityField
+                  key="cpf"
+                  answers={answers}
+                  set={set}
+                  document={documentPhoto}
+                  onDocument={setDocumentPhoto}
+                />
+              ) : question.kind === 'contact' ? (
                 <div
                   key="contact"
                   className="ca-form"
