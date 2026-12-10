@@ -6,6 +6,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { changePassword, updateAccount } from '../../lib/client-app/store'
 import type { Account } from '../../lib/client-app/types'
 import { ContactFields, readContact } from './contact-fields'
+import { SignInOptions } from './sign-in-options'
 import { toast } from './toast'
 import { Sheet } from './ui'
 
@@ -124,6 +125,7 @@ export function AccountSheets({
               Salvar
             </button>
           </form>
+          <SignInOptions />
         </Sheet>
       )}
 
