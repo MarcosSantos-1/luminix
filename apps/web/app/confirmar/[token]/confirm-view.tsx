@@ -8,15 +8,15 @@ import {
   Check,
   Clock3,
   MapPin,
-  MessageCircle,
   ShieldAlert,
-  Sparkles,
+  Stethoscope,
   UserRound,
 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import { expiresAt, type Level } from '@luminix/contracts/anamnesis'
 import { clinicTheme } from '../../../lib/public-clinic'
-import { useClient } from '../../../lib/client-app/store'
+import { claimVisit, useClient } from '../../../lib/client-app/store'
 
 type Answer = 'confirmed' | 'reschedule' | 'not_me' | 'canceled'
 
@@ -25,11 +25,20 @@ type Clinic = {
   slug: string | null
   theme: string | null
   logoUrl: string | null
-  whatsapp: string | null
   address: string | null
 }
 
+type Terms = {
+  canCancel: boolean
+  late: boolean
+  canReschedule: boolean
+  via: 'app' | 'pix' | null
+  paidCents: number
+  lateKeptCents: number
+}
+
 type Link = {
+  terms: Terms | null
   answer: Answer | null
   clinic: Clinic
   appointment: {
@@ -75,11 +84,6 @@ const weekday = (iso: string) =>
 const shortDay = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: zone })
 
-function whatsappLink(phone: string, text: string) {
-  const digits = phone.replace(/\D/g, '')
-  return digits.length >= 10 ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : null
-}
-
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -88,31 +92,43 @@ const initials = (name: string) =>
     .map((word) => word[0]?.toUpperCase())
     .join('') || name.slice(0, 1).toUpperCase()
 
-/** An .ics file for "Adicionar à agenda": works on iPhone, Android and desktop calendars. */
-function calendarFile(link: Link) {
+/** Apple opens the .ics straight into Calendar; elsewhere Google Calendar's own screen works. */
+function calendarHref(link: Link, token: string) {
+  if (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent))
+    return `${API_URL}/client/appointment-links/${token}/calendar.ics`
   const visit = link.appointment!
   const stamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
-  const escape = (text: string) => text.replace(/[\\,;]/g, (char) => `\\${char}`)
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Luminix//Confirmar//PT',
-    'BEGIN:VEVENT',
-    `UID:${visit.startsAt}-${encodeURIComponent(link.clinic.name)}@luminix.beauty`,
-    `DTSTAMP:${stamp(new Date().toISOString())}`,
-    `DTSTART:${stamp(visit.startsAt)}`,
-    `DTEND:${stamp(visit.endsAt)}`,
-    `SUMMARY:${escape(`${visit.service} · ${link.clinic.name}`)}`,
-    ...(link.clinic.address ? [`LOCATION:${escape(link.clinic.address)}`] : []),
-    'BEGIN:VALARM',
-    'TRIGGER:-PT2H',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${escape(visit.service)}`,
-    'END:VALARM',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ]
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`
+  const query = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `${visit.service} · ${link.clinic.name}`,
+    dates: `${stamp(visit.startsAt)}/${stamp(visit.endsAt)}`,
+    ...(link.clinic.address ? { location: link.clinic.address } : {}),
+  })
+  return `https://calendar.google.com/calendar/render?${query}`
+}
+
+const brl = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+/** What cancelling does with the time and the money, said before she confirms. */
+function cancelText(terms: Terms | null) {
+  if (!terms?.canCancel)
+    return 'Este espaço não permite cancelar online. Se você não puder ir, o horário é registrado como falta.'
+  if (!terms.via || !terms.paidCents)
+    return terms.late
+      ? 'O prazo combinado já passou, mas não há valor pago: nada será cobrado.'
+      : 'O horário fica livre para outra pessoa. Nada será cobrado.'
+  const kept = terms.late ? terms.lateKeptCents : 0
+  const back = Math.max(0, terms.paidCents - kept)
+  if (!back)
+    return `O prazo sem custo já passou. Não há estorno: o espaço fica com os ${brl(terms.paidCents)} pagos.`
+  const how =
+    terms.via === 'app'
+      ? 'No Pix volta na hora; no cartão, em alguns dias.'
+      : 'A devolução é feita pelo espaço, por Pix.'
+  return kept
+    ? `O prazo sem custo já passou. Você recebe ${brl(back)} de volta e o espaço fica com ${brl(kept)}. ${how}`
+    : `Você recebe os ${brl(back)} pagos de volta. ${how}`
 }
 
 /** Whether the space asks for a health record (levels II–III) this person lacks or let expire. */
@@ -165,8 +181,8 @@ export function ConfirmView({ token }: { token: string }) {
         setAsking(null)
         setFailure(
           body.error === 'Cancellation closed'
-            ? 'O prazo para cancelar por aqui já passou. Fale direto com o espaço.'
-            : 'Este horário já passou ou foi encerrado pelo espaço.',
+            ? 'Este espaço não permite cancelar online.'
+            : 'Este horário já passou ou foi encerrado.',
         )
         return
       }
@@ -232,7 +248,8 @@ export function ConfirmView({ token }: { token: string }) {
           <Message
             icon={<CalendarClock size={26} aria-hidden />}
             title="Este link não vale mais"
-            text="O horário já passou, foi remarcado ou o espaço mandou um link novo. Se precisar, fale direto com o espaço."
+            text="O horário já passou, mudou ou existe um link mais novo. Seus horários ficam na área do cliente."
+            action={{ href: '/cliente/agenda', label: 'Ver meus horários' }}
           />
         ) : state.kind === 'error' ? (
           <Message
@@ -244,7 +261,7 @@ export function ConfirmView({ token }: { token: string }) {
           <Message
             icon={<Check size={26} aria-hidden />}
             title="Obrigado por avisar"
-            text={`Avisamos o ${state.clinic.name} que esta mensagem chegou para a pessoa errada. Você não vai receber mais nada sobre esse horário por este link.`}
+            text={`Avisamos o ${state.clinic.name} que esta mensagem chegou para a pessoa errada. Este link não mostra mais nada.`}
           />
         ) : (
           <Ready
@@ -258,19 +275,32 @@ export function ConfirmView({ token }: { token: string }) {
           />
         )}
       </div>
-      <p className="confirm-footer">
-        <Sparkles size={13} aria-hidden /> Enviado pelo Luminix em nome do espaço
-      </p>
+      <p className="confirm-footer">Enviado pelo Luminix em nome do espaço</p>
     </main>
   )
 }
 
-function Message({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+function Message({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: ReactNode
+  title: string
+  text: string
+  action?: { href: string; label: string }
+}) {
   return (
     <section className="confirm-message">
       <span className="confirm-message-icon">{icon}</span>
       <h1>{title}</h1>
       <p>{text}</p>
+      {action ? (
+        <a className="confirm-primary" href={action.href}>
+          {action.label}
+        </a>
+      ) : null}
     </section>
   )
 }
@@ -294,33 +324,36 @@ function Ready({
 }) {
   // Confirming, moving or canceling asks for her Luminix account; "não sou eu" never does.
   const { ready, account } = useClient()
+  const router = useRouter()
+  const [moving, setMoving] = useState(false)
+  const [moveProblem, setMoveProblem] = useState('')
   const visit = link.appointment
   if (!visit) return null
   const back = `?voltar=${encodeURIComponent(`/confirmar/${token}`)}`
   const canceled = visit.status === 'canceled' || link.answer === 'canceled'
   const open = !canceled && ['scheduled', 'confirmed'].includes(visit.status)
   const confirmed = open && link.answer === 'confirmed'
-  const reschedule = open && link.answer === 'reschedule'
-  const when = `${dayLabel(visit.startsAt)}, ${clock(visit.startsAt)}`
-  const talk = (text: string) =>
-    link.clinic.whatsapp ? whatsappLink(link.clinic.whatsapp, text) : null
-  const rescheduleChat = talk(
-    `Olá! Sou ${visit.firstName} e preciso remarcar meu horário de ${visit.service} (${when}).`,
-  )
-  const cancelChat = talk(
-    `Olá! Sou ${visit.firstName} e preciso cancelar meu horário de ${visit.service} (${when}).`,
-  )
   const maps = link.clinic.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(link.clinic.address)}`
     : null
+
+  async function move() {
+    setMoving(true)
+    setMoveProblem('')
+    const result = await claimVisit(token)
+    if (result.appointmentId)
+      return router.push(`/cliente/agendar?remarcar=${result.appointmentId}`)
+    setMoving(false)
+    setMoveProblem(
+      'Este horário está ligado a outra conta. Entre com a conta em que você recebeu o convite.',
+    )
+  }
 
   const status = canceled
     ? { tone: 'bad', icon: CalendarX2, label: 'Horário cancelado' }
     : confirmed
       ? { tone: 'ok', icon: CalendarCheck2, label: 'Presença confirmada' }
-      : reschedule
-        ? { tone: 'wait', icon: CalendarClock, label: 'Pedido de remarcação enviado' }
-        : { tone: 'wait', icon: Clock3, label: 'Aguardando sua confirmação' }
+      : { tone: 'wait', icon: Clock3, label: 'Aguardando sua confirmação' }
   const StatusIcon = status.icon
 
   return (
@@ -330,12 +363,10 @@ function Ready({
       </p>
       <h1 className="confirm-title">
         {canceled
-          ? `Tudo certo, ${visit.firstName}. Horário cancelado.`
-          : reschedule
-            ? `Combinado, ${visit.firstName}!`
-            : confirmed
-              ? `Te esperamos, ${visit.firstName}!`
-              : `Oi, ${visit.firstName}! Confirma seu horário?`}
+          ? `Pronto, ${visit.firstName}. Horário cancelado.`
+          : confirmed
+            ? `Te esperamos, ${visit.firstName}!`
+            : `Oi, ${visit.firstName}! Confirma seu horário?`}
       </h1>
 
       <div className={`confirm-ticket${canceled ? ' is-void' : ''}`}>
@@ -347,7 +378,7 @@ function Ready({
         <dl className="confirm-visit">
           <div>
             <dt>
-              <Sparkles size={14} aria-hidden /> Serviço
+              <Stethoscope size={14} aria-hidden /> Serviço
             </dt>
             <dd>{visit.service}</dd>
           </div>
@@ -378,14 +409,14 @@ function Ready({
         </dl>
       </div>
 
-      {open && (confirmed || reschedule) ? (
-        <div className="confirm-extras">
-          <a className="confirm-chip" href={calendarFile(link)} download="horario.ics">
-            <CalendarPlus size={16} aria-hidden /> Adicionar à agenda
+      {open ? (
+        <div className="confirm-tiles">
+          <a href={calendarHref(link, token)} target="_blank" rel="noopener noreferrer">
+            <CalendarPlus size={20} aria-hidden /> Adicionar à agenda
           </a>
           {maps ? (
-            <a className="confirm-chip" href={maps} target="_blank" rel="noopener noreferrer">
-              <MapPin size={16} aria-hidden /> Como chegar
+            <a href={maps} target="_blank" rel="noopener noreferrer">
+              <MapPin size={20} aria-hidden /> Como chegar
             </a>
           ) : null}
         </div>
@@ -397,165 +428,136 @@ function Ready({
           confirmado.
         </p>
       ) : null}
-      {reschedule ? (
-        <p className="confirm-note">
-          Avisamos o espaço que você precisa de outro horário.
-          {rescheduleChat ? ' Se quiser adiantar, chame no WhatsApp.' : ' Eles vão falar com você.'}
-        </p>
-      ) : null}
       {canceled ? (
-        <p className="confirm-note">
-          O horário ficou livre para outra pessoa. Quando quiser voltar, é só chamar o espaço.
-        </p>
+        <>
+          <p className="confirm-note">O horário ficou livre. Quando quiser, é só agendar outro.</p>
+          <a className="confirm-primary" href="/cliente/agendar">
+            <CalendarPlus size={19} aria-hidden /> Agendar outro horário
+          </a>
+        </>
       ) : null}
       {open && recordPending(link.anamnesis) ? (
         <p className="confirm-note is-record">
-          <ShieldAlert size={16} aria-hidden /> Este espaço pede uma ficha de saúde antes do
-          atendimento. Chegue uns minutinhos antes para preencher com a equipe.
+          <ShieldAlert size={16} aria-hidden />
+          <span>
+            Este espaço pede uma ficha de saúde antes do atendimento.{' '}
+            <a href="/cliente/anamnese">Preencher agora</a>
+          </span>
         </p>
       ) : null}
 
-      {failure ? (
+      {failure || moveProblem ? (
         <p className="confirm-error" role="alert">
-          {failure}
+          {failure || moveProblem}
         </p>
       ) : null}
 
-      {open && asking === 'canceled' ? (
-        <div className="confirm-ask is-danger">
-          <p>
-            <strong>Cancelar este horário?</strong> Ele fica livre para outra pessoa e não dá para
-            desfazer por aqui.
-          </p>
-          <div>
+      {open && !account ? (
+        <div className="confirm-actions">
+          {ready ? (
+            <>
+              <a className="confirm-primary" href={`/cliente/entrar${back}`}>
+                <Check size={19} aria-hidden /> Entrar e confirmar
+              </a>
+              <a className="confirm-secondary" href={`/cliente/cadastro${back}`}>
+                <UserRound size={18} aria-hidden /> Criar minha conta
+              </a>
+              <p className="confirm-fine">
+                Com a conta você confirma, remarca ou cancela, e volta direto para este horário.
+              </p>
+            </>
+          ) : (
+            <p className="confirm-note" role="status">
+              Carregando…
+            </p>
+          )}
+        </div>
+      ) : open ? (
+        <div className="confirm-actions">
+          {!confirmed ? (
             <button
               type="button"
-              className="confirm-danger"
+              className="confirm-primary"
               disabled={Boolean(busy)}
-              onClick={() => onAnswer('canceled')}
+              onClick={() => onAnswer('confirmed')}
             >
-              {busy === 'canceled' ? 'Cancelando…' : 'Sim, cancelar'}
+              <Check size={19} aria-hidden />
+              {busy === 'confirmed' ? 'Confirmando…' : 'Confirmar presença'}
             </button>
-            <button type="button" className="confirm-link" onClick={() => onAsk(null)}>
-              Voltar
-            </button>
-          </div>
-        </div>
-      ) : open && asking === 'not_me' ? (
-        <div className="confirm-ask">
-          <p>Este horário não é seu? Vamos avisar o espaço e fechar este link.</p>
-          <div>
+          ) : null}
+          {link.terms?.canReschedule ? (
             <button
               type="button"
               className="confirm-secondary"
-              disabled={Boolean(busy)}
-              onClick={() => onAnswer('not_me')}
+              disabled={moving || Boolean(busy)}
+              onClick={() => void move()}
             >
-              {busy === 'not_me' ? 'Avisando…' : 'Sim, não sou eu'}
+              <CalendarClock size={18} aria-hidden />
+              {moving ? 'Abrindo…' : 'Remarcar'}
             </button>
-            <button type="button" className="confirm-link" onClick={() => onAsk(null)}>
+          ) : null}
+          <button type="button" className="confirm-cancel" onClick={() => onAsk('canceled')}>
+            <CalendarX2 size={18} aria-hidden /> Cancelar horário
+          </button>
+          {link.terms && !link.terms.canReschedule ? (
+            <p className="confirm-fine">O prazo para remarcar este horário já passou.</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {open ? (
+        <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
+          Não sou eu
+        </button>
+      ) : null}
+
+      {open && asking ? (
+        <div className="confirm-overlay" onClick={() => onAsk(null)}>
+          <div
+            className="confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="confirm-message-icon" aria-hidden>
+              {asking === 'canceled' ? <CalendarX2 size={26} /> : <UserRound size={26} />}
+            </span>
+            <h2 id="confirm-dialog-title">
+              {asking === 'canceled' ? 'Cancelar este horário?' : 'Este horário não é seu?'}
+            </h2>
+            {asking === 'canceled' ? (
+              <>
+                <p>
+                  {visit.service}, {dayLabel(visit.startsAt)} às {clock(visit.startsAt)}.
+                </p>
+                <p className={link.terms?.late ? 'confirm-dialog-warn' : undefined}>
+                  {cancelText(link.terms)}
+                </p>
+                {visit.cancelUntil ? (
+                  <p className="confirm-fine">
+                    Sem custo até {shortDay(visit.cancelUntil)} às {clock(visit.cancelUntil)}.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p>Vamos avisar o espaço e fechar este link.</p>
+            )}
+            {asking === 'not_me' || link.terms?.canCancel ? (
+              <button
+                type="button"
+                className="confirm-danger"
+                disabled={Boolean(busy)}
+                onClick={() => onAnswer(asking)}
+              >
+                {busy ? 'Enviando…' : asking === 'canceled' ? 'Sim, cancelar' : 'Sim, não sou eu'}
+              </button>
+            ) : null}
+            <button type="button" className="confirm-secondary" onClick={() => onAsk(null)}>
               Voltar
             </button>
           </div>
         </div>
-      ) : open && !account ? (
-        <>
-          <div className="confirm-actions">
-            {ready ? (
-              <>
-                <p className="confirm-note">
-                  Para confirmar ou remarcar, entre na sua conta Luminix. Leva um minuto e você
-                  volta direto para este horário.
-                </p>
-                <a className="confirm-primary" href={`/cliente/entrar${back}`}>
-                  <Check size={19} aria-hidden /> Entrar e confirmar
-                </a>
-                <a className="confirm-secondary" href={`/cliente/cadastro${back}`}>
-                  <UserRound size={18} aria-hidden /> Criar minha conta
-                </a>
-              </>
-            ) : (
-              <p className="confirm-note" role="status">
-                Carregando…
-              </p>
-            )}
-          </div>
-          <div className="confirm-more">
-            <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
-              Não sou eu
-            </button>
-          </div>
-        </>
-      ) : open ? (
-        <>
-          <div className="confirm-actions">
-            {reschedule && link.clinic.slug && account?.spaces[link.clinic.slug] ? (
-              <a className="confirm-primary" href="/cliente/agenda">
-                <CalendarClock size={18} aria-hidden /> Escolher outro horário
-              </a>
-            ) : null}
-            {!confirmed && !reschedule ? (
-              <button
-                type="button"
-                className="confirm-primary"
-                disabled={Boolean(busy)}
-                onClick={() => onAnswer('confirmed')}
-              >
-                <Check size={19} aria-hidden />
-                {busy === 'confirmed' ? 'Confirmando…' : 'Confirmar presença'}
-              </button>
-            ) : null}
-            {reschedule && rescheduleChat ? (
-              <a
-                className="confirm-whatsapp"
-                href={rescheduleChat}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <MessageCircle size={19} aria-hidden /> Chamar no WhatsApp
-              </a>
-            ) : null}
-            {!reschedule ? (
-              <button
-                type="button"
-                className="confirm-secondary"
-                disabled={Boolean(busy)}
-                onClick={() => onAnswer('reschedule')}
-              >
-                <CalendarClock size={18} aria-hidden />
-                {busy === 'reschedule' ? 'Enviando…' : 'Preciso remarcar'}
-              </button>
-            ) : null}
-          </div>
-          <div className="confirm-more">
-            {visit.cancelUntil ? (
-              <button
-                type="button"
-                className="confirm-link is-danger"
-                onClick={() => onAsk('canceled')}
-              >
-                Cancelar horário
-              </button>
-            ) : cancelChat ? (
-              <a
-                className="confirm-link"
-                href={cancelChat}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Precisa cancelar? Fale com o espaço
-              </a>
-            ) : null}
-            <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
-              Não sou eu
-            </button>
-          </div>
-          {visit.cancelUntil ? (
-            <p className="confirm-fine">
-              Cancelamento por aqui até {shortDay(visit.cancelUntil)} às {clock(visit.cancelUntil)}.
-            </p>
-          ) : null}
-        </>
       ) : null}
     </>
   )

@@ -995,6 +995,21 @@ export async function loadKnownIdentity(slug: string | null) {
   }
 }
 
+/** Takes the visit of a confirmation link into this account, to change it here. */
+export async function claimVisit(token: string) {
+  try {
+    const claim = await api<{ slug: string; appointmentId: string }>(
+      `/client/appointment-links/${token}/claim`,
+      { method: 'POST', body: {} },
+    )
+    await refreshMe()
+    setActiveSpace(claim.slug)
+    return { appointmentId: claim.appointmentId }
+  } catch (error) {
+    return { error: friendly(error) }
+  }
+}
+
 /** Extra questions and steps turned off by the space. */
 export async function loadSpaceAnamnesis(slug: string) {
   try {

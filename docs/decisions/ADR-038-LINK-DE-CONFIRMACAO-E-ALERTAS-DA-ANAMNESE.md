@@ -78,3 +78,9 @@ anamnese pelo link ou ao vincular a ficha local a uma conta pelo convite (ADR-02
   equipe fica "Agendado" (amarelo) até a cliente responder, seja qual for o status no banco.
 - **Página:** faixa com logo nas cores do tema, bilhete com data, "Adicionar à agenda" (.ics com
   lembrete de 2 h) e "Como chegar" depois de confirmar.
+
+## Tela de confirmação sem atendimento humano (2026-12-10)
+
+A tela não oferece contato com o espaço. Remarcar liga a ficha sem conta à conta da cliente e abre a
+escolha de horário. Cancelar depois do prazo é permitido, com a retenção do espaço (`client_request`);
+espaços que não aceitam cancelamento online continuam recusando (migration 0143).

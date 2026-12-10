@@ -260,6 +260,60 @@ describe('link de confirmação', () => {
     expect(refused.json().error).toBe('Cancellation closed')
   })
 
+  it('calendar file, late cancellation with retention and claiming the record', async () => {
+    await asOwner(() =>
+      sql(
+        `UPDATE luminix.booking_policies SET allow_client_cancellation = true,
+           cancellation_notice_minutes = 4320 WHERE clinic_id = $1`,
+        [clinic],
+      ),
+    )
+    const appointment = await visit('confirmed', 48)
+    const token = tokenOf((await issue(appointment)).json().url)
+    const base = `/client/appointment-links/${token}`
+
+    const file = await call(null, 'GET', `${base}/calendar.ics`)
+    expect(file.headers['content-type']).toContain('text/calendar')
+    expect(file.body).toContain('BEGIN:VCALENDAR')
+
+    const read = (await call(null, 'GET', base)).json()
+    expect(read.terms).toMatchObject({ canCancel: true, late: true, canReschedule: false })
+    expect(read.terms.clinicId).toBeUndefined()
+
+    const profile = (user: string) => call(user, 'POST', `${base}/claim`, {})
+    for (const user of ['cliente-link', 'outra-pessoa'])
+      await (async () => {
+        const app = await buildApp(
+          {},
+          {
+            database: connection,
+            tenantPool: { connect: async () => ({ ...connection, release: () => {} }) },
+            verifyToken: async (value) => ({ uid: value }),
+          },
+        )
+        await app.inject({
+          method: 'PUT',
+          url: '/client/me',
+          headers: { authorization: `Bearer ${user}` },
+          payload: { name: 'Pessoa', email: `${user}@example.com` },
+        })
+        await app.close()
+      })()
+    const claimed = await profile('cliente-link')
+    expect(claimed.statusCode).toBe(200)
+    expect(claimed.json()).toMatchObject({ appointmentId: appointment })
+    // The record already has an account: nobody else takes it.
+    expect((await profile('outra-pessoa')).statusCode).toBe(409)
+
+    expect((await call(null, 'POST', base, { answer: 'canceled' })).statusCode).toBe(200)
+    const [row] = await asOwner(() =>
+      sql('SELECT status, cancellation_origin FROM luminix.appointments WHERE id = $1', [
+        appointment,
+      ]),
+    )
+    expect(row).toEqual({ status: 'canceled', cancellation_origin: 'client_request' })
+  }, 30_000)
+
   it('refuses past visits, other clinics and malformed tokens', async () => {
     const past = await visit('scheduled', -3)
     expect((await issue(past)).statusCode).toBe(409)

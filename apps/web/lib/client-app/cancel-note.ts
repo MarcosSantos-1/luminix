@@ -14,8 +14,7 @@ export type CancelPreview = {
 /** What canceling does with the money, said before she confirms. Null: could not be checked. */
 export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: number) => string) {
   if (!preview) return 'Se você pagou pelo app, o estorno segue a regra de cancelamento do espaço.'
-  if (preview.closed)
-    return 'O prazo para cancelar por aqui já passou. Fale com o espaço para saber o que acontece com o que você pagou.'
+  if (preview.closed) return 'Este espaço não permite cancelar por aqui.'
   const { paidCents: paid, refundCents: back, pixDepositCents: pix } = preview
   if (pix != null) {
     const returns = preview.pixReturnCents ?? pix

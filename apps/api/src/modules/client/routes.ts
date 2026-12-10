@@ -11,6 +11,7 @@ import { connectReady, createConnectProvider } from '../payments/stripe-connect.
 import { refundDue } from '../payments/refunds.js'
 import { searchAddresses } from '../../shared/integrations/maps.js'
 import { giftRoutes } from './gifts.js'
+import { hashLinkToken, linkTokenPattern } from './appointment-links.js'
 import { loadClinicContact, sendLater } from '../notifications/clinic-mail.js'
 import { clientWelcomeEmail } from '../../shared/integrations/email/client-emails.js'
 import { inviteRoutes } from './invites.js'
@@ -482,6 +483,37 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       const spaces = (me as { spaces: { slug: string }[] }).spaces
       return { ...me, spaces: spaces.map((item) => ({ ...item, ...rules?.[item.slug] })) }
     }),
+  )
+
+  // "Remarcar" on the confirmation screen: the record of that visit joins her account.
+  app.post<{ Params: { token: string } }>(
+    '/client/appointment-links/:token/claim',
+    {
+      bodyLimit: 64,
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['token'],
+          properties: { token: { type: 'string', pattern: linkTokenPattern } },
+        },
+      },
+    },
+    async (request, reply) =>
+      asClient(request, reply, null, async (connection) => {
+        try {
+          return (
+            await connection.query('SELECT luminix.client_claim_from_link($1) AS claim', [
+              hashLinkToken(request.params.token),
+            ])
+          ).rows[0]?.claim
+        } catch (error) {
+          const code = (error as { code?: string }).code
+          if (code === 'P0002') return reply.code(404).send({ error: 'Link not found' })
+          if (code === '55000') return reply.code(409).send({ error: (error as Error).message })
+          throw error
+        }
+      }),
   )
 
   // What the record screen must not ask again. The CPF itself never leaves the server.
@@ -2507,11 +2539,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                                     b.late_change_retention_percent, 0)
                       ELSE 0 END AS pix_kept_percent,
                     -- Same condition that makes client_cancel_appointment refuse.
-                    a.deposit_status IS DISTINCT FROM 'awaiting' AND b.clinic_id IS NOT NULL AND (
-                      NOT b.allow_client_cancellation
-                      OR a.starts_at - make_interval(mins =>
-                           luminix.client_change_deadline_minutes(a.clinic_id, a.service_id)) < now()
-                    ) AS closed,
+                    a.deposit_status IS DISTINCT FROM 'awaiting' AND b.clinic_id IS NOT NULL
+                      AND NOT b.allow_client_cancellation AS closed,
                     CASE WHEN now() <= a.starts_at - make_interval(
                            mins => luminix.client_change_deadline_minutes(a.clinic_id, a.service_id))
                       THEN op.amount_cents

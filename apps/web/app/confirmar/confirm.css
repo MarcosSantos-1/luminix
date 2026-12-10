@@ -218,24 +218,28 @@
   text-transform: uppercase;
 }
 
-.confirm-extras {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.confirm-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
 }
-.confirm-chip {
-  display: inline-flex;
-  align-items: center;
+.confirm-tiles a {
+  display: grid;
+  justify-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
+  padding: 12px 8px;
   border: 1px solid var(--confirm-line);
-  border-radius: 999px;
+  border-radius: 18px;
   color: var(--confirm-deep);
   background: #fff;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
   text-decoration: none;
+}
+.confirm-tiles svg {
+  color: var(--confirm-accent);
 }
 .confirm-note {
   display: flex;
@@ -271,16 +275,17 @@
 }
 .confirm-primary,
 .confirm-secondary,
-.confirm-whatsapp,
+.confirm-cancel,
 .confirm-danger {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  width: 100%;
   min-height: 54px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 18px;
+  padding: 0 20px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
   font: inherit;
   font-size: 16px;
   font-weight: 700;
@@ -292,6 +297,7 @@
 }
 .confirm-primary:active,
 .confirm-secondary:active,
+.confirm-cancel:active,
 .confirm-danger:active {
   transform: scale(0.98);
 }
@@ -301,15 +307,16 @@
   box-shadow: 0 10px 24px color-mix(in srgb, var(--confirm-accent) 35%, transparent);
 }
 .confirm-secondary {
+  border-color: color-mix(in srgb, var(--confirm-accent) 45%, transparent);
   color: var(--confirm-deep);
-  background: var(--confirm-light);
+  background: #fff;
 }
-.confirm-whatsapp {
-  color: #fff;
-  background: #1faa59;
+.confirm-cancel {
+  min-height: 48px;
+  color: #b42323;
+  background: #fdecec;
 }
 .confirm-danger {
-  min-height: 46px;
   color: #fff;
   background: #c62828;
 }
@@ -319,13 +326,8 @@
   opacity: 0.6;
   cursor: default;
 }
-.confirm-more {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
-}
 .confirm-link {
+  justify-self: center;
   padding: 6px 4px;
   border: 0;
   color: var(--confirm-muted);
@@ -336,39 +338,55 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.confirm-link.is-danger {
-  color: #b42323;
-}
 .confirm-fine {
-  margin: -8px 0 0;
+  margin: 0;
   color: var(--confirm-muted);
   font-size: 12.5px;
   text-align: center;
 }
-.confirm-ask {
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   display: grid;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--confirm-light);
+  align-items: end;
+  justify-items: center;
+  padding: 12px;
+  background: rgb(20 6 14 / 55%);
 }
-.confirm-ask.is-danger {
-  background: #fdecec;
-}
-.confirm-ask p {
-  margin: 0;
-  font-size: 14.5px;
-  line-height: 1.45;
-}
-.confirm-ask > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+.confirm-dialog {
+  display: grid;
+  justify-items: center;
   gap: 10px;
+  width: 100%;
+  max-width: 440px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 22px 18px 18px;
+  border-radius: 28px;
+  background: var(--confirm-paper);
+  text-align: center;
 }
-.confirm-ask .confirm-danger,
-.confirm-ask .confirm-secondary {
-  flex: 1 1 160px;
+.confirm-dialog h2 {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 21px;
+}
+.confirm-dialog p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.confirm-dialog .confirm-dialog-warn {
+  padding: 12px 14px;
+  border-radius: 16px;
+  color: #6b4806;
+  background: #fff3d6;
+}
+@media (min-width: 600px) {
+  .confirm-overlay {
+    align-items: center;
+  }
 }
 
 .confirm-message {
@@ -427,14 +445,4 @@
   margin: 18px 0 0;
   color: var(--confirm-muted);
   font-size: 12px;
-}
-
-/* Entrar / criar conta antes de confirmar. */
-a.confirm-primary,
-a.confirm-secondary {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  text-decoration: none;
 }

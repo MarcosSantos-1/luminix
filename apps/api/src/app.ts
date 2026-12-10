@@ -1,4 +1,5 @@
 import Fastify, { type FastifyServerOptions } from 'fastify'
+import { onlinePaymentsOf } from './modules/payments/online-checkout.js'
 
 import { publicClinicRoutes } from './modules/public-clinics/routes.js'
 import { clientRoutes } from './modules/client/routes.js'
@@ -50,7 +51,7 @@ export async function buildApp(
     await publicClinicRoutes(app, auth.database)
     await clientRoutes(app, auth)
     // After clientRoutes: reuses its /client/ CORS hook and preflight.
-    await appointmentLinkRoutes(app, auth.database)
+    await appointmentLinkRoutes(app, auth.database, () => onlinePaymentsOf(auth))
     await paymentLinkRoutes(app, auth.database, auth.onlinePayments)
     await passwordResetRoutes(app, auth)
     await accountRecoveryRoutes(app, auth)
