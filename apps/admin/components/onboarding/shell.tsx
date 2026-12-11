@@ -4,7 +4,7 @@ import { ArrowLeft, BadgeCheck, Check, Headphones } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { supportWhatsAppUrl } from '@/components/manager/support'
 import { stepInfo } from './model'
-import { OnboardingLook } from './look'
+import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
 
 export function OnboardingShell({
   step,
@@ -59,9 +59,7 @@ export function OnboardingShell({
             >
               <ArrowLeft />
             </Button>
-            <Button className="ob2-exit" variant="ghost" isDisabled>
-              Pular
-            </Button>
+            <OnboardingStyleButton className="ob2-style-trigger" />
           </div>
         </div>
         {banner}
@@ -196,6 +194,7 @@ export function OnboardingShell({
       >
         <Headphones />
       </a>
+      <OnboardingStylePanel />
       <OnboardingLook />
     </main>
   )

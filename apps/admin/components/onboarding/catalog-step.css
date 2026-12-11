@@ -260,6 +260,31 @@
   }
 }
 
+/* White cards. */
+html[data-ob-cards='white'] .ob2-area .ob2-dialog,
+html[data-ob-cards='white'] .ob2-area-tools {
+  background: color-mix(in srgb, var(--space-accent, #e72875) 6%, #fff);
+}
+html[data-ob-cards='white'] .ob2-area .ob2-dialog,
+html[data-ob-cards='white'] .ob2-area .modal__heading {
+  color: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white'] .ob2-area-all {
+  border-color: color-mix(in srgb, var(--space-accent, #e72875) 40%, #fff);
+  color: var(--space-accent, #e72875);
+}
+html[data-ob-cards='white'] .ob2-area-input,
+html[data-ob-cards='white'] .ob2-area .ob2-row[aria-pressed='false'] {
+  border: 1px solid color-mix(in srgb, var(--space-accent, #e72875) 22%, #fff);
+}
+html[data-ob-cards='white'] .ob2-area .button.ob2-area-done {
+  background: var(--space-accent, #e72875);
+  color: #fff;
+  --button-bg: var(--space-accent, #e72875);
+  --button-bg-hover: var(--space-accent, #e72875);
+  --button-fg: #fff;
+}
+
 .ob2-area .ob2-row-create {
   flex: none;
   margin-bottom: 6px;

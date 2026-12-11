@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signOut } from 'firebase/auth'
-import { OnboardingLook } from './look'
+import { OnboardingLook } from './style-panel'
 import { getFirebaseAuth } from '@/lib/firebase'
 
 const preview = [
