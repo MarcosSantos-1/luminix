@@ -6222,3 +6222,35 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   display: grid;
   gap: 8px;
 }
+
+/* Choices over the wallpaper are read at a glance: solid unless picked, never faded. No blur
+   either: dozens of blurred cards are slow and fail to paint on iPhone. */
+.ob2:not([data-surface='solid']) .button.ob2-choice:not(.is-disabled),
+.ob2:not([data-surface='solid']) .button.ob2-hours-person:not(.is-disabled) {
+  opacity: 1;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ob2:not([data-surface='solid'])
+  .button.ob2-choice:not(.is-selected):not(.ob2-add-service):not(.is-disabled) {
+  --button-bg: color-mix(in srgb, var(--space-deep, #a8105a) 82%, #fff 18%);
+  --button-bg-hover: color-mix(in srgb, var(--space-deep, #a8105a) 74%, #fff 26%);
+  --button-bg-pressed: color-mix(in srgb, var(--space-deep, #a8105a) 78%, #fff 22%);
+  background: var(--button-bg) !important;
+  border-color: rgba(255, 255, 255, 0.45);
+  opacity: 1;
+}
+
+.ob2:not([data-surface='solid']) .button.ob2-choice.is-selected:not(.is-disabled) {
+  --button-bg: var(--space-accent, #ff2d79);
+  --button-bg-hover: var(--space-accent, #ff2d79);
+  --button-bg-pressed: var(--space-accent, #ff2d79);
+  background: var(--button-bg) !important;
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+.ob2:not([data-surface='solid']) .space-theme-option:not([aria-pressed='true']) {
+  opacity: 0.85;
+}
