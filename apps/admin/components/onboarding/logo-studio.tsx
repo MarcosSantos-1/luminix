@@ -4,6 +4,7 @@ import { Button, toast } from '@heroui/react'
 import {
   Camera,
   Flower2,
+  ImagePlus,
   Gem,
   Heart,
   Leaf,
@@ -13,13 +14,14 @@ import {
   Shapes,
   Sparkles,
   Star,
+  WandSparkles,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useClinic } from '@/components/clinic-workspace'
 import { useStaff } from '@/components/staff-provider'
 import { aiFile, askOnboardingAi, readDataUrl } from '@/lib/onboarding-ai'
 import { spaceTheme, spaceThemes, type SpaceTheme } from '@/lib/space-theme'
-import { BlurDialog } from './ui'
+import { BlurDialog, GlassField } from './ui'
 
 const icons = [
   { id: 'flor', label: 'Flor', icon: Flower2 },
@@ -59,22 +61,25 @@ async function whiteSquare(source: string, margin: number, clean: boolean): Prom
   return new File([blob], 'logo.png', { type: 'image/png' })
 }
 
-export type LogoStudioMode = 'photo' | 'icon' | 'missing' | null
+export type LogoStudioMode = 'create' | 'photo' | 'icon' | 'missing' | null
 
 /**
- * Logo without a ready file: photo of the sign or business card (AI) or an icon. Nothing is used
- * before the manager sees the result and confirms. Also the reminder when she moves on without one.
+ * The three ways to a logo: create it with AI (from the name or from a photo of the sign or card),
+ * an icon, or a file from the gallery. An AI logo is only used after the manager confirms it. Also the reminder when she moves on without one.
  */
 export function LogoStudio({
   mode,
   onModeChange,
   theme,
+  defaultName,
   onUse,
   onSkip,
 }: {
   mode: LogoStudioMode
   onModeChange: (mode: LogoStudioMode) => void
   theme: SpaceTheme | undefined
+  /** Prefills the name written in a logo created from text. */
+  defaultName: string
   onUse: (file: File) => Promise<void>
   /** Only on the reminder: move on without a logo. */
   onSkip: () => void
@@ -82,6 +87,10 @@ export function LogoStudio({
   const { clinic } = useClinic()
   const staff = useStaff()
   const camera = useRef<HTMLInputElement>(null)
+  const gallery = useRef<HTMLInputElement>(null)
+  const [typedName, setTypedName] = useState<string | null>(null)
+  const [idea, setIdea] = useState('')
+  const name = typedName ?? defaultName
   const [photo, setPhoto] = useState<File | null>(null)
   const [photoUrl, setPhotoUrl] = useState('')
   const [result, setResult] = useState('')
@@ -119,17 +128,22 @@ export function LogoStudio({
   }
 
   async function generate() {
-    if (!photo || busy) return
+    const fromPhoto = mode === 'photo' && photo
+    if (busy || (!fromPhoto && !name.trim())) return
     const current = ++request.current
     setBusy('ai')
     try {
       if (!staff.user) throw new Error('Sua sessão expirou. Entre novamente.')
-      const { data, mime } = await aiFile(photo, 1600)
+      let source: object = { name: name.trim(), idea: idea.trim() }
+      if (fromPhoto) {
+        const { data, mime } = await aiFile(photo, 1600)
+        source = { image: data, mime }
+      }
       const made = await askOnboardingAi<{ image: string; mime: string }>(
         clinic.id,
         await staff.user.getIdToken(),
         'logo-ai',
-        { image: data, mime, theme: spaceTheme(theme) },
+        { ...source, theme: spaceTheme(theme) },
       )
       const file = await whiteSquare(`data:${made.mime};base64,${made.image}`, 0, true)
       const url = await readDataUrl(file)
@@ -142,7 +156,7 @@ export function LogoStudio({
     }
   }
 
-  async function use(source: () => Promise<File>) {
+  async function apply(source: () => Promise<File>) {
     if (busy) return
     setBusy('save')
     try {
@@ -152,6 +166,13 @@ export function LogoStudio({
       toast.danger(error instanceof Error ? error.message : 'Não foi possível salvar o logo.')
       setBusy(null)
     }
+  }
+
+  async function fromGallery(file: File | undefined) {
+    if (gallery.current) gallery.current.value = ''
+    if (!file) return
+    onModeChange(null)
+    await apply(async () => file)
   }
 
   async function iconFile() {
@@ -167,6 +188,75 @@ export function LogoStudio({
 
   const Chosen = icons.find((item) => item.id === icon)!.icon
 
+  const choices = (
+    <>
+      <button
+        type="button"
+        className="ob2-logo-choice is-main"
+        disabled={busy !== null}
+        onClick={() => {
+          setResult('')
+          onModeChange('create')
+        }}
+      >
+        <WandSparkles size={22} aria-hidden />
+        Criar com IA
+      </button>
+      <button
+        type="button"
+        className="ob2-logo-choice"
+        disabled={busy !== null}
+        onClick={() => onModeChange('icon')}
+      >
+        <Shapes size={22} aria-hidden />
+        Usar ícone
+      </button>
+      <button
+        type="button"
+        className="ob2-logo-choice"
+        disabled={busy !== null}
+        onClick={() => gallery.current?.click()}
+      >
+        <ImagePlus size={22} aria-hidden />
+        {busy === 'save' && mode === null ? 'Enviando…' : 'Galeria'}
+      </button>
+    </>
+  )
+
+  const generateButton = (
+    <Button
+      className="ob2-cta"
+      fullWidth
+      isDisabled={busy !== null || (mode === 'create' && !name.trim())}
+      onPress={() => void generate()}
+    >
+      {busy === 'ai' ? <Loader2 className="ob2-upload-spinner" size={18} /> : null}
+      {busy === 'ai' ? 'Criando… até 1 minuto' : 'Criar logo'}
+    </Button>
+  )
+
+  const confirm = (
+    <>
+      <Button
+        className="ob2-cta"
+        fullWidth
+        isDisabled={busy !== null}
+        onPress={() => void apply(() => whiteSquare(result, 0, false))}
+      >
+        {busy === 'save' ? 'Salvando…' : 'Usar este logo'}
+      </Button>
+      <Button
+        className="ob2-quiet"
+        variant="ghost"
+        fullWidth
+        isDisabled={busy !== null}
+        onPress={() => void generate()}
+      >
+        {busy === 'ai' ? 'Criando outro…' : 'Tentar de novo'}
+      </Button>
+    </>
+  )
+
   return (
     <>
       <input
@@ -177,36 +267,60 @@ export function LogoStudio({
         hidden
         onChange={(event) => pick(event.target.files?.[0])}
       />
-      <div className="ob2-logo-extras">
-        <Button className="ob2-quiet" variant="ghost" onPress={() => camera.current?.click()}>
-          <Camera size={16} /> Criar com uma foto
-        </Button>
-        <Button className="ob2-quiet" variant="ghost" onPress={() => onModeChange('icon')}>
-          <Shapes size={16} /> Usar um ícone
-        </Button>
-      </div>
+      <input
+        ref={gallery}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(event) => void fromGallery(event.target.files?.[0])}
+      />
+      <div className="ob2-logo-choices">{choices}</div>
 
       <BlurDialog
         isOpen={mode === 'missing'}
         onOpenChange={(open) => !open && onModeChange(null)}
         size="md"
         title="Seu espaço está sem logo"
-        description="Tire uma foto do seu logotipo ou cartão de visita: nós criamos ou estilizamos o logo para você."
+        description="Escolha como criar o seu."
       >
-        <Button className="ob2-cta" fullWidth onPress={() => camera.current?.click()}>
-          <Camera size={18} /> Tirar foto do logo ou cartão
-        </Button>
-        <Button
-          className="ob2-quiet"
-          variant="ghost"
-          fullWidth
-          onPress={() => onModeChange('icon')}
-        >
-          <Shapes size={16} /> Usar um ícone como logo
-        </Button>
+        <div className="ob2-logo-choices">{choices}</div>
         <Button className="ob2-quiet" variant="ghost" fullWidth onPress={onSkip}>
           Continuar sem logo
         </Button>
+      </BlurDialog>
+
+      <BlurDialog
+        isOpen={mode === 'create'}
+        onOpenChange={(open) => !open && close()}
+        size="md"
+        title={result ? 'É esse o seu logo?' : 'Criar logo com IA'}
+        description={result ? 'Confira o nome letra por letra.' : undefined}
+        footer={result ? confirm : generateButton}
+      >
+        {result ? (
+          /* eslint-disable-next-line @next/next/no-img-element -- local preview */
+          <img className="ob2-logo-result" src={result} alt="Logo criado" />
+        ) : (
+          <>
+            <GlassField label="Nome no logo" value={name} maxLength={80} onChange={setTypedName} />
+            <GlassField
+              label="Como você imagina? (opcional)"
+              value={idea}
+              maxLength={200}
+              placeholder="Ex.: delicado, com uma flor"
+              onChange={setIdea}
+            />
+            <Button
+              className="ob2-quiet"
+              variant="ghost"
+              fullWidth
+              isDisabled={busy !== null}
+              onPress={() => camera.current?.click()}
+            >
+              <Camera size={16} /> Já tenho um logo: tirar foto
+            </Button>
+          </>
+        )}
       </BlurDialog>
 
       <BlurDialog
@@ -216,42 +330,10 @@ export function LogoStudio({
         title={result ? 'É esse o seu logo?' : 'Vamos criar um logo'}
         description={
           result
-            ? 'Confira o nome letra por letra: a IA pode errar. Ele só é usado se você confirmar.'
-            : 'A IA vai limpar o logo da sua foto, mantendo o desenho e as cores, em fundo branco. Você vê o resultado antes de usar.'
+            ? 'Confira o nome letra por letra.'
+            : 'A IA limpa o logo da foto e põe em fundo branco.'
         }
-        footer={
-          result ? (
-            <>
-              <Button
-                className="ob2-cta"
-                fullWidth
-                isDisabled={busy !== null}
-                onPress={() => void use(() => whiteSquare(result, 0, false))}
-              >
-                {busy === 'save' ? 'Salvando…' : 'Usar este logo'}
-              </Button>
-              <Button
-                className="ob2-quiet"
-                variant="ghost"
-                fullWidth
-                isDisabled={busy !== null}
-                onPress={() => void generate()}
-              >
-                {busy === 'ai' ? 'Criando outro…' : 'Tentar de novo'}
-              </Button>
-            </>
-          ) : (
-            <Button
-              className="ob2-cta"
-              fullWidth
-              isDisabled={busy !== null}
-              onPress={() => void generate()}
-            >
-              {busy === 'ai' ? <Loader2 className="ob2-upload-spinner" size={18} /> : null}
-              {busy === 'ai' ? 'Criando seu logo… até 1 minuto' : 'Criar logo'}
-            </Button>
-          )
-        }
+        footer={result ? confirm : generateButton}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
         <img
@@ -282,13 +364,13 @@ export function LogoStudio({
         onOpenChange={(open) => !open && close()}
         size="md"
         title="Escolha um ícone"
-        description="Ele vira seu logo, em fundo branco e na cor do tema. Dá para trocar depois."
+        description="Na cor do tema. Dá para trocar depois."
         footer={
           <Button
             className="ob2-cta"
             fullWidth
             isDisabled={busy !== null}
-            onPress={() => void use(iconFile)}
+            onPress={() => void apply(iconFile)}
           >
             {busy === 'save' ? 'Salvando…' : 'Usar este ícone'}
           </Button>

@@ -12,7 +12,6 @@ import { useClinic } from '@/components/clinic-workspace'
 import { OnboardingShell } from '@/components/onboarding/shell'
 import type { LogoStudioMode } from '@/components/onboarding/logo-studio'
 import {
-  CatalogStep,
   ClinicStep,
   PaymentsStep,
   HoursStep,
@@ -20,6 +19,7 @@ import {
   ServicesStep,
   TeamStep,
 } from '@/components/onboarding/steps'
+import { CatalogStep } from '@/components/onboarding/catalog-step'
 import {
   defaultWeekSchedule,
   enforcePaymentPreferences,
@@ -58,6 +58,7 @@ import {
   type Service,
 } from '@/components/onboarding/model'
 import './onboarding.css'
+import './surface.css'
 
 const stripeRequiredMessage =
   'Conclua o cadastro Stripe e aguarde a liberação de pagamentos e repasses, ou escolha “Receber fora do app” para continuar.'

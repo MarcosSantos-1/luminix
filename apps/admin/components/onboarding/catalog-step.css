@@ -1,0 +1,287 @@
+.ob2-catalog2 {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Areas: small tiles, so all of them fit in about one phone screen. */
+.ob2-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ob2 button.ob2-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 12px 4px 10px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 12%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 140ms ease;
+}
+.ob2 button.ob2-tile:active {
+  transform: scale(0.96);
+}
+.ob2 button.ob2-tile img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+.ob2 button.ob2-tile span {
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  hyphens: auto;
+  overflow-wrap: normal;
+}
+.ob2 button.ob2-tile b {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--space-accent, #e72875);
+  font-size: 12px;
+}
+.ob2 button.ob2-tile.is-selected {
+  border: 2px solid #fff;
+  background: var(--space-accent, #ff2d79);
+  color: #fff;
+}
+@media (min-width: 720px) {
+  .ob2-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .ob2 button.ob2-tile {
+    min-height: 140px;
+  }
+  .ob2 button.ob2-tile img {
+    width: 80px;
+    height: 80px;
+  }
+  .ob2 button.ob2-tile span {
+    font-size: 14px;
+  }
+}
+
+.ob2-results h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ob2-rows {
+  display: grid;
+  gap: 6px;
+}
+@media (min-width: 720px) {
+  .ob2-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ob2-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--space-deep, #34101f);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ob2-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ob2-row-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--space-accent, #e72875) 12%, #fff);
+  color: var(--space-accent, #e72875);
+}
+.ob2-row-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.ob2-row-copy strong {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.ob2-row-copy em {
+  margin-left: 6px;
+  font-size: 11px;
+  font-style: normal;
+  opacity: 0.7;
+}
+.ob2-row-copy small {
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+.ob2-row[aria-pressed='true'] {
+  background: var(--space-accent, #e72875);
+  border-color: #fff;
+  color: #fff;
+}
+.ob2-row[aria-pressed='true'] .ob2-row-mark {
+  background: #fff;
+}
+
+/* The area opens over the whole phone screen: nothing from the page behind competes with it. */
+.ob2-dialog-backdrop .modal__container.ob2-dialog-container.ob2-area {
+  width: min(760px, 100%) !important;
+  max-width: min(760px, 100%) !important;
+  height: 100dvh;
+  padding: 24px;
+}
+.ob2-area .ob2-dialog.modal__dialog,
+.ob2-area .ob2-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  background: var(--space-deep, #a8105a);
+  border: 1px solid rgb(255 255 255 / 28%);
+  color: #fff;
+}
+.ob2-area .modal__heading {
+  color: #fff;
+}
+.ob2-area .modal__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+.ob2-area-tools,
+.ob2-area-new {
+  display: flex;
+  gap: 8px;
+}
+.ob2-area-tools {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  margin-top: -4px;
+  padding: 4px 0 8px;
+  background: var(--space-deep, #a8105a);
+}
+.ob2-area-input {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--space-deep, #34101f);
+}
+.ob2-area-input input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.ob2-area-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 13px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ob2-area-all:disabled {
+  opacity: 0.45;
+}
+.ob2-area .button.ob2-area-done {
+  min-height: 52px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--space-accent, #e72875);
+  font-weight: 750;
+  --button-bg: #fff;
+  --button-bg-hover: #fff;
+  --button-fg: var(--space-accent, #e72875);
+}
+
+@media (max-width: 719px) {
+  .ob2-dialog-backdrop .modal__container.ob2-dialog-container.ob2-area {
+    padding: 0;
+  }
+  .ob2-area .ob2-dialog {
+    border: 0;
+    border-radius: 0 !important;
+  }
+  .ob2-area .modal__header {
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .ob2-area .modal__footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* White cards. */
+html[data-ob-cards='white'] .ob2-area .ob2-dialog,
+html[data-ob-cards='white'] .ob2-area-tools {
+  background: color-mix(in srgb, var(--space-accent, #e72875) 6%, #fff);
+}
+html[data-ob-cards='white'] .ob2-area .ob2-dialog,
+html[data-ob-cards='white'] .ob2-area .modal__heading {
+  color: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white'] .ob2-area-all {
+  border-color: color-mix(in srgb, var(--space-accent, #e72875) 40%, #fff);
+  color: var(--space-accent, #e72875);
+}
+html[data-ob-cards='white'] .ob2-area-input,
+html[data-ob-cards='white'] .ob2-area .ob2-row[aria-pressed='false'] {
+  border: 1px solid color-mix(in srgb, var(--space-accent, #e72875) 22%, #fff);
+}
+html[data-ob-cards='white'] .ob2-area .button.ob2-area-done {
+  background: var(--space-accent, #e72875);
+  color: #fff;
+  --button-bg: var(--space-accent, #e72875);
+  --button-bg-hover: var(--space-accent, #e72875);
+  --button-fg: #fff;
+}

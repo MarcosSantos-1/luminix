@@ -2,14 +2,15 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@heroui/react'
 import {
-  CatalogStep,
   ClinicStep,
   ServicesStep,
   TeamStep,
   ScheduleStep,
   PaymentsStep,
 } from '@/components/onboarding/steps'
+import { CatalogStep } from '@/components/onboarding/catalog-step'
 import { OnboardingShell } from '@/components/onboarding/shell'
+import { WelcomeStep } from '@/components/onboarding/welcome'
 import { HoursStep } from '@/components/onboarding/hours-editor'
 import { SpaceCopyEffect, SpaceKindProvider } from '@/lib/space-kind'
 import { ClinicVisualFixture } from '@/components/clinic-workspace'
@@ -23,6 +24,7 @@ import {
   type Payload,
 } from '@/components/onboarding/model'
 import '../c/[clinicId]/onboarding/onboarding.css'
+import '../c/[clinicId]/onboarding/surface.css'
 const initial = {
   name: 'Espaço de teste',
   ownerName: 'Gestora de teste',
@@ -195,6 +197,7 @@ export default function QA({
         />
       </main>
     )
+  if (initialView === 'welcome') return <WelcomeStep busy={false} onStart={() => {}} preview />
   const step = Math.min(9, Math.max(1, views.indexOf(view) + 1))
   const props = {
     payload,

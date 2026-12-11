@@ -95,6 +95,17 @@ describe('onboarding AI', () => {
     expect(read[0]!.content[1]).toMatchObject({ type: 'input_file' })
   })
 
+  it('draws a new logo from the name, and refuses one with nothing to draw', async () => {
+    const calls = prompts.length
+    const empty = await post('owner-a', 'a', 'logo-ai', { theme: 'rosa', name: '  ' })
+    expect(empty.statusCode).toBe(400)
+    expect(prompts).toHaveLength(calls)
+
+    const made = await post('owner-a', 'a', 'logo-ai', { theme: 'rosa', name: 'Studio Luniere' })
+    expect(made.statusCode).toBe(200)
+    expect(prompts.at(-1)).toContain('"Studio Luniere"')
+  })
+
   it('keeps another space out and records what was spent', async () => {
     const calls = prompts.length
     expect((await post('owner-b', 'a', 'logo-ai', logo)).statusCode).toBe(403)
@@ -105,7 +116,11 @@ describe('onboarding AI', () => {
       [clinics.get('a')],
     )
     await db.exec('SET ROLE luminix_api')
-    expect(rows.map((row) => row.purpose)).toEqual(['onboarding_logo', 'onboarding_services'])
+    expect(rows.map((row) => row.purpose)).toEqual([
+      'onboarding_logo',
+      'onboarding_services',
+      'onboarding_logo',
+    ])
   })
 
   it('publishes the chosen category when the setup is completed', async () => {

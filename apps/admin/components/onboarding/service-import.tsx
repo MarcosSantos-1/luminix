@@ -1,8 +1,8 @@
 'use client'
 
-import { Button, Checkbox, Label, toast } from '@heroui/react'
+import { Button, toast } from '@heroui/react'
 import { FileUp, Loader2 } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useClinic } from '@/components/clinic-workspace'
 import { useStaff } from '@/components/staff-provider'
 import rawCatalog from '@/lib/service-catalog.json'
@@ -20,7 +20,22 @@ import { BlurDialog } from './ui'
 
 const catalog = rawCatalog as CatalogItem[]
 
-/** "Send your price list": the AI proposes, the manager checks and only then it enters. */
+const maxFiles = 6
+
+type Result = {
+  added: ImportRow[]
+  updated: ImportRow[]
+  same: number
+  left: number
+  failed: number
+  /** The agenda as it was, for "Desfazer". */
+  before: Pick<Payload, 'services' | 'occupations'>
+}
+
+/**
+ * "Send your price list": what the AI reads goes straight into the agenda, and a summary says what
+ * changed (with undo). Sending again only brings what is new; repeats stay as they are.
+ */
 export function ServiceImport({
   payload,
   setPayload,
@@ -31,42 +46,55 @@ export function ServiceImport({
   const { clinic } = useClinic()
   const staff = useStaff()
   const input = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  const [rows, setRows] = useState<ImportRow[] | null>(null)
-  const [skipped, setSkipped] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState('')
+  const [result, setResult] = useState<Result | null>(null)
+  // Reading takes a while: apply on the agenda as it is when the answer arrives.
+  const latest = useRef(payload)
+  useEffect(() => {
+    latest.current = payload
+  }, [payload])
 
-  async function read(file: File | undefined) {
-    if (!file || busy) return
-    setBusy(true)
-    try {
-      if (!staff.user) throw new Error('Sua sessão expirou. Entre novamente.')
-      const { data, mime } = await aiFile(file)
-      const names = catalog.filter((item) => !item.avaliacao).map((item) => item.nome)
-      const known = [...new Set([...payload.services.map((service) => service.name), ...names])]
-      const result = await askOnboardingAi<{ services: FoundService[] }>(
-        clinic.id,
-        await staff.user.getIdToken(),
-        'service-import',
-        { file: data, mime, known },
-      )
-      const plan = planImport(result.services, payload.services, names)
-      if (!plan.length) throw new Error('Não encontramos tratamentos nesse arquivo.')
-      setSkipped(new Set())
-      setRows(plan)
-    } catch (error) {
-      toast.danger(error instanceof Error ? error.message : 'Não foi possível ler o arquivo.')
-    } finally {
-      setBusy(false)
-      if (input.current) input.current.value = ''
+  async function read(files: File[]) {
+    if (!files.length || busy) return
+    const chosen = files.slice(0, maxFiles)
+    const names = catalog.filter((item) => !item.avaliacao).map((item) => item.nome)
+    const found: FoundService[] = []
+    let failed = 0
+    let problem = ''
+    for (const [position, file] of chosen.entries()) {
+      setBusy(chosen.length > 1 ? `Lendo ${position + 1} de ${chosen.length}…` : 'Lendo sua lista…')
+      try {
+        if (!staff.user) throw new Error('Sua sessão expirou. Entre novamente.')
+        const { data, mime } = await aiFile(file)
+        const known = [
+          ...new Set([
+            ...latest.current.services.map((service) => service.name),
+            ...found.map((service) => service.name),
+            ...names,
+          ]),
+        ].slice(0, 500)
+        const answer = await askOnboardingAi<{ services: FoundService[] }>(
+          clinic.id,
+          await staff.user.getIdToken(),
+          'service-import',
+          { file: data, mime, known },
+        )
+        found.push(...answer.services)
+      } catch (error) {
+        failed += 1
+        problem = error instanceof Error ? error.message : 'Não foi possível ler o arquivo.'
+      }
     }
-  }
+    setBusy('')
+    if (input.current) input.current.value = ''
 
-  const chosen = rows?.filter((row) => !skipped.has(row.key)) ?? []
-  const room = Math.max(0, 80 - payload.services.length)
-  const adding = chosen.filter((row) => row.kind === 'add').length
-
-  function confirm() {
-    const services = applyImport<Service>(chosen, payload.services, (row) => {
+    const current = latest.current
+    const rows = planImport(found, current.services, names)
+    if (!rows.length) {
+      toast.danger(problem || 'Não encontramos tratamentos nesse arquivo.')
+      return
+    }
+    const services = applyImport<Service>(rows, current.services, (row) => {
       const item = catalog.find((entry) => entry.nome === row.catalogName)
       return serviceFromCatalog(
         item ?? {
@@ -76,17 +104,36 @@ export function ServiceImport({
           duracao_minutos: 60,
           preco_sugerido_brl: 0,
         },
-        payload.clinic.defaultAudience,
+        current.clinic.defaultAudience,
       )
     })
     setPayload({
-      ...payload,
+      ...current,
       services,
       occupations: [...new Set(services.map((service) => service.category))].slice(0, 20),
     })
-    setRows(null)
-    toast.success('Lista aplicada. Confira os valores na próxima etapa.')
+    const fitted = services.length - current.services.length
+    const added = rows.filter((row) => row.kind === 'add')
+    setResult({
+      added: added.slice(0, fitted),
+      updated: rows.filter((row) => row.kind === 'update'),
+      same: rows.filter((row) => row.kind === 'same').length,
+      left: added.length - fitted,
+      failed,
+      before: { services: current.services, occupations: current.occupations },
+    })
   }
+
+  const line = (row: ImportRow) => (
+    <li key={row.key}>
+      <strong>{row.name}</strong>
+      <small>
+        {row.category}
+        {row.priceCents === null ? '' : ` · ${formatMoney(row.priceCents)}`}
+        {row.durationMinutes ? ` · ${formatDuration(row.durationMinutes)}` : ''}
+      </small>
+    </li>
+  )
 
   return (
     <div className="ob2-import">
@@ -94,73 +141,80 @@ export function ServiceImport({
         ref={input}
         type="file"
         accept={importTypes}
+        multiple
         hidden
-        onChange={(event) => void read(event.target.files?.[0])}
+        onChange={(event) => void read([...(event.target.files ?? [])])}
       />
       <Button
         className="ob2-import-button"
         fullWidth
-        isDisabled={busy}
+        isDisabled={busy !== ''}
         onPress={() => input.current?.click()}
       >
         {busy ? <Loader2 className="ob2-upload-spinner" size={18} /> : <FileUp size={18} />}
-        {busy ? 'Lendo sua lista…' : 'Enviar minha lista de tratamentos'}
+        {busy || 'Enviar fotos da minha tabela'}
       </Button>
       <small aria-live="polite">
-        {busy
-          ? 'Pode levar até um minuto.'
-          : 'Foto, PDF ou texto. A IA preenche os valores e você confere antes.'}
+        {busy ? 'Pode levar até um minuto.' : 'Foto, PDF ou texto. Pode enviar várias.'}
       </small>
       <BlurDialog
-        isOpen={rows !== null}
-        onOpenChange={(open) => !open && setRows(null)}
+        isOpen={result !== null}
+        onOpenChange={(open) => !open && setResult(null)}
         size="md"
-        title="Confira o que lemos"
-        description="A IA pode errar. Desmarque o que não quiser; nada muda antes de você confirmar."
+        title={
+          result?.added.length || result?.updated.length ? 'Pronto, preenchemos' : 'Nada novo aqui'
+        }
+        description="Confira os valores: a IA pode errar."
         footer={
-          <Button className="ob2-cta" fullWidth isDisabled={!chosen.length} onPress={confirm}>
-            Aplicar {chosen.length} {chosen.length === 1 ? 'item' : 'itens'}
-          </Button>
+          <>
+            <Button className="ob2-cta" fullWidth onPress={() => setResult(null)}>
+              Ok
+            </Button>
+            {result?.added.length || result?.updated.length ? (
+              <Button
+                className="ob2-quiet"
+                variant="ghost"
+                fullWidth
+                onPress={() => {
+                  setPayload({ ...latest.current, ...result.before })
+                  setResult(null)
+                }}
+              >
+                Desfazer
+              </Button>
+            ) : null}
+          </>
         }
       >
-        {adding > room ? (
+        {result?.failed ? (
           <p className="ob2-field-error" role="alert">
-            A agenda aceita 80 serviços: só {room} novos vão entrar.
+            {result.failed === 1
+              ? '1 arquivo não pôde ser lido. Envie de novo.'
+              : `${result.failed} arquivos não puderam ser lidos. Envie de novo.`}
           </p>
         ) : null}
-        <ul className="ob2-import-list">
-          {rows?.map((row) => (
-            <li key={row.key}>
-              <Checkbox
-                className="ob2-import-row"
-                isSelected={!skipped.has(row.key)}
-                onChange={(selected) =>
-                  setSkipped((current) => {
-                    const next = new Set(current)
-                    if (selected) next.delete(row.key)
-                    else next.add(row.key)
-                    return next
-                  })
-                }
-              >
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <Label>
-                    <strong>{row.name}</strong>
-                    <small>
-                      {row.kind === 'update' ? 'Atualiza o que já está' : `Novo · ${row.category}`}
-                      {' · '}
-                      {row.priceCents === null ? 'sem preço na lista' : formatMoney(row.priceCents)}
-                      {row.durationMinutes ? ` · ${formatDuration(row.durationMinutes)}` : ''}
-                    </small>
-                  </Label>
-                </Checkbox.Content>
-              </Checkbox>
-            </li>
-          ))}
-        </ul>
+        {result?.left ? (
+          <p className="ob2-field-error" role="alert">
+            A agenda aceita 80 serviços: {result.left} ficaram de fora.
+          </p>
+        ) : null}
+        {result?.added.length ? (
+          <>
+            <p className="ob2-dialog-section">Novos · {result.added.length}</p>
+            <ul className="ob2-import-list">{result.added.map(line)}</ul>
+          </>
+        ) : null}
+        {result?.updated.length ? (
+          <>
+            <p className="ob2-dialog-section">Atualizados · {result.updated.length}</p>
+            <ul className="ob2-import-list">{result.updated.map(line)}</ul>
+          </>
+        ) : null}
+        {result?.same ? (
+          <p className="ob2-copy">
+            {result.same === 1 ? '1 já estava na agenda.' : `${result.same} já estavam na agenda.`}
+          </p>
+        ) : null}
       </BlurDialog>
     </div>
   )

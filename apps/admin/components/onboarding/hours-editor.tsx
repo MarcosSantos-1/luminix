@@ -642,16 +642,12 @@ export function HoursStep({
             <span className="ob2-guide-icon" aria-hidden>
               <Info size={18} />
             </span>
-            <p className="ob2-guide-copy">
-              Comece pela clínica: ligue os dias, o horário e o intervalo de cada dia. Depois toque
-              em Você. O atendimento segue a clínica até você desligar “Seguir horário da clínica”.
-            </p>
+            <p className="ob2-guide-copy">Primeiro os dias da clínica, depois os seus.</p>
           </Card.Content>
         </Card>
       ) : (
         <p className="ob2-hours-lead">
-          Comece pelo card da clínica. Cada dia tem o próprio horário e intervalo. A profissional
-          segue esse horário até você desligar “Seguir horário da clínica”.
+          Primeiro a clínica. A equipe segue o mesmo horário até você mudar.
         </p>
       )}
       {cards}
@@ -666,13 +662,7 @@ export function HoursStep({
                     ? 'Dias em que você trabalha'
                     : `Dias em que ${personName ?? 'esta pessoa'} trabalha`}
               </h2>
-              <p className="ob2-hours-hint">
-                {editingClinic
-                  ? 'Cada cartão é um dia. Ligue “Abre neste dia”, escolha o horário e o intervalo daquele dia. O visto no canto mostra que o dia está aberto. Feriados ficam no cartão com a estrela.'
-                  : follows
-                    ? 'Estes horários acompanham a clínica. Desligue “Seguir horário da clínica” para alterar só esta pessoa. O atendimento em domicílio continua em cada dia.'
-                    : 'Estes horários são só desta pessoa. Cada dia tem o próprio intervalo. Ligue “Seguir horário da clínica” para voltar a acompanhar a clínica.'}
-              </p>
+              <p className="ob2-hours-hint">Ligue o dia e escolha o horário.</p>
               {editingClinic ? null : (
                 <Switch
                   className="ob2-switch"

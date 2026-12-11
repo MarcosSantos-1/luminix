@@ -5,22 +5,23 @@ import Image from 'next/image'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signOut } from 'firebase/auth'
+import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
 import { getFirebaseAuth } from '@/lib/firebase'
 
 const preview = [
   {
     title: 'Seu negócio',
-    text: 'Nome, endereço e informações do espaço.',
+    text: 'Nome, logo e endereço.',
     icon: '/brand/onboarding/studio-1.webp',
   },
   {
     title: 'Serviços e equipe',
-    text: 'O que você oferece, valores e quem atende.',
+    text: 'Preços e quem atende.',
     icon: '/brand/onboarding/team2.webp',
   },
   {
     title: 'Sua agenda',
-    text: 'Horários e preferências de agendamento.',
+    text: 'Horários e regras.',
     icon: '/brand/onboarding/calendar-3.webp',
   },
 ] as const
@@ -64,6 +65,7 @@ export function WelcomeStep({
             height={34}
             priority
           />
+          <OnboardingStyleButton className="ob2-style-trigger" />
           {!isPreview && (
             <Button
               className="ob2-exit"
@@ -80,10 +82,7 @@ export function WelcomeStep({
           <div className="ob2-welcome-body">
             <div className="ob2-welcome-copy">
               <h1>Vamos preparar seu espaço?</h1>
-              <p className="ob2-welcome-lead">
-                Vamos organizar as informações do seu negócio para deixar sua agenda pronta para
-                receber clientes.
-              </p>
+              <p className="ob2-welcome-lead">Em poucos passos sua agenda fica pronta.</p>
               <ol className="ob2-welcome-steps">
                 {preview.map((item) => (
                   <li key={item.title}>
@@ -106,8 +105,7 @@ export function WelcomeStep({
                   'Passe pelas etapas e experimente os ajustes do cadastro.'
                 ) : (
                   <>
-                    <strong>Pode fazer no seu ritmo.</strong> Seu progresso é salvo automaticamente.
-                    Se sair, você continua de onde parou.
+                    <strong>Faça no seu ritmo.</strong> O progresso fica salvo.
                   </>
                 )}
               </p>
@@ -125,7 +123,6 @@ export function WelcomeStep({
                 >
                   {busy ? 'Salvando…' : 'Começar configuração'}
                 </Button>
-                <p className="ob2-welcome-later">Você poderá ajustar essas informações depois.</p>
               </div>
             </div>
             <figure className="ob2-welcome-figure">
@@ -141,6 +138,8 @@ export function WelcomeStep({
           </div>
         </section>
       </div>
+      <OnboardingStylePanel />
+      <OnboardingLook />
     </main>
   )
 }

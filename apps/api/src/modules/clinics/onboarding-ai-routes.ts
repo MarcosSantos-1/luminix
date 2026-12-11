@@ -92,6 +92,16 @@ Center the mark with generous white margin so it still reads inside a circle. No
 Only if the photo has no logo and no business name, draw a simple elegant symbol inspired by what is shown, without any text, in the ${color.name} palette (${color.dark} and ${color.light}).`
 }
 
+/** No file yet: the logo is drawn from the space's name and an optional description. */
+function newLogoPrompt(theme: string, name: string, idea: string) {
+  const color = themeColors[theme] ?? themeColors.rosa!
+  return `Design an elegant, simple logo for a beauty business.
+The business name is ${JSON.stringify(name)}: write it exactly like that (same spelling and accents), clearly legible, with one small symbol above it.
+Owner's wishes, used only to choose symbol, mood and colors: ${JSON.stringify(idea || 'none')}.
+Unless the wishes name other colors, use the ${color.name} palette (${color.dark} and ${color.light}).
+Flat design on a pure solid white (#FFFFFF) background, centered with generous margin so it reads inside a circle. No mockup, no frame, no other words, no watermark.`
+}
+
 export async function onboardingAiRoutes(
   app: FastifyInstance,
   authenticate: Authenticate,
@@ -185,7 +195,7 @@ export async function onboardingAiRoutes(
 
   app.post<{
     Params: { clinicId: string }
-    Body: { image: string; mime: string; theme: string }
+    Body: { image?: string; mime?: string; name?: string; idea?: string; theme: string }
   }>(
     '/clinics/:clinicId/onboarding/logo-ai',
     {
@@ -195,24 +205,38 @@ export async function onboardingAiRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['image', 'mime', 'theme'],
+          required: ['theme'],
           properties: {
             image: { ...base64, maxLength: maxEncoded },
             mime: { type: 'string', enum: imageTypes },
             theme: { type: 'string', enum: Object.keys(themeColors) },
+            name: { type: 'string', maxLength: 80 },
+            idea: { type: 'string', maxLength: 200 },
           },
         },
       },
     },
     async (request, reply) => {
       const { image, mime, theme } = request.body
+      const name = request.body.name?.trim() ?? ''
+      const source = image && mime ? { image, mime } : null
+      // A photo to clean up, or at least a name to draw from.
+      if (!source && !name) return reply.code(400).send({ error: 'Photo or name required' })
       const logo = await run(request, reply, 'onboarding_logo', 0.1, 8, () =>
         ai.image({
           model: config.imageModel,
-          prompt: logoPrompt(theme),
+          prompt: source
+            ? logoPrompt(theme)
+            : newLogoPrompt(theme, name, request.body.idea?.trim() ?? ''),
           size: '1024x1024',
           quality: config.imageQuality,
-          inputs: [{ name: 'photo', bytes: Buffer.from(image, 'base64'), type: mime }],
+          ...(source
+            ? {
+                inputs: [
+                  { name: 'photo', bytes: Buffer.from(source.image, 'base64'), type: source.mime },
+                ],
+              }
+            : {}),
         }),
       )
       return logo ? { image: logo.toString('base64'), mime: 'image/webp' } : reply
@@ -255,7 +279,7 @@ export async function onboardingAiRoutes(
         : mime === 'application/pdf'
           ? ({ type: 'input_file', filename: 'lista.pdf', file_data: data } as const)
           : ({ type: 'input_image', image_url: data, detail: 'high' } as const)
-      const result = await run(request, reply, 'onboarding_services', 0.05, 12, () =>
+      const result = await run(request, reply, 'onboarding_services', 0.05, 30, () =>
         ai.structured({
           model: config.directionModel,
           instructions: importInstructions,

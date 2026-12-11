@@ -1,16 +1,7 @@
 import { CommissionField } from '@/components/ui/commission-field'
 import { ThemePicker } from '@/components/space-theme'
 import { spaceTheme } from '@/lib/space-theme'
-import {
-  Button,
-  Card,
-  Checkbox,
-  Label,
-  Link as TextLink,
-  ScrollShadow,
-  Separator,
-  toast,
-} from '@heroui/react'
+import { Button, Card, Checkbox, Label, Separator, toast } from '@heroui/react'
 import {
   AtSign,
   Banknote,
@@ -26,7 +17,6 @@ import {
   IdCard,
   ImagePlus,
   Info,
-  ListChecks,
   Loader2,
   Mail,
   MapPin,
@@ -41,26 +31,15 @@ import {
   Store,
   Shield,
   Trash2,
-  Upload,
   UserPlus,
   UserRound,
   Users,
   Venus,
-  X,
 } from 'lucide-react'
 import Image from 'next/image'
-import {
-  Fragment,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  type DragEvent,
-  type ReactNode,
-} from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { SpecialTreatments } from './special-treatments'
 import { LogoStudio, type LogoStudioMode } from './logo-studio'
-import { ServiceImport } from './service-import'
 import { clinicCategoryOptions, type ClinicCategory } from '@/lib/clinic-category'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { foundedYearProblem } from '@/lib/founded-year'
@@ -77,10 +56,8 @@ import {
 } from '@/lib/space-kind'
 import {
   applyClinicAudience,
-  catalogItemIsSensitive,
   categories,
   serviceIsIntimate,
-  categoryArtSrc,
   durationChoices,
   effectiveServiceAudience,
   formatDuration,
@@ -92,7 +69,6 @@ import {
   professionalAvatarSrc,
   serviceFromCatalog,
   syncIntimateServiceAudiences,
-  servicesInCategory,
   evaluationItem,
   type Audience,
   type Payload,
@@ -299,23 +275,6 @@ function groupServicesByCategory(services: Service[]) {
   return order.map((category) => ({ category, services: grouped.get(category)! }))
 }
 
-function selectedByCategory(services: Payload['services']) {
-  const grouped = new Map<string, string[]>()
-  for (const service of services) {
-    const names = grouped.get(service.category) ?? []
-    names.push(service.name)
-    grouped.set(service.category, names)
-  }
-  const known = categories.filter((category) => grouped.has(category))
-  const extra = [...grouped.keys()].filter(
-    (category) => !(categories as readonly string[]).includes(category),
-  )
-  return [...known, ...extra].map((category) => ({
-    category,
-    names: grouped.get(category) ?? [],
-  }))
-}
-
 function priceLabel(service: Service) {
   if (service.priceType === 'quote') return 'Sob consulta'
   return formatMoney(service.priceCents)
@@ -370,249 +329,255 @@ export function ClinicStep({
   const kind = payload.clinic.taxIdKind === 'cpf' ? 'cpf' : 'cnpj'
   return (
     <>
-      <Card className="ob2-panel">
-        <Card.Content className="ob2-form ob2-clinic-form">
-          <section className="space-theme-section">
-            <h2>{copy('Tema do espaço')}</h2>
-            <p>Escolha as cores que combinam com você. Depois, você pode mudar em Configurações.</p>
-            <ThemePicker
-              value={spaceTheme(payload.clinic.theme)}
-              onChange={(theme) => setPayload({ ...payload, clinic: { ...payload.clinic, theme } })}
-            />
-          </section>
-          <div className="ob2-clinic-layout">
-            <div className="ob2-clinic-fields">
-              <div className="ob2-space-name">
+      <div className="ob2-clinic-form ob2-form">
+        <Card className="ob2-panel">
+          <Card.Content className="ob2-form">
+            <section className="space-theme-section">
+              <h2>{copy('Tema do espaço')}</h2>
+              <p>Dá para mudar depois.</p>
+              <ThemePicker
+                value={spaceTheme(payload.clinic.theme)}
+                onChange={(theme) =>
+                  setPayload({ ...payload, clinic: { ...payload.clinic, theme } })
+                }
+              />
+            </section>
+          </Card.Content>
+        </Card>
+        <Card className="ob2-panel">
+          <Card.Content className="ob2-form">
+            <div className="ob2-clinic-layout">
+              <div className="ob2-clinic-fields">
+                <div className="ob2-space-name">
+                  <GlassSelect
+                    label="Tipo"
+                    icon={<Store size={18} />}
+                    value={payload.clinic.spaceKind ?? ''}
+                    placeholder="Escolha"
+                    required
+                    field="spaceKind"
+                    error={fieldErrors.spaceKind}
+                    options={spaceKinds.map(({ id, label }) => ({ id, label }))}
+                    onChange={(value) =>
+                      isSpaceKind(value) &&
+                      setPayload({ ...payload, clinic: { ...payload.clinic, spaceKind: value } })
+                    }
+                  />
+                  <GlassField
+                    label={
+                      payload.clinic.spaceKind
+                        ? `Nome ${payload.clinic.spaceKind === 'clinica' ? 'da' : 'do'} ${spaceKindLabel(payload.clinic.spaceKind)}`
+                        : 'Nome do espaço'
+                    }
+                    icon={<Building2 size={18} />}
+                    value={payload.name}
+                    placeholder="Ex.: Luniere"
+                    required
+                    field="name"
+                    error={fieldErrors.name}
+                    onChange={(value) => setPayload({ ...payload, name: value })}
+                  />
+                </div>
                 <GlassSelect
-                  label="Tipo"
-                  icon={<Store size={18} />}
-                  value={payload.clinic.spaceKind ?? ''}
-                  placeholder="Escolha"
-                  required
-                  field="spaceKind"
-                  error={fieldErrors.spaceKind}
-                  options={spaceKinds.map(({ id, label }) => ({ id, label }))}
+                  label="Categoria"
+                  icon={<Scissors size={18} />}
+                  value={payload.clinic.category ?? ''}
+                  placeholder="Como aparece para as clientes"
+                  field="category"
+                  options={clinicCategoryOptions.map(({ id, label }) => ({ id, label }))}
                   onChange={(value) =>
-                    isSpaceKind(value) &&
-                    setPayload({ ...payload, clinic: { ...payload.clinic, spaceKind: value } })
+                    setPayload({
+                      ...payload,
+                      clinic: { ...payload.clinic, category: value as ClinicCategory },
+                    })
                   }
+                />
+                {payload.clinic.spaceKind && payload.name.trim() ? (
+                  <p className="ob2-space-preview">
+                    Suas clientes veem{' '}
+                    <strong>{spaceDisplayName(payload.clinic.spaceKind, payload.name)}</strong>.
+                  </p>
+                ) : null}
+                <GlassField
+                  label="Ano de abertura"
+                  icon={<Calendar size={18} />}
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={payload.clinic.foundedYear}
+                  placeholder="AAAA"
+                  field="foundedYear"
+                  error={
+                    // Warns as soon as the four digits are in; shorter ones only on "continue".
+                    payload.clinic.foundedYear.length === 4
+                      ? foundedYearProblem(payload.clinic.foundedYear) || undefined
+                      : fieldErrors.foundedYear
+                  }
+                  onChange={(value) => change('foundedYear', value.replace(/\D/g, ''))}
+                />
+                <div className="ob2-tax-kind">
+                  <Button
+                    className={kind === 'cnpj' ? 'is-selected' : ''}
+                    variant="ghost"
+                    aria-pressed={kind === 'cnpj'}
+                    onPress={() =>
+                      setPayload({
+                        ...payload,
+                        clinic: {
+                          ...payload.clinic,
+                          taxIdKind: 'cnpj',
+                          taxId: maskTaxId('cnpj', payload.clinic.taxId),
+                        },
+                      })
+                    }
+                  >
+                    CNPJ
+                    <span className="ob2-choice-mark is-single" aria-hidden />
+                  </Button>
+                  <Button
+                    className={kind === 'cpf' ? 'is-selected' : ''}
+                    variant="ghost"
+                    aria-pressed={kind === 'cpf'}
+                    onPress={() =>
+                      setPayload({
+                        ...payload,
+                        clinic: {
+                          ...payload.clinic,
+                          taxIdKind: 'cpf',
+                          taxId: maskTaxId('cpf', payload.clinic.taxId),
+                        },
+                      })
+                    }
+                  >
+                    CPF
+                    <span className="ob2-choice-mark is-single" aria-hidden />
+                  </Button>
+                </div>
+                <GlassField
+                  label={kind === 'cnpj' ? 'CNPJ' : 'CPF do responsável'}
+                  icon={<IdCard size={18} />}
+                  inputMode="numeric"
+                  value={payload.clinic.taxId}
+                  placeholder={kind === 'cnpj' ? '00.000.000/0000-00' : '000.000.000-00'}
+                  required
+                  field="taxId"
+                  error={fieldErrors.taxId}
+                  onChange={(value) => change('taxId', maskTaxId(kind, value))}
+                />
+              </div>
+              <ClinicLogoDropzone
+                payload={payload}
+                setPayload={setPayload}
+                onBusyChange={onUploadingChange}
+                previewOnly={preview}
+                mode={logoMode === undefined ? ownLogoMode : logoMode}
+                onModeChange={onLogoModeChange ?? setOwnLogoMode}
+                onSkip={onSkipLogo}
+              />
+            </div>
+          </Card.Content>
+        </Card>
+        <Card className="ob2-panel">
+          <Card.Content className="ob2-form">
+            <div className="ob2-clinic-audience">
+              <p className="ob2-dialog-section">Público padrão</p>
+              <AudienceChoices
+                layout="inline"
+                value={payload.clinic.defaultAudience || 'all'}
+                onChange={(audience) => setPayload(applyClinicAudience(payload, audience))}
+              />
+            </div>
+            <div className="ob2-clinic-home">
+              <p className="ob2-dialog-section">Atende na casa da cliente?</p>
+              <p className="ob2-copy">Se sim, você liga o domicílio nos horários.</p>
+              <div className="ob2-clinic-home-choices">
+                <Checkbox
+                  className="ob2-audience-option is-all"
+                  isSelected={payload.clinic.homeService !== true}
+                  onChange={() => setHomeService(false)}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <Label>Não</Label>
+                  </Checkbox.Content>
+                </Checkbox>
+                <Checkbox
+                  className="ob2-audience-option is-women"
+                  isSelected={payload.clinic.homeService === true}
+                  onChange={() => setHomeService(true)}
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <span className="ob2-audience-icon" aria-hidden>
+                      <House size={18} />
+                    </span>
+                    <Label>Sim, atende em domicílio</Label>
+                  </Checkbox.Content>
+                </Checkbox>
+              </div>
+            </div>
+          </Card.Content>
+        </Card>
+        <Card className="ob2-panel">
+          <Card.Content className="ob2-form">
+            <div className="ob2-contact-fields">
+              <div className="ob2-contact-heading">
+                <p className="ob2-dialog-section">Contato da pessoa responsável</p>
+              </div>
+              <div className="ob2-contact-grid">
+                <GlassField
+                  label="Nome"
+                  icon={<UserRound size={18} />}
+                  value={payload.ownerName}
+                  placeholder="Pessoa responsável"
+                  autoComplete="name"
+                  required
+                  field="ownerName"
+                  error={fieldErrors.ownerName}
+                  onChange={(value) => setPayload({ ...payload, ownerName: value })}
                 />
                 <GlassField
-                  label={
-                    payload.clinic.spaceKind
-                      ? `Nome ${payload.clinic.spaceKind === 'clinica' ? 'da' : 'do'} ${spaceKindLabel(payload.clinic.spaceKind)}`
-                      : 'Nome do espaço'
-                  }
-                  icon={<Building2 size={18} />}
-                  value={payload.name}
-                  placeholder="Ex.: Luniere"
+                  label="E-mail de contato"
+                  icon={<Mail size={18} />}
+                  type="email"
+                  inputMode="email"
+                  value={payload.email}
+                  placeholder="contato@clinica.com"
+                  autoComplete="email"
                   required
-                  field="name"
-                  error={fieldErrors.name}
-                  onChange={(value) => setPayload({ ...payload, name: value })}
+                  field="email"
+                  error={fieldErrors.email}
+                  onChange={(value) => setPayload({ ...payload, email: value })}
+                />
+                <GlassField
+                  label="Celular"
+                  icon={<Phone size={18} />}
+                  type="tel"
+                  inputMode="tel"
+                  value={formatBrPhone(payload.phone) || payload.phone}
+                  placeholder="(11) 99999-9999"
+                  autoComplete="tel"
+                  required
+                  field="phone"
+                  error={fieldErrors.phone}
+                  onChange={changePhone}
                 />
               </div>
-              <GlassSelect
-                label="Categoria"
-                icon={<Scissors size={18} />}
-                value={payload.clinic.category ?? ''}
-                placeholder="Como aparece para as clientes"
-                field="category"
-                options={clinicCategoryOptions.map(({ id, label }) => ({ id, label }))}
-                onChange={(value) =>
-                  setPayload({
-                    ...payload,
-                    clinic: { ...payload.clinic, category: value as ClinicCategory },
-                  })
-                }
-              />
-              {payload.clinic.spaceKind && payload.name.trim() ? (
-                <p className="ob2-space-preview">
-                  Suas clientes vão ver{' '}
-                  <strong>{spaceDisplayName(payload.clinic.spaceKind, payload.name)}</strong> na
-                  agenda, no site e nos lembretes.
-                </p>
-              ) : null}
-              <GlassField
-                label="Ano de abertura"
-                icon={<Calendar size={18} />}
-                inputMode="numeric"
-                maxLength={4}
-                value={payload.clinic.foundedYear}
-                placeholder="AAAA"
-                field="foundedYear"
-                error={
-                  // Warns as soon as the four digits are in; shorter ones only on "continue".
-                  payload.clinic.foundedYear.length === 4
-                    ? foundedYearProblem(payload.clinic.foundedYear) || undefined
-                    : fieldErrors.foundedYear
-                }
-                onChange={(value) => change('foundedYear', value.replace(/\D/g, ''))}
-              />
-              <div className="ob2-tax-kind">
-                <Button
-                  className={kind === 'cnpj' ? 'is-selected' : ''}
-                  variant="ghost"
-                  aria-pressed={kind === 'cnpj'}
-                  onPress={() =>
-                    setPayload({
-                      ...payload,
-                      clinic: {
-                        ...payload.clinic,
-                        taxIdKind: 'cnpj',
-                        taxId: maskTaxId('cnpj', payload.clinic.taxId),
-                      },
-                    })
-                  }
-                >
-                  CNPJ
-                  <span className="ob2-choice-mark is-single" aria-hidden />
-                </Button>
-                <Button
-                  className={kind === 'cpf' ? 'is-selected' : ''}
-                  variant="ghost"
-                  aria-pressed={kind === 'cpf'}
-                  onPress={() =>
-                    setPayload({
-                      ...payload,
-                      clinic: {
-                        ...payload.clinic,
-                        taxIdKind: 'cpf',
-                        taxId: maskTaxId('cpf', payload.clinic.taxId),
-                      },
-                    })
-                  }
-                >
-                  CPF
-                  <span className="ob2-choice-mark is-single" aria-hidden />
-                </Button>
-              </div>
-              <GlassField
-                label={kind === 'cnpj' ? 'CNPJ' : 'CPF do responsável'}
-                icon={<IdCard size={18} />}
-                inputMode="numeric"
-                value={payload.clinic.taxId}
-                placeholder={kind === 'cnpj' ? '00.000.000/0000-00' : '000.000.000-00'}
-                required
-                field="taxId"
-                error={fieldErrors.taxId}
-                onChange={(value) => change('taxId', maskTaxId(kind, value))}
-              />
             </div>
-            <ClinicLogoDropzone
-              payload={payload}
-              setPayload={setPayload}
-              onBusyChange={onUploadingChange}
-              previewOnly={preview}
-              mode={logoMode === undefined ? ownLogoMode : logoMode}
-              onModeChange={onLogoModeChange ?? setOwnLogoMode}
-              onSkip={onSkipLogo}
-            />
-          </div>
-          <div className="ob2-clinic-audience">
-            <p className="ob2-dialog-section">Público padrão</p>
-            <AudienceChoices
-              layout="inline"
-              value={payload.clinic.defaultAudience || 'all'}
-              onChange={(audience) => setPayload(applyClinicAudience(payload, audience))}
-            />
-          </div>
-          <div className="ob2-clinic-home">
-            <p className="ob2-dialog-section">Atende na casa da cliente?</p>
-            <p className="ob2-copy">
-              {copy(
-                'O padrão é não. Marque sim só se alguém da clínica vai até o endereço da cliente.',
-              )}{' '}
-              Aí, <span className="ob2-phrase">em cada dia dos horários</span>, dá para ligar o
-              atendimento em domicílio.
-            </p>
-            <div className="ob2-clinic-home-choices">
-              <Checkbox
-                className="ob2-audience-option is-all"
-                isSelected={payload.clinic.homeService !== true}
-                onChange={() => setHomeService(false)}
-              >
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <Label>Não</Label>
-                </Checkbox.Content>
-              </Checkbox>
-              <Checkbox
-                className="ob2-audience-option is-women"
-                isSelected={payload.clinic.homeService === true}
-                onChange={() => setHomeService(true)}
-              >
-                <Checkbox.Content>
-                  <Checkbox.Control>
-                    <Checkbox.Indicator />
-                  </Checkbox.Control>
-                  <span className="ob2-audience-icon" aria-hidden>
-                    <House size={18} />
-                  </span>
-                  <Label>Sim, atende em domicílio</Label>
-                </Checkbox.Content>
-              </Checkbox>
+            <div className="ob2-clinic-more">
+              <QuietButton onPress={details.open}>
+                <MoreHorizontal size={16} /> {copy('Mais detalhes da clínica')}
+              </QuietButton>
             </div>
-          </div>
-          <div className="ob2-contact-fields">
-            <div className="ob2-contact-heading">
-              <p className="ob2-dialog-section">Contato da pessoa responsável</p>
-              <small>
-                Trouxemos estes dados da conta. Eles podem ser corrigidos aqui sem alterar a senha.
-              </small>
-            </div>
-            <div className="ob2-contact-grid">
-              <GlassField
-                label="Nome"
-                icon={<UserRound size={18} />}
-                value={payload.ownerName}
-                placeholder="Pessoa responsável"
-                autoComplete="name"
-                required
-                field="ownerName"
-                error={fieldErrors.ownerName}
-                onChange={(value) => setPayload({ ...payload, ownerName: value })}
-              />
-              <GlassField
-                label="E-mail de contato"
-                icon={<Mail size={18} />}
-                type="email"
-                inputMode="email"
-                value={payload.email}
-                placeholder="contato@clinica.com"
-                autoComplete="email"
-                required
-                field="email"
-                error={fieldErrors.email}
-                onChange={(value) => setPayload({ ...payload, email: value })}
-              />
-              <GlassField
-                label="Celular"
-                icon={<Phone size={18} />}
-                type="tel"
-                inputMode="tel"
-                value={formatBrPhone(payload.phone) || payload.phone}
-                placeholder="(11) 99999-9999"
-                autoComplete="tel"
-                required
-                field="phone"
-                error={fieldErrors.phone}
-                onChange={changePhone}
-              />
-            </div>
-          </div>
-          <div className="ob2-clinic-more">
-            <QuietButton onPress={details.open}>
-              <MoreHorizontal size={16} /> {copy('Mais detalhes da clínica')}
-            </QuietButton>
-          </div>
-          <div className="ob2-clinic-continue">
-            <StepEnd error={error} footer={footer} />
-          </div>
-        </Card.Content>
-      </Card>
+          </Card.Content>
+        </Card>
+        <div className="ob2-clinic-continue">
+          <StepEnd error={error} footer={footer} />
+        </div>
+      </div>
       <BlurDrawer state={details} title="Mais detalhes">
         <p className="ob2-copy">
           {copy(
@@ -642,140 +607,6 @@ export function ClinicStep({
         />
       </BlurDrawer>
     </>
-  )
-}
-
-function ImageDropzone({
-  label,
-  emptyHint,
-  fileHint,
-  preview,
-  fileName,
-  onPreviewChange,
-  onFile,
-  previewOnly = false,
-  className = 'ob2-logo-drop',
-}: {
-  label: string
-  emptyHint: string
-  fileHint: string
-  preview: string | null
-  fileName: string
-  onPreviewChange: (preview: string | null, fileName: string) => void
-  onFile: (file: File) => Promise<void>
-  previewOnly?: boolean
-  className?: string
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const dragDepth = useRef(0)
-  const [dragging, setDragging] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  async function acceptFile(file: File | undefined) {
-    if (!file || busy) return
-    if (!previewOnly) onPreviewChange(URL.createObjectURL(file), file.name)
-    setBusy(true)
-    try {
-      await onFile(file)
-    } catch (error) {
-      toast.danger(error instanceof Error ? error.message : 'Não foi possível enviar a imagem.')
-    } finally {
-      setBusy(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
-  }
-
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault()
-    dragDepth.current = 0
-    setDragging(false)
-    void acceptFile(event.dataTransfer.files?.[0])
-  }
-
-  return (
-    <div
-      className={`${className}${dragging ? ' is-dragging' : ''}${preview ? ' has-preview' : ''}${busy ? ' is-uploading' : ''}`}
-      onDragEnter={(event) => {
-        event.preventDefault()
-        if (busy) return
-        dragDepth.current += 1
-        setDragging(true)
-      }}
-      onDragOver={(event) => event.preventDefault()}
-      onDragLeave={(event) => {
-        event.preventDefault()
-        dragDepth.current = Math.max(0, dragDepth.current - 1)
-        if (dragDepth.current === 0) setDragging(false)
-      }}
-      onDrop={onDrop}
-      role="button"
-      tabIndex={busy ? -1 : 0}
-      aria-busy={busy}
-      aria-disabled={busy}
-      onClick={() => {
-        if (!busy) inputRef.current?.click()
-      }}
-      onKeyDown={(event) => {
-        if (busy) return
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          inputRef.current?.click()
-        }
-      }}
-      aria-label={label}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        hidden
-        disabled={busy}
-        onChange={(event) => void acceptFile(event.target.files?.[0])}
-      />
-      <span className="ob2-logo-frame">
-        {preview ? (
-          <Image
-            src={preview}
-            alt=""
-            className="ob2-logo-preview"
-            width={512}
-            height={512}
-            unoptimized
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        ) : (
-          <span className="ob2-logo-drop-icon" aria-hidden>
-            <ImagePlus size={26} />
-          </span>
-        )}
-        {dragging ? (
-          <span className="ob2-logo-drop-hint" aria-hidden>
-            <Upload size={16} />
-            Solte para enviar
-          </span>
-        ) : null}
-        {busy ? (
-          <span className="ob2-upload-veil" role="status" aria-label="Enviando imagem">
-            <Loader2 className="ob2-upload-spinner" size={22} />
-          </span>
-        ) : null}
-      </span>
-      <div className="ob2-logo-drop-meta">
-        <strong>{preview ? fileName || label : label}</strong>
-        <span>
-          {busy ? (
-            'Enviando…'
-          ) : preview ? (
-            fileHint
-          ) : (
-            <>
-              Arraste ou <em>escolha o arquivo</em>
-            </>
-          )}
-        </span>
-        {!preview ? <small>{emptyHint}</small> : null}
-      </div>
-    </div>
   )
 }
 
@@ -940,8 +771,6 @@ function ClinicLogoDropzone({
 }) {
   const { clinic } = useClinic()
   const staff = useStaff()
-  const [preview, setPreview] = useState<string | null>(null)
-  const [fileName, setFileName] = useState('')
   const payloadRef = useRef(payload)
   useEffect(() => {
     payloadRef.current = payload
@@ -952,7 +781,6 @@ function ClinicLogoDropzone({
     try {
       if (previewOnly) {
         const logoUrl = await localImagePreview(file)
-        setFileName(file.name)
         const current = payloadRef.current
         setPayload({
           ...current,
@@ -967,7 +795,6 @@ function ClinicLogoDropzone({
         kind: 'clinic_logo',
         file,
       })
-      setPreview(result.asset.largeUrl)
       const current = payloadRef.current
       setPayload({
         ...current,
@@ -982,38 +809,28 @@ function ClinicLogoDropzone({
     }
   }
 
+  const logo = payload.clinic.logoUrl
+  const kind = payload.clinic.spaceKind
+
   return (
     <div className="ob2-logo-column">
-      <ImageDropzone
-        label="Logo da clínica"
-        emptyHint="PNG, JPG ou WebP"
-        fileHint={
-          previewOnly
-            ? 'Clique ou arraste para trocar a prévia'
-            : 'Imagem salva · clique ou arraste para trocar'
-        }
-        previewOnly={previewOnly}
-        preview={preview ?? payload.clinic.logoUrl ?? null}
-        fileName={fileName}
-        onPreviewChange={(next, name) => {
-          setPreview((current) => {
-            if (current && current !== next) URL.revokeObjectURL(current)
-            return next
-          })
-          setFileName(name)
-        }}
-        onFile={upload}
-      />
+      <span className="ob2-logo-now">
+        {logo ? (
+          <Image src={logo} alt="Seu logo" width={512} height={512} unoptimized />
+        ) : (
+          <ImagePlus size={30} aria-hidden />
+        )}
+      </span>
+      <p className="ob2-dialog-section">Seu logo</p>
       <LogoStudio
         mode={mode}
         onModeChange={onModeChange}
         theme={payload.clinic.theme}
+        defaultName={
+          kind && payload.name.trim() ? spaceDisplayName(kind, payload.name) : payload.name.trim()
+        }
         onSkip={onSkip}
-        onUse={async (file) => {
-          // The new logo replaces whatever the dropzone was showing.
-          await upload(file)
-          if (previewOnly) setPreview(null)
-        }}
+        onUse={upload}
       />
     </div>
   )
@@ -1060,21 +877,7 @@ function EvaluationCard({
           <small>{formatDuration(evaluationItem.duracao_minutos)} · sugestão: sem custo</small>
         </div>
       </div>
-      <p>
-        Uma só para todo o espaço: você conhece a cliente e o objetivo antes de indicar o
-        atendimento.
-      </p>
-      <ul className="ob2-eval-points">
-        <li>
-          Não é um tratamento: fica <strong>fora da lista de serviços</strong> do painel, mas
-          continua na agenda.
-        </li>
-        <li>
-          No site, o agendamento começa pela avaliação, e a cliente pode escolher outro serviço se
-          preferir.
-        </li>
-        <li>Duração e valor você ajusta aqui embaixo ou depois, no painel.</li>
-      </ul>
+      <p>Primeira visita para conhecer a cliente. No site, o agendamento começa por ela.</p>
       <Button
         className={`ob2-eval-toggle${selected ? ' is-selected' : ''}`}
         variant="ghost"
@@ -1095,350 +898,6 @@ const foldText = (value: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .trim()
-
-export function CatalogStep({
-  payload,
-  setPayload,
-  error,
-  fieldErrors = {},
-  footer,
-}: {
-  payload: Payload
-  setPayload: (value: Payload) => void
-  error: string
-  fieldErrors?: FieldErrors
-  footer: ReactNode
-}) {
-  const [area, setArea] = useState<string | null>(null)
-  const custom = useOverlayState()
-  const [customName, setCustomName] = useState('')
-  const [query, setQuery] = useState('')
-  const selectedNames = new Set(payload.services.map((service) => service.name))
-
-  function toggle(item: Parameters<typeof serviceFromCatalog>[0]) {
-    if (selectedNames.has(item.nome)) {
-      const services = payload.services.filter((service) => service.name !== item.nome)
-      setPayload({
-        ...payload,
-        services,
-        occupations: payload.occupations.filter((category) =>
-          services.some((service) => service.category === category),
-        ),
-      })
-      return
-    }
-    setPayload({
-      ...payload,
-      occupations: [...new Set([...payload.occupations, item.categoria])],
-      services: [...payload.services, serviceFromCatalog(item, payload.clinic.defaultAudience)],
-    })
-  }
-
-  function addCustom() {
-    const name = customName.trim()
-    if (!name || !area || payload.services.length >= 80) return
-    if (selectedNames.has(name)) {
-      setCustomName('')
-      custom.close()
-      return
-    }
-    setPayload({
-      ...payload,
-      occupations: [...new Set([...payload.occupations, area])],
-      services: [
-        ...payload.services,
-        {
-          id: crypto.randomUUID(),
-          category: area,
-          name,
-          description: '',
-          durationMinutes: 60,
-          priceCents: 0,
-          priceType: 'quote',
-          bookingMode: 'instant',
-          audience: payload.clinic.defaultAudience,
-          sensitive: false,
-          resourceName: '',
-          cancellationHours: null,
-        },
-      ],
-    })
-    setCustomName('')
-    custom.close()
-  }
-
-  const items = area ? servicesInCategory(area) : []
-  const term = foldText(query)
-  // The search looks across every area, so there is no need to know where a service lives.
-  const matches = term
-    ? categories
-        .map((category) => ({
-          category,
-          items: servicesInCategory(category).filter((item) => foldText(item.nome).includes(term)),
-        }))
-        .filter((group) => group.items.length)
-    : []
-  const picked = selectedByCategory(payload.services)
-  const room = Math.max(0, 80 - payload.services.length)
-  const unmarked = items.filter((item) => !selectedNames.has(item.nome))
-  const canSelectAll = unmarked.length > 0 && room > 0
-
-  function selectAllInArea() {
-    if (!area || !canSelectAll) return
-    const adding = unmarked
-      .slice(0, room)
-      .map((item) => serviceFromCatalog(item, payload.clinic.defaultAudience))
-    setPayload({
-      ...payload,
-      occupations: [...new Set([...payload.occupations, area])],
-      services: [...payload.services, ...adding],
-    })
-  }
-  const serviceCard = (item: Parameters<typeof serviceFromCatalog>[0]) => {
-    const selected = selectedNames.has(item.nome)
-    return (
-      <ChoiceCard
-        selected={selected}
-        icon={selected ? <Check size={18} /> : <Plus size={18} />}
-        title={item.nome}
-        badge={catalogItemIsSensitive(item) ? 'Íntimo' : undefined}
-        detail={`${formatDuration(item.duracao_minutos)} · sugestão ${formatMoney(Math.round(item.preco_sugerido_brl * 100))}`}
-        onPress={() => toggle(item)}
-      />
-    )
-  }
-  return (
-    <div className="ob2-stack">
-      <SectionIssue
-        title="Serviços da agenda"
-        required
-        field="services"
-        error={fieldErrors.services}
-      />
-      <div className="ob2-catalog has-picked">
-        <div className="ob2-catalog-main">
-          <GlassField
-            label="Buscar serviço"
-            icon={<Search size={18} />}
-            value={query}
-            placeholder="Ex.: limpeza de pele, escova, massagem"
-            onChange={setQuery}
-            suffix={
-              query ? (
-                <Button
-                  className="ob2-search-clear"
-                  variant="ghost"
-                  isIconOnly
-                  aria-label="Limpar busca"
-                  onPress={() => setQuery('')}
-                >
-                  <X size={16} />
-                </Button>
-              ) : undefined
-            }
-          />
-          {term ? (
-            matches.length ? (
-              matches.map((group) => (
-                <section className="ob2-detail-section" key={group.category}>
-                  <h2 className="ob2-detail-category">{group.category}</h2>
-                  <div className="ob2-services">
-                    {group.items.map((item) => (
-                      <Fragment key={item.nome}>{serviceCard(item)}</Fragment>
-                    ))}
-                  </div>
-                </section>
-              ))
-            ) : (
-              <div className="ob2-search-empty">
-                <p className="ob2-copy">Nenhum serviço com esse nome.</p>
-                {area ? (
-                  <Button
-                    className="ob2-quiet"
-                    variant="ghost"
-                    isDisabled={payload.services.length >= 80}
-                    onPress={() => {
-                      setCustomName(query.trim())
-                      setQuery('')
-                      custom.open()
-                    }}
-                  >
-                    <Plus size={16} /> Criar em {area}
-                  </Button>
-                ) : (
-                  <p className="ob2-copy">Para criar o seu, limpe a busca e escolha uma área.</p>
-                )}
-              </div>
-            )
-          ) : area ? (
-            <>
-              <Card className="ob2-panel ob2-guide-card">
-                <Card.Content className="ob2-guide-body">
-                  <span className="ob2-guide-icon" aria-hidden>
-                    <Check size={18} />
-                  </span>
-                  <p className="ob2-guide-copy">
-                    Marque os atendimentos de {area}. Para seguir, volte a{' '}
-                    <TextLink
-                      className="ob2-areas-link"
-                      href="#todas-as-areas"
-                      onClick={(event) => {
-                        event.preventDefault()
-                        setArea(null)
-                      }}
-                    >
-                      todas as áreas
-                      <TextLink.Icon />
-                    </TextLink>
-                    .
-                  </p>
-                  <Button
-                    className="ob2-exit ob2-guide-all"
-                    variant="ghost"
-                    isDisabled={!canSelectAll}
-                    onPress={selectAllInArea}
-                  >
-                    <ListChecks size={16} />
-                    Marcar todos
-                  </Button>
-                </Card.Content>
-              </Card>
-              <div className="ob2-services">
-                {items.map((item, index) => (
-                  <Fragment key={item.nome}>
-                    {index > 0 && item.grupo !== items[index - 1]?.grupo ? (
-                      <div className="ob2-catalog-divider">
-                        <Separator />
-                      </div>
-                    ) : null}
-                    {serviceCard(item)}
-                  </Fragment>
-                ))}
-                <Button
-                  className="ob2-choice ob2-add-service"
-                  variant="ghost"
-                  onPress={custom.open}
-                  isDisabled={payload.services.length >= 80}
-                >
-                  <span className="ob2-choice-icon ob2-add-service-icon" aria-hidden>
-                    <Plus size={18} />
-                  </span>
-                  <span className="ob2-choice-copy">
-                    <strong>Adicionar serviço</strong>
-                    <small>Não achou na lista? Crie o seu.</small>
-                  </span>
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className="ob2-categories">
-              {categories.map((category) => {
-                const art = categoryArtSrc(category)
-                const count = payload.services.filter(
-                  (service) => service.category === category,
-                ).length
-                return (
-                  <ChoiceCard
-                    key={category}
-                    className="ob2-category-card"
-                    icon={
-                      art ? (
-                        <Image
-                          className="ob2-category-icon"
-                          src={art}
-                          alt=""
-                          width={512}
-                          height={512}
-                        />
-                      ) : (
-                        <Scissors size={18} />
-                      )
-                    }
-                    title={category}
-                    detail={count ? `${count} na agenda` : 'Ver serviços'}
-                    selected={count > 0}
-                    onPress={() => setArea(category)}
-                  />
-                )
-              })}
-            </div>
-          )}
-        </div>
-        <div className="ob2-catalog-side">
-          <ServiceImport payload={payload} setPayload={setPayload} />
-          {picked.length > 0 && (
-            <aside className="ob2-picked" aria-label="Serviços selecionados">
-              <strong>Na agenda</strong>
-              <ScrollShadow className="ob2-picked-scroll" orientation="vertical" hideScrollBar>
-                <div className="ob2-picked-groups">
-                  {picked.map((group) => (
-                    <div className="ob2-picked-group" key={group.category}>
-                      <div className="ob2-picked-head">
-                        <span>{group.category}</span>
-                        <b>{group.names.length}</b>
-                      </div>
-                      <ul>
-                        {group.names.map((name) => (
-                          <li key={name}>{name}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </ScrollShadow>
-            </aside>
-          )}
-        </div>
-      </div>
-      <p className="ob2-catalog-note">
-        {payload.services.length === 0
-          ? 'Escolha pelo menos um serviço para a agenda nascer com horário.'
-          : `${payload.services.length} serviço${payload.services.length === 1 ? '' : 's'} na agenda. Os preços ainda são sugestão.`}
-      </p>
-      {area && !term ? (
-        <>
-          {error ? (
-            <p className="ob2-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <Button className="ob2-cta" fullWidth onPress={() => setArea(null)}>
-            Todas as áreas
-          </Button>
-        </>
-      ) : (
-        <StepEnd error={error} footer={footer} />
-      )}
-      <BlurDrawer
-        state={custom}
-        placement="bottom"
-        title={area ? `Adicionar serviço · ${area}` : 'Adicionar serviço'}
-        footer={
-          <Button
-            className="ob2-cta"
-            fullWidth
-            onPress={addCustom}
-            isDisabled={!customName.trim() || !area}
-          >
-            Adicionar à agenda
-          </Button>
-        }
-      >
-        <p className="ob2-copy">
-          Este atendimento entra em <strong>{area}</strong>. Duração e preço você ajusta na etapa
-          seguinte.
-        </p>
-        <GlassField
-          label="Nome do serviço"
-          icon={<Plus size={18} />}
-          value={customName}
-          placeholder="Nome do atendimento"
-          onChange={setCustomName}
-        />
-      </BlurDrawer>
-    </div>
-  )
-}
 
 export function ServicesStep({
   payload,
@@ -1530,12 +989,11 @@ export function ServicesStep({
         <SpecialTreatments payload={payload} setPayload={setPayload} />
         {payload.clinic.homeService && payload.services.length ? (
           <p className="ob2-home-hint">
-            <House size={16} aria-hidden /> Você atende em domicílio: toque em “Fazer também em
-            domicílio?” nos serviços que podem ser feitos na casa da cliente.
+            <House size={16} aria-hidden /> Marque os serviços que você também faz em domicílio.
           </p>
         ) : null}
         {payload.services.length === 0 ? (
-          <p className="ob2-copy">Volte ao catálogo e escolha pelo menos um serviço.</p>
+          <p className="ob2-copy">Volte e escolha pelo menos um serviço.</p>
         ) : visibleServices.length === 0 ? (
           <p className="ob2-copy">Nenhum serviço com esse nome.</p>
         ) : (
@@ -1664,9 +1122,7 @@ export function ServicesStep({
               onChange={(value) => update({ durationMinutes: Number(value) })}
             />
             <p className="ob2-duration-note">
-              Cada horário da agenda vai até 5 horas. Se o trabalho passa disso, como uma tatuagem
-              ou um procedimento longo, a divisão em sessões fica para depois do cadastro, no
-              painel: um atendimento para cada sessão, reunidos em um pacote.
+              Mais de 5 horas? Depois, no painel, divida em sessões.
             </p>
             <Separator />
             <p className="ob2-copy">Público atendido</p>
@@ -1919,14 +1375,8 @@ export function TeamStep({
           <Card className="ob2-panel">
             <Card.Content>
               <p className="ob2-copy">
-                <strong>{payload.ownerName || 'Você'}</strong> entra como profissional principal.{' '}
-                {payload.services.length === 1
-                  ? 'O serviço escolhido fica vinculado a você.'
-                  : `Os ${payload.services.length} serviços escolhidos ficam vinculados a você.`}{' '}
-                {intimateServices.length > 0
-                  ? 'Confirme o público dos serviços íntimos abaixo. '
-                  : ''}
-                Convites de recepção continuam para o painel.
+                <strong>{payload.ownerName || 'Você'}</strong> vai atender todos os serviços.{' '}
+                {intimateServices.length > 0 ? 'Confirme o público dos íntimos abaixo.' : ''}
               </p>
             </Card.Content>
           </Card>

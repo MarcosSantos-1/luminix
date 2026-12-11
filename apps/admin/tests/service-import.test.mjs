@@ -60,3 +60,21 @@ test('respects the limit of services and never invents a price', () => {
   assert.equal(rows[1].priceCents, null)
   assert.equal(applyImport(rows, [], (row) => service(row.name), 1).length, 1)
 })
+
+test('a second photo only brings what is new or has another price', () => {
+  const services = [service('Limpeza de pele'), service('Drenagem')]
+  const rows = planImport(
+    [found('limpeza de pele', { price: 100 }), found('Drenagem'), found('Banho de lua')],
+    services,
+    [],
+  )
+  assert.deepEqual(
+    rows.map((row) => row.kind),
+    ['same', 'same', 'add'],
+  )
+  const next = applyImport(rows, services, (row) => service(row.name))
+  assert.deepEqual(
+    next.map((item) => item.name),
+    ['Limpeza de pele', 'Drenagem', 'Banho de lua'],
+  )
+})

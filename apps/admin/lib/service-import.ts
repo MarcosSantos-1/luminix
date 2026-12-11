@@ -19,7 +19,8 @@ type ImportedService = {
 
 export type ImportRow = {
   key: string
-  kind: 'update' | 'add'
+  /** `same`: already on the agenda and the list brings nothing different. */
+  kind: 'update' | 'add' | 'same'
   name: string
   category: string
   /** Catalog entry the new service comes from; null for the space's own treatment. */
@@ -58,20 +59,23 @@ export function planImport(
     // The same treatment written twice: the first line wins.
     if (rows.has(key)) continue
     const price = item.price
+    const priceCents =
+      typeof price === 'number' && price > 0 && price < 1_000_000 ? Math.round(price * 100) : null
+    const durationMinutes =
+      typeof item.durationMinutes === 'number' && item.durationMinutes > 0
+        ? Math.min(300, Math.max(5, Math.round(item.durationMinutes)))
+        : null
+    const changes =
+      (priceCents !== null && priceCents !== existing?.priceCents) ||
+      (durationMinutes !== null && durationMinutes !== existing?.durationMinutes)
     rows.set(key, {
       key,
-      kind: existing ? 'update' : 'add',
+      kind: !existing ? 'add' : changes ? 'update' : 'same',
       name,
       category: existing?.category ?? item.category,
       catalogName,
-      priceCents:
-        typeof price === 'number' && price > 0 && price < 1_000_000
-          ? Math.round(price * 100)
-          : null,
-      durationMinutes:
-        typeof item.durationMinutes === 'number' && item.durationMinutes > 0
-          ? Math.min(300, Math.max(5, Math.round(item.durationMinutes)))
-          : null,
+      priceCents,
+      durationMinutes,
     })
   }
   return [...rows.values()]

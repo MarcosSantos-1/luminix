@@ -1,0 +1,316 @@
+/*
+ * One material for every card of the onboarding. The values come from "Ajustar design"
+ * (components/onboarding/style-panel.tsx); loaded after onboarding.css on purpose.
+ */
+html[data-ob-cards] {
+  --ob-opacity: 100%;
+  --ob-filter: none;
+  --ob-edge: 40%;
+  --ob-material: var(--ob-tint, color-mix(in srgb, var(--space-deep, #a8105a) 84%, #fff 16%));
+  --ob-card: color-mix(in srgb, var(--ob-material) var(--ob-opacity), transparent);
+  --ob-rim: color-mix(in srgb, #fff var(--ob-edge), transparent);
+}
+html[data-ob-cards='white'] {
+  --ob-card: #fff;
+  --ob-filter: none;
+  --ob-rim: color-mix(in srgb, var(--space-accent, #e72875) 18%, #fff);
+}
+
+html[data-ob-cards]
+  .ob2
+  :is(.card.ob2-panel, .ob2-welcome-card, .ob2-rail, .ob2-picked, .ob2-eval) {
+  background: var(--ob-card) !important;
+  border: 1px solid var(--ob-rim);
+  border-radius: 22px;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 14%);
+  -webkit-backdrop-filter: var(--ob-filter) !important;
+  backdrop-filter: var(--ob-filter) !important;
+}
+
+html[data-ob-cards]
+  .ob2
+  .button:is(.ob2-choice, .ob2-hours-person):not(.is-selected):not(.is-disabled),
+html[data-ob-cards] .ob2 .ob2-tile:not(.is-selected) {
+  --button-bg: var(--ob-card);
+  --button-bg-hover: var(--ob-card);
+  --button-bg-pressed: var(--ob-card);
+  background: var(--ob-card) !important;
+  border: 1px solid var(--ob-rim);
+  opacity: 1 !important;
+}
+
+/* Picked: the solid space color, whatever the material of the others. */
+html[data-ob-cards] .ob2 .button:is(.ob2-choice, .ob2-hours-person).is-selected:not(.is-disabled) {
+  --button-bg: var(--space-accent, #ff2d79);
+  --button-bg-hover: var(--space-accent, #ff2d79);
+  --button-bg-pressed: var(--space-accent, #ff2d79);
+  background: var(--space-accent, #ff2d79) !important;
+  border-color: #fff;
+  box-shadow: inset 0 0 0 2px #fff;
+  color: #fff;
+}
+
+@media (max-width: 719px) {
+  html[data-ob-cards] .ob2 .button:is(.ob2-choice, .ob2-hours-person) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Blur only where there are few cards: dozens of blurred rows fail to paint on iPhone. */
+@media (min-width: 720px) {
+  html[data-ob-cards] .ob2 :is(.button.ob2-choice, .ob2-tile) {
+    -webkit-backdrop-filter: var(--ob-filter);
+    backdrop-filter: var(--ob-filter);
+  }
+}
+
+/* White cards: dark text on every surface, the wallpaper stays. */
+html[data-ob-cards='white']
+  .ob2
+  :is(
+    .card.ob2-panel,
+    .ob2-welcome-card,
+    .ob2-rail,
+    .ob2-picked,
+    .ob2-eval,
+    .ob2-tile:not(.is-selected),
+    .button.ob2-choice:not(.is-selected),
+    .button.ob2-hours-person:not(.is-selected)
+  ) {
+  --foreground: var(--space-deep, #34101f);
+  --muted: color-mix(in srgb, var(--space-deep, #34101f) 68%, #fff);
+  --surface-foreground: var(--space-deep, #34101f);
+  --field-background: color-mix(in srgb, var(--space-accent, #e72875) 7%, #fff);
+  --field-foreground: var(--space-deep, #34101f);
+  --field-placeholder: color-mix(in srgb, var(--space-deep, #34101f) 48%, #fff);
+  --field-border: color-mix(in srgb, var(--space-accent, #e72875) 24%, #fff);
+  --default: color-mix(in srgb, var(--space-accent, #e72875) 9%, #fff);
+  --default-foreground: var(--space-deep, #34101f);
+  --border: color-mix(in srgb, var(--space-accent, #e72875) 22%, #fff);
+  --separator: var(--border);
+  --button-fg: var(--space-deep, #34101f);
+  color: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white']
+  .ob2
+  :is(.card.ob2-panel, .ob2-welcome-card, .ob2-rail, .ob2-picked, .ob2-eval)
+  :is(
+    h1,
+    h2,
+    h3,
+    p,
+    li,
+    small,
+    strong,
+    b,
+    .label,
+    .ob2-dialog-section,
+    .ob2-eval-kicker,
+    .ob2-rail-meter span
+  ),
+html[data-ob-cards='white']
+  .ob2
+  :is(.button.ob2-choice, .button.ob2-hours-person):not(.is-selected)
+  :is(strong, small),
+html[data-ob-cards='white']
+  .ob2
+  :is(.button.ob2-rail-item, .button.ob2-quiet, .button.ob2-tax-kind) {
+  color: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white']
+  .ob2
+  :is(.card.ob2-panel, .ob2-rail, .ob2-eval)
+  :is(.input-group, .select__trigger, .button.ob2-quiet, .ob2-tax-kind .button:not(.is-selected)) {
+  background: var(--field-background);
+  border: 1px solid var(--field-border);
+  color: var(--space-deep, #34101f);
+  --button-bg: var(--field-background);
+  --button-bg-hover: var(--default);
+  --button-fg: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white']
+  .ob2
+  :is(.card.ob2-panel, .ob2-eval)
+  :is(.input-group__input, .select__value, .input-group__prefix, .input-group__suffix) {
+  color: var(--space-deep, #34101f);
+}
+html[data-ob-cards='white'] .ob2 .card.ob2-panel .input-group__input::placeholder {
+  color: var(--field-placeholder);
+}
+html[data-ob-cards='white'] .ob2 .ob2-choice-icon {
+  background: color-mix(in srgb, var(--space-accent, #e72875) 10%, #fff);
+}
+html[data-ob-cards='white'] .ob2 .button.is-selected .ob2-choice-icon {
+  background: rgb(255 255 255 / 22%);
+}
+html[data-ob-cards='white'] .ob2 .ob2-rail-track {
+  background: color-mix(in srgb, var(--space-accent, #e72875) 16%, #fff);
+}
+
+.ob2-style-panel {
+  z-index: 80;
+}
+.ob2-style-panel .manager-glass-presets {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ob2-style-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 719px) {
+  .manager-glass-editor.ob2-style-panel {
+    inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+    width: auto;
+    max-height: 52dvh;
+  }
+}
+.ob2 button.ob2-style-trigger {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgb(255 255 255 / 34%);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  cursor: pointer;
+}
+.ob2 button.ob2-style-trigger svg {
+  width: 20px;
+  height: 20px;
+}
+.ob2 button.ob2-style-trigger.is-floating {
+  display: none;
+}
+@media (min-width: 1080px) {
+  .ob2 button.ob2-style-trigger.is-floating {
+    display: inline-grid;
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 5;
+    background: color-mix(in srgb, var(--space-deep, #a8105a) 80%, #fff);
+  }
+}
+
+.ob2-support-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 12px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ob2-welcome-head .ob2-style-trigger {
+  margin-left: auto;
+}
+
+/* Phones: a short screen, so the header takes as little of it as possible. */
+@media (max-width: 719px) {
+  .ob2:not(.ob2-is-welcome) {
+    gap: 16px;
+  }
+  .ob2:not(.ob2-is-welcome) .ob2-top {
+    gap: 12px;
+  }
+  .ob2:not(.ob2-is-welcome) .ob2-logo {
+    width: 116px;
+  }
+  .ob2 .ob2-heading h1 {
+    font-size: 23px;
+  }
+  .ob2 .ob2-heading p {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+  .ob2 .ob2-bar .button.ob2-icon,
+  .ob2 button.ob2-style-trigger {
+    width: 44px;
+    height: 44px;
+  }
+  .ob2 .ob2-form,
+  .ob2 .ob2-column,
+  .ob2 .ob2-stack {
+    gap: 14px;
+  }
+}
+
+.ob2-logo-column {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+}
+.ob2-logo-now {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border: 2px dashed currentColor;
+  border-radius: 28px;
+}
+.ob2-logo-now:has(img) {
+  border-style: solid;
+  background: #fff;
+}
+.ob2-logo-now img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ob2-logo-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.ob2-logo-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: 8px 4px;
+  border: 1px solid color-mix(in srgb, var(--space-accent, #e72875) 30%, #fff);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--space-deep, #34101f);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ob2-logo-choice.is-main {
+  border-color: #fff;
+  background: var(--space-accent, #e72875);
+  color: #fff;
+}
+.ob2-logo-choice:disabled {
+  opacity: 0.55;
+}
+
+.ob2-clinic-form {
+  width: 100%;
+}
+.ob2-clinic-form .space-theme-section > p {
+  margin-bottom: 8px;
+}
+@media (max-width: 719px) {
+  /* The logo opens its card: it is the part she came to see. */
+  .ob2-clinic-form .ob2-logo-column {
+    order: -1;
+  }
+}
+
+.ob2-import-list li :is(strong, small) {
+  display: block;
+}
