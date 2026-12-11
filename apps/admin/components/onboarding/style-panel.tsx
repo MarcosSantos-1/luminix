@@ -17,8 +17,8 @@ import { isPerfLite, setPerfMode } from '@/lib/performance'
 import '@/components/manager/manager-appearance.css'
 
 /*
- * Card style of the onboarding. Phones have the look the owner chose and nothing to adjust; wider
- * screens start from the same one and can still try others, until she settles it.
+ * Card style of the onboarding, adjustable on screen while the owner is still choosing. Both sizes
+ * start from the look she picked on her phone; once settled, the button and panel can go.
  */
 type Look = {
   mode: 'glass' | 'white'
@@ -114,7 +114,7 @@ function useLook() {
     () => false,
   )
   const saved = parse(raw)
-  return { look: mobile ? mobileLook : (saved ?? desktopLook), saved: saved !== null }
+  return { look: saved ?? (mobile ? mobileLook : desktopLook), saved: saved !== null }
 }
 
 /** Paints the chosen look on <html>, so cards in drawers and dialogs follow it too. */
@@ -266,7 +266,9 @@ export function OnboardingStylePanel() {
           type="button"
           onClick={() => {
             void navigator.clipboard
-              ?.writeText(`desktop: ${JSON.stringify(look)}`)
+              ?.writeText(
+                `${window.matchMedia(mobileQuery).matches ? 'celular' : 'desktop'}: ${JSON.stringify(look)}`,
+              )
               .then(() => setCopied(true))
           }}
         >

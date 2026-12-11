@@ -1,0 +1,122 @@
+.ob2-help {
+  display: none;
+}
+@media (min-width: 1080px) {
+  .ob2-help {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 30;
+    display: grid;
+    justify-items: end;
+  }
+}
+.ob2-help-button {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
+  transition: transform 160ms ease;
+}
+.ob2-help:hover .ob2-help-button {
+  transform: scale(1.06);
+}
+/* The padding bridges the gap to the button, so the pointer can reach the card. */
+.ob2-help-card {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: flex;
+  gap: 14px;
+  width: 300px;
+  margin-bottom: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #fff;
+  color: #1f1720;
+  text-decoration: none;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 30%);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease,
+    visibility 160ms;
+}
+.ob2-help-card::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 100%;
+  height: 14px;
+}
+.ob2-help:hover .ob2-help-card,
+.ob2-help:focus-within .ob2-help-card {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+.ob2-help-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #25d366;
+  color: #fff;
+}
+.ob2-help-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+.ob2-help-copy strong {
+  font-size: 15px;
+  line-height: 1.25;
+}
+.ob2-help-copy small {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.75;
+}
+.ob2-help-copy b {
+  margin-top: 6px;
+  color: #128c4a;
+  font-size: 14px;
+}
+
+.ob2-help-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: #fff;
+  color: #1f1720;
+  text-decoration: none;
+}
+.ob2-help-row .ob2-help-logo {
+  width: 42px;
+  height: 42px;
+}
+@media (min-width: 1080px) {
+  .ob2-help-row.is-phone-only {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ob2-help-card,
+  .ob2-help-button {
+    transition: none;
+  }
+}

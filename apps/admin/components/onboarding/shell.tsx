@@ -1,9 +1,9 @@
 import { Button, Drawer, useOverlayState } from '@heroui/react'
 import Image from 'next/image'
-import { ArrowLeft, BadgeCheck, Check, Headphones } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, Check } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { supportWhatsAppUrl } from '@/components/manager/support'
 import { stepInfo } from './model'
+import { SupportBubble, SupportRow } from './support'
 import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
 
 export function OnboardingShell({
@@ -127,21 +127,13 @@ export function OnboardingShell({
                         </li>
                       ))}
                     </ol>
+                    <SupportRow />
                   </Drawer.Body>
                 </Drawer.Dialog>
               </Drawer.Content>
             </Drawer.Backdrop>
           </Drawer>
-          {/* The floating button only fits wide screens; on the phone it lives in this bar. */}
-          <a
-            className="button button--ghost button--icon-only ob2-icon"
-            href={supportWhatsAppUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Suporte pelo WhatsApp"
-          >
-            <Headphones />
-          </a>
+          <OnboardingStyleButton className="ob2-style-trigger" />
         </header>
         <div className="ob2-heading">
           <h1 id="onboarding-title" tabIndex={-1}>
@@ -185,15 +177,7 @@ export function OnboardingShell({
         </aside>
         <div className="ob2-column">{children}</div>
       </div>
-      <a
-        className="button button--ghost button--icon-only ob2-icon ob2-support"
-        href={supportWhatsAppUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Suporte pelo WhatsApp"
-      >
-        <Headphones />
-      </a>
+      <SupportBubble />
       <OnboardingStylePanel />
       <OnboardingLook />
     </main>

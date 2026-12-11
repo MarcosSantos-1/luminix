@@ -298,3 +298,12 @@ html[data-ob-cards='white'] .ob2 .ob2-rail-track {
 .ob2 .ob2-neon .input-group__input::placeholder {
   color: rgb(255 255 255 / 85%);
 }
+
+.ob2-welcome-head .ob2-style-trigger {
+  margin-left: auto;
+}
+@media (min-width: 1080px) {
+  .ob2 .ob2-welcome-head button.ob2-style-trigger.is-phone {
+    display: none;
+  }
+}
