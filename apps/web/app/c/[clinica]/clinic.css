@@ -1537,7 +1537,9 @@ button.clinic-button {
   background: #ffffff33;
 }
 .clinic-links-list {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
   width: 100%;
   margin: 28px 0 0;
@@ -1545,6 +1547,8 @@ button.clinic-button {
   list-style: none;
 }
 .clinic-links-list li {
+  flex: 0 0 100%;
+  min-width: 0;
   animation: clinic-links-in 0.45s ease-out both;
 }
 .clinic-links-list li:nth-child(2) {
@@ -1950,27 +1954,6 @@ button.clinic-button {
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 860px) {
-  .clinic-links[data-fit='split'] .clinic-links-photo {
-    position: relative;
-    display: block;
-    height: 44vh;
-    margin-bottom: -96px;
-    mask-image: linear-gradient(180deg, #000 55%, transparent);
-  }
-  .clinic-links[data-fit='split'] .clinic-links-photo img {
-    object-fit: cover;
-  }
-  .clinic-links[data-fit='split'] .clinic-links-bg img {
-    filter: blur(24px);
-    transform: scale(1.15);
-  }
-  .clinic-links[data-fit='split'] .clinic-links-main {
-    position: relative;
-    padding-top: 0;
-  }
-}
-
 /* Links page: featured services */
 .clinic-links-featured {
   width: 100%;
@@ -3206,4 +3189,135 @@ html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Links page: line between the main buttons and the rest. */
+.clinic-links-list li.clinic-links-divider {
+  flex-basis: 56px;
+  height: 3px;
+  margin: 4px calc(50% - 28px);
+  border-radius: 3px;
+  background: #ffffffa6;
+}
+
+/* Main buttons side by side: icon on top, text below. */
+.clinic-links-list[data-main='row'] li.is-main {
+  flex: 1 1 0;
+}
+.clinic-links-list[data-main='row'] li.is-main > * {
+  height: 100%;
+}
+.clinic-site.clinic-links .clinic-links-list[data-main='row'] li.is-main .clinic-link-item {
+  grid-template-columns: 1fr;
+  grid-auto-rows: min-content;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 14px 10px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.clinic-links-list[data-main='row'] li.is-main a.clinic-link-item > svg:last-child {
+  display: none;
+}
+
+/* Icon-only buttons, side by side. */
+.clinic-links-list li.is-compact {
+  flex: 0 0 auto;
+}
+.clinic-site.clinic-links .clinic-links-list li.is-compact .clinic-link-item {
+  --tile: var(--clinic-accent);
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  color: white;
+  text-shadow: none;
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-size='small']
+  li.is-compact
+  .clinic-link-item {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.clinic-site.clinic-links[data-radius='round'] li.is-compact .clinic-link-item {
+  border-radius: 50%;
+}
+.clinic-site.clinic-links li.is-compact .clinic-link-item > span:not(.clinic-link-icon) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.clinic-site.clinic-links li.is-compact .clinic-link-icon {
+  color: inherit;
+  background: transparent;
+}
+.clinic-site.clinic-links li.is-compact [data-brand='whatsapp'] {
+  color: white;
+}
+.clinic-site.clinic-links
+  .clinic-links-list
+  li.is-compact
+  .clinic-link-item:has([data-brand='whatsapp']) {
+  --tile: #1fa855;
+}
+.clinic-site.clinic-links
+  .clinic-links-list
+  li.is-compact
+  .clinic-link-item:has([data-brand='instagram']) {
+  --tile: linear-gradient(45deg, #f58529, #dd2a7b 55%, #8134af);
+}
+.clinic-site.clinic-links
+  .clinic-links-list
+  li.is-compact
+  .clinic-link-item:has([data-brand='facebook']) {
+  --tile: #1877f2;
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-style='color']
+  li.is-compact
+  .clinic-link-item {
+  background: var(--link-bg, var(--tile));
+  color: var(--link-fg, white);
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-style='color']
+  li.is-compact
+  .clinic-link-item:has([data-brand='location']) {
+  background: var(--link-bg, white);
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-style='glass']
+  li.is-compact
+  .clinic-link-item {
+  background: #ffffff26;
+  border-color: #ffffff4d;
+  color: white;
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-style='outline']
+  li.is-compact
+  .clinic-link-item {
+  background: transparent;
+  border: 1.5px solid white;
+  color: white;
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-style='plain']
+  li.is-compact
+  .clinic-link-item {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: white;
+  filter: drop-shadow(0 2px 6px #0008);
 }

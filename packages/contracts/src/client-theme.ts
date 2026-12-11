@@ -133,6 +133,86 @@ export const clientThemes = [
     light: '#f1f3e3',
     muted: '#686c58',
   },
+  {
+    id: 'fucsia',
+    label: 'Fúcsia',
+    deep: '#5b0a63',
+    accent: '#c026d3',
+    light: '#fae8ff',
+    muted: '#75597a',
+  },
+  {
+    id: 'rubi',
+    label: 'Rubi',
+    deep: '#5c0512',
+    accent: '#d11a3a',
+    light: '#fde7ea',
+    muted: '#7a595e',
+  },
+  {
+    id: 'tangerina',
+    label: 'Tangerina',
+    deep: '#5f2204',
+    accent: '#d9590b',
+    light: '#feeee2',
+    muted: '#7a6458',
+  },
+  {
+    id: 'indigo',
+    label: 'Índigo',
+    deep: '#17155c',
+    accent: '#4f46e5',
+    light: '#ebeafd',
+    muted: '#625f82',
+  },
+  {
+    id: 'oceano',
+    label: 'Azul vivo',
+    deep: '#062a63',
+    accent: '#1766e0',
+    light: '#e6f0fd',
+    muted: '#586c88',
+  },
+  {
+    id: 'ceu',
+    label: 'Céu',
+    deep: '#063a55',
+    accent: '#0b7fb5',
+    light: '#e3f3fb',
+    muted: '#55707f',
+  },
+  {
+    id: 'menta',
+    label: 'Verde vivo',
+    deep: '#063d29',
+    accent: '#0d8a5c',
+    light: '#e2f5ec',
+    muted: '#53705f',
+  },
+  {
+    id: 'ameixa',
+    label: 'Ameixa',
+    deep: '#35082f',
+    accent: '#8e2a7e',
+    light: '#f8e9f5',
+    muted: '#725a6e',
+  },
+  {
+    id: 'cafe',
+    label: 'Café',
+    deep: '#24140c',
+    accent: '#6f4430',
+    light: '#f4ece7',
+    muted: '#73645c',
+  },
+  {
+    id: 'preto',
+    label: 'Preto',
+    deep: '#050505',
+    accent: '#1f1f23',
+    light: '#eeeef0',
+    muted: '#626266',
+  },
 ] as const
 
 export type ClientThemeId = (typeof clientThemes)[number]['id']
@@ -141,5 +221,5 @@ export function isClientTheme(value: unknown): value is ClientThemeId {
   return clientThemes.some((theme) => theme.id === value)
 }
 
-/** Most services the manager can pin to the top of the client area home. */
-export const clientHomeServicesMax = 6
+/** Cards on the client area home; the manager can pin any of them. */
+export const clientHomeServicesMax = 10

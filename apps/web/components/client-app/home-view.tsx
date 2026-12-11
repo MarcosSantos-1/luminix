@@ -14,8 +14,10 @@ import {
   MapPin,
   Megaphone,
   MessageCircle,
+  RefreshCw,
   Search,
   Tag,
+  X,
 } from 'lucide-react'
 import {
   durationLabel,
@@ -132,6 +134,8 @@ export type HomeViewProps = {
   seed: number
   /** Gifts she got with sessions left (ADR-049): a banner of their own, first. */
   gifts?: OwnPackage[]
+  /** Editor preview: the service cards can be dragged, swapped and removed. */
+  editing?: boolean
 }
 
 /**
@@ -147,6 +151,7 @@ export function HomeView({
   clinic,
   seed,
   gifts = [],
+  editing = false,
 }: HomeViewProps) {
   const space = { summary, appointments }
   const account = { name }
@@ -424,7 +429,18 @@ export function HomeView({
                   href={`/cliente/agendar?servico=${service.id}`}
                   className="ca-rail-card"
                   data-tone={position === 0 ? 'dark' : 'light'}
+                  {...(editing ? { 'data-home-id': service.id, draggable: true } : {})}
                 >
+                  {editing && (
+                    <span className="ca-rail-edit">
+                      <span role="button" tabIndex={0} data-home-action="replace" title="Trocar">
+                        <RefreshCw size={14} aria-label="Trocar serviço" />
+                      </span>
+                      <span role="button" tabIndex={0} data-home-action="remove" title="Tirar">
+                        <X size={15} aria-label="Tirar serviço" />
+                      </span>
+                    </span>
+                  )}
                   <span className="ca-rail-art" aria-hidden>
                     {image ? (
                       <Image

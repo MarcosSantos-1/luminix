@@ -17,7 +17,14 @@ export const siteLinkKinds = [
 
 export type SiteLinkKind = (typeof siteLinkKinds)[number]['kind']
 /** `color` is the button's own background (#rrggbb); the two main buttons never use it. */
-export type SiteLink = { kind: SiteLinkKind; label: string; url?: string; color?: string }
+export type SiteLink = {
+  kind: SiteLinkKind
+  label: string
+  url?: string
+  color?: string
+  /** Only the icon, side by side with the other icon buttons. Never on the two main buttons. */
+  compact?: boolean
+}
 
 export const maxSiteLinks = 12
 /** Booking and the client area: always highlighted by the page's own style. */
@@ -34,17 +41,18 @@ export const defaultSiteLinks: SiteLink[] = [
 ]
 
 /**
- * The buttons a page shows. The client area is always reachable: a list saved without it gets
- * it right below the booking button (or on top).
+ * The buttons a page shows. The two main ones (booking and client area) always come first, in the
+ * order the space chose between them. The client area is always reachable.
  */
 export function resolveSiteLinks<T extends { kind: string; label: string }>(
   links: T[] | null | undefined,
 ): (T | SiteLink)[] {
   const list: (T | SiteLink)[] = links?.length ? [...links] : [...defaultSiteLinks]
-  if (list.some((item) => item.kind === 'client')) return list
-  list.splice(list.findIndex((item) => item.kind === 'booking') + 1, 0, {
-    kind: 'client',
-    label: 'Acessar Minha área',
-  })
-  return list.slice(0, maxSiteLinks)
+  if (!list.some((item) => item.kind === 'client'))
+    list.splice(list.findIndex((item) => item.kind === 'booking') + 1, 0, {
+      kind: 'client',
+      label: 'Acessar Minha área',
+    })
+  const main = list.filter((item) => isMainSiteLink(item.kind))
+  return [...main, ...list.filter((item) => !isMainSiteLink(item.kind))].slice(0, maxSiteLinks)
 }

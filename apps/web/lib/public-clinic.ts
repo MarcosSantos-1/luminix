@@ -1,3 +1,4 @@
+import { homeServices as drawHomeServices } from '@luminix/contracts/home-services'
 import { isClientTheme } from '@luminix/contracts/client-theme'
 export type PublicService = {
   id: string
@@ -48,7 +49,7 @@ export type PublicClinic = {
   /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
   hero?: { bg?: string; art?: string } | null
   /** "links" page style (0084): buttons in order and the space's own background photo. */
-  links?: { kind: string; label: string; url?: string; color?: string }[]
+  links?: { kind: string; label: string; url?: string; color?: string; compact?: boolean }[]
   linksBgUrl?: string | null
   /** Round photo of the "links" page; null = the space's logo. */
   linksAvatarUrl?: string | null
@@ -179,61 +180,14 @@ export function clientAreaTheme(clinic: Pick<PublicClinic, 'theme' | 'clientApp'
 }
 
 /** Small seeded generator, so a shuffle is stable for one seed (no hydration surprises). */
-function seeded(seed: number) {
-  let value = seed >>> 0 || 1
-  return () => {
-    value = (value * 1664525 + 1013904223) >>> 0
-    return value / 4294967296
-  }
-}
 
-/**
- * Services on the client area home: the ones the manager pinned come first, in their order; the
- * rest is drawn at random (by seed) taking one service per category in turn, so the home mixes
- * categories instead of showing only the first one of the alphabetical catalog.
- */
+/** Cards of the client area home (see @luminix/contracts/home-services). */
 export function homeServices(
   clinic: Pick<PublicClinic, 'services' | 'clientApp'>,
   count: number,
   seed: number,
 ) {
-  const byId = new Map(clinic.services.map((service) => [service.id, service]))
-  const pinned = (clinic.clientApp?.services ?? [])
-    .map((id) => byId.get(id))
-    .filter((service): service is PublicService => Boolean(service))
-  const used = new Set(pinned.map((service) => service.id))
-  const random = seeded(seed)
-  const shuffle = <T>(items: T[]) => {
-    const list = [...items]
-    for (let index = list.length - 1; index > 0; index -= 1) {
-      const other = Math.floor(random() * (index + 1))
-      ;[list[index], list[other]] = [list[other]!, list[index]!]
-    }
-    return list
-  }
-  const groups = shuffle(
-    groupServices(clinic.services.filter((service) => !used.has(service.id))).map((group) =>
-      shuffle(group.items),
-    ),
-  )
-  // Categories already pinned go to the end of the round, so new ones show first.
-  const pinnedCategories = new Set(pinned.map((service) => service.category.trim() || 'Cuidados'))
-  groups.sort(
-    (left, right) =>
-      Number(pinnedCategories.has(left[0]!.category.trim() || 'Cuidados')) -
-      Number(pinnedCategories.has(right[0]!.category.trim() || 'Cuidados')),
-  )
-  const result = [...pinned]
-  for (
-    let round = 0;
-    result.length < count && groups.some((group) => group.length > round);
-    round += 1
-  )
-    for (const group of groups) {
-      const service = group[round]
-      if (service && result.length < count) result.push(service)
-    }
-  return result.slice(0, count)
+  return drawHomeServices(clinic.services, clinic.clientApp?.services ?? [], count, seed)
 }
 
 export function clinicTheme(theme: string) {

@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import type { CSSProperties } from 'react'
+import { Fragment, type CSSProperties } from 'react'
 import {
   ArrowUpRight,
   CalendarDays,
@@ -97,6 +97,7 @@ export function ClinicLinksView({
   const gallery = allGalleryPhotos(clinic)
   const links = resolveSiteLinks(clinic.links)
   const kinds = new Set(links.map((item) => item.kind))
+  const mainCount = links.filter((item) => isMainSiteLink(item.kind)).length
   const clientUrl = `/cliente?espaco=${slug}`
   // Without an evaluation to book, "Agendar avaliação" opens the client area.
   const canEvaluate = clinic.services.some(
@@ -203,7 +204,12 @@ export function ClinicLinksView({
             ))}
           </nav>
         )}
-        <ul className="clinic-links-list">
+        <ul
+          className="clinic-links-list"
+          data-main={mainCount > 1 ? layout.linksMain : 'stack'}
+          data-icon-size={layout.iconSize}
+          data-icon-style={layout.iconStyle}
+        >
           {links.map((item, index) => {
             const Icon = icons[item.kind]
             const art = socialArt[item.kind]
@@ -218,6 +224,7 @@ export function ClinicLinksView({
                 <Icon size={20} aria-hidden />
               ) : null
             const color = isMainSiteLink(item.kind) ? undefined : item.color
+            const compact = !isMainSiteLink(item.kind) && Boolean(item.compact)
             const className = [
               'clinic-link-item',
               isMainSiteLink(item.kind) ? 'is-primary' : '',
@@ -234,7 +241,7 @@ export function ClinicLinksView({
                   {glyph}
                 </span>
                 <span>{item.label}</span>
-                <ArrowUpRight size={17} aria-hidden />
+                {compact ? null : <ArrowUpRight size={17} aria-hidden />}
               </>
             )
             const url =
@@ -286,6 +293,8 @@ export function ClinicLinksView({
                 <a
                   className={className}
                   style={style}
+                  aria-label={compact ? item.label : undefined}
+                  title={compact ? item.label : undefined}
                   href={url}
                   target={external ? '_blank' : undefined}
                   rel={external ? 'noopener noreferrer' : undefined}
@@ -294,15 +303,21 @@ export function ClinicLinksView({
                 </a>
               )
             return (
-              <li
-                key={`${item.kind}-${index}`}
-                {...(editing ? { 'data-link-target': 'link', 'data-link-index': index } : {})}
-              >
-                {button}
-                {editing ? (
-                  <EditActions label={item.label} removable={item.kind !== 'client'} />
+              <Fragment key={`${item.kind}-${index}`}>
+                {/* The two main buttons stay apart from everything else. */}
+                {index === mainCount && mainCount > 0 ? (
+                  <li className="clinic-links-divider" aria-hidden="true" />
                 ) : null}
-              </li>
+                <li
+                  className={compact ? 'is-compact' : isMainSiteLink(item.kind) ? 'is-main' : ''}
+                  {...(editing ? { 'data-link-target': 'link', 'data-link-index': index } : {})}
+                >
+                  {button}
+                  {editing ? (
+                    <EditActions label={item.label} removable={item.kind !== 'client'} />
+                  ) : null}
+                </li>
+              </Fragment>
             )
           })}
         </ul>

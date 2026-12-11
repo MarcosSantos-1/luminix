@@ -34,9 +34,23 @@ export const siteLayoutOptions = {
     { id: 'outline', label: 'Contorno', description: 'Só a borda' },
   ],
   bgFit: [
+    { id: 'split', label: 'Ao lado', description: 'No celular, preenche a tela' },
     { id: 'cover', label: 'Preencher', description: 'A foto cobre a tela' },
-    { id: 'split', label: 'Ao lado', description: 'Ideal para foto em pé' },
     { id: 'blur', label: 'Desfocada', description: 'Fundo suave' },
+  ],
+  linksMain: [
+    { id: 'stack', label: 'Um sobre o outro', description: 'Botões largos' },
+    { id: 'row', label: 'Lado a lado', description: 'Ocupa menos espaço' },
+  ],
+  iconSize: [
+    { id: 'large', label: 'Grande' },
+    { id: 'small', label: 'Pequeno' },
+  ],
+  iconStyle: [
+    { id: 'color', label: 'Colorido', description: 'Fundo na cor da rede' },
+    { id: 'glass', label: 'Vidro', description: 'Fundo translúcido' },
+    { id: 'outline', label: 'Contorno', description: 'Só a borda' },
+    { id: 'plain', label: 'Sem fundo', description: 'Só o ícone branco' },
   ],
   bgFocus: [
     { id: 'top', label: 'Topo' },
@@ -55,6 +69,10 @@ export type SiteLayout = {
   buttons?: Ids<'buttons'>
   bgFit?: Ids<'bgFit'>
   bgFocus?: Ids<'bgFocus'>
+  /** "links" page: how the two main buttons sit, and the look of the icon-only buttons. */
+  linksMain?: Ids<'linksMain'>
+  iconSize?: Ids<'iconSize'>
+  iconStyle?: Ids<'iconStyle'>
   /** "links" page: show the featured services under the buttons (default on). */
   linksFeatured?: boolean
   linksGallery?: boolean
@@ -76,6 +94,9 @@ export function siteLayout(value: unknown): Required<SiteLayout> {
     buttons: pick('buttons'),
     bgFit: pick('bgFit'),
     bgFocus: pick('bgFocus'),
+    linksMain: pick('linksMain'),
+    iconSize: pick('iconSize'),
+    iconStyle: pick('iconStyle'),
     linksFeatured: raw.linksFeatured !== false,
     linksGallery: raw.linksGallery !== false,
   }

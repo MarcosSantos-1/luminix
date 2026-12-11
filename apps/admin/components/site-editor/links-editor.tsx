@@ -207,6 +207,9 @@ export function LinksEditor({
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= latest.current.length || from === to) return
+    // The two main buttons stay above everything else.
+    if (isMainSiteLink(latest.current[from].kind) !== isMainSiteLink(latest.current[to].kind))
+      return
     const next = [...latest.current]
     next.splice(to, 0, ...next.splice(from, 1))
     latest.current = next
@@ -231,6 +234,8 @@ export function LinksEditor({
         return event.clientY >= box.top && event.clientY <= box.bottom
       })
       if (to < 0 || to === from) return
+      if (isMainSiteLink(latest.current[from].kind) !== isMainSiteLink(latest.current[to].kind))
+        return
       const box = rows[to].getBoundingClientRect()
       const middle = box.top + box.height / 2
       if (to > from ? event.clientY < middle : event.clientY > middle) return
@@ -265,9 +270,13 @@ export function LinksEditor({
     if (kind !== 'custom' && present >= 0) return remove(present)
     const item: SiteLink =
       kind === 'custom' ? { kind, label: 'Meu link', url: '' } : { kind, label }
-    const next = [...links, item]
+    // A main button goes back to the top group.
+    const at = isMainSiteLink(kind)
+      ? links.filter((entry) => isMainSiteLink(entry.kind)).length
+      : links.length
+    const next = [...links.slice(0, at), item, ...links.slice(at)]
     onChange(next)
-    onOpen(linkKeys(next)[next.length - 1])
+    onOpen(linkKeys(next)[at])
   }
 
   const missing = (item: SiteLink) => {
@@ -376,6 +385,29 @@ export function LinksEditor({
           para onde ele leva. No site ao lado, passe o mouse sobre um botão para editar ou remover.
         </HelpTip>
       </h2>
+      <div className="se-icon-all">
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() =>
+            onChange(
+              links.map((item) =>
+                isSocial(item.kind) || item.kind === 'whatsapp' ? { ...item, compact: true } : item,
+              ),
+            )
+          }
+        >
+          Redes só com ícone
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          isDisabled={!links.some((item) => item.compact)}
+          onPress={() => onChange(links.map((item) => ({ ...item, compact: false })))}
+        >
+          Todos com texto
+        </Button>
+      </div>
       <ol className="se-links" ref={list}>
         {links.map((item, index) => {
           const key = keys[index]
@@ -442,6 +474,16 @@ export function LinksEditor({
                     onPick={(emoji) => update(index, { label: `${emoji} ${item.label}` })}
                   />
                   {settings(item, index)}
+                  {!main ? (
+                    <label className="se-compact">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.compact)}
+                        onChange={(event) => update(index, { compact: event.target.checked })}
+                      />
+                      Só o ícone (fica ao lado dos outros ícones)
+                    </label>
+                  ) : null}
                   {!main ? (
                     <div className="se-colors" role="group" aria-label="Cor de fundo do botão">
                       <span>Cor do botão</span>

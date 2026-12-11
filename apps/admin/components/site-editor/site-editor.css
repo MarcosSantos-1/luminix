@@ -2102,3 +2102,110 @@
 .se-surface.is-dark::after {
   background: #ffffff38;
 }
+
+/* Client area editor: three tabs, home cards list and photos by category. */
+.se-tabs.is-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.se-home-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.se-featured.se-home li {
+  flex-wrap: wrap;
+}
+.se-featured.se-home li.is-dragging {
+  border-color: var(--se-accent);
+  box-shadow: 0 10px 24px #0002;
+}
+.se-home-search {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+.se-home-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--se-line);
+  border-radius: 12px;
+  font: inherit;
+}
+.se-home-search ul {
+  display: grid;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.se-featured.se-home .se-home-search li {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+.se-home-search li button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.se-home-search li button:hover {
+  background: var(--se-soft);
+}
+.se-home-search small {
+  display: block;
+  color: var(--se-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.se-photo-group h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--se-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.se-copy {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--se-soft);
+  cursor: pointer;
+}
+.se-copy select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.se-icon-all {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.se-compact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.se-compact input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--se-accent);
+}

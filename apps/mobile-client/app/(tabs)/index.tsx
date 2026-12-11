@@ -780,7 +780,7 @@ export default function Home() {
           {homeServices(
             services ?? [],
             shelf?.slug === space.summary.slug ? shelf.pinned : [],
-            6,
+            10,
             seed,
           ).map((service, index) => {
             const dark = index === 0

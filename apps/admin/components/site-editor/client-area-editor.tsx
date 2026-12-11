@@ -2,14 +2,19 @@
 
 import { Button, Spinner } from '@heroui/react'
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   Check,
+  Copy,
+  GripVertical,
   Image as ImageIcon,
   ImagePlus,
   Monitor,
   Palette,
+  PanelRightClose,
+  PanelRightOpen,
+  Pin,
+  PinOff,
+  RefreshCw,
   RotateCcw,
   Save,
   Shuffle,
@@ -22,9 +27,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clientHomeServicesMax, clientThemes } from '@luminix/contracts/client-theme'
+import { homeServices } from '@luminix/contracts/home-services'
 import { useClinicApi } from '@/components/manager/settings/clinic-api'
 import { HelpTip, Hint } from '@/components/manager/settings/settings-kit'
-import { SelectField } from '@/components/ui/fields'
 import { publicSiteOrigin } from '@/lib/public-site'
 import { normalize, type ShowcaseResponse } from './site-editor'
 import './site-editor.css'
@@ -37,7 +42,20 @@ type Data = {
   siteTheme: string
   services: { id: string; name: string; category: string }[]
 }
+type HomeService = {
+  id: string
+  name: string
+  category: string
+  isEvaluation?: boolean
+  bookingMode?: string
+  rentalDates?: string[] | null
+}
 type Projection = { clinic: Record<string, unknown> }
+const panelTabs = [
+  { id: 'cores', label: 'Cores', icon: Palette },
+  { id: 'servicos', label: 'Destaques', icon: Sparkles },
+  { id: 'fotos', label: 'Fotos', icon: ImageIcon },
+] as const
 
 /**
  * Editor of the client area (portal /cliente): its own color and the services shown first on
@@ -67,6 +85,13 @@ export function ClientAreaEditor({
   const [frameReady, setFrameReady] = useState(false)
   const [device, setDevice] = useState<'desktop' | 'mobile'>('mobile')
   const [seed, setSeed] = useState(1)
+  /** Phones: the panel covers half of the preview, so it can be put away. */
+  const [open, setOpen] = useState(true)
+  const [tab, setTab] = useState<'cores' | 'servicos' | 'fotos'>('cores')
+  /** Service being swapped ('' = none), and the text typed to find another one. */
+  const [swapping, setSwapping] = useState('')
+  const [search, setSearch] = useState('')
+  const [dragging, setDragging] = useState('')
   const [busy, setBusy] = useState<'' | 'saving' | 'uploading'>('')
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
@@ -132,6 +157,87 @@ export function ClientAreaEditor({
       })),
     }
   }, [projection, value, servicePhotos, photos])
+  // The same draw as the client's home (@luminix/contracts/home-services), so the list is
+  // exactly what the preview shows.
+  const bookable = useMemo(() => {
+    const today = new Date().toLocaleDateString('en-CA')
+    return ((previewClinic as { services?: HomeService[] } | null)?.services ?? []).filter(
+      (service) =>
+        (service.bookingMode !== 'manual_release' && !Array.isArray(service.rentalDates)) ||
+        (service.rentalDates ?? []).some((date) => date >= today),
+    )
+  }, [previewClinic])
+  const shown = useMemo(
+    () => homeServices(bookable, value?.services ?? [], clientHomeServicesMax, seed),
+    [bookable, value?.services, seed],
+  )
+  const shownIds = shown.map((service) => service.id)
+  const pin = (services: string[]) => {
+    setValue((current) => current && { ...current, services })
+    setNotice(null)
+  }
+  // Order only holds for pinned cards: moving one pins everything down to where it landed.
+  const moveTo = (id: string, over: string) => {
+    const from = shownIds.indexOf(id)
+    const to = shownIds.indexOf(over)
+    if (from < 0 || to < 0 || from === to) return
+    const next = [...shownIds]
+    next.splice(to, 0, ...next.splice(from, 1))
+    pin(next.slice(0, Math.max(from, to, (value?.services.length ?? 0) - 1) + 1))
+  }
+  const replace = (id: string, other: string) => {
+    const next = [...shownIds]
+    const at = next.indexOf(id)
+    if (at < 0) return
+    const taken = next.indexOf(other)
+    if (taken >= 0) next[taken] = id
+    next[at] = other
+    pin(next.slice(0, Math.max(at, taken, (value?.services.length ?? 0) - 1) + 1))
+    setSwapping('')
+    setSearch('')
+  }
+  // Taking a card off keeps the others where they are and gives its place to one not shown.
+  const removeCard = (id: string) => {
+    const spare = bookable.find((service) => !shownIds.includes(service.id))
+    if (spare) replace(id, spare.id)
+    else
+      setNotice({
+        kind: 'error',
+        text: 'Todos os seus serviços já cabem na tela, então não há outro para entrar no lugar.',
+      })
+  }
+  const swap = (id: string) => {
+    setOpen(true)
+    setTab('servicos')
+    setSwapping(id)
+    setSearch('')
+  }
+  const home = useRef({ move: moveTo, remove: removeCard, swap })
+  useEffect(() => {
+    home.current = { move: moveTo, remove: removeCard, swap }
+  })
+
+  // Dragging inside the panel; pointer events so it also works with a finger.
+  useEffect(() => {
+    if (!dragging) return
+    const onMove = (event: PointerEvent) => {
+      const row = document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>('[data-home-row]')
+      const over = row?.dataset.homeRow
+      if (over && over !== dragging) home.current.move(dragging, over)
+    }
+    const stop = () => setDragging('')
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+  }, [dragging])
+
   const origin = publicSiteOrigin()
   const send = useCallback(
     (message: unknown) => frame.current?.contentWindow?.postMessage(message, origin),
@@ -140,8 +246,18 @@ export function ClientAreaEditor({
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== frame.current?.contentWindow) return
-      if ((event.data as { type?: string })?.type === 'luminix:client-preview-ready')
-        setFrameReady(true)
+      const message = event.data as {
+        type?: string
+        action?: string
+        id?: string
+        over?: string
+      }
+      if (message?.type === 'luminix:client-preview-ready') setFrameReady(true)
+      if (message?.type === 'luminix:client-home' && message.id) {
+        if (message.action === 'move' && message.over) home.current.move(message.id, message.over)
+        else if (message.action === 'remove') home.current.remove(message.id)
+        else if (message.action === 'replace') home.current.swap(message.id)
+      }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
@@ -163,16 +279,19 @@ export function ClientAreaEditor({
     )
 
   const loading = !data || !value
-  const byId = new Map((data?.services ?? []).map((service) => [service.id, service]))
   const patch = (next: Partial<ClientApp>) => {
     setValue((current) => current && { ...current, ...next })
     setNotice(null)
   }
-  const move = (index: number, step: number) => {
-    if (!value) return
-    const list = [...value.services]
-    ;[list[index], list[index + step]] = [list[index + step]!, list[index]!]
-    patch({ services: list })
+
+  const photoOf = (serviceId: string) =>
+    servicePhotos.find((item) => item.serviceId === serviceId)?.assetId
+  const setPhoto = (serviceId: string, assetId: string | null) => {
+    setServicePhotos((current) => [
+      ...current.filter((item) => item.serviceId !== serviceId),
+      ...(assetId ? [{ serviceId, assetId }] : []),
+    ])
+    setNotice(null)
   }
 
   async function uploadPhoto(file: File, serviceId: string) {
@@ -229,7 +348,7 @@ export function ClientAreaEditor({
   const siteTheme = clientThemes.find((theme) => theme.id === data?.siteTheme)
 
   return (
-    <div className="se-shell" data-device={device} data-panel="open">
+    <div className="se-shell" data-device={device} data-panel={open ? 'open' : 'closed'}>
       <header className="se-topbar">
         <Link className="se-back" href={backHref}>
           <ArrowLeft size={18} aria-hidden /> <span>Voltar ao painel</span>
@@ -262,11 +381,6 @@ export function ClientAreaEditor({
               </Button>
             </Hint>
           </div>
-          <Hint label="Mostra outro sorteio dos serviços que não estão em destaque">
-            <Button variant="ghost" onPress={() => setSeed((current) => current + 1)}>
-              <Shuffle size={16} aria-hidden /> <span>Sortear de novo</span>
-            </Button>
-          </Hint>
           <Button
             className="se-save"
             onPress={() => void save()}
@@ -300,202 +414,316 @@ export function ClientAreaEditor({
         <aside className="se-panel" aria-label="Painel de edição">
           <div className="se-panel-head">
             <strong>O que você quer mudar?</strong>
+            <Hint label="Esconder o painel">
+              <Button
+                isIconOnly
+                variant="ghost"
+                aria-label="Esconder o painel"
+                onPress={() => setOpen(false)}
+              >
+                <PanelRightClose size={18} />
+              </Button>
+            </Hint>
           </div>
+          <nav className="se-tabs is-three" aria-label="Partes da área do cliente">
+            {panelTabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className="se-tab"
+                aria-current={tab === id ? 'true' : undefined}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={18} aria-hidden />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
           <div className="se-panel-body">
             {loading ? (
               <div className="se-panel-loading" role="status">
                 <Spinner aria-hidden /> Carregando suas informações…
               </div>
-            ) : (
-              <>
-                <section className="se-section" aria-labelledby="ca-colors">
-                  <h2 id="ca-colors">
-                    <Palette size={17} aria-hidden /> Cor principal
-                    <HelpTip title="Muda o site também?">
-                      Não. Esta cor vale só para a área do cliente (login, agenda, histórico e tela
-                      inicial). “Igual ao site” acompanha a cor do site público.
-                    </HelpTip>
-                  </h2>
-                  <div className="se-themes">
+            ) : tab === 'cores' ? (
+              <section className="se-section" aria-labelledby="ca-colors">
+                <h2 id="ca-colors">
+                  <Palette size={17} aria-hidden /> Cor principal
+                  <HelpTip title="Muda o site também?">
+                    Não. Esta cor vale só para a área do cliente (login, agenda, histórico e tela
+                    inicial). “Igual ao site” acompanha a cor do site público.
+                  </HelpTip>
+                </h2>
+                <div className="se-themes">
+                  <button
+                    type="button"
+                    className="se-theme"
+                    aria-pressed={value.theme === ''}
+                    onClick={() => patch({ theme: '' })}
+                  >
+                    <span
+                      className="se-swatch"
+                      style={
+                        siteTheme
+                          ? {
+                              background: `linear-gradient(135deg, ${siteTheme.deep}, ${siteTheme.accent})`,
+                            }
+                          : undefined
+                      }
+                      aria-hidden
+                    />
+                    Igual ao site
+                    {value.theme === '' ? <Check size={15} aria-hidden /> : null}
+                  </button>
+                  {clientThemes.map((theme) => (
                     <button
+                      key={theme.id}
                       type="button"
                       className="se-theme"
-                      aria-pressed={value.theme === ''}
-                      onClick={() => patch({ theme: '' })}
+                      aria-pressed={value.theme === theme.id}
+                      onClick={() => patch({ theme: theme.id })}
                     >
                       <span
                         className="se-swatch"
-                        style={
-                          siteTheme
-                            ? {
-                                background: `linear-gradient(135deg, ${siteTheme.deep}, ${siteTheme.accent})`,
-                              }
-                            : undefined
-                        }
+                        style={{
+                          background: `linear-gradient(135deg, ${theme.deep}, ${theme.accent})`,
+                        }}
                         aria-hidden
                       />
-                      Igual ao site
-                      {value.theme === '' ? <Check size={15} aria-hidden /> : null}
+                      {theme.label}
+                      {value.theme === theme.id ? <Check size={15} aria-hidden /> : null}
                     </button>
-                    {clientThemes.map((theme) => (
-                      <button
-                        key={theme.id}
-                        type="button"
-                        className="se-theme"
-                        aria-pressed={value.theme === theme.id}
-                        onClick={() => patch({ theme: theme.id })}
+                  ))}
+                </div>
+              </section>
+            ) : tab === 'servicos' ? (
+              <section className="se-section" aria-labelledby="ca-services">
+                <h2 id="ca-services">
+                  Serviços em destaque ({shown.length})
+                  <HelpTip title="Como a tela inicial escolhe os serviços?">
+                    Os fixados aparecem sempre, nesta ordem. Os sorteados mudam a cada visita, um de
+                    cada categoria por vez. Arraste aqui ou direto na prévia ao lado. No celular
+                    aparecem todos; em telas médias, só os 6 primeiros.
+                  </HelpTip>
+                </h2>
+                <div className="se-home-tools">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isDisabled={value.services.length >= shown.length}
+                    onPress={() => setSeed((current) => current + 1)}
+                  >
+                    <Shuffle size={15} aria-hidden /> Sortear de novo
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    isDisabled={!value.services.length}
+                    onPress={() => pin([])}
+                  >
+                    <PinOff size={15} aria-hidden /> Soltar todos
+                  </Button>
+                </div>
+                <ol className="se-featured se-home">
+                  {shown.map((service, index) => {
+                    const pinned = value.services.includes(service.id)
+                    const open = swapping === service.id
+                    const term = search.trim().toLocaleLowerCase('pt-BR')
+                    return (
+                      <li
+                        key={service.id}
+                        data-home-row={service.id}
+                        className={dragging === service.id ? 'is-dragging' : undefined}
                       >
-                        <span
-                          className="se-swatch"
-                          style={{
-                            background: `linear-gradient(135deg, ${theme.deep}, ${theme.accent})`,
+                        <button
+                          type="button"
+                          className="se-grip"
+                          aria-label={`Mover ${service.name}: arraste ou use as setas`}
+                          onPointerDown={(event) => {
+                            event.preventDefault()
+                            setDragging(service.id)
                           }}
-                          aria-hidden
-                        />
-                        {theme.label}
-                        {value.theme === theme.id ? <Check size={15} aria-hidden /> : null}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
-                <section className="se-section" aria-labelledby="ca-services">
-                  <h2 id="ca-services">
-                    Serviços em destaque ({value.services.length}/{clientHomeServicesMax})
-                    <HelpTip title="Como a tela inicial escolhe os serviços?">
-                      Os escolhidos aqui aparecem primeiro, nesta ordem. As vagas que sobrarem
-                      mostram serviços sorteados a cada visita, um de cada categoria por vez.
-                    </HelpTip>
-                  </h2>
-                  {value.services.length ? (
-                    <ol className="se-featured">
-                      {value.services.map((id, index) => (
-                        <li key={id}>
-                          <span className="se-rank">{index + 1}</span>
-                          <span className="se-featured-name">{byId.get(id)?.name}</span>
-                          <Hint label="Subir">
-                            <Button
-                              isIconOnly
-                              size="sm"
-                              variant="ghost"
-                              aria-label="Subir"
-                              isDisabled={index === 0}
-                              onPress={() => move(index, -1)}
-                            >
-                              <ArrowUp size={15} />
-                            </Button>
-                          </Hint>
-                          <Hint label="Descer">
-                            <Button
-                              isIconOnly
-                              size="sm"
-                              variant="ghost"
-                              aria-label="Descer"
-                              isDisabled={index === value.services.length - 1}
-                              onPress={() => move(index, 1)}
-                            >
-                              <ArrowDown size={15} />
-                            </Button>
-                          </Hint>
-                          <Hint label="Tirar dos destaques">
-                            <Button
-                              isIconOnly
-                              size="sm"
-                              variant="ghost"
-                              aria-label="Tirar dos destaques"
-                              onPress={() =>
-                                patch({ services: value.services.filter((item) => item !== id) })
-                              }
-                            >
-                              <X size={15} />
-                            </Button>
-                          </Hint>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="se-note">
-                      Nenhum destaque: a tela inicial sorteia serviços de categorias diferentes.
-                    </p>
-                  )}
-                  {value.services.length < clientHomeServicesMax && data.services.length ? (
-                    <SelectField
-                      label="Adicionar destaque"
-                      value=""
-                      placeholder="Escolha um serviço"
-                      options={data.services
-                        .filter(({ id }) => !value.services.includes(id))
-                        .map((service) => ({
-                          id: service.id,
-                          label: `${service.name} · ${service.category}`,
-                        }))}
-                      onChange={(serviceId) => patch({ services: [...value.services, serviceId] })}
-                    />
-                  ) : null}
-                </section>
-
-                <section className="se-section" aria-labelledby="ca-photos">
-                  <h2 id="ca-photos">
-                    Fotos dos serviços
-                    <HelpTip title="A foto muda no site também?">
-                      Sim. Cada serviço tem uma foto só, usada no site e na área do cliente. Sem
-                      foto, aparece a ilustração da categoria.
-                    </HelpTip>
-                  </h2>
-                  <ul className="se-service-photos">
-                    {data.services.map((service) => {
-                      const assetId = servicePhotos.find(
-                        (item) => item.serviceId === service.id,
-                      )?.assetId
-                      const url = assetId ? photos.get(assetId) : undefined
-                      return (
-                        <li key={service.id}>
-                          <span className="se-thumb">
-                            {url ? (
-                              <Image src={url} alt="" width={52} height={52} unoptimized />
-                            ) : (
-                              <ImageIcon size={18} aria-hidden />
-                            )}
-                          </span>
-                          <span className="se-service-name">
-                            {service.name}
-                            <small>{service.category}</small>
-                          </span>
+                          onKeyDown={(event) => {
+                            const step =
+                              event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0
+                            const over = step ? shownIds[index + step] : undefined
+                            if (!over) return
+                            event.preventDefault()
+                            moveTo(service.id, over)
+                          }}
+                        >
+                          <GripVertical size={16} aria-hidden />
+                        </button>
+                        <span className="se-rank">{index + 1}</span>
+                        <span className="se-service-name">
+                          {service.name}
+                          <small>
+                            {pinned ? 'Fixado' : 'Sorteado'} · {service.category}
+                          </small>
+                        </span>
+                        <Hint label={pinned ? 'Soltar (volta ao sorteio)' : 'Fixar nesta posição'}>
                           <Button
+                            isIconOnly
                             size="sm"
-                            variant="secondary"
-                            isDisabled={busy !== ''}
-                            onPress={() => {
-                              photoTarget.current = service.id
-                              photoInput.current?.click()
-                            }}
+                            variant={pinned ? 'secondary' : 'ghost'}
+                            aria-pressed={pinned}
+                            aria-label={pinned ? 'Soltar' : 'Fixar'}
+                            onPress={() =>
+                              pin(
+                                pinned
+                                  ? value.services.filter((id) => id !== service.id)
+                                  : shownIds.slice(0, index + 1),
+                              )
+                            }
                           >
-                            <ImagePlus size={14} aria-hidden /> {url ? 'Trocar' : 'Foto'}
+                            <Pin size={14} />
                           </Button>
-                          {url ? (
-                            <Hint label="Tirar a foto (volta a ilustração)">
+                        </Hint>
+                        <Hint label="Trocar por outro serviço">
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Trocar ${service.name}`}
+                            aria-expanded={open}
+                            onPress={() => (open ? setSwapping('') : swap(service.id))}
+                          >
+                            <RefreshCw size={14} />
+                          </Button>
+                        </Hint>
+                        <Hint label="Tirar da tela inicial">
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Tirar ${service.name}`}
+                            onPress={() => removeCard(service.id)}
+                          >
+                            <X size={15} />
+                          </Button>
+                        </Hint>
+                        {open ? (
+                          <div className="se-home-search">
+                            <input
+                              type="search"
+                              autoFocus
+                              value={search}
+                              placeholder="Pesquisar serviço ou categoria"
+                              aria-label="Pesquisar serviço"
+                              onChange={(event) => setSearch(event.target.value)}
+                            />
+                            <ul>
+                              {bookable
+                                .filter(
+                                  (item) =>
+                                    item.id !== service.id &&
+                                    `${item.name} ${item.category}`
+                                      .toLocaleLowerCase('pt-BR')
+                                      .includes(term),
+                                )
+                                .map((item) => (
+                                  <li key={item.id}>
+                                    <button
+                                      type="button"
+                                      onClick={() => replace(service.id, item.id)}
+                                    >
+                                      {item.name}
+                                      <small>
+                                        {item.category}
+                                        {shownIds.includes(item.id) ? ' · já na tela' : ''}
+                                      </small>
+                                    </button>
+                                  </li>
+                                ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ol>
+              </section>
+            ) : (
+              <section className="se-section" aria-labelledby="ca-photos">
+                <h2 id="ca-photos">
+                  Fotos dos serviços
+                  <HelpTip title="A foto muda no site também?">
+                    Sim. Cada serviço tem uma foto só, usada no site e na área do cliente. Sem foto,
+                    aparece a ilustração da categoria.
+                  </HelpTip>
+                </h2>
+                {[...new Set(data.services.map((service) => service.category))].map((category) => (
+                  <div key={category} className="se-photo-group">
+                    <h3>{category}</h3>
+                    <ul className="se-service-photos">
+                      {data.services
+                        .filter((service) => service.category === category)
+                        .map((service) => {
+                          const assetId = photoOf(service.id)
+                          const url = assetId ? photos.get(assetId) : undefined
+                          const others = data.services.filter(
+                            (item) => item.id !== service.id && photoOf(item.id),
+                          )
+                          return (
+                            <li key={service.id}>
+                              <span className="se-thumb">
+                                {url ? (
+                                  <Image src={url} alt="" width={52} height={52} unoptimized />
+                                ) : (
+                                  <ImageIcon size={18} aria-hidden />
+                                )}
+                              </span>
+                              <span className="se-service-name">{service.name}</span>
                               <Button
-                                isIconOnly
                                 size="sm"
-                                variant="ghost"
-                                aria-label={`Tirar foto de ${service.name}`}
+                                variant="secondary"
+                                isDisabled={busy !== ''}
                                 onPress={() => {
-                                  setServicePhotos((current) =>
-                                    current.filter((item) => item.serviceId !== service.id),
-                                  )
-                                  setNotice(null)
+                                  photoTarget.current = service.id
+                                  photoInput.current?.click()
                                 }}
                               >
-                                <Trash2 size={14} />
+                                <ImagePlus size={14} aria-hidden /> {url ? 'Trocar' : 'Foto'}
                               </Button>
-                            </Hint>
-                          ) : null}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </section>
-              </>
+                              {others.length ? (
+                                <label className="se-copy" title="Copiar a foto de outro serviço">
+                                  <Copy size={14} aria-hidden />
+                                  <select
+                                    value=""
+                                    aria-label={`Copiar para ${service.name} a foto de outro serviço`}
+                                    onChange={(event) => {
+                                      const from = photoOf(event.target.value)
+                                      if (from) setPhoto(service.id, from)
+                                    }}
+                                  >
+                                    <option value="">Usar a foto de…</option>
+                                    {others.map((item) => (
+                                      <option key={item.id} value={item.id}>
+                                        {item.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              ) : null}
+                              {url ? (
+                                <Hint label="Tirar a foto (volta a ilustração)">
+                                  <Button
+                                    isIconOnly
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={`Tirar foto de ${service.name}`}
+                                    onPress={() => setPhoto(service.id, null)}
+                                  >
+                                    <Trash2 size={14} />
+                                  </Button>
+                                </Hint>
+                              ) : null}
+                            </li>
+                          )
+                        })}
+                    </ul>
+                  </div>
+                ))}
+              </section>
             )}
           </div>
           {notice ? (
@@ -521,6 +749,11 @@ export function ClientAreaEditor({
             </Button>
           </footer>
         </aside>
+        {!open ? (
+          <Button className="se-reopen" onPress={() => setOpen(true)}>
+            <PanelRightOpen size={18} aria-hidden /> Editar
+          </Button>
+        ) : null}
       </div>
       <input
         ref={photoInput}

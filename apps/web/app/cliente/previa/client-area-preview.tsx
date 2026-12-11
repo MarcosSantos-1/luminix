@@ -36,14 +36,14 @@ const tabs = [
   { label: 'Perfil', icon: UserRound },
 ]
 
-/** Only a valid palette id and up to six service ids get through. */
+/** Only a valid palette id and up to ten service ids get through. */
 function clientApp(value: unknown): PublicClinic['clientApp'] {
   if (!value || typeof value !== 'object') return null
   const { theme, services } = value as { theme?: unknown; services?: unknown }
   return {
     theme: isClientTheme(theme) ? theme : '',
     services: Array.isArray(services)
-      ? services.filter((id): id is string => typeof id === 'string').slice(0, 6)
+      ? services.filter((id): id is string => typeof id === 'string').slice(0, 10)
       : [],
   }
 }
@@ -108,9 +108,46 @@ export function ClientAreaPreview() {
       setClinic({ ...next, clientApp: clientApp((data.clinic as PublicClinic).clientApp) })
       if (typeof data.seed === 'number' && Number.isFinite(data.seed)) setSeed(data.seed)
     }
-    const onClick = (event: MouseEvent) => {
-      if ((event.target as HTMLElement | null)?.closest('a, form, button')) event.preventDefault()
+    // Changes made straight on the preview go back to the editor, which owns the list.
+    const post = (message: Record<string, unknown>) => {
+      if (host)
+        for (const origin of allowed)
+          host.postMessage({ type: 'luminix:client-home', ...message }, origin)
     }
+    const card = (target: EventTarget | null) =>
+      (target as HTMLElement | null)?.closest?.<HTMLElement>('[data-home-id]') ?? null
+    let dragged = ''
+    const unmark = () =>
+      document.querySelectorAll('.is-drop').forEach((item) => item.classList.remove('is-drop'))
+    const onDragStart = (event: DragEvent) => {
+      dragged = card(event.target)?.dataset.homeId ?? ''
+    }
+    const onDragOver = (event: DragEvent) => {
+      const target = card(event.target)
+      if (!dragged || !target) return
+      event.preventDefault()
+      unmark()
+      if (target.dataset.homeId !== dragged) target.classList.add('is-drop')
+    }
+    const onDrop = (event: DragEvent) => {
+      event.preventDefault()
+      const over = card(event.target)?.dataset.homeId
+      if (dragged && over && over !== dragged) post({ action: 'move', id: dragged, over })
+    }
+    const onDragEnd = () => {
+      dragged = ''
+      unmark()
+    }
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      const action = target?.closest<HTMLElement>('[data-home-action]')?.dataset.homeAction
+      if (action) post({ action, id: card(target)?.dataset.homeId })
+      if (target?.closest('a, form, button')) event.preventDefault()
+    }
+    document.addEventListener('dragstart', onDragStart)
+    document.addEventListener('dragover', onDragOver)
+    document.addEventListener('drop', onDrop)
+    document.addEventListener('dragend', onDragEnd)
     const onSubmit = (event: Event) => event.preventDefault()
     window.addEventListener('message', onMessage)
     document.addEventListener('click', onClick, true)
@@ -130,6 +167,10 @@ export function ClientAreaPreview() {
       window.clearInterval(announcing)
       window.removeEventListener('message', onMessage)
       document.removeEventListener('click', onClick, true)
+      document.removeEventListener('dragstart', onDragStart)
+      document.removeEventListener('dragover', onDragOver)
+      document.removeEventListener('drop', onDrop)
+      document.removeEventListener('dragend', onDragEnd)
       document.removeEventListener('submit', onSubmit, true)
     }
   }, [])
@@ -180,6 +221,7 @@ export function ClientAreaPreview() {
           unread={2}
           clinic={clinic}
           seed={seed}
+          editing
         />
       </main>
       <nav className="ca-tabs" aria-label="Navegação principal">

@@ -594,23 +594,19 @@ export function SiteEditor({
     setBusy('uploading')
     setUploading({ target: 'linksBg', count: 1 })
     try {
-      const portrait = await isPortrait(file)
       const asset = await api.upload('public_photo', file)
       setPhotos((current) => new Map(current).set(asset.id, asset.url))
-      // A standing (portrait) photo looks best beside the buttons on a computer.
       setValue(
         (current) =>
           current && {
             ...current,
             linksBg: asset.id,
-            layout: { ...current.layout, bgFit: portrait ? 'split' : 'cover' },
+            layout: { ...current.layout, bgFit: 'split' },
           },
       )
       setNotice({
         kind: 'ok',
-        text: portrait
-          ? 'Foto em pé enviada! Ajustamos para “Ao lado”. Clique em Salvar para publicar.'
-          : 'Foto enviada! Clique em Salvar para publicar.',
+        text: 'Foto enviada! Clique em Salvar para publicar.',
       })
     } catch (cause) {
       setNotice({
@@ -1027,6 +1023,33 @@ export function SiteEditor({
                         {value.linksAvatar ? 'Trocar foto' : 'Enviar outra foto'}
                       </button>
                     </div>
+                    <h2>Botões principais</h2>
+                    <OptionCards
+                      label="Botões principais"
+                      options={siteLayoutOptions.linksMain}
+                      value={look.linksMain}
+                      onChange={(linksMain) => setLayout({ linksMain })}
+                      columns={2}
+                    />
+                    {value.links.some((item) => item.compact) ? (
+                      <>
+                        <h2>Botões só com ícone</h2>
+                        <OptionCards
+                          label="Tamanho dos ícones"
+                          options={siteLayoutOptions.iconSize}
+                          value={look.iconSize}
+                          onChange={(iconSize) => setLayout({ iconSize })}
+                          columns={2}
+                        />
+                        <OptionCards
+                          label="Formato dos ícones"
+                          options={siteLayoutOptions.iconStyle}
+                          value={look.iconStyle}
+                          onChange={(iconStyle) => setLayout({ iconStyle })}
+                          columns={2}
+                        />
+                      </>
+                    ) : null}
                     <LinksEditor
                       links={value.links}
                       onChange={(links) => patch({ links })}
@@ -1159,9 +1182,9 @@ export function SiteEditor({
                     <h2>
                       Ajuste da foto
                       <HelpTip title="Qual ajuste usar?">
-                        “Preencher” cobre a tela toda. “Ao lado” é ideal para foto em pé: no
-                        computador ela fica ao lado dos botões e, no celular, no topo. “Desfocada”
-                        deixa o fundo suave, sem disputar com os botões.
+                        “Ao lado” põe a foto ao lado dos botões no computador e, no celular,
+                        preenche a tela. “Preencher” cobre a tela toda e “Desfocada” deixa o fundo
+                        suave.
                       </HelpTip>
                     </h2>
                     <OptionCards
@@ -1874,23 +1897,6 @@ export function SiteEditor({
       ) : null}
     </div>
   )
-}
-
-/** Reads the image size locally (before upload) to tell a standing photo from a lying one. */
-function isPortrait(file: File) {
-  return new Promise<boolean>((resolve) => {
-    const url = URL.createObjectURL(file)
-    const image = new window.Image()
-    image.onload = () => {
-      resolve(image.naturalHeight > image.naturalWidth * 1.05)
-      URL.revokeObjectURL(url)
-    }
-    image.onerror = () => {
-      resolve(false)
-      URL.revokeObjectURL(url)
-    }
-    image.src = url
-  })
 }
 
 /** A row of choice cards (radio group) with an optional tiny drawing per option. */

@@ -142,6 +142,76 @@ html:has(body .ca) body {
   --light: #f1f3e3;
   --muted: #686c58;
 }
+.ca[data-theme='fucsia'],
+.ca [data-theme='fucsia'] {
+  --deep: #5b0a63;
+  --accent: #c026d3;
+  --light: #fae8ff;
+  --muted: #75597a;
+}
+.ca[data-theme='rubi'],
+.ca [data-theme='rubi'] {
+  --deep: #5c0512;
+  --accent: #d11a3a;
+  --light: #fde7ea;
+  --muted: #7a595e;
+}
+.ca[data-theme='tangerina'],
+.ca [data-theme='tangerina'] {
+  --deep: #5f2204;
+  --accent: #d9590b;
+  --light: #feeee2;
+  --muted: #7a6458;
+}
+.ca[data-theme='indigo'],
+.ca [data-theme='indigo'] {
+  --deep: #17155c;
+  --accent: #4f46e5;
+  --light: #ebeafd;
+  --muted: #625f82;
+}
+.ca[data-theme='oceano'],
+.ca [data-theme='oceano'] {
+  --deep: #062a63;
+  --accent: #1766e0;
+  --light: #e6f0fd;
+  --muted: #586c88;
+}
+.ca[data-theme='ceu'],
+.ca [data-theme='ceu'] {
+  --deep: #063a55;
+  --accent: #0b7fb5;
+  --light: #e3f3fb;
+  --muted: #55707f;
+}
+.ca[data-theme='menta'],
+.ca [data-theme='menta'] {
+  --deep: #063d29;
+  --accent: #0d8a5c;
+  --light: #e2f5ec;
+  --muted: #53705f;
+}
+.ca[data-theme='ameixa'],
+.ca [data-theme='ameixa'] {
+  --deep: #35082f;
+  --accent: #8e2a7e;
+  --light: #f8e9f5;
+  --muted: #725a6e;
+}
+.ca[data-theme='cafe'],
+.ca [data-theme='cafe'] {
+  --deep: #24140c;
+  --accent: #6f4430;
+  --light: #f4ece7;
+  --muted: #73645c;
+}
+.ca[data-theme='preto'],
+.ca [data-theme='preto'] {
+  --deep: #050505;
+  --accent: #1f1f23;
+  --light: #eeeef0;
+  --muted: #626266;
+}
 
 :where(.ca) h1,
 :where(.ca) h2,
@@ -1387,6 +1457,41 @@ html:has(body .ca) body {
 .ca-rail-card[data-tone='dark'] i {
   background: #fff;
   color: var(--deep);
+}
+
+/* Editor preview only: drag a card, or swap and remove it. */
+.ca-preview .ca-rail-card[draggable='true'] {
+  cursor: grab;
+}
+.ca-preview .ca-rail-card.is-drop {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+.ca-rail-card .ca-rail-edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: none;
+  gap: 4px;
+}
+.ca-rail-card:hover .ca-rail-edit,
+.ca-rail-card:focus-within .ca-rail-edit {
+  display: flex;
+}
+.ca-rail-card .ca-rail-edit span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #fff;
+  color: #1f1720;
+  box-shadow: 0 4px 12px #0004;
+  cursor: pointer;
+}
+.ca-rail-card .ca-rail-edit span[data-home-action='remove'] {
+  color: #b4232f;
 }
 
 /* ── Services ───────────────────────────────────────────────── */

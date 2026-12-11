@@ -44,6 +44,16 @@ const clientAppThemes = [
   'vinho',
   'turquesa',
   'oliva',
+  'fucsia',
+  'rubi',
+  'tangerina',
+  'indigo',
+  'oceano',
+  'ceu',
+  'menta',
+  'ameixa',
+  'cafe',
+  'preto',
 ]
 
 const onboardingSteps = [
@@ -554,6 +564,7 @@ export async function clinicRoutes(
                   label: { type: 'string', minLength: 1, maxLength: 60 },
                   url: { type: 'string', maxLength: 300, pattern: '^https?://[^\\s]+$' },
                   color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
+                  compact: { type: 'boolean' },
                 },
               },
             },
@@ -619,6 +630,9 @@ export async function clinicRoutes(
                 bgFocus: { type: 'string', enum: ['top', 'center', 'bottom'] },
                 linksFeatured: { type: 'boolean' },
                 linksGallery: { type: 'boolean' },
+                linksMain: { type: 'string', enum: ['stack', 'row'] },
+                iconSize: { type: 'string', enum: ['large', 'small'] },
+                iconStyle: { type: 'string', enum: ['color', 'glass', 'outline', 'plain'] },
               },
             },
             gallery: { type: 'array', maxItems: 24, items: { type: 'string', format: 'uuid' } },
@@ -714,7 +728,7 @@ export async function clinicRoutes(
             theme: { type: 'string', enum: clientAppThemes },
             services: {
               type: 'array',
-              maxItems: 6,
+              maxItems: 10,
               uniqueItems: true,
               items: { type: 'string', format: 'uuid' },
             },
