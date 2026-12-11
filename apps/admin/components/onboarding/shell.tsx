@@ -4,7 +4,7 @@ import { ArrowLeft, BadgeCheck, Check, Headphones } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { supportWhatsAppUrl } from '@/components/manager/support'
 import { stepInfo } from './model'
-import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
+import { OnboardingLook } from './look'
 
 export function OnboardingShell({
   step,
@@ -129,22 +129,14 @@ export function OnboardingShell({
                         </li>
                       ))}
                     </ol>
-                    <a
-                      className="ob2-support-link"
-                      href={supportWhatsAppUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Headphones size={16} aria-hidden /> Falar com o suporte
-                    </a>
                   </Drawer.Body>
                 </Drawer.Dialog>
               </Drawer.Content>
             </Drawer.Backdrop>
           </Drawer>
-          <OnboardingStyleButton className="ob2-style-trigger" />
+          {/* The floating button only fits wide screens; on the phone it lives in this bar. */}
           <a
-            className="button button--ghost button--icon-only ob2-icon ob2-support-phone"
+            className="button button--ghost button--icon-only ob2-icon"
             href={supportWhatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -192,19 +184,18 @@ export function OnboardingShell({
               </li>
             ))}
           </ol>
-          <a
-            className="ob2-support-link"
-            href={supportWhatsAppUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Headphones size={16} aria-hidden /> Falar com o suporte
-          </a>
         </aside>
         <div className="ob2-column">{children}</div>
       </div>
-      <OnboardingStyleButton className="ob2-style-trigger is-floating" />
-      <OnboardingStylePanel />
+      <a
+        className="button button--ghost button--icon-only ob2-icon ob2-support"
+        href={supportWhatsAppUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Suporte pelo WhatsApp"
+      >
+        <Headphones />
+      </a>
       <OnboardingLook />
     </main>
   )
