@@ -214,13 +214,14 @@ export function ClinicHome({
                     ),
                   }
                 : {}),
-              marketing: ({ navigate, focus, tourOpen }) => (
+              marketing: ({ navigate, focus, tourOpen, go }) => (
                 <MarketingPanel
                   clinicId={clinic.id}
                   clinicName={clinic.name}
                   onOpen={navigate}
                   focus={focus}
                   tourOpen={tourOpen}
+                  onNewPackage={() => go({ section: 'servicos', tab: 'new-package' })}
                 />
               ),
             }

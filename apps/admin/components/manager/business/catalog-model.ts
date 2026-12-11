@@ -117,6 +117,15 @@ export function promotionText(promotion: Promotion, services: Service[]) {
   return lines.join('\n')
 }
 
+/** Opens WhatsApp with the text ready, to pick who receives it. (api.whatsapp keeps the emojis.) */
+export function shareOnWhatsApp(text: string) {
+  window.open(
+    `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
+}
+
 /** The whole price table for WhatsApp, one title per category, with today's promotions. */
 export function priceListText(
   services: Service[],

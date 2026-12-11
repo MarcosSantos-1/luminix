@@ -5103,3 +5103,9 @@
   font-size: 13px;
   color: var(--manager-muted);
 }
+
+/* Copiar e encaminhar a lista: um botão embaixo do outro. */
+.biz-share {
+  display: grid;
+  gap: 8px;
+}

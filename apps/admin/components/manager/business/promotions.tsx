@@ -13,6 +13,7 @@ import {
   Play,
   Plus,
   Scissors,
+  Send,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
@@ -36,6 +37,7 @@ import {
   copyText,
   promotionState,
   promotionText,
+  shareOnWhatsApp,
   useScrollTop,
   type Catalog,
   type Promotion,
@@ -646,17 +648,27 @@ export function PromotionEditor({
         title="Divulgar no WhatsApp"
         description="Lista pronta com o nome da promoção, as categorias e os preços. Copie e cole na conversa, no status ou no grupo."
         badge={
-          <Button
-            size="sm"
-            isDisabled={!chosen.length}
-            onPress={() =>
-              void copyText(promotionText(preview, services)).then((ok) =>
-                setCopied(ok ? 'Copiado! É só colar no WhatsApp.' : 'Não foi possível copiar.'),
-              )
-            }
-          >
-            <Copy size={15} aria-hidden /> Copiar lista
-          </Button>
+          <div className="biz-share">
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={!chosen.length}
+              onPress={() =>
+                void copyText(promotionText(preview, services)).then((ok) =>
+                  setCopied(ok ? 'Copiado! É só colar no WhatsApp.' : 'Não foi possível copiar.'),
+                )
+              }
+            >
+              <Copy size={15} aria-hidden /> Copiar lista
+            </Button>
+            <Button
+              size="sm"
+              isDisabled={!chosen.length}
+              onPress={() => shareOnWhatsApp(promotionText(preview, services))}
+            >
+              <Send size={15} aria-hidden /> Encaminhar para o WhatsApp
+            </Button>
+          </div>
         }
       >
         {chosen.length ? (

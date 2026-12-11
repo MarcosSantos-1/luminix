@@ -507,7 +507,12 @@ function BookingDialog({
                     </section>
                   ))
                 ) : (
-                  <Empty>Esse dia lotou. Volte e escolha outro.</Empty>
+                  <Empty>
+                    Esse dia lotou. Escolha outro para continuar.
+                    <button type="button" className="cb-other-day" onClick={() => setStep('day')}>
+                      Escolher outro dia
+                    </button>
+                  </Empty>
                 )}
               </>
             )}

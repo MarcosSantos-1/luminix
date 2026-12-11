@@ -164,10 +164,14 @@ export function ServicesPanel({
   const [editing, setEditing] = useState<Service | null>(null)
   const [promo, setPromo] = useState<ReturnType<typeof blankPromotion> | null>(null)
   const [query, setQuery] = useState('')
+  const [startPackage, setStartPackage] = useState(false)
   const signals = useWorkspaceSignals()
   const [requestedEquipment, setRequestedEquipment] = useState<string>()
   useSearchFocus(focus, (value) => {
-    if (focus?.tab === 'equipment') {
+    if (focus?.tab === 'new-package') {
+      setTab('packages')
+      setStartPackage(true)
+    } else if (focus?.tab === 'equipment') {
       setTab('equipment')
       setRequestedEquipment(focus.equipmentId)
     } else setQuery(value)
@@ -463,6 +467,8 @@ export function ServicesPanel({
       {tab === 'packages' ? (
         extras.data ? (
           <PackagesTab
+            startNew={startPackage}
+            onStarted={() => setStartPackage(false)}
             api={api}
             services={data.services}
             packages={packages}

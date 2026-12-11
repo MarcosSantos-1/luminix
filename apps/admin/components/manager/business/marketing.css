@@ -111,7 +111,7 @@
 }
 
 @media (max-width: 650px) {
-  /* Celular: as cinco abas cabem na tela, ícone em cima. */
+  /* Celular: as quatro abas dividem a largura toda, ícone em cima. */
   .mk-nav,
   .mk-nav > div {
     width: 100%;
@@ -121,8 +121,8 @@
   }
   .mk-nav > [role='tablist'] {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
     overflow: visible;
   }
   .mk-nav [role='tab'] {
@@ -130,9 +130,13 @@
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    min-height: 56px;
+    min-height: 62px;
     padding: 0;
-    font-size: 10.5px;
+    font-size: 12px;
+  }
+  .mk-nav [role='tab'] svg {
+    width: 21px;
+    height: 21px;
   }
   .mk-nav em {
     position: absolute;

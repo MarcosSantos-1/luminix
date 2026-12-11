@@ -17,7 +17,7 @@ import {
   TrendingDown,
   Wand,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   DateInputField,
   maskMoney,
@@ -102,6 +102,22 @@ export function packageSummary(item: CatalogPackage, services: Service[]) {
   }
 }
 
+function blankPackage(): CatalogPackage {
+  return {
+    id: crypto.randomUUID(),
+    serviceId: '',
+    name: '',
+    kind: 'combo',
+    items: [],
+    sessions: 0,
+    priceCents: 0,
+    validityDays: 180,
+    status: 'active',
+    sold: 0,
+    activeSold: 0,
+  }
+}
+
 /**
  * Pacotes: um combo de tratamentos diferentes (o padrão) ou várias sessões de um mesmo
  * tratamento, por um preço fechado. Cada agendamento usa uma
@@ -115,6 +131,8 @@ export function PackagesTab({
   canSell,
   canFinance,
   onChanged,
+  startNew = false,
+  onStarted,
 }: {
   api: ClinicApi
   services: Service[]
@@ -123,15 +141,28 @@ export function PackagesTab({
   canSell: boolean
   canFinance: boolean
   onChanged: (message: string) => void
+  /** Opens straight on the new package form (coming from Marketing). */
+  startNew?: boolean
+  onStarted?: () => void
 }) {
   const [selling, setSelling] = useState<CatalogPackage | null>(null)
-  const [editing, setEditing] = useState<CatalogPackage | null>(null)
+  const [editing, setEditing] = useState<CatalogPackage | null>(() =>
+    startNew &&
+    canManage &&
+    services.some((service) => service.status === 'active' && service.priceType !== 'quote')
+      ? blankPackage()
+      : null,
+  )
   const [busy, setBusy] = useState('')
   const [advertising, setAdvertising] = useState<CatalogPackage | null>(null)
   const arts = usePromotionArts(api)
   const active = services.filter(
     (service) => service.status === 'active' && service.priceType !== 'quote',
   )
+  // The request is spent once the form opened.
+  useEffect(() => {
+    if (startNew) onStarted?.()
+  }, [startNew, onStarted])
   const serviceOf = (id: string) => services.find((service) => service.id === id)
 
   async function setStatus(item: CatalogPackage, status: 'active' | 'archived') {
@@ -162,23 +193,7 @@ export function PackagesTab({
           </p>
         </div>
         {canManage && active.length ? (
-          <Button
-            onPress={() =>
-              setEditing({
-                id: crypto.randomUUID(),
-                serviceId: '',
-                name: '',
-                kind: 'combo',
-                items: [],
-                sessions: 0,
-                priceCents: 0,
-                validityDays: 180,
-                status: 'active',
-                sold: 0,
-                activeSold: 0,
-              })
-            }
-          >
+          <Button onPress={() => setEditing(blankPackage())}>
             <Plus size={16} aria-hidden /> Novo pacote
           </Button>
         ) : null}

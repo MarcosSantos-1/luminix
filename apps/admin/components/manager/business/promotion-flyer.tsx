@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarRange, Copy, Pencil, Wand } from 'lucide-react'
+import { CalendarRange, Copy, Pencil, Send, Wand } from 'lucide-react'
 import { useState } from 'react'
 import { TextAreaField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
@@ -11,6 +11,7 @@ import {
   copyText,
   promotionState,
   promotionText,
+  shareOnWhatsApp,
   type Catalog,
   type Promotion,
 } from './catalog-model'
@@ -117,6 +118,12 @@ export function PromotionModal({
             }
           >
             <Copy size={15} aria-hidden /> Copiar lista
+          </Button>
+          <Button
+            variant="secondary"
+            onPress={() => shareOnWhatsApp(promotionText(promotion, data.services))}
+          >
+            <Send size={15} aria-hidden /> Encaminhar para o WhatsApp
           </Button>
           {canCreate && live && missing.length ? (
             <Button

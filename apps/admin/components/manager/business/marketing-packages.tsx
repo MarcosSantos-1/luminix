@@ -1,7 +1,7 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { Layers, Pencil, Wand } from 'lucide-react'
+import { Layers, Pencil, Plus, Wand } from 'lucide-react'
 import { useState } from 'react'
 import { TextAreaField } from '@/components/ui/fields'
 import { showToast } from '@/components/ui/toast-notice'
@@ -131,10 +131,13 @@ export function PackagesSection({
   api,
   services,
   canCreate,
+  onNewPackage,
 }: {
   api: ClinicApi
   services: Service[]
   canCreate: boolean
+  /** Goes to Serviços → Pacotes with the new package form open. */
+  onNewPackage?: () => void
 }) {
   const extras = useClinicResource<Extras>(api, 'catalog/extras')
   const arts = usePromotionArts(api)
@@ -154,6 +157,13 @@ export function PackagesSection({
         icon={<Layers size={20} />}
         title="Pacotes"
         description="Crie a divulgação de cada pacote ou ajuste o que ele inclui."
+        badge={
+          canEdit && onNewPackage ? (
+            <Button size="sm" onPress={onNewPackage}>
+              <Plus size={15} aria-hidden /> Novo pacote
+            </Button>
+          ) : null
+        }
       >
         {packages.length ? (
           <ul className="biz-grid">
@@ -197,7 +207,7 @@ export function PackagesSection({
             })}
           </ul>
         ) : (
-          <p className="mk-muted">Nenhum pacote ainda. Crie em Serviços, na aba Pacotes.</p>
+          <p className="mk-muted">Nenhum pacote ainda.</p>
         )}
       </SettingsCard>
       {opened ? (

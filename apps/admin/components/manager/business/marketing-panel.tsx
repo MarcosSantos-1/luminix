@@ -32,6 +32,7 @@ export function MarketingPanel({
   clinicName,
   focus,
   tourOpen = false,
+  onNewPackage,
 }: {
   clinicId: string
   clinicName: string
@@ -40,6 +41,7 @@ export function MarketingPanel({
   /** From Serviços → "Ver em Marketing": opens Promoções at that promotion. */
   focus?: SearchFocus | null
   tourOpen?: boolean
+  onNewPackage?: () => void
 }) {
   const api = useClinicApi(clinicId)
   const marketing = useClinicResource<MarketingData>(api, 'marketing')
@@ -225,7 +227,12 @@ export function MarketingPanel({
               onChanged={catalog.reload}
               canCreate={canManage}
             />
-            <PackagesSection api={api} services={catalog.data.services} canCreate={canManage} />
+            <PackagesSection
+              api={api}
+              services={catalog.data.services}
+              canCreate={canManage}
+              onNewPackage={onNewPackage}
+            />
           </>
         ) : (
           <SettingsSkeleton cards={1} />
