@@ -109,8 +109,8 @@ export function DepositChecklist({
                 asking === item.id ? (
                   <div className="deposit-list-ask" role="alert">
                     <span>
-                      Conferiu o extrato pelo valor e pelo nome? O horário continua reservado e o
-                      sinal volta para “aguardando”.
+                      Conferiu o extrato pelo valor e pelo nome? O horário continua reservado e a
+                      cliente é avisada pelo WhatsApp.
                     </span>
                     <Button size="sm" variant="secondary" onPress={() => void dispute(item)}>
                       Sim, não localizei

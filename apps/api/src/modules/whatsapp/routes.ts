@@ -17,6 +17,7 @@ import {
   clientNotices,
   completedNotices,
   depositChecks,
+  depositMissing,
   depositReturns,
   reportNotices,
   welcomeNotices,
@@ -203,6 +204,8 @@ export function whatsappRoutes(
         await dispatch(db, channel, 'in:' + m.id, { number: m.number, text: outcome.reply })
         const also = outcome.also
         if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
+        // What the answer changed (a Pix not found) reaches the client right away.
+        if (space.clinicId) void noticesNow(space.clinicId)
         return reply.code(204).send()
       }
     }
@@ -368,6 +371,8 @@ export function whatsappRoutes(
           await answerOnce({ number: m.number, text: outcome.reply })
           const also = outcome.also
           if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
+          // What the answer changed (a Pix not found) reaches the client right away.
+          if (space.clinicId) void noticesNow(space.clinicId)
           return
         }
       }
@@ -763,6 +768,7 @@ export function whatsappRoutes(
           clientNotices,
           completedNotices,
           depositChecks,
+          depositMissing,
           depositReturns,
           welcomeNotices,
         ])
@@ -804,6 +810,7 @@ export function whatsappRoutes(
           { via: channel, build: clientNotices },
           { via: channel, build: completedNotices },
           { via: channel, build: depositChecks },
+          { via: channel, build: depositMissing },
           { via: channel, build: depositReturns },
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },

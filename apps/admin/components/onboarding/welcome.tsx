@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { signOut } from 'firebase/auth'
-import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
+import { OnboardingLook } from './look'
 import { SupportBubble, SupportRow } from './support'
 import { getFirebaseAuth } from '@/lib/firebase'
 
@@ -66,7 +66,6 @@ export function WelcomeStep({
             height={34}
             priority
           />
-          <OnboardingStyleButton className="ob2-style-trigger is-phone" />
           {!isPreview && (
             <Button
               className="ob2-exit"
@@ -141,7 +140,6 @@ export function WelcomeStep({
         <SupportRow className="is-phone-only" />
       </div>
       <SupportBubble />
-      <OnboardingStylePanel />
       <OnboardingLook />
     </main>
   )

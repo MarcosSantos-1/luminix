@@ -85,10 +85,6 @@ export async function runAction(
         await conn.query('SELECT luminix.staff_dispute_deposit($1, $2)', [tenant.clinicId, row.id])
         return {
           reply: `⏳ Nada foi cancelado: o horário de ${row.client} continua reservado.\n${label}\n\nSe o Pix aparecer, responda *RECEBI ${action.code}*. Para liberar o horário, responda *CANCELAR ${action.code}*.`,
-          also: {
-            number: String(row.contact_phone ?? '').slice(1),
-            text: `🔎 O espaço ainda não localizou o Pix do sinal de ${row.start} (${row.service}). Seu horário continua reservado: envie o comprovante para o espaço.`,
-          },
         }
       }
       if (action.kind === 'release') {

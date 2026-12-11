@@ -1,6 +1,6 @@
 /*
- * One material for every card of the onboarding. The values come from "Ajustar design"
- * (components/onboarding/style-panel.tsx); loaded after onboarding.css on purpose.
+ * One material for every card of the onboarding. The values come from
+ * components/onboarding/look.tsx; loaded after onboarding.css on purpose.
  */
 html[data-ob-cards] {
   --ob-opacity: 100%;
@@ -10,12 +10,6 @@ html[data-ob-cards] {
   --ob-card: color-mix(in srgb, var(--ob-material) var(--ob-opacity), transparent);
   --ob-rim: color-mix(in srgb, #fff var(--ob-edge), transparent);
 }
-html[data-ob-cards='white'] {
-  --ob-card: #fff;
-  --ob-filter: none;
-  --ob-rim: color-mix(in srgb, var(--space-accent, #e72875) 18%, #fff);
-}
-
 html[data-ob-cards]
   .ob2
   :is(.card.ob2-panel, .ob2-welcome-card, .ob2-rail, .ob2-picked, .ob2-eval) {
@@ -65,123 +59,6 @@ html[data-ob-cards] .ob2 .button:is(.ob2-choice, .ob2-hours-person).is-selected:
   }
 }
 
-/* White cards: dark text on every surface, the wallpaper stays. */
-html[data-ob-cards='white']
-  .ob2
-  :is(
-    .card.ob2-panel,
-    .ob2-welcome-card,
-    .ob2-rail,
-    .ob2-picked,
-    .ob2-eval,
-    .ob2-tile:not(.is-selected),
-    .button.ob2-choice:not(.is-selected),
-    .button.ob2-hours-person:not(.is-selected)
-  ) {
-  --foreground: var(--space-deep, #34101f);
-  --muted: color-mix(in srgb, var(--space-deep, #34101f) 68%, #fff);
-  --surface-foreground: var(--space-deep, #34101f);
-  --field-background: color-mix(in srgb, var(--space-accent, #e72875) 7%, #fff);
-  --field-foreground: var(--space-deep, #34101f);
-  --field-placeholder: color-mix(in srgb, var(--space-deep, #34101f) 48%, #fff);
-  --field-border: color-mix(in srgb, var(--space-accent, #e72875) 24%, #fff);
-  --default: color-mix(in srgb, var(--space-accent, #e72875) 9%, #fff);
-  --default-foreground: var(--space-deep, #34101f);
-  --border: color-mix(in srgb, var(--space-accent, #e72875) 22%, #fff);
-  --separator: var(--border);
-  --button-fg: var(--space-deep, #34101f);
-  color: var(--space-deep, #34101f);
-}
-html[data-ob-cards='white']
-  .ob2
-  :is(.card.ob2-panel, .ob2-welcome-card, .ob2-rail, .ob2-picked, .ob2-eval)
-  :is(
-    h1,
-    h2,
-    h3,
-    p,
-    li,
-    small,
-    strong,
-    b,
-    .label,
-    .ob2-dialog-section,
-    .ob2-eval-kicker,
-    .ob2-rail-meter span
-  ),
-html[data-ob-cards='white']
-  .ob2
-  :is(.button.ob2-choice, .button.ob2-hours-person):not(.is-selected)
-  :is(strong, small),
-html[data-ob-cards='white']
-  .ob2
-  :is(.button.ob2-rail-item, .button.ob2-quiet, .button.ob2-tax-kind) {
-  color: var(--space-deep, #34101f);
-}
-html[data-ob-cards='white']
-  .ob2
-  :is(.card.ob2-panel, .ob2-rail, .ob2-eval)
-  :is(.input-group, .select__trigger, .button.ob2-quiet, .ob2-tax-kind .button:not(.is-selected)) {
-  background: var(--field-background);
-  border: 1px solid var(--field-border);
-  color: var(--space-deep, #34101f);
-  --button-bg: var(--field-background);
-  --button-bg-hover: var(--default);
-  --button-fg: var(--space-deep, #34101f);
-}
-html[data-ob-cards='white']
-  .ob2
-  :is(.card.ob2-panel, .ob2-eval)
-  :is(.input-group__input, .select__value, .input-group__prefix, .input-group__suffix) {
-  color: var(--space-deep, #34101f);
-}
-html[data-ob-cards='white'] .ob2 .card.ob2-panel .input-group__input::placeholder {
-  color: var(--field-placeholder);
-}
-html[data-ob-cards='white'] .ob2 .ob2-choice-icon {
-  background: color-mix(in srgb, var(--space-accent, #e72875) 10%, #fff);
-}
-html[data-ob-cards='white'] .ob2 .button.is-selected .ob2-choice-icon {
-  background: rgb(255 255 255 / 22%);
-}
-html[data-ob-cards='white'] .ob2 .ob2-rail-track {
-  background: color-mix(in srgb, var(--space-accent, #e72875) 16%, #fff);
-}
-
-.ob2-style-panel {
-  z-index: 80;
-}
-.ob2-style-panel .manager-glass-presets {
-  grid-template-columns: repeat(3, 1fr);
-}
-.ob2-style-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-@media (max-width: 719px) {
-  .manager-glass-editor.ob2-style-panel {
-    inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
-    width: auto;
-    max-height: 52dvh;
-  }
-}
-.ob2 button.ob2-style-trigger {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border: 1px solid rgb(255 255 255 / 34%);
-  border-radius: 14px;
-  background: rgb(255 255 255 / 14%);
-  color: #fff;
-  cursor: pointer;
-}
-.ob2 button.ob2-style-trigger svg {
-  width: 20px;
-  height: 20px;
-}
 /* Phones: a short screen, so the header takes as little of it as possible. */
 @media (max-width: 719px) {
   .ob2:not(.ob2-is-welcome) {
@@ -297,13 +174,4 @@ html[data-ob-cards='white'] .ob2 .ob2-rail-track {
 }
 .ob2 .ob2-neon .input-group__input::placeholder {
   color: rgb(255 255 255 / 85%);
-}
-
-.ob2-welcome-head .ob2-style-trigger {
-  margin-left: auto;
-}
-@media (min-width: 1080px) {
-  .ob2 .ob2-welcome-head button.ob2-style-trigger.is-phone {
-    display: none;
-  }
 }

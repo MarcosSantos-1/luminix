@@ -80,6 +80,23 @@ it('sends the booking notice right after the write, without the minute timer', a
   await app.inject({ method: 'POST', url: `/clinics/${clinic}/probe` })
   await new Promise((done) => setTimeout(done, 300))
   expect(send).toHaveBeenCalledTimes(1)
+  // The space did not find the Pix: the client hears it, once.
+  await db.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+  await db.query(
+    `UPDATE luminix.appointments
+        SET deposit_status = 'awaiting', deposit_cents = 3000, deposit_due_at = starts_at,
+            deposit_disputed_at = now()
+      WHERE clinic_id = $1`,
+    [clinic],
+  )
+  await app.inject({ method: 'POST', url: `/clinics/${clinic}/probe` })
+  await vi.waitFor(() => expect(JSON.stringify(send.mock.calls)).toContain('localizou o Pix'), {
+    timeout: 5000,
+  })
+  const sent = send.mock.calls.length
+  await app.inject({ method: 'POST', url: `/clinics/${clinic}/probe` })
+  await new Promise((done) => setTimeout(done, 300))
+  expect(send).toHaveBeenCalledTimes(sent)
   await app.close()
 }, 60_000)
 

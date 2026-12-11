@@ -486,6 +486,43 @@ async function ownerPhone(conn: SqlConnection, clinicId: string, allowed?: strin
   return number && (!allowed || allowed.includes(number)) ? number : undefined
 }
 
+// "Não localizei", from the panel or answered on WhatsApp: the client hears it once per time.
+export async function depositMissing(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  const rows = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:read',
+    async (conn, tenant) =>
+      (
+        await conn.query(
+          `SELECT a.id, a.starts_at, a.deposit_disputed_at, c.contact_phone, s.name AS service
+             FROM luminix.appointments a
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+            WHERE a.clinic_id = $1 AND c.status = 'active' AND c.contact_phone IS NOT NULL
+              AND ($2::text[] IS NULL OR c.contact_phone = ANY($2::text[]))
+              AND a.deposit_status = 'awaiting' AND a.status IN ('scheduled', 'confirmed')
+              AND a.deposit_disputed_at > now() - interval '24 hours' AND a.starts_at > now()`,
+          [tenant.clinicId, phoneFilter(channel)],
+        )
+      ).rows,
+    { guardWrites: true },
+  )
+  return rows.map((row) => ({
+    key: `deposit-missing:${row.id}:${new Date(String(row.deposit_disputed_at)).getTime()}`,
+    message: {
+      number: String(row.contact_phone).slice(1),
+      text: `🔎 O espaço ainda não localizou o Pix do sinal de ${when(row.starts_at)} (${row.service}). Seu horário continua reservado: envie o comprovante para o espaço.`,
+    },
+  }))
+}
+
 // A manual Pix the client says she paid: the space checks the bank and answers here.
 export async function depositChecks(
   pool: TenantPool,

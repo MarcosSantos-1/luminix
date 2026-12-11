@@ -4,7 +4,7 @@ import { ArrowLeft, BadgeCheck, Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { stepInfo } from './model'
 import { SupportBubble, SupportRow } from './support'
-import { OnboardingLook, OnboardingStyleButton, OnboardingStylePanel } from './style-panel'
+import { OnboardingLook } from './look'
 
 export function OnboardingShell({
   step,
@@ -59,7 +59,6 @@ export function OnboardingShell({
             >
               <ArrowLeft />
             </Button>
-            <OnboardingStyleButton className="ob2-style-trigger" />
           </div>
         </div>
         {banner}
@@ -133,7 +132,6 @@ export function OnboardingShell({
               </Drawer.Content>
             </Drawer.Backdrop>
           </Drawer>
-          <OnboardingStyleButton className="ob2-style-trigger" />
         </header>
         <div className="ob2-heading">
           <h1 id="onboarding-title" tabIndex={-1}>
@@ -178,7 +176,6 @@ export function OnboardingShell({
         <div className="ob2-column">{children}</div>
       </div>
       <SupportBubble />
-      <OnboardingStylePanel />
       <OnboardingLook />
     </main>
   )

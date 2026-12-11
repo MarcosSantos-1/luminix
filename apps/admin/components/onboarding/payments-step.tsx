@@ -204,8 +204,8 @@ export function PaymentsStep({
           </p>
           <PixFields payload={payload} setPayload={setPayload} fieldErrors={fieldErrors} />
           <p className="ob2-copy">
-            Se você marcar “não localizei” por engano, nada se perde: o horário continua reservado e
-            dá para confirmar depois. Opcional agora; só é obrigatória se você cobrar sinal.
+            Não achou o Pix? Toque em “Não localizei”: o horário continua reservado e você confirma
+            quando ele aparecer. A chave só é obrigatória se você cobrar sinal.
           </p>
         </Block>
       ) : null}
