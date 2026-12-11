@@ -565,6 +565,10 @@ export async function clinicRoutes(
                   url: { type: 'string', maxLength: 300, pattern: '^https?://[^\\s]+$' },
                   color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
                   compact: { type: 'boolean' },
+                  effect: {
+                    type: 'string',
+                    enum: ['solid', 'gradient', 'neon', 'glass', 'outline'],
+                  },
                 },
               },
             },

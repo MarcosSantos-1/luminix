@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import Image from 'next/image'
 
 /**
@@ -12,12 +12,14 @@ export function ClinicSpaceLink({
   name,
   logoUrl,
   className,
+  style,
   children,
 }: {
   href: string
   name: string
   logoUrl: string | null
   className?: string
+  style?: CSSProperties
   children: ReactNode
 }) {
   const [leaving, setLeaving] = useState(false)
@@ -31,6 +33,7 @@ export function ClinicSpaceLink({
     <>
       <a
         className={className}
+        style={style}
         href={href}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return

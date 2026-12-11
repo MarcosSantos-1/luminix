@@ -52,6 +52,9 @@ export function sanitize(value: unknown): PublicClinic | null {
                   ? item.color
                   : undefined,
               compact: item.compact === true,
+              effect: ['solid', 'gradient', 'neon', 'glass', 'outline'].includes(item.effect ?? '')
+                ? item.effect
+                : undefined,
             },
           ]
         : [],

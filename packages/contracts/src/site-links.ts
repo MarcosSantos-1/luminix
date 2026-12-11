@@ -16,12 +16,23 @@ export const siteLinkKinds = [
 ] as const
 
 export type SiteLinkKind = (typeof siteLinkKinds)[number]['kind']
-/** `color` is the button's own background (#rrggbb); the two main buttons never use it. */
+/** Finish of one button, painted with its color (or the theme's). */
+export const siteLinkEffects = [
+  { id: 'solid', label: 'Sólido' },
+  { id: 'gradient', label: 'Degradê' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'glass', label: 'Vidro' },
+  { id: 'outline', label: 'Contorno' },
+] as const
+export type SiteLinkEffect = (typeof siteLinkEffects)[number]['id']
+
+/** `color` is the button's own background (#rrggbb). */
 export type SiteLink = {
   kind: SiteLinkKind
   label: string
   url?: string
   color?: string
+  effect?: SiteLinkEffect
   /** Only the icon, side by side with the other icon buttons. Never on the two main buttons. */
   compact?: boolean
 }

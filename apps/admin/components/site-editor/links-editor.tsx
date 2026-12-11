@@ -4,6 +4,7 @@ import { Button } from '@heroui/react'
 import {
   isMainSiteLink,
   maxSiteLinks,
+  siteLinkEffects,
   siteLinkKinds,
   type SiteLink,
   type SiteLinkKind,
@@ -454,7 +455,7 @@ export function LinksEditor({
                       {warning || (main ? 'Botão principal' : destinations[item.kind])}
                     </small>
                   </span>
-                  {item.color && !main ? (
+                  {item.color ? (
                     <i className="se-dot" style={{ background: item.color }} aria-hidden />
                   ) : null}
                   <ChevronDown size={16} aria-hidden />
@@ -484,39 +485,74 @@ export function LinksEditor({
                       Só o ícone (fica ao lado dos outros ícones)
                     </label>
                   ) : null}
-                  {!main ? (
-                    <div className="se-colors" role="group" aria-label="Cor de fundo do botão">
-                      <span>Cor do botão</span>
+                  <div className="se-colors" role="group" aria-label="Estilo do botão">
+                    <span>Estilo do botão</span>
+                    <button
+                      type="button"
+                      className="se-color is-auto"
+                      aria-pressed={!item.effect}
+                      onClick={() => update(index, { effect: undefined })}
+                    >
+                      Padrão
+                    </button>
+                    {siteLinkEffects.map(({ id, label }) => (
                       <button
+                        key={id}
                         type="button"
                         className="se-color is-auto"
-                        aria-pressed={!item.color}
-                        onClick={() => update(index, { color: undefined })}
+                        aria-pressed={item.effect === id}
+                        onClick={() => update(index, { effect: id })}
                       >
-                        Padrão
+                        {label}
                       </button>
-                      {buttonColors.map((color) => (
-                        <button
-                          key={color}
-                          type="button"
-                          className="se-color"
-                          style={{ background: color }}
-                          aria-label={`Cor ${color}`}
-                          aria-pressed={item.color === color}
-                          onClick={() => update(index, { color })}
-                        />
-                      ))}
-                      <label className="se-color is-custom" title="Outra cor">
-                        <Plus size={13} aria-hidden />
-                        <input
-                          type="color"
-                          value={item.color ?? '#e72875'}
-                          aria-label="Escolher outra cor"
-                          onChange={(event) => update(index, { color: event.target.value })}
-                        />
-                      </label>
-                    </div>
-                  ) : null}
+                    ))}
+                  </div>
+                  <div className="se-colors" role="group" aria-label="Cor de fundo do botão">
+                    <span>Cor do botão</span>
+                    <button
+                      type="button"
+                      className="se-color is-auto"
+                      aria-pressed={!item.color}
+                      onClick={() => update(index, { color: undefined })}
+                    >
+                      Padrão
+                    </button>
+                    {buttonColors.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className="se-color"
+                        style={{ background: color }}
+                        aria-label={`Cor ${color}`}
+                        aria-pressed={item.color === color}
+                        onClick={() => update(index, { color })}
+                      />
+                    ))}
+                    <label className="se-color is-custom" title="Outra cor">
+                      <Plus size={13} aria-hidden />
+                      <input
+                        type="color"
+                        value={item.color ?? '#e72875'}
+                        aria-label="Escolher outra cor"
+                        onChange={(event) => update(index, { color: event.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="se-inline"
+                    onClick={() =>
+                      onChange(
+                        links.map((entry) => ({
+                          ...entry,
+                          color: item.color,
+                          effect: item.effect,
+                        })),
+                      )
+                    }
+                  >
+                    Usar esta cor e estilo em todos os botões
+                  </button>
                   {item.kind !== 'client' ? (
                     <button type="button" className="se-remove" onClick={() => remove(index)}>
                       <Trash2 size={14} aria-hidden /> Tirar da página

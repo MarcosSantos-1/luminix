@@ -3321,3 +3321,87 @@ html:has(.clinic-links)::-webkit-scrollbar-thumb:hover {
   color: white;
   filter: drop-shadow(0 2px 6px #0008);
 }
+
+/* A main button with its own color or finish: the icon tile follows the text color. */
+.clinic-site.clinic-links .clinic-link-item.is-primary.has-color .clinic-link-icon,
+.clinic-site.clinic-links .clinic-link-item.is-primary.has-color > svg:first-child {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Finish of one button. --c is its color, the network's (icon only) or the theme's. */
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item[class*='fx-'] {
+  --c: var(--link-bg, var(--tile, var(--clinic-accent)));
+  color: var(--link-fg, white);
+  text-shadow: none;
+}
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item.fx-solid {
+  background: var(--c);
+  border: 1px solid transparent;
+}
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item.fx-gradient {
+  background: linear-gradient(
+    120deg,
+    var(--link-bg, var(--clinic-accent)),
+    color-mix(in srgb, var(--link-bg, var(--clinic-accent)) 40%, #6d28d9)
+  );
+  border: 1px solid #ffffff4d;
+  color: white;
+}
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item.fx-neon {
+  --glow: var(--link-bg, var(--clinic-accent));
+  color: white;
+  background: #12081acc;
+  border: 2px solid color-mix(in srgb, var(--glow) 75%, white);
+  box-shadow:
+    0 0 8px var(--glow),
+    0 0 22px var(--glow),
+    inset 0 0 12px color-mix(in srgb, var(--glow) 70%, transparent);
+  text-shadow: 0 0 10px var(--glow);
+}
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item.fx-glass {
+  color: white;
+  background: color-mix(in srgb, var(--link-bg, white) 28%, transparent);
+  border: 1px solid #ffffff80;
+  box-shadow: inset 0 1px 0 #ffffff66;
+  backdrop-filter: blur(16px) saturate(1.4);
+}
+.clinic-site.clinic-links .clinic-links-list li .clinic-link-item.fx-outline {
+  color: white;
+  background: transparent;
+  border: 2px solid var(--link-bg, white);
+  backdrop-filter: none;
+}
+
+/* Icon-only buttons: glyphs big enough to read. */
+.clinic-site.clinic-links .clinic-links-list li.is-compact .clinic-link-item {
+  width: 64px;
+  height: 64px;
+}
+.clinic-links-list li.is-compact .clinic-link-icon {
+  width: 100%;
+  height: 100%;
+}
+.clinic-links-list li.is-compact .clinic-link-icon :is(img, svg) {
+  width: 36px;
+  height: 36px;
+}
+.clinic-links-list[data-icon-style='plain'] li.is-compact .clinic-link-icon :is(img, svg) {
+  width: 46px;
+  height: 46px;
+}
+.clinic-site.clinic-links
+  .clinic-links-list[data-icon-size='small']
+  li.is-compact
+  .clinic-link-item {
+  width: 48px;
+  height: 48px;
+}
+.clinic-links-list[data-icon-size='small'] li.is-compact .clinic-link-icon :is(img, svg) {
+  width: 28px;
+  height: 28px;
+}
+.clinic-links-socials a img {
+  width: 30px;
+  height: 30px;
+}

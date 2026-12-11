@@ -49,7 +49,14 @@ export type PublicClinic = {
   /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
   hero?: { bg?: string; art?: string } | null
   /** "links" page style (0084): buttons in order and the space's own background photo. */
-  links?: { kind: string; label: string; url?: string; color?: string; compact?: boolean }[]
+  links?: {
+    kind: string
+    label: string
+    url?: string
+    color?: string
+    compact?: boolean
+    effect?: string
+  }[]
   linksBgUrl?: string | null
   /** Round photo of the "links" page; null = the space's logo. */
   linksAvatarUrl?: string | null

@@ -223,18 +223,23 @@ export function ClinicLinksView({
               ) : Icon ? (
                 <Icon size={20} aria-hidden />
               ) : null
-            const color = isMainSiteLink(item.kind) ? undefined : item.color
+            const { color, effect } = item as { color?: string; effect?: string }
             const compact = !isMainSiteLink(item.kind) && Boolean(item.compact)
             const className = [
               'clinic-link-item',
               isMainSiteLink(item.kind) ? 'is-primary' : '',
               color ? 'has-color' : '',
+              effect ? `has-color fx-${effect}` : '',
             ]
               .filter(Boolean)
               .join(' ')
-            const style = color
-              ? ({ '--link-bg': color, '--link-fg': readableOn(color) } as CSSProperties)
-              : undefined
+            const style =
+              color || effect
+                ? ({
+                    ...(color ? { '--link-bg': color } : {}),
+                    '--link-fg': color ? readableOn(color) : '#ffffff',
+                  } as CSSProperties)
+                : undefined
             const content = (
               <>
                 <span className="clinic-link-icon" data-brand={item.kind}>
@@ -273,7 +278,8 @@ export function ClinicLinksView({
                   services={clinic.services}
                   fallbackUrl={evaluationUrl}
                   logoUrl={clinic.logoUrl}
-                  className="clinic-link-item is-primary"
+                  className={className}
+                  style={style}
                   label={item.label}
                 />
               )
@@ -281,6 +287,7 @@ export function ClinicLinksView({
               button = (
                 <ClinicSpaceLink
                   className={className}
+                  style={style}
                   href={url}
                   name={clinic.name}
                   logoUrl={clinic.logoUrl}

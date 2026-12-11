@@ -1,7 +1,14 @@
 'use client'
 
 import './clinic-booking.css'
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type CSSProperties,
+} from 'react'
 import { ClinicPortal } from './clinic-portal'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -68,7 +75,9 @@ export function ClinicBookingButton({
   logoUrl = null,
   className = 'clinic-button',
   label = 'Agendar avaliação',
+  style,
 }: {
+  style?: CSSProperties
   slug: string
   name: string
   services: PublicService[]
@@ -84,6 +93,7 @@ export function ClinicBookingButton({
     return (
       <a
         className={className}
+        style={style}
         href={fallbackUrl ?? '#visita'}
         target={fallbackUrl ? '_blank' : undefined}
         rel={fallbackUrl ? 'noopener noreferrer' : undefined}
@@ -94,7 +104,7 @@ export function ClinicBookingButton({
     )
   return (
     <>
-      <button className={className} type="button" onClick={() => setOpen(true)}>
+      <button className={className} style={style} type="button" onClick={() => setOpen(true)}>
         <CalendarDays size={17} aria-hidden />
         <span>{label}</span>
       </button>
