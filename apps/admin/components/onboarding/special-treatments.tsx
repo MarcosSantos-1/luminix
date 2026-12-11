@@ -308,15 +308,7 @@ export function SpecialTreatments({
           custom ? 'Cadastrar outro aparelho alugado' : 'Cada aparelho, seus dias de atendimento'
         }
         description={
-          custom ? (
-            'Dê um nome ao aparelho e escolha os serviços que dependem dele.'
-          ) : (
-            <>
-              Reconheça seu aparelho e vincule os serviços que dependem dele.{' '}
-              <span className="ob2-phrase">As sugestões</span> abaixo vêm dos atendimentos que você
-              escolheu.
-            </>
-          )
+          custom ? 'Dê um nome ao aparelho e escolha os serviços que dependem dele.' : undefined
         }
         footer={
           <>

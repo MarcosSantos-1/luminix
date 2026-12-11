@@ -56,6 +56,7 @@ import {
 } from '@/lib/space-kind'
 import {
   applyClinicAudience,
+  categoryArtSrc,
   categories,
   serviceIsIntimate,
   durationChoices,
@@ -1001,7 +1002,19 @@ export function ServicesStep({
           <div className="ob2-stack">
             {groupIndexedServices(visibleServices).map((group) => (
               <section className="ob2-detail-section" key={group.category}>
-                <h2 className="ob2-detail-category">{group.category}</h2>
+                <h2 className="ob2-detail-category">
+                  {categoryArtSrc(group.category) ? (
+                    <Image
+                      className="ob2-detail-art"
+                      src={categoryArtSrc(group.category)!}
+                      alt=""
+                      width={512}
+                      height={512}
+                    />
+                  ) : null}
+                  {group.category}
+                  <span className="ob2-detail-count">{group.entries.length}</span>
+                </h2>
                 <div className="ob2-detail-grid">
                   {group.entries.map(({ item, position }) => (
                     <div data-field={`service-${item.id}`} key={item.id}>
@@ -1049,11 +1062,13 @@ export function ServicesStep({
                             </button>
                           ) : null}
                           <Button
-                            className="ob2-quiet"
+                            className="ob2-quiet ob2-detail-edit"
                             variant="ghost"
+                            aria-label={`Ajustar ${item.name}`}
                             onPress={() => open(position)}
                           >
-                            Ajustar este serviço
+                            <Pencil size={17} aria-hidden />
+                            <span>Ajustar este serviço</span>
                           </Button>
                         </Card.Content>
                       </Card>

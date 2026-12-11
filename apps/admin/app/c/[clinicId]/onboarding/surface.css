@@ -175,3 +175,216 @@ html[data-ob-cards] .ob2 .button:is(.ob2-choice, .ob2-hours-person).is-selected:
 .ob2 .ob2-neon .input-group__input::placeholder {
   color: rgb(255 255 255 / 85%);
 }
+
+.ob2-detail-art,
+.ob2-detail-count,
+.ob2 .ob2-detail-edit svg {
+  display: none;
+}
+
+/* Phone, "Detalhes": one block per area, one short row per service. */
+@media (max-width: 719px) {
+  html[data-ob-cards] .ob2 .ob2-services-step .ob2-detail-section {
+    overflow: hidden;
+    border: 1px solid var(--ob-rim);
+    border-radius: 20px;
+    background: var(--ob-card);
+    -webkit-backdrop-filter: var(--ob-filter);
+    backdrop-filter: var(--ob-filter);
+  }
+  .ob2 .ob2-services-step .ob2-detail-category {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 10px 14px;
+    border: 0;
+    background: color-mix(in srgb, var(--space-accent, #e72875) 62%, transparent);
+    color: #fff;
+    font-size: 15px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .ob2 .ob2-services-step .ob2-detail-art {
+    display: block;
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+  }
+  .ob2 .ob2-services-step .ob2-detail-count {
+    display: block;
+    margin-left: auto;
+    padding: 1px 9px;
+    border-radius: 99px;
+    background: #fff;
+    color: var(--space-accent, #e72875);
+    font-size: 12px;
+  }
+  .ob2 .ob2-services-step .ob2-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ob2 .ob2-services-step .ob2-detail-grid > div + div {
+    border-top: 1px solid rgb(255 255 255 / 16%);
+  }
+  html[data-ob-cards] .ob2 .ob2-services-step .ob2-detail-section .card.ob2-panel {
+    padding: 8px 8px 8px 14px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .ob2 .ob2-services-step .ob2-detail-section .card__content.ob2-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 40px;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+  }
+  .ob2 .ob2-services-step .ob2-summary > * {
+    grid-column: 1 / 3;
+    min-width: 0;
+    margin: 0;
+  }
+  .ob2 .ob2-services-step .ob2-summary > strong {
+    font-size: 14.5px;
+    line-height: 1.25;
+  }
+  .ob2 .ob2-services-step .ob2-summary > .ob2-detail-duration {
+    grid-column: 1;
+    gap: 4px;
+    font-size: 13px;
+    opacity: 0.8;
+  }
+  .ob2 .ob2-services-step .ob2-summary > b {
+    grid-column: 2;
+    font-size: 13px;
+  }
+  .ob2 .ob2-services-step .ob2-summary > .ob2-special-badge,
+  .ob2 .ob2-services-step .ob2-summary > .ob2-home-toggle {
+    justify-self: start;
+    padding-block: 2px;
+    font-size: 11.5px;
+  }
+  .ob2 .ob2-services-step .ob2-summary > .button.ob2-detail-edit {
+    grid-column: 3;
+    grid-row: 1 / span 4;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .ob2 .ob2-services-step .ob2-detail-edit span {
+    display: none;
+  }
+  .ob2 .ob2-services-step .ob2-detail-edit svg {
+    display: block;
+  }
+}
+
+/* Phone: the intimate question and the professional's choices side by side, not stacked. */
+@media (max-width: 719px) {
+  html .ob2-intimate-card.ob2-intimate-card {
+    position: relative;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-required {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-intimate-head {
+    padding-right: 14px;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience.is-inline,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline.is-inline {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px;
+    width: 100%;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience-option,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .ob2-audience-option {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 6px 2px;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience-option .checkbox__content,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .checkbox__content {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    min-height: 0;
+    padding: 0;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .checkbox__control,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .checkbox__control {
+    display: none;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience-option .label,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .label {
+    font-size: 12.5px;
+  }
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience-option.is-selected,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .is-selected {
+    border: 2px solid #fff;
+    border-radius: 12px;
+    background: var(--space-accent, #e72875);
+  }
+  html .ob2-pro-dialog .ob2-pro-gender,
+  html .ob2-pro-dialog .ob2-gender-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  html .ob2-pro-dialog .ob2-pro-gender > .ob2-dialog-section,
+  html .ob2-pro-dialog .ob2-pro-gender > .ob2-gender-grid {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The words never break in the middle on the narrow choices. */
+@media (max-width: 719px) {
+  html .ob2-intimate-card.ob2-intimate-card .ob2-audience-option .label,
+  html .ob2-pro-dialog .ob2-pro-section > .ob2-audience.is-inline .label {
+    overflow-wrap: normal;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  html .ob2-pro-dialog .ob2-intimate-card.ob2-intimate-card .card__content {
+    padding: 0;
+  }
+  html .ob2-pro-dialog .ob2-intimate-card.ob2-intimate-card {
+    padding: 12px 10px;
+  }
+}
+
+@media (max-width: 719px) {
+  html .ob2-pro-dialog .button.ob2-gender-choice.ob2-gender-choice {
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 4px;
+    font-size: 13px;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+  html .ob2-pro-dialog .ob2-gender-choice img {
+    flex: none;
+    width: 30px;
+    height: 30px;
+  }
+  /* The filled button already says which one is picked. */
+  html .ob2-pro-dialog .ob2-gender-choice .ob2-choice-mark {
+    display: none;
+  }
+  html .ob2-pro-dialog .ob2-gender-choice[aria-pressed='true'] {
+    border: 2px solid #fff;
+    background: var(--space-accent, #e72875);
+  }
+}
