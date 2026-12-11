@@ -552,11 +552,13 @@ export function SiteEditor({
         ...value,
         title: value.title.trim(),
         subtitle: value.subtitle.trim(),
-        links: value.links.map(({ kind, label, url, color }) => ({
+        links: value.links.map(({ kind, label, url, color, effect, compact }) => ({
           kind,
           label: label.trim() || siteLinkKinds.find((item) => item.kind === kind)?.label || 'Link',
           ...(kind === 'custom' ? { url } : {}),
-          ...(color && !isMainSiteLink(kind) ? { color } : {}),
+          ...(color ? { color } : {}),
+          ...(effect ? { effect } : {}),
+          ...(compact && !isMainSiteLink(kind) ? { compact } : {}),
         })),
       })
       if (JSON.stringify(publication) !== JSON.stringify(savedPublication))
