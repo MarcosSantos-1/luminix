@@ -143,6 +143,15 @@ export function OnboardingShell({
             </Drawer.Backdrop>
           </Drawer>
           <OnboardingStyleButton className="ob2-style-trigger" />
+          <a
+            className="button button--ghost button--icon-only ob2-icon ob2-support-phone"
+            href={supportWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Suporte pelo WhatsApp"
+          >
+            <Headphones />
+          </a>
         </header>
         <div className="ob2-heading">
           <h1 id="onboarding-title" tabIndex={-1}>

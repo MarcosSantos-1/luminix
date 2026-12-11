@@ -980,6 +980,7 @@ export function ServicesStep({
       <div className="ob2-services-step-body ob2-stack">
         <GlassField
           label="Buscar serviço"
+          className="ob2-neon"
           icon={<Search size={18} />}
           value={query}
           placeholder="Nome do atendimento"
@@ -1380,21 +1381,6 @@ export function TeamStep({
               </p>
             </Card.Content>
           </Card>
-          {payload.professionals[0] ? (
-            <CommissionField
-              key={payload.professionals[0].id}
-              value={payload.professionals[0].commissionBps ?? null}
-              showError={Boolean(fieldErrors.commission)}
-              onChange={(commissionBps) =>
-                setPayload({
-                  ...payload,
-                  professionals: payload.professionals.map((person, i) =>
-                    i === 0 ? { ...person, commissionBps } : person,
-                  ),
-                })
-              }
-            />
-          ) : null}
           {fieldErrors.intimate ? (
             <SectionIssue
               title="Público dos atendimentos íntimos"

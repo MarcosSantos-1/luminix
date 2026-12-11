@@ -82,7 +82,6 @@ export function CatalogStep({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [areaQuery, setAreaQuery] = useState('')
-  const [customName, setCustomName] = useState('')
   const selected = new Set(payload.services.map((service) => service.name))
   const full = payload.services.length >= maxServices
   const total = payload.services.length
@@ -103,7 +102,7 @@ export function CatalogStep({
   }
 
   function addCustom() {
-    const name = customName.trim()
+    const name = areaQuery.trim()
     if (!name || !area || full) return
     if (!selected.has(name))
       setServices([
@@ -123,13 +122,12 @@ export function CatalogStep({
           cancellationHours: null,
         },
       ])
-    setCustomName('')
+    setAreaQuery('')
   }
 
   function openArea(category: string) {
     setArea(category)
     setAreaQuery('')
-    setCustomName('')
     setOpen(true)
   }
 
@@ -158,6 +156,11 @@ export function CatalogStep({
     (service) => service.category === area && !areaItems.some((item) => item.nome === service.name),
   )
   const visible = areaItems.filter((item) => fold(item.nome).includes(fold(areaQuery)))
+  const typed = areaQuery.trim()
+  // Offered while what she typed is not exactly a service she already sees.
+  const canCreate =
+    typed !== '' &&
+    ![...areaItems.map((item) => item.nome), ...selected].some((name) => fold(name) === fold(typed))
   const unmarked = visible.filter((item) => !selected.has(item.nome))
   const inArea = payload.services.filter((service) => service.category === area).length
 
@@ -165,6 +168,7 @@ export function CatalogStep({
     <div className="ob2-catalog2" data-field="services">
       <GlassField
         label="Buscar serviço"
+        className="ob2-neon"
         icon={<Search size={18} />}
         value={query}
         placeholder="Ex.: escova, massagem"
@@ -249,14 +253,22 @@ export function CatalogStep({
           </Button>
         }
       >
-        <div className="ob2-area-tools">
+        <form
+          className="ob2-area-tools"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (canCreate) addCustom()
+          }}
+        >
           <label className="ob2-area-input">
             <Search size={16} aria-hidden />
             <input
               type="search"
+              maxLength={80}
+              enterKeyHint="done"
               value={areaQuery}
-              placeholder="Buscar nesta área"
-              aria-label="Buscar nesta área"
+              placeholder="Buscar ou criar"
+              aria-label="Buscar ou criar um serviço"
               onChange={(event) => setAreaQuery(event.target.value)}
             />
           </label>
@@ -275,7 +287,23 @@ export function CatalogStep({
           >
             <ListChecks size={16} aria-hidden /> Todos
           </button>
-        </div>
+        </form>
+        {canCreate ? (
+          <button
+            type="button"
+            className="ob2-row ob2-row-create"
+            disabled={full}
+            onClick={addCustom}
+          >
+            <span className="ob2-row-mark" aria-hidden>
+              <Plus size={15} />
+            </span>
+            <span className="ob2-row-copy">
+              <strong>Criar “{typed}”</strong>
+              <small>Novo serviço em {area}</small>
+            </span>
+          </button>
+        ) : null}
         <div className="ob2-rows">
           {visible.map(row)}
           {own
@@ -300,27 +328,6 @@ export function CatalogStep({
               </button>
             ))}
         </div>
-        <form
-          className="ob2-area-new"
-          onSubmit={(event) => {
-            event.preventDefault()
-            addCustom()
-          }}
-        >
-          <label className="ob2-area-input">
-            <Plus size={16} aria-hidden />
-            <input
-              value={customName}
-              maxLength={80}
-              placeholder="Não achou? Escreva aqui"
-              aria-label="Nome de um serviço novo"
-              onChange={(event) => setCustomName(event.target.value)}
-            />
-          </label>
-          <button type="submit" className="ob2-area-all" disabled={!customName.trim() || full}>
-            Criar
-          </button>
-        </form>
       </BlurDialog>
     </div>
   )

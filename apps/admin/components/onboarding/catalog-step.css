@@ -180,8 +180,7 @@
   overflow-y: auto;
   align-content: start;
 }
-.ob2-area-tools,
-.ob2-area-new {
+.ob2-area-tools {
   display: flex;
   gap: 8px;
 }
@@ -284,4 +283,10 @@ html[data-ob-cards='white'] .ob2-area .button.ob2-area-done {
   --button-bg: var(--space-accent, #e72875);
   --button-bg-hover: var(--space-accent, #e72875);
   --button-fg: #fff;
+}
+
+.ob2-area .ob2-row-create {
+  flex: none;
+  margin-bottom: 6px;
+  border: 2px dashed var(--space-accent, #e72875);
 }

@@ -314,3 +314,34 @@ html[data-ob-cards='white'] .ob2 .ob2-rail-track {
 .ob2-import-list li :is(strong, small) {
   display: block;
 }
+
+/* Phone: no design button (the look is fixed); support stays at hand. */
+.ob2 .ob2-support-phone {
+  display: none;
+}
+@media (max-width: 719px) {
+  .ob2 button.ob2-style-trigger {
+    display: none;
+  }
+  .ob2 .ob2-support-phone {
+    display: inline-flex;
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Search is the shortcut of these screens: it has to be seen first. */
+.ob2 .ob2-neon .input-group {
+  border: 2px solid var(--space-highlight, #ff8db7) !important;
+  background: rgb(0 0 0 / 28%) !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--space-accent, #ff2d79) 35%, transparent),
+    0 0 22px var(--space-accent, #ff2d79) !important;
+}
+.ob2 .ob2-neon .input-group__prefix {
+  color: var(--space-highlight, #ff8db7);
+}
+.ob2 .ob2-neon .input-group__input::placeholder {
+  color: rgb(255 255 255 / 85%);
+}

@@ -17,8 +17,8 @@ import { isPerfLite, setPerfMode } from '@/lib/performance'
 import '@/components/manager/manager-appearance.css'
 
 /*
- * Card style of the onboarding, adjustable on screen so the owner can pick the look that stays.
- * Once chosen, move the values into `desktopLook` / `mobileLook` and take the button out.
+ * Card style of the onboarding. Phones have the look the owner chose and nothing to adjust; on wider
+ * screens it can still be tried on screen. Once that is chosen too, the panel can go.
  */
 type Look = {
   mode: 'glass' | 'white'
@@ -40,11 +40,11 @@ const desktopLook: Look = {
 }
 const mobileLook: Look = {
   mode: 'glass',
-  opacity: 100,
-  blur: 0,
-  saturation: 100,
-  edge: 40,
-  tint: '',
+  opacity: 28,
+  blur: 18,
+  saturation: 115,
+  edge: 50,
+  tint: '#333333',
 }
 
 const presets = [
@@ -121,7 +121,7 @@ function useLook() {
     () => false,
   )
   const saved = parse(raw)
-  return { look: saved ?? (mobile ? mobileLook : desktopLook), saved: saved !== null }
+  return { look: mobile ? mobileLook : (saved ?? desktopLook), saved: saved !== null }
 }
 
 /** Paints the chosen look on <html>, so cards in drawers and dialogs follow it too. */
@@ -272,9 +272,8 @@ export function OnboardingStylePanel() {
           className="manager-glass-reset"
           type="button"
           onClick={() => {
-            const width = window.matchMedia(mobileQuery).matches ? 'celular' : 'desktop'
             void navigator.clipboard
-              ?.writeText(`${width}: ${JSON.stringify(look)}`)
+              ?.writeText(`desktop: ${JSON.stringify(look)}`)
               .then(() => setCopied(true))
           }}
         >
