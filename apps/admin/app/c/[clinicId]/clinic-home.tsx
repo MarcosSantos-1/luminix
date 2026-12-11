@@ -181,8 +181,18 @@ export function ClinicHome({
               ),
               ...(permissions.includes('finance:manage')
                 ? {
-                    financeiro: ({ createSignal }: { createSignal: number }) => (
-                      <FinancePanel clinicId={clinic.id} createSignal={createSignal} />
+                    financeiro: ({
+                      createSignal,
+                      tourOpen,
+                    }: {
+                      createSignal: number
+                      tourOpen: boolean
+                    }) => (
+                      <FinancePanel
+                        clinicId={clinic.id}
+                        createSignal={createSignal}
+                        tourOpen={tourOpen}
+                      />
                     ),
                     relatorios: () => <ReportsPanel clinicId={clinic.id} />,
                   }

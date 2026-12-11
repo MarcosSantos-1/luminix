@@ -257,6 +257,7 @@ describe('versioned core migration', () => {
       { name: '0145_marketing_banner_archive.sql' },
       { name: '0146_no_double_rental.sql' },
       { name: '0147_client_home_ten_services_and_colors.sql' },
+      { name: '0148_activity_starts_empty.sql' },
     ])
   })
 

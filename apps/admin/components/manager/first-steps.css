@@ -317,3 +317,22 @@
   background: #0000002e;
   font: inherit;
 }
+
+/* Inside Configurações → Ajuda: part of the page, not floating. */
+.fs[data-inline] {
+  position: static;
+  inset: auto;
+  width: 100%;
+  max-width: none;
+}
+.fs[data-inline] .fs-panel {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+.fs-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

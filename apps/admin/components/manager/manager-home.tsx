@@ -43,6 +43,8 @@ import { ManagerAppearanceShell, ManagerDesignButton } from './manager-appearanc
 import { ManagerMobileNav } from './manager-mobile-nav'
 import { InstallAppModal } from './install-app-modal'
 import { FirstSteps } from './first-steps'
+import { SectionIntro } from './section-intro'
+import { supportWhatsAppUrl } from './support'
 import { TourFinishModal } from './tour-finish-modal'
 import { setFlag } from '@/lib/first-steps'
 import { setDebugNews, useDebugNews } from '@/lib/debug-news'
@@ -701,7 +703,9 @@ export function ManagerHome({
           />
         ) : null}
         {workspace && isHome ? <NoticeCarousel go={go} /> : null}
-        {canManageSettings && (workspace || !realClinic) ? (
+        {canManageSettings &&
+        (workspace || !realClinic) &&
+        !(section.id === 'configuracoes' && settingsTab === 'ajuda') ? (
           <FirstSteps
             api={workspace?.api}
             scope={firstStepsScope}
@@ -714,6 +718,9 @@ export function ManagerHome({
         ) : null}
         {section.id !== 'configuracoes' && banner}
         {section.id === 'financeiro' && paymentsAction}
+        {realPanel && !tourOpen && !finishOpen && !messageOpen ? (
+          <SectionIntro key={section.id} section={section.id} scope={firstStepsScope} />
+        ) : null}
         {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go, tourOpen }) : null}
         {section.id === 'inicio' && !realPanel && (
           <HomePanels
@@ -738,7 +745,33 @@ export function ManagerHome({
               onSelect={setSettingsTab}
               visible={settingsTabs}
             />
-            {settings ? (
+            {settingsTab === 'ajuda' ? (
+              <>
+                <FirstSteps
+                  inline
+                  api={workspace?.api}
+                  scope={firstStepsScope}
+                  go={go}
+                  onNewAppointment={() => navigate('Novo agendamento')}
+                  onInstall={() => setInstallApp('manual')}
+                  onTour={startTour}
+                  getPublicUrl={messages?.getPublicUrl}
+                />
+                <div className="fs-help">
+                  <Button variant="secondary" onPress={startTour}>
+                    Refazer o tour
+                  </Button>
+                  <a
+                    className="button button--secondary"
+                    href={supportWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Falar com o suporte
+                  </a>
+                </div>
+              </>
+            ) : settings ? (
               settings(settingsTab, select)
             ) : (
               <Card className="manager-panel">

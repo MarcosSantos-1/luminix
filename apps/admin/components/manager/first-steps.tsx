@@ -64,7 +64,10 @@ export function FirstSteps({
   onInstall,
   onTour,
   getPublicUrl,
+  inline = false,
 }: {
+  /** Settings → Ajuda: the list itself, always there. Elsewhere it is a floating balloon. */
+  inline?: boolean
   api?: ClinicApi
   /** Clinic id (or "preview"): local marks belong to one space. */
   scope: string
@@ -75,6 +78,8 @@ export function FirstSteps({
   getPublicUrl?: (signal: AbortSignal) => Promise<string | null>
 }) {
   const [data, setData] = useState<FirstStepsData | null>(api ? null : demoData)
+  /** Already finished when the panel was opened: the balloon does not come back. */
+  const [doneBefore, setDoneBefore] = useState<boolean | null>(null)
   const [push, setPush] = useState<PushState | 'loading'>('loading')
   const [local, setLocal] = useState({ link: false, installed: false, hidden: true })
   /** The floating balloon starts closed; it opens the list on a tap. */
@@ -109,7 +114,10 @@ export function FirstSteps({
     if (api?.ready)
       void api
         .get<FirstStepsData>('first-steps')
-        .then(setData)
+        .then((next) => {
+          setData(next)
+          setDoneBefore((before) => before ?? Boolean(next.completed))
+        })
         .catch(() => undefined)
   }, [api, scope])
 
@@ -151,7 +159,7 @@ export function FirstSteps({
       .catch(() => undefined)
   }, [api, data, push, local.installed])
 
-  if (!data || local.hidden) return null
+  if (!data || (!inline && (local.hidden || doneBefore))) return null
 
   /** Old-style copy: works inside the tap where the clipboard API is not allowed. */
   function copyBySelection(text: string) {
@@ -325,10 +333,11 @@ export function FirstSteps({
     <section
       className="fs"
       aria-labelledby="fs-title"
-      data-open={open ? '' : undefined}
+      data-open={open || inline ? '' : undefined}
+      data-inline={inline ? '' : undefined}
       data-complete={complete ? '' : undefined}
     >
-      {open ? (
+      {open || inline ? (
         <div className="fs-panel" id="fs-panel">
           <header className="fs-head">
             <div>
@@ -339,15 +348,17 @@ export function FirstSteps({
                   : `${done} de ${required.length} feitos`}
               </h2>
             </div>
-            <Button
-              isIconOnly
-              size="sm"
-              variant="ghost"
-              aria-label="Fechar primeiros passos"
-              onPress={close}
-            >
-              <X size={17} />
-            </Button>
+            {inline ? null : (
+              <Button
+                isIconOnly
+                size="sm"
+                variant="ghost"
+                aria-label="Fechar primeiros passos"
+                onPress={close}
+              >
+                <X size={17} />
+              </Button>
+            )}
           </header>
           <div
             className="fs-bar"
@@ -429,39 +440,43 @@ export function FirstSteps({
             >
               <MapIcon size={15} aria-hidden /> Refazer o tour
             </Button>
-            <Button size="sm" variant="ghost" onPress={() => setFlag(scope, 'hidden')}>
-              {complete ? 'Fechar a lista' : 'Ocultar por enquanto'}
-            </Button>
+            {inline ? null : (
+              <Button size="sm" variant="ghost" onPress={() => setFlag(scope, 'hidden')}>
+                {complete ? 'Fechar a lista' : 'Ocultar por enquanto'}
+              </Button>
+            )}
           </footer>
         </div>
       ) : null}
-      <button
-        type="button"
-        className="fs-fab"
-        data-manager-spotlight="first-steps"
-        aria-expanded={open}
-        aria-controls="fs-panel"
-        aria-label={
-          complete
-            ? 'Primeiros passos: tudo pronto'
-            : `Primeiros passos: ${done} de ${required.length} feitos${next ? `. Próximo: ${next.label}` : ''}`
-        }
-        onClick={() => setOpen(!open)}
-      >
-        <span className="fs-ring" style={{ ['--fs-progress' as string]: `${percent * 3.6}deg` }}>
-          <span>
-            {complete ? <Check size={16} strokeWidth={3} /> : `${done}/${required.length}`}
+      {inline ? null : (
+        <button
+          type="button"
+          className="fs-fab"
+          data-manager-spotlight="first-steps"
+          aria-expanded={open}
+          aria-controls="fs-panel"
+          aria-label={
+            complete
+              ? 'Primeiros passos: tudo pronto'
+              : `Primeiros passos: ${done} de ${required.length} feitos${next ? `. Próximo: ${next.label}` : ''}`
+          }
+          onClick={() => setOpen(!open)}
+        >
+          <span className="fs-ring" style={{ ['--fs-progress' as string]: `${percent * 3.6}deg` }}>
+            <span>
+              {complete ? <Check size={16} strokeWidth={3} /> : `${done}/${required.length}`}
+            </span>
           </span>
-        </span>
-        <span className="fs-fab-copy">
-          <strong>{complete ? 'Tudo pronto!' : 'Primeiros passos'}</strong>
-          {next && !complete ? (
-            <small>Próximo: {next.label}</small>
-          ) : (
-            <small>Seu espaço está no ar</small>
-          )}
-        </span>
-      </button>
+          <span className="fs-fab-copy">
+            <strong>{complete ? 'Tudo pronto!' : 'Primeiros passos'}</strong>
+            {next && !complete ? (
+              <small>Próximo: {next.label}</small>
+            ) : (
+              <small>Seu espaço está no ar</small>
+            )}
+          </span>
+        </button>
+      )}
       <QuickModal
         isOpen={pushOpen}
         onOpenChange={setPushOpen}

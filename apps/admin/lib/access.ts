@@ -106,6 +106,7 @@ const settingsPermissions: Record<ManagerSettingsSection, string> = {
   personalizacao: 'settings:manage',
   equipe: 'professional:manage',
   rotina: 'schedule:manage',
+  ajuda: 'settings:manage',
 }
 
 export function allowedSettings(permissions: string[]): ManagerSettingsSection[] {

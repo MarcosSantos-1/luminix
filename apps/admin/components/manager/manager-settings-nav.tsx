@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 import {
   Building2,
   CalendarDays,
+  CircleHelp,
   Globe,
   Mail,
   Palette,
@@ -45,6 +46,7 @@ export const managerSettingsSections = [
     hint: 'Funcionários, atendimentos, horários, comissões e acesso ao painel.',
   },
   { id: 'rotina', label: 'Rotina', icon: CalendarDays, hint: 'Horário de funcionamento e pausas.' },
+  { id: 'ajuda', label: 'Ajuda', icon: CircleHelp, hint: 'Primeiros passos, tour e suporte.' },
 ] as const
 
 export type ManagerSettingsSection = (typeof managerSettingsSections)[number]['id']

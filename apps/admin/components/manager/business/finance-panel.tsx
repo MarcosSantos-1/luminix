@@ -216,9 +216,12 @@ function billState(bill: Bill, month: string, today: string) {
 export function FinancePanel({
   clinicId,
   createSignal,
+  tourOpen = false,
 }: {
   clinicId: string
   createSignal: number
+  /** The tour passes by this section: the assistant waits for a real visit. */
+  tourOpen?: boolean
 }) {
   const api = useClinicApi(clinicId)
   const [month, setMonth] = useState(todayIso().slice(0, 7))
@@ -252,7 +255,7 @@ export function FinancePanel({
     data && !(data.bills ?? []).some((bill) => !bill.locked) && !data.totals.expenseCents,
   )
   const [checkedSetup, setCheckedSetup] = useState(false)
-  if (empty && !checkedSetup) {
+  if (empty && !tourOpen && !checkedSetup) {
     setCheckedSetup(true)
     try {
       if (!window.localStorage.getItem(`luminix:finance-setup:${clinicId}`)) setSetup(true)
@@ -261,13 +264,13 @@ export function FinancePanel({
     }
   }
   useEffect(() => {
-    if (!empty) return
+    if (!empty || tourOpen) return
     try {
       window.localStorage.setItem(`luminix:finance-setup:${clinicId}`, 'offered')
     } catch {
       // Same as above.
     }
-  }, [empty, clinicId])
+  }, [empty, tourOpen, clinicId])
   // "?assistente=contas" opens the first-visit assistant again (to review it any time).
   useEffect(() => {
     try {
