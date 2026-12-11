@@ -217,7 +217,7 @@ export function LogoStudio({
         description={
           result
             ? 'Confira o nome letra por letra: a IA pode errar. Ele só é usado se você confirmar.'
-            : `A IA vai criar um logo a partir da sua foto, com fundo branco e as cores do tema ${colors.label}. Você vê o resultado antes de usar.`
+            : 'A IA vai limpar o logo da sua foto, mantendo o desenho e as cores, em fundo branco. Você vê o resultado antes de usar.'
         }
         footer={
           result ? (

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { mediaObjectKey, readWebpDimensions } from '../src/modules/clinics/media-storage.js'
+import {
+  mediaObjectKey,
+  readImage,
+  readWebpDimensions,
+} from '../src/modules/clinics/media-storage.js'
 
 describe('clinic media storage', () => {
   it('uses tenant-first immutable object keys', () => {
@@ -26,5 +30,20 @@ describe('clinic media storage', () => {
     expect(readWebpDimensions(header)).toEqual({ width: 512, height: 512 })
     header.write('NOPE', 8, 'ascii')
     expect(readWebpDimensions(header)).toBeNull()
+  })
+})
+
+describe('iPhone uploads', () => {
+  it('reads PNG and JPEG sizes from the bytes and refuses anything else', () => {
+    const png = Buffer.alloc(24)
+    Buffer.from('89504e470d0a1a0a', 'hex').copy(png)
+    png.write('IHDR', 12, 'ascii')
+    png.writeUInt32BE(128, 16)
+    png.writeUInt32BE(64, 20)
+    expect(readImage(png)).toEqual({ type: 'image/png', width: 128, height: 64 })
+    // SOI, an APP0 segment to skip, then the baseline frame header (height before width).
+    const jpeg = Buffer.from('ffd8ffe000040000ffc0000b08004000800101', 'hex')
+    expect(readImage(jpeg)).toEqual({ type: 'image/jpeg', width: 128, height: 64 })
+    expect(readImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBeNull()
   })
 })

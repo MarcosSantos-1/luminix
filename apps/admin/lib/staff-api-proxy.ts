@@ -278,7 +278,8 @@ export async function staffApiImageWrite(
   const authorization = request.headers.get('authorization') ?? ''
   if (!/^Bearer [^\s,]{1,8192}$/i.test(authorization))
     return Response.json({ error: 'Authentication required' }, { status: 401, headers })
-  if (request.headers.get('content-type') !== 'image/webp')
+  const type = request.headers.get('content-type') ?? ''
+  if (!['image/webp', 'image/png', 'image/jpeg'].includes(type))
     return Response.json({ error: 'Invalid image' }, { status: 400, headers })
   try {
     const base = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL
@@ -294,7 +295,7 @@ export async function staffApiImageWrite(
       return Response.json({ error: 'Payload too large' }, { status: 413, headers })
     const response = await fetch(url, {
       method: 'PUT',
-      headers: { authorization, 'Content-Type': 'image/webp' },
+      headers: { authorization, 'Content-Type': type },
       body,
       cache: 'no-store',
       redirect: 'error',

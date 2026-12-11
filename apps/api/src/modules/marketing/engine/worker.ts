@@ -1,5 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify'
 import sharp from 'sharp'
+import { readImage } from '../../clinics/media-storage.js'
 
 import type { SqlConnection } from '../../../shared/database/migrations.js'
 import type { TenantPool } from '../../../shared/tenant/clinic-transaction.js'
@@ -46,6 +47,12 @@ type Job = {
 }
 
 /** A short transaction scoped to one clinic: AI calls never hold a database connection. */
+/** Stored uploads may be WebP, PNG or JPEG: the model is told which. */
+function photoInput(name: string, bytes: Buffer) {
+  const type = readImage(bytes)?.type ?? 'image/webp'
+  return { name: `${name}.${type.slice(6)}`, type, bytes }
+}
+
 async function scoped<T>(
   pool: TenantPool,
   clinicId: string,
@@ -241,22 +248,13 @@ async function generate(
     const logo = await deps.storage
       .get(job.brief.media.logoKey, !job.brief.media.logoPrivate)
       .catch(() => null)
-    if (logo) inputs.push({ name: 'logo.webp', type: 'image/webp', bytes: logo })
+    if (logo) inputs.push(photoInput('logo', logo))
   }
-  if (own)
-    inputs.push({ name: 'photo.webp', type: 'image/webp', bytes: await deps.storage.get(own) })
+  if (own) inputs.push(photoInput('photo', await deps.storage.get(own)))
   const { beforeKey, afterKey } = job.brief.media
   if (beforeKey && afterKey) {
-    inputs.push({
-      name: 'antes.webp',
-      type: 'image/webp',
-      bytes: await deps.storage.get(beforeKey),
-    })
-    inputs.push({
-      name: 'depois.webp',
-      type: 'image/webp',
-      bytes: await deps.storage.get(afterKey),
-    })
+    inputs.push(photoInput('antes', await deps.storage.get(beforeKey)))
+    inputs.push(photoInput('depois', await deps.storage.get(afterKey)))
   }
   if (job.sibling) {
     inputs.push({

@@ -40,9 +40,13 @@ export async function buildApp(
       done(null, body)
     },
   )
-  app.addContentTypeParser('image/webp', { parseAs: 'buffer' }, (_request, body, done) => {
-    done(null, body)
-  })
+  app.addContentTypeParser(
+    ['image/webp', 'image/png', 'image/jpeg'],
+    { parseAs: 'buffer' },
+    (_request, body, done) => {
+      done(null, body)
+    },
+  )
 
   // An unexpected error never tells the caller what broke (SQL, provider). 4xx keep their answer.
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {

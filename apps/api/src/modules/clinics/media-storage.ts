@@ -87,8 +87,9 @@ export async function marketingLogoDataUrl(key: string, isPrivate: boolean) {
       return null
     }
     const bytes = await response.Body.transformToByteArray()
-    if (!readWebpDimensions(Buffer.from(bytes))) return null
-    return `data:image/webp;base64,${Buffer.from(bytes).toString('base64')}`
+    const image = readImage(Buffer.from(bytes))
+    if (!image) return null
+    return `data:${image.type};base64,${Buffer.from(bytes).toString('base64')}`
   } catch {
     return null
   }
@@ -142,6 +143,39 @@ export function readWebpDimensions(buffer: Buffer): { width: number; height: num
   return null
 }
 
+export const imageContentTypes = ['image/webp', 'image/png', 'image/jpeg']
+
+/**
+ * Type and size read from the bytes, never from what the browser declares. PNG and JPEG exist for
+ * iPhone, whose browser cannot encode WebP. A JPEG needs its header up to the frame marker.
+ */
+export function readImage(buffer: Buffer): { type: string; width: number; height: number } | null {
+  const webp = readWebpDimensions(buffer)
+  if (webp) return { type: 'image/webp', ...webp }
+  if (buffer.length >= 24 && buffer.toString('hex', 0, 8) === '89504e470d0a1a0a')
+    return buffer.toString('ascii', 12, 16) === 'IHDR'
+      ? { type: 'image/png', width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
+      : null
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8) return null
+  for (let at = 2; at + 9 <= buffer.length;) {
+    if (buffer[at] !== 0xff) return null
+    const marker = buffer[at + 1]!
+    if (marker === 0xff) {
+      at += 1
+      continue
+    }
+    // Start of frame (C0–CF), except the tables that share the range.
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+      return {
+        type: 'image/jpeg',
+        height: buffer.readUInt16BE(at + 5),
+        width: buffer.readUInt16BE(at + 7),
+      }
+    at += 2 + buffer.readUInt16BE(at + 2)
+  }
+  return null
+}
+
 function validVariant(size: { width: number; height: number }, expected: number, kind: MediaKind) {
   if (kind === 'public_photo' || kind === 'library_photo')
     return Math.min(size.width, size.height) > 0 && Math.max(size.width, size.height) === expected
@@ -157,9 +191,9 @@ export async function uploadMediaVariant(options: {
   body: Buffer
 }) {
   const expected = sizeFor(options.kind, options.variant)
-  const detected = readWebpDimensions(options.body.subarray(0, 64))
+  const detected = readImage(options.body)
   if (!detected || !validVariant(detected, expected, options.kind))
-    throw Object.assign(new Error('Invalid WebP variant'), { statusCode: 400 })
+    throw Object.assign(new Error('Invalid image variant'), { statusCode: 400 })
   const config = storageFor(options.kind)
   const key = mediaObjectKey(
     options.clinicId,
@@ -173,7 +207,7 @@ export async function uploadMediaVariant(options: {
       Bucket: config.bucket,
       Key: key,
       Body: options.body,
-      ContentType: 'image/webp',
+      ContentType: detected.type,
       CacheControl: isPrivateKind(options.kind)
         ? 'private, max-age=900'
         : 'public, max-age=31536000, immutable',
@@ -201,14 +235,18 @@ export async function verifyMediaVariants(options: {
       variant,
     )
     const head = await client.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }))
-    if (head.ContentType !== 'image/webp' || !head.ContentLength)
+    if (!imageContentTypes.includes(head.ContentType ?? '') || !head.ContentLength)
       throw Object.assign(new Error('Incomplete media upload'), { statusCode: 409 })
     const object = await client.send(
-      new GetObjectCommand({ Bucket: config.bucket, Key: key, Range: 'bytes=0-63' }),
+      new GetObjectCommand({ Bucket: config.bucket, Key: key, Range: 'bytes=0-262143' }),
     )
     const bytes = Buffer.from(await object.Body!.transformToByteArray())
-    const detected = readWebpDimensions(bytes)
-    if (!detected || !validVariant(detected, sizeFor(options.kind, variant), options.kind))
+    const detected = readImage(bytes)
+    if (
+      !detected ||
+      detected.type !== head.ContentType ||
+      !validVariant(detected, sizeFor(options.kind, variant), options.kind)
+    )
       throw Object.assign(new Error('Invalid media upload'), { statusCode: 400 })
     result[variant] = { key, bytes: Number(head.ContentLength) }
   }

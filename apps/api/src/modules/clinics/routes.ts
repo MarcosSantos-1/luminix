@@ -19,6 +19,7 @@ import {
   privateMediaUrl,
   publicMediaUrl,
   uploadMediaVariant,
+  imageContentTypes,
   verifyMediaVariants,
   type MediaKind,
   type MediaVariant,
@@ -906,7 +907,10 @@ export async function clinicRoutes(
     async (request, reply) => {
       if (!['small', 'large'].includes(request.params.action))
         return reply.code(404).send({ error: 'Not found' })
-      if (!Buffer.isBuffer(request.body) || request.headers['content-type'] !== 'image/webp')
+      if (
+        !Buffer.isBuffer(request.body) ||
+        !imageContentTypes.includes(request.headers['content-type'] ?? '')
+      )
         return reply.code(400).send({ error: 'Invalid image' })
       return authorized(request, reply, null, async (connection, tenant) => {
         const asset = (

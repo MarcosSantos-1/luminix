@@ -39,8 +39,18 @@ async function canvasBlob(bitmap: ImageBitmap, size: number, kind: ImageKind): P
   } else {
     context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height)
   }
-  const encode = (quality: number) =>
-    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality))
+  const toBlob = (type: string, quality: number) =>
+    new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+  // iPhone's browser cannot encode WebP and hands back a PNG without a word. Then the logo stays
+  // PNG (it may be transparent) and photos go as JPEG, which is small enough for the API limit.
+  const encode = async (quality: number) => {
+    const blob = await toBlob('image/webp', quality)
+    if (!blob || blob.type === 'image/webp' || kind === 'clinic_logo') return blob
+    context.globalCompositeOperation = 'destination-over'
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    return toBlob('image/jpeg', quality)
+  }
   // Client records (before/after) need detail: higher quality, within the API's 2.5 MB limit.
   let blob = await encode(kind === 'library_photo' ? 0.92 : 0.84)
   if (blob && kind === 'library_photo' && blob.size > 2_300_000) blob = await encode(0.84)
@@ -87,7 +97,7 @@ export async function uploadClinicMedia(options: {
       `/api/clinics/${options.clinicId}/media/${createdBody.asset.id}/${variant}`,
       {
         method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'image/webp' },
+        headers: { ...headers, 'Content-Type': variants[variant].type },
         body: variants[variant],
         cache: 'no-store',
         signal: AbortSignal.timeout(30_000),
