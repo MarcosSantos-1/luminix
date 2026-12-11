@@ -41,7 +41,9 @@
   content: '';
   position: fixed;
   inset: 0;
-  z-index: 0;
+  /* Behind everything: at 0 the wallpaper paints over any content without its own layer, and
+     iPhone Safari then covers whole blocks of the screen. */
+  z-index: -1;
   pointer-events: none;
   background: var(--space-deep, #a8105a)
     var(--space-background, url('/brand/background-desktop.webp')) center / cover no-repeat;
@@ -5603,7 +5605,8 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   }
   .ob2 .card.ob2-panel,
   .ob2 .ob2-pay-choice,
-  .ob2 .ob2-pay-help {
+  .ob2 .ob2-pay-help,
+  .ob2 .ob2-welcome-card {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background-color: color-mix(in srgb, var(--space-deep, #a8105a) 90%, #fff 10%);
