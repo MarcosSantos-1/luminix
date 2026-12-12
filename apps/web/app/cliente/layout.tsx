@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  // Safari's bars take the page's background instead of white or the site's pink.
+  // The bars' color follows the space (SafeAreaTint, in the shell); this is the first paint.
   themeColor: '#f3f3f6',
 }
 
