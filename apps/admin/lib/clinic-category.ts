@@ -1,8 +1,8 @@
 // Same keys as the public categories of the site and the client area (clinic-categories.ts on web).
 export const clinicCategoryOptions = [
-  { id: 'estetica-facial', label: 'Estética facial' },
-  { id: 'estetica-corporal', label: 'Estética corporal' },
-  { id: 'estetica-avancada', label: 'Estética avançada' },
+  // One "Estética" for the owner; the key stays the legacy facial one (the three keys are the same
+  // thing to the client area, which shows them all as "Estética").
+  { id: 'estetica-facial', label: 'Estética' },
   { id: 'cabelo', label: 'Cabeleireiro feminino' },
   { id: 'barbearia', label: 'Barbearia' },
   { id: 'unhas', label: 'Nail design' },

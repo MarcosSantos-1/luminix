@@ -4421,3 +4421,46 @@ button.sh-client-link:focus-visible {
   font-size: 20px;
   line-height: 1;
 }
+
+/* "Qual serviço?": search + one block per category, separated by a line. */
+.bk-service-picker {
+  display: grid;
+  gap: 4px;
+}
+.bk-service-group {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--space-highlight, #ffb5d3) 35%, transparent);
+}
+.bk-service-group:first-of-type {
+  margin-top: 8px;
+}
+.bk-service-category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--space-highlight, #ffb5d3);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bk-service-category::before {
+  content: '';
+  width: 4px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--space-highlight, #ffb5d3), var(--space-accent, #ec287a));
+}
+.bk-service-category small {
+  margin-left: auto;
+  padding: 2px 9px;
+  border-radius: 99px;
+  color: var(--manager-muted);
+  background: #ffffff12;
+  font-size: 11px;
+  letter-spacing: 0;
+}

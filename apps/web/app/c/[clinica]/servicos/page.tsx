@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-clinic'
 import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
 import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
+import { ClinicPackages } from '../clinic-packages'
+import { clinicCategories, dominantClinicCategory } from '../../../../lib/clinic-categories'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
 import {
   bookableServices,
@@ -32,6 +34,17 @@ export default async function ServiceCatalog({
   if (!clinic) notFound()
   const groups = groupServices(bookableServices(clinic.services))
   const photos = clinicServicePhotos(clinic)
+  const promos = bookableServices(clinic.services).filter(
+    (service) => service.promoPercent && service.promoPriceCents != null,
+  )
+  // The space's own banner first; without one, the portrait of its category.
+  const category = clinic.heroCategory || dominantClinicCategory(clinic.services)
+  const banner =
+    clinic.banners?.[0]?.imageUrl ??
+    (category && Object.hasOwn(clinicCategories, category)
+      ? clinicCategories[category as keyof typeof clinicCategories].hero
+      : null)
+  const contact = whatsappLink(clinic.whatsapp)
   return (
     <main
       className="clinic-site clinic-catalog"
@@ -47,10 +60,45 @@ export default async function ServiceCatalog({
         subtitle="Conheça tudo o que fazemos. Toque em um serviço para ver detalhes e agendar."
         backHref={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}
       />
+      {banner ? (
+        <div className="clinic-catalog-banner">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner} alt={clinic.banners?.[0]?.title ?? clinic.name} />
+        </div>
+      ) : null}
       <div className="clinic-services">
+        {promos.length ? (
+          <section className="clinic-category" id="promocoes">
+            <div className="clinic-category-heading">
+              <span className="clinic-category-number" aria-hidden>
+                %
+              </span>
+              <h2>Promoções</h2>
+              <p>Condições especiais por tempo limitado.</p>
+            </div>
+            <ClinicServices
+              services={promos}
+              photos={Object.fromEntries(photos)}
+              slug={clinic.slug}
+              name={clinic.name}
+              logoUrl={clinic.logoUrl}
+              whatsapp={contact}
+            />
+          </section>
+        ) : null}
         {groups.length ? (
           <>
             <nav className="clinic-categories" aria-label="Categorias de serviços">
+              {promos.length ? (
+                <a href="#promocoes">
+                  Promoções <span>{promos.length}</span>
+                </a>
+              ) : null}
+              {clinic.packages?.length ? (
+                <a href="#pacotes">
+                  Pacotes <span>{clinic.packages.length}</span>
+                </a>
+              ) : null}
               {groups.map(({ anchor, name, items }) => (
                 <a key={anchor} href={`#${anchor}`}>
                   {name} <span>{items.length}</span>
@@ -80,6 +128,15 @@ export default async function ServiceCatalog({
         ) : (
           <p className="clinic-empty">O catálogo está sendo preparado.</p>
         )}
+        {clinic.packages?.length ? (
+          <ClinicPackages
+            packages={clinic.packages}
+            slug={clinic.slug}
+            name={clinic.name}
+            logoUrl={clinic.logoUrl}
+            whatsapp={contact}
+          />
+        ) : null}
         <p className="clinic-service-note">
           Confirme valores e disponibilidade com o estabelecimento.
         </p>

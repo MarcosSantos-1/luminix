@@ -166,6 +166,10 @@ export default function BookingPage() {
       pack: search.get('pacote'),
       own: search.get('meu-pacote'),
     })
+    // A banner: the first step with its search already typed.
+    const typed = search.get('busca')?.slice(0, 80)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
+    if (typed) setQuery(typed)
     // Coming from a chosen service or package ("Agendar"): the next step is the time, with
     // the whole package already picked.
     if (search.get('servico') || search.get('pacote') || search.get('meu-pacote')) setAt('time')

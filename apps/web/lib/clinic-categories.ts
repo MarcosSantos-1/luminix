@@ -1,4 +1,4 @@
-import type { PublicService } from './public-clinic.ts'
+import { isEvaluation, type PublicService } from './public-clinic.ts'
 
 export const clinicCategories = {
   cabelo: { label: 'Cabeleireiro feminino', hero: '/clinic/demo-portrait.webp' },
@@ -9,12 +9,12 @@ export const clinicCategories = {
   massoterapia: { label: 'Massoterapia', hero: '/clinic/heroes/massoterapia.webp' },
   quiropraxia: { label: 'Quiropraxia', hero: '/clinic/heroes/massoterapia.webp' },
   'estetica-avancada': {
-    label: 'Estética avançada',
+    label: 'Estética',
     hero: '/clinic/heroes/estetica-avancada.webp',
   },
-  'estetica-facial': { label: 'Estética facial', hero: '/clinic/heroes/estetica-facial.webp' },
+  'estetica-facial': { label: 'Estética', hero: '/clinic/heroes/estetica-facial.webp' },
   'estetica-corporal': {
-    label: 'Estética corporal',
+    label: 'Estética',
     hero: '/clinic/heroes/estetica-corporal.webp',
   },
   sobrancelhas: { label: 'Sobrancelhas', hero: '/clinic/heroes/sobrancelhas-cilios.webp' },
@@ -67,8 +67,24 @@ export function dominantClinicCategory(services: PublicService[]): ClinicCategor
   )
 }
 
-export function serviceCategoryArt(service: PublicService) {
-  const category = categoryForService(service)
+/** The space's own category: what it chose, or what most of its services are. */
+export function spaceCategoryOf(clinic: {
+  heroCategory?: string | null
+  services: PublicService[]
+}) {
+  const chosen = clinic.heroCategory
+  return chosen && Object.hasOwn(clinicCategories, chosen)
+    ? (chosen as ClinicCategory)
+    : dominantClinicCategory(clinic.services)
+}
+
+/**
+ * Default picture of a service. An evaluation has no category of its own, so it gets the one of
+ * the space (aesthetics: the skin cleansing photo); the space's own photo always wins upstream.
+ */
+export function serviceCategoryArt(service: PublicService, spaceCategory?: ClinicCategory | null) {
+  const category =
+    isEvaluation(service) && spaceCategory ? spaceCategory : categoryForService(service)
   if (!category) return null
   return `/clinic/categories/${category === 'barbearia' ? 'cabelo' : category}.webp`
 }

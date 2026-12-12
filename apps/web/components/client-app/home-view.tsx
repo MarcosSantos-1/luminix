@@ -33,7 +33,7 @@ import {
   homeServices,
   whatsappLink,
 } from '../../lib/public-clinic'
-import { serviceCategoryArt } from '../../lib/clinic-categories'
+import { serviceCategoryArt, spaceCategoryOf } from '../../lib/clinic-categories'
 import Image from 'next/image'
 import type { PublicClinic } from '../../lib/public-clinic'
 import type { Appointment, OwnPackage, SpaceSummary } from '../../lib/client-app/types'
@@ -142,6 +142,21 @@ export type HomeViewProps = {
  * Client area home. Rendered by /cliente with the signed-in account and by /cliente/previa
  * (the admin's client area editor) with sample data.
  */
+/**
+ * A banner opens the first step with the search already typed (the service family it announces,
+ * e.g. "Depilação a laser"), never the time step of one single service.
+ */
+function bannerHref(
+  banner: { title: string; serviceId: string | null },
+  services: { id: string; name: string }[],
+) {
+  const service = banner.serviceId ? services.find((item) => item.id === banner.serviceId) : null
+  const term = (service?.name ?? '').split(/\s[-–—:]\s|\s\(/)[0].trim()
+  return term.length >= 3
+    ? `/cliente/agendar?busca=${encodeURIComponent(term)}`
+    : '/cliente/agendar'
+}
+
 export function HomeView({
   name,
   photo,
@@ -222,11 +237,7 @@ export function HomeView({
       kind: 'banner',
       node: (
         <Link
-          href={
-            banner.serviceId
-              ? `/cliente/agendar?servico=${encodeURIComponent(banner.serviceId)}`
-              : '/cliente/agendar'
-          }
+          href={bannerHref(banner, clinic?.services ?? [])}
           aria-label={`Agendar: ${banner.title}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -422,7 +433,8 @@ export function HomeView({
           {(clinic ? homeServices({ ...clinic, services }, 10, seed) : []).map(
             (service, position) => {
               const photo = photos.get(service.id)
-              const image = photo ?? serviceCategoryArt(service)
+              const image =
+                photo ?? serviceCategoryArt(service, clinic ? spaceCategoryOf(clinic) : null)
               return (
                 <Link
                   key={service.id}

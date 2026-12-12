@@ -382,9 +382,14 @@ export function ClinicStep({
                 <GlassSelect
                   label="Categoria"
                   icon={<Scissors size={18} />}
-                  value={payload.clinic.category ?? ''}
+                  value={
+                    payload.clinic.category?.startsWith('estetica')
+                      ? 'estetica-facial'
+                      : (payload.clinic.category ?? '')
+                  }
                   placeholder="Como aparece para as clientes"
                   field="category"
+                  error={fieldErrors.category}
                   options={clinicCategoryOptions.map(({ id, label }) => ({ id, label }))}
                   onChange={(value) =>
                     setPayload({

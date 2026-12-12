@@ -1411,7 +1411,7 @@ export async function operationRoutes(
             [tenant.clinicId, can.has('client:read')],
           ),
           connection.query(
-            `SELECT id, name, duration_minutes, price_cents, price_type, luminix.service_rental_days(clinic_id, id, luminix.clinic_today(), 'infinity') AS rental_dates,
+            `SELECT id, name, category, duration_minutes, price_cents, price_type, luminix.service_rental_days(clinic_id, id, luminix.clinic_today(), 'infinity') AS rental_dates,
               (SELECT jsonb_object_agg(day::text,luminix.minute_pairs(spans)) FROM
                 luminix.service_rental_calendar(s.clinic_id,s.id,$2::date,$3::date)) AS rental_hours
               FROM luminix.services s

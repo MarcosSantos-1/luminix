@@ -78,6 +78,7 @@ export type BookingOptions = {
   services: {
     id: string
     name: string
+    category?: string | null
     rental_dates?: string[] | null
     rental_hours?: Record<string, [number, number][]> | null
     duration_minutes: number
@@ -301,6 +302,7 @@ export function BookingModal({
   const [accepted, setAccepted] = useState<{ key: string; ids: string[] } | null>(null)
   const [stripStart, setStripStart] = useState('')
   const [query, setQuery] = useState('')
+  const [serviceQuery, setServiceQuery] = useState('')
   const [clientForm, setClientForm] = useState(false)
   const [newClients, setNewClients] = useState<BookingClient[]>([])
   const [agendaWindow, setAgendaWindow] = useState<{ key: string; data: WindowData } | null>(null)
@@ -360,6 +362,7 @@ export function BookingModal({
     setVoucherList(null)
     setVoucherId('')
     setQuery('')
+    setServiceQuery('')
     setClientForm(false)
     setNewClients([])
     setWarnings([])
@@ -458,6 +461,20 @@ export function BookingModal({
           ? item.rental_dates.includes(initialDate < today ? today : initialDate)
           : item.rental_dates.some((day) => day >= today)),
     ) ?? []
+  // "Qual serviço?": searchable and split by category (the order of the first appearance).
+  const serviceGroups = (() => {
+    const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+    const needle = fold(serviceQuery)
+    const groups = new Map<string, typeof selectableServices>()
+    for (const item of selectableServices) {
+      const category = item.category?.trim() || 'Outros'
+      if (needle && !fold(`${item.name} ${category}`).includes(needle)) continue
+      groups.set(category, [...(groups.get(category) ?? []), item])
+    }
+    return [...groups].sort(([a], [b]) =>
+      a === 'Outros' ? 1 : b === 'Outros' ? -1 : a.localeCompare(b, 'pt-BR'),
+    )
+  })()
   const rentalServices = [
     service,
     ...(usePack && pack?.kind === 'combo'
@@ -843,53 +860,76 @@ export function BookingModal({
         </section>
       ) : null}
       {lists && step === 'service' && !selling ? (
-        <ul className="bk-list bk-services" aria-label="Serviços">
-          {selectableServices.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                aria-pressed={item.id === serviceId}
-                data-rental={item.rental_dates?.length ? true : undefined}
-                onClick={() => {
-                  setServiceId(item.id)
-                  if (item.rental_dates?.length && !item.rental_dates.includes(date))
-                    pickDate(item.rental_dates[0])
-                  setTime('')
-                  advance()
-                }}
-              >
-                <span className="bk-icon">
-                  <Flower2 size={18} aria-hidden />
-                </span>
-                <strong>
-                  {item.name}
-                  {item.rental_dates?.length ? (
-                    <small className="rental-chip">
-                      <Cpu size={13} aria-hidden /> Locação · {shortDateBr(item.rental_dates[0])}
-                      {item.rental_dates.length > 1 ? ` +${item.rental_dates.length - 1}` : ''}
-                    </small>
-                  ) : null}
-                </strong>
-                <span className="bk-service-meta">
-                  <small>
-                    <Clock size={13} aria-hidden /> {durationLabel(item.duration_minutes)}
-                  </small>
-                  {item.price_type === 'quote' ? (
-                    <small>Sob consulta</small>
-                  ) : item.price_cents != null ? (
-                    <small>
-                      {item.price_type === 'from' ? 'A partir de ' : ''}
-                      {money(item.price_cents)}
-                    </small>
-                  ) : null}
-                </span>
-              </button>
-            </li>
+        <div className="bk-service-picker">
+          <SearchInput
+            ariaLabel="Buscar serviço"
+            placeholder="Buscar serviço ou categoria"
+            value={serviceQuery}
+            onChange={setServiceQuery}
+          />
+          {serviceGroups.map(([category, items]) => (
+            <section className="bk-service-group" key={category} aria-label={category}>
+              <h4 className="bk-service-category">
+                <span>{category}</span>
+                <small>{items.length}</small>
+              </h4>
+              <ul className="bk-list bk-services" aria-label={category}>
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-pressed={item.id === serviceId}
+                      data-rental={item.rental_dates?.length ? true : undefined}
+                      onClick={() => {
+                        setServiceId(item.id)
+                        if (item.rental_dates?.length && !item.rental_dates.includes(date))
+                          pickDate(item.rental_dates[0])
+                        setTime('')
+                        advance()
+                      }}
+                    >
+                      <span className="bk-icon">
+                        <Flower2 size={18} aria-hidden />
+                      </span>
+                      <strong>
+                        {item.name}
+                        {item.rental_dates?.length ? (
+                          <small className="rental-chip">
+                            <Cpu size={13} aria-hidden /> Locação ·{' '}
+                            {shortDateBr(item.rental_dates[0])}
+                            {item.rental_dates.length > 1
+                              ? ` +${item.rental_dates.length - 1}`
+                              : ''}
+                          </small>
+                        ) : null}
+                      </strong>
+                      <span className="bk-service-meta">
+                        <small>
+                          <Clock size={13} aria-hidden /> {durationLabel(item.duration_minutes)}
+                        </small>
+                        {item.price_type === 'quote' ? (
+                          <small>Sob consulta</small>
+                        ) : item.price_cents != null ? (
+                          <small>
+                            {item.price_type === 'from' ? 'A partir de ' : ''}
+                            {money(item.price_cents)}
+                          </small>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-          {!selectableServices.length ? (
-            <li className="bk-empty">Nenhum serviço disponível para agendar.</li>
+          {!serviceGroups.length ? (
+            <p className="bk-empty">
+              {serviceQuery
+                ? 'Nenhum serviço com esse nome.'
+                : 'Nenhum serviço disponível para agendar.'}
+            </p>
           ) : null}
-        </ul>
+        </div>
       ) : null}
 
       {lists && step === 'professional' ? (
@@ -1454,11 +1494,6 @@ export function QuickClientModal({
             setForm({ ...form, phone: formatBrPhone(phone) })
             setDuplicates(null)
           }}
-        />
-        <DateInputField
-          label="Nascimento"
-          value={form.birthDate}
-          onChange={(birthDate) => setForm({ ...form, birthDate })}
         />
         {form.phone ? (
           <div className="manager-field-wide">

@@ -433,6 +433,8 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
       if (!payload.clinic.spaceKind)
         fields.spaceKind = 'Escolha se é Studio, Clínica, Salão, SPA ou Espaço.'
       if (!payload.name.trim()) fields.name = 'Informe o nome do seu espaço.'
+      // Required: without it the public category is guessed from the services (and can be wrong).
+      if (!payload.clinic.category) fields.category = 'Escolha a categoria do seu espaço.'
       const yearProblem = foundedYearProblem(payload.clinic.foundedYear)
       if (yearProblem) fields.foundedYear = yearProblem
       if (!payload.ownerName.trim())

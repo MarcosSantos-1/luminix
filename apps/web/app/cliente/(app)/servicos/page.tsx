@@ -30,7 +30,7 @@ import {
   whatsappLink,
   type PublicService,
 } from '../../../../lib/public-clinic'
-import { serviceCategoryArt } from '../../../../lib/clinic-categories'
+import { serviceCategoryArt, spaceCategoryOf } from '../../../../lib/clinic-categories'
 import { useClinic } from '../../../../components/client-app/use-clinic'
 import {
   Empty,
@@ -227,7 +227,8 @@ export default function ServicesPage() {
   }, [visible])
 
   const activeFilters = Number(sort !== 'relevance') + Number(onlyPromo)
-  const art = (service: PublicService) => photos.get(service.id) ?? serviceCategoryArt(service)
+  const art = (service: PublicService) =>
+    photos.get(service.id) ?? serviceCategoryArt(service, clinic ? spaceCategoryOf(clinic) : null)
   const contact = whatsappLink(clinic?.whatsapp ?? null)
   const total = visible.length + shownPackages.length
 
