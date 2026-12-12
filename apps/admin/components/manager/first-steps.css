@@ -212,8 +212,6 @@
 }
 .fs-list li[data-done] .fs-text strong {
   color: var(--manager-muted, #ffffffb3);
-  text-decoration: line-through;
-  text-decoration-color: #ffffff55;
 }
 .fs-list li[data-done] .button {
   opacity: 0.75;
@@ -331,8 +329,157 @@
   max-width: none;
   max-height: none;
 }
+.fs[data-inline] .fs-panel {
+  gap: 14px;
+  padding: 20px 16px 16px;
+  background:
+    radial-gradient(
+      120% 70% at 100% 0%,
+      color-mix(in srgb, var(--space-accent, #ec287a) 55%, transparent),
+      transparent 70%
+    ),
+    var(--space-deep, #56203c);
+  animation: fs-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.fs[data-inline] .fs-head {
+  gap: 14px;
+  align-items: center;
+  justify-content: flex-start;
+}
+.fs[data-inline] .fs-head h2 {
+  font-size: 20px;
+}
+.fs[data-inline] .fs-head .fs-ring {
+  width: 64px;
+  height: 64px;
+  animation: fs-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) 0.1s both;
+}
+.fs[data-inline] .fs-head .fs-ring > span {
+  width: 52px;
+  height: 52px;
+  font-size: 14px;
+}
+.fs[data-inline] .fs-bar {
+  height: 8px;
+}
+/* Ao abrir: a barra enche, os passos entram um a um e os feitos ganham o visto. */
+.fs-bar span {
+  animation: fs-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+.fs-list li {
+  animation: fs-rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms + 120ms);
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+.fs-list li:hover {
+  background: #ffffff14;
+  transform: translateX(3px);
+}
+.fs-list li[data-next] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--space-highlight, #ffd4e7) 45%, transparent);
+}
+.fs-list li[data-done] .fs-check {
+  animation: fs-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms + 320ms);
+}
+@keyframes fs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fs-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes fs-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
 .fs-help {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.fs-help-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  overflow: hidden;
+  padding: 14px 16px;
+  border: 1px solid #ffffff40;
+  border-radius: 18px;
+  color: #fff;
+  box-shadow: 0 12px 28px #0d050d4d;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  animation: fs-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s backwards;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.fs-help-card.is-tour {
+  background: linear-gradient(135deg, var(--space-accent, #ec287a), #8b1d5c);
+}
+.fs-help-card.is-support {
+  background: linear-gradient(135deg, #0f9d58, #075e54);
+  animation-delay: 0.58s;
+}
+.fs-help-card:hover {
+  box-shadow: 0 16px 34px #0d050d73;
+  transform: translateY(-3px);
+}
+.fs-help-card:active {
+  transform: scale(0.98);
+}
+.fs-help-card:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.fs-help-card > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #ffffff2b;
+}
+.fs-help-card > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.fs-help-card strong {
+  font-size: 15px;
+}
+.fs-help-card small {
+  color: #ffffffd9;
+  font-size: 12.5px;
+}
+.fs-help-card > svg {
+  transition: transform 0.18s ease;
+}
+.fs-help-card:hover > svg {
+  transform: translateX(4px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs[data-inline] .fs-panel,
+  .fs[data-inline] .fs-head .fs-ring,
+  .fs-bar span,
+  .fs-list li,
+  .fs-list li[data-done] .fs-check,
+  .fs-help-card {
+    animation: none !important;
+    transition: none;
+  }
 }

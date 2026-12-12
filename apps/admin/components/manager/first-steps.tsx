@@ -340,6 +340,15 @@ export function FirstSteps({
       {open || inline ? (
         <div className="fs-panel" id="fs-panel">
           <header className="fs-head">
+            {inline ? (
+              <span
+                className="fs-ring"
+                style={{ ['--fs-progress' as string]: `${percent * 3.6}deg` }}
+                aria-hidden
+              >
+                <span>{complete ? <Check size={20} strokeWidth={3} /> : `${percent}%`}</span>
+              </span>
+            ) : null}
             <div>
               <p className="fs-kicker">Primeiros passos</p>
               <h2 id="fs-title">
@@ -371,9 +380,10 @@ export function FirstSteps({
             <span style={{ transform: `scaleX(${complete ? 1 : done / required.length})` }} />
           </div>
           <ol className="fs-list" id="fs-list">
-            {shown.map(({ id, icon: Icon, label, detail, done: ok, action, run }) => (
+            {shown.map(({ id, icon: Icon, label, detail, done: ok, action, run }, index) => (
               <li
                 key={id}
+                style={{ ['--i' as string]: index }}
                 data-done={ok ? '' : undefined}
                 data-next={next?.id === id ? '' : undefined}
               >
@@ -429,23 +439,23 @@ export function FirstSteps({
               </div>
             </div>
           ) : null}
-          <footer className="fs-foot">
-            <Button
-              size="sm"
-              variant="ghost"
-              onPress={() => {
-                close()
-                onTour()
-              }}
-            >
-              <MapIcon size={15} aria-hidden /> Refazer o tour
-            </Button>
-            {inline ? null : (
+          {inline ? null : (
+            <footer className="fs-foot">
+              <Button
+                size="sm"
+                variant="ghost"
+                onPress={() => {
+                  close()
+                  onTour()
+                }}
+              >
+                <MapIcon size={15} aria-hidden /> Refazer o tour
+              </Button>
               <Button size="sm" variant="ghost" onPress={() => setFlag(scope, 'hidden')}>
                 {complete ? 'Fechar a lista' : 'Ocultar por enquanto'}
               </Button>
-            )}
-          </footer>
+            </footer>
+          )}
         </div>
       ) : null}
       {inline ? null : (

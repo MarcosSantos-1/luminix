@@ -20,7 +20,7 @@ import Image from 'next/image'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TimePicker } from '@/components/onboarding/time-picker'
 import { professionalAvatarSrc } from '@/components/onboarding/model'
-import { CheckboxField, ComboField, SelectField } from '@/components/ui/fields'
+import { CheckboxField, SelectField, TextInputField } from '@/components/ui/fields'
 import '@/app/c/[clinicId]/onboarding/onboarding.css'
 import { CommissionField } from '@/components/ui/commission-field'
 import { TeamAccessLevels, type StaffMember } from './access-settings'
@@ -75,18 +75,6 @@ type TeamResponse = {
 
 const dayNames = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const shortDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-const roleSuggestions = [
-  'Cabeleireira',
-  'Manicure',
-  'Esteticista',
-  'Maquiadora',
-  'Designer de sobrancelhas',
-  'Lash designer',
-  'Massoterapeuta',
-  'Barbeiro',
-  'Depiladora',
-  'Tatuadora',
-]
 const audienceOptions: { id: Audience; label: string }[] = [
   { id: 'all', label: 'Todos' },
   { id: 'women', label: 'Feminino' },
@@ -620,14 +608,21 @@ function ProfessionalEditor({
                   }
                 />
               )}
-              <ComboField
-                label="Função"
+              <TextInputField
+                label="Cargo / função"
                 value={person.role}
                 maxLength={120}
-                placeholder="Ex.: Cabeleireira"
-                suggestions={roleSuggestions}
+                placeholder="Ex.: Designer de sobrancelhas"
+                description="Escreva do jeito que as clientes vão ler."
                 onChange={(role) => set({ role })}
               />
+              {attends ? (
+                <div className="team-role-preview" aria-live="polite">
+                  <span>Para as clientes</span>
+                  <strong>{person.name.trim() || 'Nome da pessoa'}</strong>
+                  <small>{person.role.trim() || 'Profissional'}</small>
+                </div>
+              ) : null}
               <div className="settings-field">
                 <span className="settings-field-label">
                   <label>Sexo</label>

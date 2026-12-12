@@ -110,11 +110,6 @@ export function ClinicHome({
       shareCode={clinic.share_code ?? null}
       initialSection={initialSection}
       initialSettingsTab={initialSettingsTab}
-      onboardingPreviewHref={
-        permissions.includes('onboarding:manage')
-          ? `/c/${clinic.share_code || clinic.id}/onboarding?simular=1`
-          : undefined
-      }
       paymentsAction={
         canManageSettings ? (
           <ReceiptsLink

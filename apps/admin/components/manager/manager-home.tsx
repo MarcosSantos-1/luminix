@@ -4,24 +4,17 @@ import { Avatar, Button, Card, Dropdown, Modal, SearchField } from '@heroui/reac
 import {
   ArrowLeftRight,
   ArrowRight,
+  Map as MapIcon,
+  MessageCircle,
   Bell,
-  Bug,
   ChevronDown,
-  ChevronUp,
-  CreditCard,
   Crown,
-  Download,
-  ListChecks,
-  PartyPopper,
   SlidersHorizontal,
   LogOut,
   Plus,
-  RotateCcw,
-  Sparkles,
   Search,
   Settings2,
   UserRound,
-  Megaphone,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
@@ -46,18 +39,9 @@ import { FirstSteps } from './first-steps'
 import { SectionIntro } from './section-intro'
 import { supportWhatsAppUrl } from './support'
 import { TourFinishModal } from './tour-finish-modal'
-import { setFlag } from '@/lib/first-steps'
-import { setDebugNews, useDebugNews } from '@/lib/debug-news'
-import { QuickModal } from './quick-modal'
+import { useDebugNews } from '@/lib/debug-news'
 import { detectDevice, listenForInstallPrompt, shouldOfferInstall } from '@/lib/install-app'
-import {
-  PlanBanner,
-  PlanModal,
-  planStatus,
-  previewPlans,
-  type PlanAccess,
-  type PlanPreview,
-} from './manager-plan'
+import { PlanBanner, PlanModal, planStatus, type PlanAccess } from './manager-plan'
 import { ManagerSidebar } from './manager-sidebar'
 import {
   firstManagerTourStep,
@@ -106,7 +90,6 @@ export function ManagerHome({
   profile,
   settings,
   paymentsAction,
-  onboardingPreviewHref,
   media,
   panels,
   shareCode,
@@ -133,7 +116,6 @@ export function ManagerHome({
   settingsTabs?: ManagerSettingsSection[]
   profile?: ReactNode
   paymentsAction?: ReactNode
-  onboardingPreviewHref?: string
   /**
    * Media library (Mídia); a placeholder explains it in the demo. The function form receives
    * photos picked from the mobile "+" menu, to be sent as soon as the library opens.
@@ -253,14 +235,12 @@ export function ManagerHome({
   const router = useRouter()
   const [planOpen, setPlanOpen] = useState(false)
   const [planNow, setPlanNow] = useState(() => Date.now())
-  const [debugPlanOpen, setDebugPlanOpen] = useState(false)
   /** "Tenha o Luminix na tela inicial": offered on phones after the tour, or on its own. */
-  const [installApp, setInstallApp] = useState<'auto' | 'manual' | 'debug' | null>(null)
+  const [installApp, setInstallApp] = useState<'auto' | 'manual' | null>(null)
   /** Welcome at the end of the tour: 12 free days, notifications, next steps. */
   const [finishOpen, setFinishOpen] = useState(false)
   const installOffered = useRef(false)
   useEffect(() => listenForInstallPrompt(), [])
-  const [trialDays, setTrialDays] = useState(12)
   useEffect(() => {
     const update = () => setPlanNow(Date.now())
     const timer = window.setInterval(update, 15_000)
@@ -270,21 +250,8 @@ export function ManagerHome({
       document.removeEventListener('visibilitychange', update)
     }
   }, [])
-  const [simulation, setSimulation] = useState<{
-    scope: string
-    plan: PlanPreview
-    days?: number
-  } | null>(null)
-  const planScope = workspace?.clinicId ?? messages?.scope ?? clinicName
   const firstStepsScope = workspace?.clinicId ?? 'preview'
-  const preview = simulation?.scope === planScope ? simulation.plan : undefined
-  const previewDays = preview ? simulation?.days : undefined
-  const currentPlanStatus =
-    previewDays !== undefined
-      ? planStatus(new Date(planNow + previewDays * 86_400_000).toISOString(), planNow)
-      : preview
-        ? previewPlans[preview].title
-        : planStatus(trialEndsAt, planNow, access)
+  const currentPlanStatus = planStatus(trialEndsAt, planNow, access)
   const openPlan = () => {
     setPlanNow(Date.now())
     setPlanOpen(true)
@@ -515,7 +482,7 @@ export function ManagerHome({
         onNavigate={navigate}
       />
       <main className="manager-main" id="manager-content">
-        {preview || !showPlan ? null : <PlanBanner access={access} onOpen={openPlan} />}
+        {!showPlan ? null : <PlanBanner access={access} onOpen={openPlan} />}
         <header className="manager-header">
           <div className="manager-greeting">
             {isHome ? (
@@ -758,16 +725,30 @@ export function ManagerHome({
                   getPublicUrl={messages?.getPublicUrl}
                 />
                 <div className="fs-help">
-                  <Button variant="secondary" onPress={startTour}>
-                    Refazer o tour
-                  </Button>
+                  <button type="button" className="fs-help-card is-tour" onClick={startTour}>
+                    <span aria-hidden>
+                      <MapIcon size={20} />
+                    </span>
+                    <span>
+                      <strong>Refazer o tour</strong>
+                      <small>Conheça o painel de novo, passo a passo</small>
+                    </span>
+                    <ArrowRight size={18} aria-hidden />
+                  </button>
                   <a
-                    className="button button--secondary"
+                    className="fs-help-card is-support"
                     href={supportWhatsAppUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Falar com o suporte
+                    <span aria-hidden>
+                      <MessageCircle size={20} />
+                    </span>
+                    <span>
+                      <strong>Falar com o suporte</strong>
+                      <small>Chame a gente no WhatsApp</small>
+                    </span>
+                    <ArrowRight size={18} aria-hidden />
                   </a>
                 </div>
               </>
@@ -789,60 +770,6 @@ export function ManagerHome({
         )}
         <footer className="manager-footer">
           <span>Luminix · tempo para o que importa.</span>
-          {/* Shortcuts to simulate states, published while the panel is in testing. */}
-          {isHome && (
-            <Dropdown>
-              <Dropdown.Trigger className="manager-debug-button" isDisabled={tourOpen}>
-                <Bug size={15} aria-hidden /> Debug <ChevronUp size={14} aria-hidden />
-              </Dropdown.Trigger>
-              <Dropdown.Popover placement="top end" className="manager-account-menu">
-                <Dropdown.Menu
-                  aria-label="Debug"
-                  onAction={(key) => {
-                    if (key === 'tour') startTour()
-                    if (key === 'plan') setDebugPlanOpen(true)
-                    if (key === 'welcome') message.openWelcome()
-                    if (key === 'install') setInstallApp('debug')
-                    if (key === 'finish') setFinishOpen(true)
-                    if (key === 'news') setDebugNews(!showNews)
-                    if (key === 'steps') setFlag(firstStepsScope, 'hidden', false)
-                  }}
-                >
-                  {onboardingPreviewHref && (
-                    <Dropdown.Item
-                      id="onboarding"
-                      href={onboardingPreviewHref}
-                      textValue="Voltar ao onboarding"
-                    >
-                      <RotateCcw size={16} aria-hidden /> Voltar ao onboarding
-                    </Dropdown.Item>
-                  )}
-                  <Dropdown.Item id="welcome" textValue="Simular boas-vindas">
-                    <Sparkles size={16} aria-hidden /> Simular boas-vindas
-                  </Dropdown.Item>
-                  <Dropdown.Item id="tour" textValue="Abrir tour">
-                    <Bug size={16} aria-hidden /> Abrir tour
-                  </Dropdown.Item>
-                  <Dropdown.Item id="finish" textValue="Simular fim do tour">
-                    <PartyPopper size={16} aria-hidden /> Simular fim do tour
-                  </Dropdown.Item>
-                  <Dropdown.Item id="steps" textValue="Reabrir primeiros passos">
-                    <ListChecks size={16} aria-hidden /> Reabrir primeiros passos
-                  </Dropdown.Item>
-                  <Dropdown.Item id="news" textValue="Novidades Luminix">
-                    <Megaphone size={16} aria-hidden />{' '}
-                    {showNews ? 'Ocultar novidades Luminix' : 'Mostrar novidades Luminix'}
-                  </Dropdown.Item>
-                  <Dropdown.Item id="install" textValue="Simular baixar o app">
-                    <Download size={16} aria-hidden /> Simular baixar o app
-                  </Dropdown.Item>
-                  <Dropdown.Item id="plan" textValue="Simular assinatura">
-                    <CreditCard size={16} /> Simular assinatura
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
-          )}
         </footer>
       </main>
       <ManagerMobileNav
@@ -870,68 +797,7 @@ export function ManagerHome({
           select('midia')
         }}
       />
-      {isHome && debugPlanOpen && (
-        <QuickModal
-          isOpen
-          onOpenChange={setDebugPlanOpen}
-          title="Simular assinatura"
-          subtitle="Veja como cada situação aparece em Meu plano. A simulação dura enquanto o painel estiver aberto."
-        >
-          <label className="plan-debug-days">
-            Dias restantes no teste
-            <input
-              type="range"
-              min={0}
-              max={12}
-              value={trialDays}
-              onChange={(event) => setTrialDays(Number(event.target.value))}
-            />
-            <output>{trialDays}</output>
-          </label>
-          <Button
-            variant="secondary"
-            onPress={() => {
-              setSimulation({
-                scope: planScope,
-                plan: trialDays === 0 ? 'expired' : 'trial',
-                days: trialDays,
-              })
-              setDebugPlanOpen(false)
-              openPlan()
-            }}
-          >
-            Simular contagem
-          </Button>
-          <div className="plan-debug-options">
-            {(Object.keys(previewPlans) as PlanPreview[]).map((id) => (
-              <Button
-                key={id}
-                variant={preview === id ? 'primary' : 'secondary'}
-                onPress={() => {
-                  setSimulation({ scope: planScope, plan: id })
-                  setDebugPlanOpen(false)
-                  openPlan()
-                }}
-              >
-                {previewPlans[id].title}
-              </Button>
-            ))}
-          </div>
-          <Button
-            variant="ghost"
-            onPress={() => {
-              setSimulation(null)
-              setDebugPlanOpen(false)
-              openPlan()
-            }}
-          >
-            Voltar ao status real
-          </Button>
-        </QuickModal>
-      )}
       <PlanModal
-        preview={preview}
-        previewDays={previewDays}
         isOpen={planOpen}
         onOpenChange={setPlanOpen}
         status={currentPlanStatus}
@@ -942,11 +808,7 @@ export function ManagerHome({
         api={workspace?.api}
         canPay={canPay}
       />
-      <InstallAppModal
-        isOpen={installApp !== null}
-        debug={installApp === 'debug'}
-        onClose={() => setInstallApp(null)}
-      />
+      <InstallAppModal isOpen={installApp !== null} onClose={() => setInstallApp(null)} />
       <TourFinishModal
         isOpen={finishOpen}
         firstName={firstName}
