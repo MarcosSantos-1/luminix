@@ -4453,7 +4453,11 @@ button.sh-client-link:focus-visible {
   width: 4px;
   height: 14px;
   border-radius: 4px;
-  background: linear-gradient(180deg, var(--space-highlight, #ffb5d3), var(--space-accent, #ec287a));
+  background: linear-gradient(
+    180deg,
+    var(--space-highlight, #ffb5d3),
+    var(--space-accent, #ec287a)
+  );
 }
 .bk-service-category small {
   margin-left: auto;
@@ -4463,4 +4467,70 @@ button.sh-client-link:focus-visible {
   background: #ffffff12;
   font-size: 11px;
   letter-spacing: 0;
+}
+
+/* Mobile, Novo agendamento: "Voltar" is a small button on the left; the main action takes the rest. */
+@media (max-width: 650px) {
+  .qm.bk .qm-foot {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .qm.bk .qm-foot .button.qm-foot-start {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding-inline: 12px 16px;
+  }
+  .qm.bk .qm-foot .button.qm-foot-start + .button {
+    flex: 1 1 auto;
+  }
+}
+
+/* Adicionar cliente: Nome e WhatsApp em destaque + atalho do cadastro completo. */
+.qc-main-field input {
+  min-height: 54px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.qc-main-field label,
+.qc-main-field [data-slot='label'] {
+  font-size: 15px;
+  font-weight: 700;
+}
+.qc-full {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffb5d3) 55%, transparent);
+  border-radius: 16px;
+  color: var(--manager-text);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--space-accent, #ec287a) 38%, transparent),
+    color-mix(in srgb, var(--space-accent, #ec287a) 12%, transparent)
+  );
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    border-color 0.15s ease;
+}
+.qc-full:hover {
+  border-color: var(--space-highlight, #ffb5d3);
+}
+.qc-full:active {
+  transform: scale(0.985);
+}
+.qc-full > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.qc-full small {
+  color: var(--manager-muted);
+  font-size: 13px;
+}
+.qc-full > span:first-child {
+  font-size: 22px;
 }

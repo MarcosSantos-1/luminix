@@ -365,7 +365,8 @@ export function ClientsPanel({
       sex: client.sex ?? '',
       birthDate: client.birth_date?.slice(0, 10) ?? '',
       marketingOptIn: client.marketing_opt_in,
-      whatsappOptIn: Boolean(client.whatsapp_opt_in_at),
+      // Messages are how the app works (confirmations, reminders): editing never turns them off.
+      whatsappOptIn: true,
       notes: client.notes ?? '',
     })
     setDuplicates(null)

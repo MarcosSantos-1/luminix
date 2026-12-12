@@ -28,7 +28,6 @@ import {
   DateInputField,
   SearchInput,
   SelectField,
-  TextAreaField,
   TextInputField,
 } from '@/components/ui/fields'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
@@ -1384,7 +1383,7 @@ export function QuickClientModal({
     if (saving) return
     const phone = form.phone ? toE164Phone(form.phone) : ''
     if (!form.name.trim()) return setError('Escreva o nome da cliente.')
-    if (form.phone && !phone) return setError('Confira o WhatsApp: DDD + número.')
+    if (!phone) return setError('Informe o WhatsApp com DDD.')
     setSaving(true)
     setError('')
     try {
@@ -1448,18 +1447,6 @@ export function QuickClientModal({
       subtitle="O essencial agora; CPF e o restante você completa na ficha."
       footer={
         <>
-          {onOpenFull ? (
-            <Button
-              variant="ghost"
-              className="qm-foot-start"
-              onPress={() => {
-                onOpenChange(false)
-                onOpenFull()
-              }}
-            >
-              Cadastro completo
-            </Button>
-          ) : null}
           <Button variant="secondary" onPress={() => onOpenChange(false)}>
             Cancelar
           </Button>
@@ -1477,18 +1464,22 @@ export function QuickClientModal({
     >
       <form id={formId} className="manager-form-grid" onSubmit={save}>
         <TextInputField
-          className="manager-field-wide"
+          className="manager-field-wide qc-main-field"
           label="Nome"
           isRequired
           autoFocus
           maxLength={160}
+          placeholder="Nome da cliente"
           value={form.name}
           onChange={(name) => setForm({ ...form, name })}
         />
         <TextInputField
+          className="manager-field-wide qc-main-field"
           label="WhatsApp"
+          isRequired
           inputMode="tel"
           placeholder="(11) 98765-4321"
+          description="Com DDD. Confirmações e lembretes saem por aqui."
           value={form.phone}
           onChange={(phone) => {
             setForm({ ...form, phone: formatBrPhone(phone) })
@@ -1505,15 +1496,24 @@ export function QuickClientModal({
             />
           </div>
         ) : null}
-        <TextAreaField
-          className="manager-field-wide"
-          label="Observações (alergias, cuidados)"
-          rows={3}
-          maxLength={4000}
-          value={form.notes}
-          onChange={(notes) => setForm({ ...form, notes })}
-        />
       </form>
+      {onOpenFull ? (
+        <button
+          type="button"
+          className="qc-full"
+          onClick={() => {
+            onOpenChange(false)
+            onOpenFull()
+          }}
+        >
+          <span aria-hidden>📋</span>
+          <span>
+            <strong>Cadastro completo</strong>
+            <small>CPF, e-mail, nascimento e ficha de saúde</small>
+          </span>
+          <ChevronRight size={18} aria-hidden />
+        </button>
+      ) : null}
       {duplicates ? (
         <div ref={showRepeated} className="manager-warning-box" role="alert">
           <div>
