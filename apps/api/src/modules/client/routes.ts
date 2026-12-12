@@ -312,6 +312,9 @@ function sqlFailure(error: unknown) {
   if (message.includes('Voucher deposit required'))
     return { status: 409, error: 'Deposit required' }
   if (message.includes('Voucher unavailable')) return { status: 409, error: 'Voucher unavailable' }
+  if (message.includes('Service audience mismatch'))
+    return { status: 409, error: 'Service audience mismatch' }
+  if (message.includes('Client sex required')) return { status: 409, error: 'Client sex required' }
   if (message.includes('Deposit unavailable')) return { status: 409, error: 'Deposit unavailable' }
   if (message.includes('Appointment closed')) return { status: 409, error: 'Appointment closed' }
   if (message.includes('Package unavailable')) return { status: 409, error: 'Package unavailable' }
@@ -1035,7 +1038,17 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
              FROM luminix.client_vouchers_available($1, $2)`,
           [scope!.clinicId, scope!.clientId],
         )
+        // Services this person cannot book (their audience is the other sex).
+        const { rows: blocked } = await connection.query(
+          `SELECT id FROM luminix.services
+            WHERE clinic_id = $1 AND status = 'active' AND audience = $2`,
+          [
+            scope!.clinicId,
+            scope!.sex === 'male' ? 'women' : scope!.sex === 'female' ? 'men' : null,
+          ],
+        )
         return {
+          blockedServiceIds: blocked.map((row) => String(row.id)),
           vouchers: usable.map((row) => ({
             id: row.id,
             type: row.discount_type,

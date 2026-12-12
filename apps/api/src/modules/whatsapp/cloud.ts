@@ -208,13 +208,12 @@ export function cloudIncoming(body: Envelope, phoneId: string) {
     })
 }
 
-/** Error codes of messages Meta accepted and then did not deliver (never the number). */
-export function cloudFailures(body: Envelope) {
+/** What became of each message: sent, delivered, read or failed with its code (never the number). */
+export function cloudStatuses(body: Envelope) {
   return (body.entry ?? [])
     .flatMap((e) => e.changes ?? [])
     .flatMap((c) => c.value?.statuses ?? [])
-    .filter((s) => s.status === 'failed')
-    .map((s) => Number(s.errors?.[0]?.code) || 0)
+    .map((s) => ({ status: String(s.status ?? ''), code: Number(s.errors?.[0]?.code) || 0 }))
 }
 
 export function cloudWebhook(
@@ -245,8 +244,8 @@ export function cloudWebhook(
       } catch {
         return reply.code(400).send()
       }
-      for (const code of cloudFailures(body))
-        req.log.warn({ event: 'whatsapp_delivery_failed', code })
+      for (const delivery of cloudStatuses(body))
+        req.log.warn({ event: 'whatsapp_delivery', ...delivery })
       for (const message of cloudIncoming(body, config.phoneId)) await answer(message)
       return reply.code(200).send()
     })

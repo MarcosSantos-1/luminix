@@ -2,6 +2,13 @@
 
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
 import { ServiceSheet } from '../../../../components/client-app/service-sheet'
+import {
+  serviceVoucher,
+  useChosenDiscount,
+  VoucherBadge,
+  VoucherCards,
+  VoucherPrice,
+} from '../../../../components/client-app/voucher-cards'
 import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
 import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
 import {
@@ -216,7 +223,12 @@ export default function BookingPage() {
   const allServices = useMemo(() => clinic?.services ?? [], [clinic])
   // Paused and special-agenda services without an open date do not show (a visit being moved
   // keeps its own service: it is looked up in allServices below).
-  const bookableServices = useMemo(() => listBookable(allServices), [allServices])
+  const blockedIds = space?.blockedServiceIds
+  const bookableServices = useMemo(
+    () => listBookable(allServices).filter((item) => !blockedIds?.includes(item.id)),
+    [allServices, blockedIds],
+  )
+  const [discount, toggleDiscount] = useChosenDiscount(space?.vouchers ?? [])
   const term = fold(query.trim())
   const found = useMemo(
     () =>
@@ -454,7 +466,13 @@ export default function BookingPage() {
       : 0
   const voucher =
     service && priced && !pack && !moving
-      ? voucherFor(space.vouchers, service, effectivePrice(service), picked)
+      ? voucherFor(
+          // The discount she switched on in the list wins over the best one.
+          discount ? [discount] : space.vouchers,
+          service,
+          effectivePrice(service),
+          picked,
+        )
       : null
   const applied = voucher && useVoucher ? voucher : null
   const price =
@@ -705,6 +723,7 @@ export default function BookingPage() {
                     </button>
                   ))}
               </div>
+              <VoucherCards vouchers={space.vouchers} active={discount} onToggle={toggleDiscount} />
               {!clinic ? (
                 <div className="ca-pick-list" aria-hidden>
                   {[0, 1, 2].map((item) => (
@@ -750,31 +769,38 @@ export default function BookingPage() {
                       </button>
                     </li>
                   ))}
-                  {found.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        aria-pressed={!pack && item.id === chosenId}
-                        onClick={() => setDetailId(item.id)}
-                      >
-                        <span className="ca-book-text">
-                          <small>{item.category}</small>
-                          <strong>{item.name}</strong>
-                          <em>
-                            <Clock size={13} aria-hidden /> {durationLabel(item.durationMinutes)}
-                          </em>
-                          <ServiceFlags service={item} policy={space.policy} />
-                        </span>
-                        <span className="ca-book-price">
-                          {item.promoPriceCents != null && item.priceType !== 'quote' ? (
-                            <s>{formatMoney(item.priceCents)}</s>
-                          ) : null}
-                          <b>{priceLabel(item)}</b>
-                          {item.promoPercent ? <small>-{item.promoPercent}%</small> : null}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
+                  {found.map((item) => {
+                    const offer = serviceVoucher(space.vouchers, item, discount)
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className={offer ? 'has-voucher' : undefined}
+                          aria-pressed={!pack && item.id === chosenId}
+                          onClick={() => setDetailId(item.id)}
+                        >
+                          <span className="ca-book-text">
+                            <small>{item.category}</small>
+                            <strong>{item.name}</strong>
+                            <em>
+                              <Clock size={13} aria-hidden /> {durationLabel(item.durationMinutes)}
+                            </em>
+                            <ServiceFlags service={item} policy={space.policy} />
+                            <VoucherBadge offer={offer} />
+                          </span>
+                          <span className="ca-book-price">
+                            {item.promoPriceCents != null && item.priceType !== 'quote' ? (
+                              <s>{formatMoney(item.priceCents)}</s>
+                            ) : null}
+                            <b>
+                              <VoucherPrice service={item} offer={offer} />
+                            </b>
+                            {item.promoPercent ? <small>-{item.promoPercent}%</small> : null}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
               ) : (
                 <Empty title="Nada encontrado">
@@ -789,6 +815,7 @@ export default function BookingPage() {
                     service={item}
                     policy={space.policy}
                     canGift={Boolean(packages?.payment.app)}
+                    offer={serviceVoucher(space.vouchers, item, discount)}
                     onChoose={() => {
                       setDetailId(null)
                       pickService(item.id)

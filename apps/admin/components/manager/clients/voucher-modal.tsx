@@ -1,11 +1,10 @@
 'use client'
 
-import { Button } from '@heroui/react'
-import { Clock, Gift, MessageCircle, Search, TicketPercent } from 'lucide-react'
+import { Button, toast } from '@heroui/react'
+import { ChevronDown, Clock, Gift, Search, TicketPercent } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Service } from '../business/catalog-model'
 import {
-  CheckboxField,
   DateInputField,
   MoneyField,
   SearchInput,
@@ -14,9 +13,10 @@ import {
   TextInputField,
 } from '@/components/ui/fields'
 import { localDate } from '../appointments/model'
-import { dateBr, money, parseMoney, whatsapp } from '../business/format'
+import { dateBr, money, parseMoney } from '../business/format'
 import { QuickModal } from '../quick-modal'
 import { ClientPicker, type ClientChoice } from './client-picker'
+import './clients.css'
 import type { ClinicApi } from '../settings/clinic-api'
 
 export type ClientVoucher = {
@@ -28,6 +28,7 @@ export type ClientVoucher = {
   service_name?: string | null
   expires_on: string
   status: 'available' | 'expired' | 'used'
+  created_at?: string
 }
 
 export function voucherDiscount({ discount_type, discount_value, service_name }: ClientVoucher) {
@@ -103,6 +104,10 @@ function ServicePickerModal({
 }
 
 const voucherStatus = { available: 'Disponível', expired: 'Vencido', used: 'Usado' }
+const issuedDay = (at: string) =>
+  new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+const issuedTime = (at: string) =>
+  new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 export function VoucherModal({
   api,
@@ -123,15 +128,11 @@ export function VoucherModal({
   const [showMissing, setShowMissing] = useState(false)
   const [expiresOn, setExpiresOn] = useState('')
   const [note, setNote] = useState('')
-  const [send, setSend] = useState(false)
   const [submitId, setSubmitId] = useState(() => crypto.randomUUID())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [issued, setIssued] = useState<{
-    destination: 'app' | 'email' | 'manual'
-    text: string
-  } | null>(null)
+  const [issued, setIssued] = useState(false)
   const path = client ? `clients/${client.id}/vouchers` : ''
   const value = type === 'service' ? 100 : type === 'percent' ? Number(amount) : parseMoney(amount)
   const missingValue =
@@ -145,7 +146,6 @@ export function VoucherModal({
         )
   const missingDate = !(expiresOn >= localDate(new Date()))
   const canSubmit = !missingValue && !missingDate
-  const canSend = Boolean(client?.marketing_opt_in && client.contact_phone)
 
   useEffect(() => {
     if (!picking || services) return
@@ -174,7 +174,7 @@ export function VoucherModal({
   function resetNotice() {
     setSubmitId(crypto.randomUUID())
     setError('')
-    setIssued(null)
+    setIssued(false)
   }
 
   async function submit(event: FormEvent) {
@@ -184,14 +184,13 @@ export function VoucherModal({
     setBusy(true)
     setError('')
     try {
-      const result = await api.post<{ id: string; destination: 'app' | 'email' | 'manual' }>(path, {
+      const result = await api.post<{ id: string }>(path, {
         id: submitId,
         type,
         value,
         expiresOn,
         ...(type === 'service' && service ? { serviceId: service.id } : {}),
         ...(note.trim() ? { note: note.trim() } : {}),
-        ...(send && canSend ? { sendWhatsapp: true } : {}),
       })
       const voucher: ClientVoucher = {
         id: result.id,
@@ -199,34 +198,42 @@ export function VoucherModal({
         discount_value: value,
         expires_on: expiresOn,
         status: 'available',
+        created_at: new Date().toISOString(),
         service_id: service?.id ?? null,
         service_name: service?.name ?? null,
       }
       setVouchers((current) => [voucher, ...current.filter((item) => item.id !== voucher.id)])
-      setIssued({
-        destination: result.destination,
-        text: [
-          type === 'service'
-            ? `Você ganhou ${voucherDiscount(voucher)} até ${dateBr(expiresOn)}. Fale com o espaço para agendar.`
-            : `Você recebeu um voucher de ${voucherDiscount(voucher)} de desconto para um atendimento até ${dateBr(expiresOn)}. Fale com o espaço para usar.`,
-          note.trim(),
-        ]
-          .filter(Boolean)
-          .join(' '),
-      })
-    } catch {
-      setError(
-        'Não foi possível emitir. Confira se a cliente está ativa e a validade vai de hoje até dois anos.',
+      setIssued(true)
+      // Sent by the server, between 8h and 20h (Brasília).
+      const hour = Number(
+        new Intl.DateTimeFormat('pt-BR', {
+          hour: '2-digit',
+          hourCycle: 'h23',
+          timeZone: 'America/Sao_Paulo',
+        }).format(new Date()),
       )
+      if (!client?.contact_phone)
+        toast.warning('Voucher emitido, mas a cliente está sem telefone', {
+          description: 'Complete o cadastro para ela receber pelo WhatsApp.',
+        })
+      else
+        toast.success('Voucher emitido', {
+          description:
+            hour >= 8 && hour < 20
+              ? 'Já vai pelo WhatsApp e aparece na área da cliente.'
+              : 'Vai pelo WhatsApp a partir das 8h e já aparece na área da cliente.',
+        })
+    } catch {
+      const message =
+        type === 'service'
+          ? 'Não foi possível emitir. Confira se o serviço atende o sexo da cliente e a validade.'
+          : 'Não foi possível emitir. Confira se a cliente está ativa e a validade vai de hoje até dois anos.'
+      setError(message)
+      toast.danger(message)
     } finally {
       setBusy(false)
     }
   }
-
-  const share =
-    issued?.destination !== 'app' && client?.marketing_opt_in && issued
-      ? whatsapp(client.contact_phone, issued.text)
-      : null
 
   return (
     <QuickModal
@@ -348,66 +355,48 @@ export function VoucherModal({
                 resetNotice()
               }}
             />
-            {canSend ? (
-              <CheckboxField
-                label="Enviar o voucher por WhatsApp"
-                description="Sai na hora entre 8h e 20h. Emitido fora desse horário, sai a partir das 8h."
-                isSelected={send}
-                onChange={setSend}
-              />
-            ) : (
-              <p className="apt-hint">
-                Para enviar por WhatsApp, a cliente precisa ter telefone e aceitar novidades (no
-                cadastro dela).
-              </p>
-            )}
             <p className="apt-hint">
               {type === 'service'
                 ? 'O atendimento desse serviço sai sem custo. Selecione o voucher ao criar o agendamento.'
                 : 'Vale para um atendimento de preço fixo. Selecione o voucher ao criar o agendamento.'}
             </p>
-            <Button type="submit" isDisabled={busy || Boolean(issued)}>
+            <Button type="submit" isDisabled={busy || issued}>
               <TicketPercent size={16} aria-hidden /> {busy ? 'Emitindo…' : 'Emitir voucher'}
             </Button>
           </form>
-          {issued ? (
-            <div className="manager-warning-box" role="status">
-              <strong>
-                {issued.destination === 'app'
-                  ? 'Voucher disponível nas notificações do app.'
-                  : issued.destination === 'email'
-                    ? 'Voucher emitido. O envio por e-mail foi solicitado.'
-                    : 'Voucher emitido.'}
-              </strong>
-              {share ? (
-                <a
-                  className="button button--secondary"
-                  href={share}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <MessageCircle size={16} aria-hidden /> Compartilhar no WhatsApp
-                </a>
-              ) : null}
-            </div>
-          ) : null}
           {vouchers.length ? (
-            <section className="cpf-packs" aria-label="Vouchers emitidos">
-              <h3>Emitidos</h3>
+            <details className="vch-list">
+              <summary>
+                <TicketPercent size={18} aria-hidden />
+                <strong>Vouchers emitidos</strong>
+                <span className="vch-count">{vouchers.length}</span>
+                <ChevronDown size={18} aria-hidden className="vch-chevron" />
+              </summary>
               <ul>
                 {vouchers.map((item) => (
-                  <li className="cpf-pack" key={item.id}>
-                    <strong>
-                      {voucherDiscount(item)}
-                      {item.discount_type === 'service' ? '' : ' de desconto'}
-                    </strong>
-                    <small>
-                      {voucherStatus[item.status]} · válido até {dateBr(item.expires_on)}
-                    </small>
+                  <li className={`vch-row is-${item.status}`} key={item.id}>
+                    <time className="lx-neon">
+                      {item.created_at ? (
+                        <>
+                          <small>{issuedDay(item.created_at)}</small>
+                          {issuedTime(item.created_at)}
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </time>
+                    <span className="vch-copy">
+                      <strong>
+                        {voucherDiscount(item)}
+                        {item.discount_type === 'service' ? '' : ' de desconto'}
+                      </strong>
+                      <span>Válido até {dateBr(item.expires_on)}</span>
+                    </span>
+                    <span className="vch-status">{voucherStatus[item.status]}</span>
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           ) : null}
         </>
       ) : (

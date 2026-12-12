@@ -730,7 +730,7 @@ export async function operationRoutes(
       authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
         const { rows } = await connection.query(
           `SELECT v.id, v.discount_type, v.discount_value, v.expires_on::text, v.appointment_id,
-                  v.service_id, (SELECT name FROM luminix.services sv
+                  v.created_at, v.service_id, (SELECT name FROM luminix.services sv
                     WHERE sv.clinic_id = v.clinic_id AND sv.id = v.service_id) AS service_name,
                   CASE WHEN v.appointment_id IS NOT NULL THEN 'used'
                     WHEN v.expires_on < (now() AT TIME ZONE s.timezone)::date THEN 'expired'
@@ -785,7 +785,7 @@ export async function operationRoutes(
         reply,
         'finance:manage',
         async (connection, tenant) => {
-          const { id, type, value, expiresOn, serviceId, note, sendWhatsapp } = request.body
+          const { id, type, value, expiresOn, serviceId, note } = request.body
           if (type === 'service' && !serviceId)
             return reply.code(400).send({ error: 'Service required' })
           const issued =
@@ -799,12 +799,12 @@ export async function operationRoutes(
                   [tenant.clinicId, request.params.clientId, id, type, value, expiresOn],
                 )
             ).rows[0]?.created === true
-          if (issued && (note?.trim() || sendWhatsapp))
-            await connection.query('SELECT luminix.set_voucher_message($1, $2, $3, $4)', [
+          // Every voucher goes to the client by WhatsApp.
+          if (issued)
+            await connection.query('SELECT luminix.set_voucher_message($1, $2, $3, true)', [
               tenant.clinicId,
               id,
               note ?? '',
-              sendWhatsapp === true,
             ])
           const serviceName =
             type === 'service'

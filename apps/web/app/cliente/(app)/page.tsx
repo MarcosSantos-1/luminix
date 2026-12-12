@@ -34,7 +34,12 @@ export default function HomePage() {
       summary={space.summary}
       appointments={space.appointments}
       unread={space.notices.filter((item) => !item.read).length}
-      clinic={clinic}
+      clinic={
+        clinic && {
+          ...clinic,
+          services: clinic.services.filter((item) => !space.blockedServiceIds.includes(item.id)),
+        }
+      }
       seed={seed}
       gifts={gifts && gifts.slug === slug ? gifts.list : []}
       vouchers={space.vouchers}

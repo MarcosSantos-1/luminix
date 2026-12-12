@@ -303,9 +303,14 @@ export function ServiceFlags({
 }) {
   const deposit = depositOf(service, policy)
   const special = service.bookingMode === 'manual_release'
-  if (!deposit && !special && !service.homeAvailable) return null
+  if (!deposit && !special && !service.homeAvailable && !service.audience) return null
   return (
     <span className="ca-flags">
+      {service.audience ? (
+        <span className="ca-flag" data-kind="audience">
+          {service.audience === 'women' ? 'Só para mulheres' : 'Só para homens'}
+        </span>
+      ) : null}
       {service.homeAvailable ? (
         <span className="ca-flag" data-kind="home" title="Também pode ser feito na sua casa">
           <House size={12} aria-hidden /> Atende em casa

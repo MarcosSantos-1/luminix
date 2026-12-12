@@ -159,6 +159,8 @@ export type SpaceLink = {
   appointments: Appointment[]
   /** Vouchers she can still use at this space. */
   vouchers: ClientVoucher[]
+  /** Services whose audience is not hers: not offered to her. */
+  blockedServiceIds: string[]
   payments: Payment[]
   notices: Notice[]
 }

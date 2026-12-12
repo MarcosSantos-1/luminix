@@ -967,6 +967,37 @@ describe('área do cliente', () => {
       (await call('owner-a', 'POST', `${base}/appointments`, { ...book, clientId: otherId }))
         .statusCode,
     ).toBe(409)
+    // Past its date, the voucher no longer pays a visit.
+    const shortLived = randomUUID()
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+    expect(
+      (await call('owner-a', 'POST', endpoint, { ...voucher, id: shortLived, expiresOn: today }))
+        .statusCode,
+    ).toBe(201)
+    expect(
+      (
+        await call('owner-a', 'POST', `${base}/appointments`, {
+          ...book,
+          voucherId: shortLived,
+        })
+      ).statusCode,
+    ).toBe(409)
+    await db.exec('RESET ROLE')
+    await db.query('DELETE FROM luminix.client_vouchers WHERE id = $1', [shortLived])
+    await db.exec('SET ROLE luminix_api')
+    // A service for women is never booked for a man, not even by the team.
+    await db.exec('RESET ROLE')
+    await db.query("UPDATE luminix.clinic_clients SET sex = 'male' WHERE id = $1", [clientId])
+    await db.query("UPDATE luminix.services SET audience = 'women' WHERE id = $1", [solo])
+    await db.exec('SET ROLE luminix_api')
+    const refused = await call('owner-a', 'POST', `${base}/appointments`, book)
+    expect(refused.statusCode, refused.body).toBe(409)
+    expect(refused.json().error).toBe('Service audience mismatch')
+    expect((await inbox()).json().blockedServiceIds).toContain(solo)
+    await db.exec('RESET ROLE')
+    await db.query("UPDATE luminix.services SET audience = 'all' WHERE id = $1", [solo])
+    await db.query("UPDATE luminix.clinic_clients SET sex = 'female' WHERE id = $1", [clientId])
+    await db.exec('SET ROLE luminix_api')
     const created = await call('owner-a', 'POST', `${base}/appointments`, book)
     expect(created.statusCode, created.body).toBe(201)
     expect(

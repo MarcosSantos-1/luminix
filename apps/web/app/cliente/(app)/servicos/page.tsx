@@ -16,12 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { loadOwnPackages, loadPackages, useClient } from '../../../../lib/client-app/store'
-import {
-  durationLabel,
-  effectivePrice,
-  formatMoney,
-  priceLabel,
-} from '../../../../lib/client-app/format'
+import { durationLabel, effectivePrice, formatMoney } from '../../../../lib/client-app/format'
 import type { OwnPackage, PackagePayment, SpacePackage } from '../../../../lib/client-app/types'
 import {
   bookableServices,
@@ -31,6 +26,13 @@ import {
 } from '../../../../lib/public-clinic'
 import { serviceCategoryArt, spaceCategoryOf } from '../../../../lib/clinic-categories'
 import { useClinic } from '../../../../components/client-app/use-clinic'
+import {
+  serviceVoucher,
+  useChosenDiscount,
+  VoucherBadge,
+  VoucherCards,
+  VoucherPrice,
+} from '../../../../components/client-app/voucher-cards'
 import { ServiceSheet } from '../../../../components/client-app/service-sheet'
 import { Empty, PageHeader, ServiceFlags, Sheet } from '../../../../components/client-app/ui'
 
@@ -159,7 +161,13 @@ export default function ServicesPage() {
   }, [hasOwn])
 
   // Paused and special-agenda services without an open date do not show here (same as Agendar).
-  const services = useMemo(() => bookableServices(clinic?.services ?? []), [clinic])
+  const blockedIds = space?.blockedServiceIds
+  const services = useMemo(
+    () => bookableServices(clinic?.services ?? []).filter((item) => !blockedIds?.includes(item.id)),
+    [clinic, blockedIds],
+  )
+  const vouchers = space?.vouchers ?? []
+  const [discount, toggleDiscount] = useChosenDiscount(vouchers)
   const allPackages = useMemo(
     () => (packages && packages.slug === slug ? packages.list : []),
     [packages, slug],
@@ -367,6 +375,8 @@ export default function ServicesPage() {
         </section>
       )}
 
+      <VoucherCards vouchers={vouchers} active={discount} onToggle={toggleDiscount} />
+
       {status === 'ready' && shownPackages.length > 0 && (
         <section className="ca-section ca-packages" aria-label="Pacotes">
           <header>
@@ -418,6 +428,7 @@ export default function ServicesPage() {
               <ul className="ca-service-grid">
                 {group.items.map((service, index) => {
                   const image = art(service)
+                  const offer = serviceVoucher(vouchers, service, discount)
                   return (
                     <li
                       key={service.id}
@@ -425,7 +436,7 @@ export default function ServicesPage() {
                     >
                       <button
                         type="button"
-                        className="ca-service"
+                        className={offer ? 'ca-service has-voucher' : 'ca-service'}
                         onClick={() => setDetail(service)}
                       >
                         <span className="ca-service-art">
@@ -446,7 +457,10 @@ export default function ServicesPage() {
                             ) : null}
                           </span>
                           <ServiceFlags service={service} policy={space?.policy ?? null} />
-                          <b>{priceLabel(service)}</b>
+                          <VoucherBadge offer={offer} />
+                          <b>
+                            <VoucherPrice service={service} offer={offer} />
+                          </b>
                         </span>
                         <span className="ca-service-go" aria-hidden>
                           <ArrowRight size={16} />
@@ -506,6 +520,7 @@ export default function ServicesPage() {
           service={detail}
           policy={space?.policy ?? null}
           canGift={Boolean(packages?.payment.app)}
+          offer={serviceVoucher(vouchers, detail, discount)}
           onClose={() => setDetail(null)}
         />
       )}

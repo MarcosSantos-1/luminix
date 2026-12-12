@@ -6,7 +6,7 @@ import {
   recordPhone,
   type BookingChatDeps,
 } from '../src/modules/whatsapp/booking-chat.js'
-import { cloudBody, cloudFailures, cloudIncoming } from '../src/modules/whatsapp/cloud.js'
+import { cloudBody, cloudStatuses, cloudIncoming } from '../src/modules/whatsapp/cloud.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 
 // ADR-052 §6: agendamento pela conversa do WhatsApp. Catalog and free times come from the public
@@ -272,16 +272,19 @@ describe('listas e botões no número oficial', () => {
   })
 })
 
-it('reads the codes of messages Meta did not deliver', () => {
+it('reads what became of the messages Meta accepted', () => {
   const status = (value: string, code?: number) => ({
     status: value,
     ...(code && { errors: [{ code }] }),
   })
   expect(
-    cloudFailures({
+    cloudStatuses({
       entry: [
         { changes: [{ value: { statuses: [status('delivered'), status('failed', 131049)] } }] },
       ],
     }),
-  ).toEqual([131049])
+  ).toEqual([
+    { status: 'delivered', code: 0 },
+    { status: 'failed', code: 131049 },
+  ])
 })

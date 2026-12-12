@@ -5,12 +5,14 @@ import { ArrowRight, CalendarClock, Gift, ShieldCheck } from 'lucide-react'
 import { durationLabel, formatMoney, priceLabel } from '../../lib/client-app/format'
 import type { PublicService } from '../../lib/public-clinic'
 import { Sheet, depositOf } from './ui'
+import { VoucherBadge, VoucherPrice, type ServiceVoucher } from './voucher-cards'
 
 /** The card of a service, with "Escolher horário" and "Dar de presente". Services and Agendar. */
 export function ServiceSheet({
   service,
   policy,
   canGift,
+  offer = null,
   onChoose,
   onClose,
 }: {
@@ -18,6 +20,8 @@ export function ServiceSheet({
   policy: Parameters<typeof depositOf>[1]
   /** The space takes payments in the app, so this service can be given as a present. */
   canGift: boolean
+  /** What her voucher does to this service. */
+  offer?: ServiceVoucher
   /** Already booking: picks the service in place instead of opening Agendar again. */
   onChoose?: () => void
   onClose: () => void
@@ -26,6 +30,7 @@ export function ServiceSheet({
     <Sheet title={service.name} onClose={onClose}>
       <div className="ca-detail">
         <small>{service.category}</small>
+        <VoucherBadge offer={offer} />
         {service.description && <p>{service.description}</p>}
         <dl>
           <div>
@@ -35,10 +40,16 @@ export function ServiceSheet({
           <div>
             <dt>Valor</dt>
             <dd>
-              {service.promoPriceCents != null && service.priceType !== 'quote' && (
-                <s>{formatMoney(service.priceCents)}</s>
-              )}{' '}
-              {priceLabel(service)}
+              {offer && offer.kind !== 'available' ? (
+                <VoucherPrice service={service} offer={offer} />
+              ) : (
+                <>
+                  {service.promoPriceCents != null && service.priceType !== 'quote' && (
+                    <s>{formatMoney(service.priceCents)}</s>
+                  )}{' '}
+                  {priceLabel(service)}
+                </>
+              )}
             </dd>
           </div>
           <div>

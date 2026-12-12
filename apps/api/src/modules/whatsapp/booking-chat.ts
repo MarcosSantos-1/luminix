@@ -348,6 +348,17 @@ export async function bookingChat(
         return { ...again, text: `Esse horário acabou de ser ocupado. 😕\n\n${again.text}` }
       }
       await clear()
+      const reason = (error as Error).message
+      if (code === '55000' && /Service audience/.test(reason))
+        return {
+          number,
+          text: 'Esse serviço não é realizado para o seu sexo biológico neste espaço. Quer escolher outro?',
+        }
+      if (code === '55000' && /Client sex/.test(reason))
+        return {
+          number,
+          text: `Para esse serviço precisamos da sua ficha preenchida. Complete em https://luminix.beauty/c/${found.slug}/servicos`,
+        }
       if (code === '55000' && /Deposit/.test((error as Error).message))
         return {
           number,

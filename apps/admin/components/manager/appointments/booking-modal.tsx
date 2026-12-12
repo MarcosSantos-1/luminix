@@ -610,6 +610,10 @@ export function BookingModal({
         setError(
           'O aparelho não está disponível durante este atendimento. Escolha outro dia de locação.',
         )
+      else if (body?.error === 'Service audience mismatch')
+        setError(
+          'Este serviço não atende o sexo desta cliente. Confira o público do serviço e o cadastro.',
+        )
       else if (body?.error === 'Voucher unavailable')
         setError(
           'O voucher não está disponível para este horário. Escolha outro ou retire o desconto.',

@@ -7,6 +7,8 @@ export type PublicService = {
   description: string | null
   priceCents: number
   priceType: 'fixed' | 'from' | 'quote'
+  /** Only for one sex; absent means everyone. */
+  audience?: 'women' | 'men'
   /** Also done at the client's home (from the space's homeService). */
   homeAvailable?: boolean
   rentalDates?: string[] | null

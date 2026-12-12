@@ -125,7 +125,7 @@ function BookingDialog({
   slug,
   name,
   logoUrl,
-  services,
+  services: offered,
   onClose,
 }: {
   slug: string
@@ -135,6 +135,9 @@ function BookingDialog({
   onClose: () => void
 }) {
   const { ready, account } = useClient()
+  // A linked client only sees what the space does for her.
+  const blocked = account?.spaces[slug]?.blockedServiceIds
+  const services = offered.filter((item) => !blocked?.includes(item.id))
   const [useVoucher, setUseVoucher] = useState(true)
   const linked = Boolean(account?.spaces[slug])
   // Vouchers come with the space's data, loaded here for a linked client.

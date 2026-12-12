@@ -130,6 +130,7 @@ type State = {
       appointments: Appointment[]
       voucherNotices?: VoucherNotice[]
       vouchers?: ClientVoucher[]
+      blockedServiceIds?: string[]
     }
   >
   prefs: Prefs
@@ -246,6 +247,9 @@ const messages: Record<string, string> = {
     'Este espaço não recebe pacotes dessa forma. Escolha outra forma de pagamento.',
   'Package unavailable': 'Este pacote não está mais disponível. Fale com o espaço.',
   'Appointment closed': 'Este horário já passou ou foi encerrado.',
+  'Service audience mismatch': 'Este espaço não realiza este serviço para o seu sexo biológico.',
+  'Client sex required':
+    'Para agendar este serviço, informe seu sexo biológico na sua ficha (Perfil → Ficha).',
   'Voucher unavailable':
     'Esse voucher não vale para este horário. Desmarque o voucher ou escolha outro dia.',
   'Deposit required': 'Este serviço pede um sinal para reservar o horário. Escolha como pagar.',
@@ -536,6 +540,7 @@ function accountOf(current: State): Account | null {
         policy: data?.policy ?? null,
         appointments,
         vouchers: data?.vouchers ?? [],
+        blockedServiceIds: data?.blockedServiceIds ?? [],
         payments: paymentsOf(appointments),
         notices: [
           ...noticesOf({ summary, linkedAt: link.linkedAt }, appointments),
@@ -589,6 +594,7 @@ export async function refreshSpace(slug: string) {
       appointments: ApiAppointment[]
       voucherNotices?: VoucherNotice[]
       vouchers?: ClientVoucher[]
+      blockedServiceIds?: string[]
     }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`)
     set({
       spaceData: {
@@ -598,6 +604,7 @@ export async function refreshSpace(slug: string) {
           appointments: data.appointments.map(toAppointment),
           voucherNotices: data.voucherNotices,
           vouchers: data.vouchers,
+          blockedServiceIds: data.blockedServiceIds,
         },
       },
     })
