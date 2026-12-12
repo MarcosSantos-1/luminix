@@ -16,6 +16,7 @@ import {
   reauthenticateWithPopup,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  getRedirectResult,
   linkWithRedirect,
   signInWithPopup,
   signInWithRedirect,
@@ -752,6 +753,16 @@ export async function signInWith(kind: 'google' | 'apple'): Promise<string | nul
         return firebaseMessage(fallback)
       }
     }
+    return firebaseMessage(error)
+  }
+}
+
+/** Back from Google/Apple (redirect flow): a failed return is shown instead of silently ignored. */
+export async function finishRedirectSignIn(): Promise<string | null> {
+  try {
+    await getRedirectResult(clientAuth())
+    return null
+  } catch (error) {
     return firebaseMessage(error)
   }
 }

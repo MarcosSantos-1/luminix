@@ -3439,3 +3439,8 @@ html:has(.clinic-site[data-theme='esmeralda']) {
 html:has(.clinic-site[data-theme='azul']) {
   background: #071e3b;
 }
+
+/* The band under the iPhone's status bar takes the space's deep color. */
+.clinic-site {
+  border-top: env(safe-area-inset-top) solid var(--clinic-deep);
+}

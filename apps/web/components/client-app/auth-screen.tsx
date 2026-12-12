@@ -21,6 +21,7 @@ import {
   peekPendingSpace,
   resetPassword,
   signIn,
+  finishRedirectSignIn,
   signInWith,
   signUp,
   useClient,
@@ -48,10 +49,21 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
   async function continueWith(kind: 'google' | 'apple') {
     setSocial(kind)
     setError('')
+    // If the window never leaves (installed app), the button must not stay stuck.
+    const stuck = window.setTimeout(() => {
+      setSocial(null)
+      setError('Não foi possível abrir o login agora. Tente de novo ou entre com e-mail.')
+    }, 15000)
     const problem = await signInWith(kind)
+    window.clearTimeout(stuck)
     setSocial(null)
     if (problem) setError(problem)
   }
+
+  // Back from Google/Apple in the same window: a failure shows here.
+  useEffect(() => {
+    void finishRedirectSignIn().then((problem) => problem && setError(problem))
+  }, [])
 
   // Came from a confirmation link: after signing in or up she goes back to that visit.
   useEffect(() => {

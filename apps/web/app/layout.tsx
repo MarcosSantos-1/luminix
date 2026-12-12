@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   title: { default: 'Luminix — Sua clínica, mais simples', template: '%s | Luminix' },
   description: 'Agende, organize, atenda e encante seus clientes em um só lugar.',
   robots: { index: false, follow: false },
+  // Installed on the iPhone's home screen: the page runs under the status bar (no white band).
+  appleWebApp: { capable: true, title: 'Luminix', statusBarStyle: 'black-translucent' },
   icons: {
     // Browser tab: rounded and zoomed on the letter (appLogo.png). Phones get the full square art.
     icon: [

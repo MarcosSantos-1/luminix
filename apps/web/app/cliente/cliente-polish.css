@@ -976,3 +976,17 @@
 .ca-card-step .ca-pick-list button:not([aria-pressed='true']):hover {
   background: linear-gradient(180deg, #fff, var(--tint-strong)) !important;
 }
+
+/* iPhone (Safari / home-screen app): the page runs under the status bar, so the top band takes
+   the color of what starts there: the space's hero on the home, the page's color elsewhere. */
+.ca-app {
+  border-top: env(safe-area-inset-top) solid var(--bg);
+}
+.ca-app:has(.ca-hero) {
+  border-top-color: var(--deep);
+}
+@media (min-width: 900px) {
+  .ca-app {
+    border-top-width: 0;
+  }
+}
