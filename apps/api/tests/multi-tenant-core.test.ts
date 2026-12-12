@@ -264,6 +264,7 @@ describe('versioned core migration', () => {
       { name: '0152_space_identity.sql' },
       { name: '0153_service_audience_rule.sql' },
       { name: '0154_voucher_always_messaged.sql' },
+      { name: '0155_whatsapp_delivery_status.sql' },
     ])
   })
 

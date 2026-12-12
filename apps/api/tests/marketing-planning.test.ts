@@ -274,5 +274,22 @@ describe('modelo ainda em análise na Meta', () => {
     await connection.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
     await connection.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
     expect(await claim()).toBe(false)
+    // Delivery reports arrive out of order: "read" is never undone, a failure always shows.
+    await connection.query('SELECT luminix.note_whatsapp_message($1, $2)', [reference, 'wamid.A'])
+    const report = (status: string, code = 0) =>
+      connection.query('SELECT luminix.note_whatsapp_status($1, $2, $3)', ['wamid.A', status, code])
+    const saved = async () =>
+      (
+        await db.query<{ status: string; error_code: number | null }>(
+          'SELECT status, error_code FROM luminix.whatsapp_dispatches WHERE reference = $1',
+          [reference],
+        )
+      ).rows[0]
+    await report('read')
+    await report('delivered')
+    await db.exec('RESET ROLE')
+    expect(await saved()).toEqual({ status: 'read', error_code: null })
+    await report('failed', 131049)
+    expect(await saved()).toEqual({ status: 'failed', error_code: 131049 })
   })
 })

@@ -116,7 +116,12 @@ export function cloud(env = process.env): Cloud | undefined {
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify(cloudBody(message)),
     })
-    if (response.ok) return void (await response.body?.cancel())
+    if (response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        messages?: { id?: string }[]
+      } | null
+      return body?.messages?.[0]?.id
+    }
     const failure = (await response.json().catch(() => null)) as {
       error?: { code?: number }
     } | null
@@ -141,7 +146,7 @@ export function cloud(env = process.env): Cloud | undefined {
     async send(message) {
       if (open !== true && !phones.includes(message.number))
         throw new Error('Recipient outside pilot')
-      await post(message)
+      return post(message)
     },
   })
   const seen = new Set<string>()
@@ -165,7 +170,7 @@ export function cloud(env = process.env): Cloud | undefined {
     verifyToken: verifyToken!,
     channels,
     channelFor: (clinicId, identityId) => make({ clinicId, identityId, phones: [], open: true }),
-    reply: post,
+    reply: async (message) => void (await post(message)),
   }
 }
 
@@ -174,7 +179,7 @@ type Envelope = {
     changes?: {
       value?: {
         metadata?: { phone_number_id?: string }
-        statuses?: { status?: string; errors?: { code?: number }[] }[]
+        statuses?: { id?: string; status?: string; errors?: { code?: number }[] }[]
         messages?: {
           id?: string
           from?: string
@@ -213,13 +218,18 @@ export function cloudStatuses(body: Envelope) {
   return (body.entry ?? [])
     .flatMap((e) => e.changes ?? [])
     .flatMap((c) => c.value?.statuses ?? [])
-    .map((s) => ({ status: String(s.status ?? ''), code: Number(s.errors?.[0]?.code) || 0 }))
+    .map((s) => ({
+      id: String(s.id ?? ''),
+      status: String(s.status ?? ''),
+      code: Number(s.errors?.[0]?.code) || 0,
+    }))
 }
 
 export function cloudWebhook(
   app: FastifyInstance,
   config: Cloud,
   answer: (message: { id: string; number: string; text: string; raw: string }) => Promise<void>,
+  report: (delivery: ReturnType<typeof cloudStatuses>[number]) => Promise<void>,
 ) {
   // Encapsulated so the raw-body parser, required by the signature, stays on these routes.
   app.register(async (scope) => {
@@ -244,8 +254,12 @@ export function cloudWebhook(
       } catch {
         return reply.code(400).send()
       }
-      for (const delivery of cloudStatuses(body))
-        req.log.warn({ event: 'whatsapp_delivery', ...delivery })
+      for (const delivery of cloudStatuses(body)) {
+        if (delivery.status === 'failed')
+          req.log.warn({ event: 'whatsapp_delivery_failed', code: delivery.code })
+        // Never holds back the answer to Meta, which would send the whole batch again.
+        await report(delivery).catch(() => req.log.warn({ event: 'whatsapp_status_unsaved' }))
+      }
       for (const message of cloudIncoming(body, config.phoneId)) await answer(message)
       return reply.code(200).send()
     })

@@ -284,7 +284,7 @@ it('reads what became of the messages Meta accepted', () => {
       ],
     }),
   ).toEqual([
-    { status: 'delivered', code: 0 },
-    { status: 'failed', code: 131049 },
+    { id: '', status: 'delivered', code: 0 },
+    { id: '', status: 'failed', code: 131049 },
   ])
 })

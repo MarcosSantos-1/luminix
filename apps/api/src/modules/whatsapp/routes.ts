@@ -54,14 +54,19 @@ async function dispatch(
     reference,
   ])
   if (!result.rows[0]?.claimed) return 'already_claimed'
+  let sentId: string | void
   try {
-    await channel.send(typeof message === 'function' ? await message() : message, reference)
+    sentId = await channel.send(
+      typeof message === 'function' ? await message() : message,
+      reference,
+    )
   } catch (error) {
     if (!(error instanceof TemplateUnavailable)) throw error
     await db.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
     return 'template_unavailable'
   }
   await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
+  if (sentId) await db.query('SELECT luminix.note_whatsapp_message($1, $2)', [reference, sentId])
   return 'accepted'
 }
 
@@ -347,68 +352,82 @@ export function whatsappRoutes(
     },
   )
   if (official)
-    cloudWebhook(app, official, async (m) => {
-      const allowed = official.channels.filter(
-        (c) => c.open || c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
-      )
-      if (!allowed.length) return
-      const answerOnce = async (message: Message) => {
-        const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
-        const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
-          ref,
-        ])
-        if (!claimed.rows[0]?.claimed) return
-        await official.reply(message)
-        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
-      }
-      // Replies to notices (SIM, REMARCAR, RECEBI): before anything that would start a menu.
-      const action = parseAction(m.text)
-      if (action) {
-        for (const space of allowed) {
-          if (!space.clinicId || !space.identityId) continue
-          const outcome = await runAction(pool, space.clinicId, space.identityId, m.number, action)
-          if (!outcome) continue
-          await answerOnce({ number: m.number, text: outcome.reply })
-          const also = outcome.also
-          if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
-          // What the answer changed (a Pix not found) reaches the client right away.
-          if (space.clinicId) void noticesNow(space.clinicId)
-          return
+    cloudWebhook(
+      app,
+      official,
+      async (m) => {
+        const allowed = official.channels.filter(
+          (c) => c.open || c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
+        )
+        if (!allowed.length) return
+        const answerOnce = async (message: Message) => {
+          const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+          const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+            ref,
+          ])
+          if (!claimed.rows[0]?.claimed) return
+          await official.reply(message)
+          await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
         }
-      }
-      const art = await ownerArt(artDeps, {
-        spaces: spacesFor(m.number, official.channels),
-        number: m.number,
-        text: m.raw,
-        messageId: m.id,
-      })
-      if (art) return answerOnce(art)
-      // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
-      const chat = await bookingChat(chatDeps, {
-        clinics: official.channels.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
-        shared: true,
-        number: m.number,
-        text: m.text,
-        messageId: m.id,
-      })
-      if (chat) return answerOnce(chat)
-      // The shared number never picks a space from the sender's phone: the message must name it.
-      let text =
-        'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
-      const slug = /luminix\.beauty\/c\/([a-z0-9-]+)/.exec(m.text)?.[1]
-      if (slug) {
-        const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + slug })
-        if (catalog.statusCode === 200)
-          text = `Veja os serviços e horários e conclua sua reserva: https://luminix.beauty/c/${slug}/servicos`
-      }
-      const reference = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
-      const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
-        reference,
-      ])
-      if (!claim.rows[0]?.claimed) return
-      await official.reply({ number: m.number, text })
-      await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
-    })
+        // Replies to notices (SIM, REMARCAR, RECEBI): before anything that would start a menu.
+        const action = parseAction(m.text)
+        if (action) {
+          for (const space of allowed) {
+            if (!space.clinicId || !space.identityId) continue
+            const outcome = await runAction(
+              pool,
+              space.clinicId,
+              space.identityId,
+              m.number,
+              action,
+            )
+            if (!outcome) continue
+            await answerOnce({ number: m.number, text: outcome.reply })
+            const also = outcome.also
+            if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
+            // What the answer changed (a Pix not found) reaches the client right away.
+            if (space.clinicId) void noticesNow(space.clinicId)
+            return
+          }
+        }
+        const art = await ownerArt(artDeps, {
+          spaces: spacesFor(m.number, official.channels),
+          number: m.number,
+          text: m.raw,
+          messageId: m.id,
+        })
+        if (art) return answerOnce(art)
+        // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
+        const chat = await bookingChat(chatDeps, {
+          clinics: official.channels.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
+          shared: true,
+          number: m.number,
+          text: m.text,
+          messageId: m.id,
+        })
+        if (chat) return answerOnce(chat)
+        // The shared number never picks a space from the sender's phone: the message must name it.
+        let text =
+          'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
+        const slug = /luminix\.beauty\/c\/([a-z0-9-]+)/.exec(m.text)?.[1]
+        if (slug) {
+          const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + slug })
+          if (catalog.statusCode === 200)
+            text = `Veja os serviços e horários e conclua sua reserva: https://luminix.beauty/c/${slug}/servicos`
+        }
+        const reference = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+        const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+          reference,
+        ])
+        if (!claim.rows[0]?.claimed) return
+        await official.reply({ number: m.number, text })
+        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
+      },
+      async ({ id, status, code }) => {
+        if (id)
+          await db.query('SELECT luminix.note_whatsapp_status($1, $2, $3)', [id, status, code])
+      },
+    )
   // "Pedir confirmação" and "Enviar lembrete" of the appointment sheet: sent right away by the
   // space's WhatsApp channel. The client's SIM comes back through the webhook.
   app.post<{

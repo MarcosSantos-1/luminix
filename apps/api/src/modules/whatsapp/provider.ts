@@ -12,7 +12,8 @@ export type Message = {
   // `url`: the variable end of the template's link button (e.g. the /pagar token).
   template?: { name: string; params: string[]; url?: string }
 }
-export type Sender = (message: Message, reference: string) => Promise<void>
+/** Resolves to the provider's id of the message, when it gives one (to match delivery reports). */
+export type Sender = (message: Message, reference: string) => Promise<string | void>
 /** The provider refused the template (still under review, paused…): nothing was sent. */
 export class TemplateUnavailable extends Error {
   constructor(readonly code: number) {
