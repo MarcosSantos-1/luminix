@@ -7,20 +7,38 @@ import { useEffect } from 'react'
  * background, not with what is drawn at the top. The root takes the color of whatever sits at the
  * top of the screen (login hero, space hero, loading cover, light pages), so the band blends in.
  */
+const colorPattern = /rgba?\(([^)]+)\)|color\(srgb ([^)]+)\)/g
+
+/** The first opaque color in a CSS value (`rgb()` or `color(srgb …)`, as computed). */
 function solidColor(value: string): string | null {
-  const match = /rgba?\(([^)]+)\)/.exec(value)
-  if (!match) return null
-  const [r, g, b, a = '1'] = match[1].split(/[ ,/]+/).filter(Boolean)
-  return Number(a) < 0.5 ? null : `rgb(${r}, ${g}, ${b})`
+  for (const match of value.matchAll(colorPattern)) {
+    const parts = (match[1] ?? match[2])
+      .split(/[ ,/]+/)
+      .filter(Boolean)
+      .map(Number)
+    const [r, g, b, a = 1] = match[1]
+      ? parts
+      : [parts[0] * 255, parts[1] * 255, parts[2] * 255, parts[3]]
+    if (a >= 0.5) return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
+  }
+  return null
+}
+
+/** Glows and lines are layered over a base gradient (the last layer): its first color wins. */
+function gradientColor(image: string): string | null {
+  const layers = image.split(/(?:linear|radial|conic)-gradient\(/).slice(1)
+  for (const layer of layers.reverse()) {
+    const color = solidColor(layer)
+    if (color) return color
+  }
+  return null
 }
 
 function topColor(): string | null {
   let element = document.elementFromPoint(window.innerWidth / 2, 1)
   while (element && element !== document.body) {
     const style = getComputedStyle(element)
-    const color =
-      (style.backgroundImage.includes('gradient') && solidColor(style.backgroundImage)) ||
-      solidColor(style.backgroundColor)
+    const color = gradientColor(style.backgroundImage) || solidColor(style.backgroundColor)
     if (color) return color
     element = element.parentElement
   }
