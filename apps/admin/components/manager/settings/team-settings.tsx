@@ -89,8 +89,8 @@ const roleSuggestions = [
 ]
 const audienceOptions: { id: Audience; label: string }[] = [
   { id: 'all', label: 'Todos' },
-  { id: 'women', label: 'Só mulheres' },
-  { id: 'men', label: 'Só homens' },
+  { id: 'women', label: 'Feminino' },
+  { id: 'men', label: 'Masculino' },
 ]
 
 function avatar(person: Pick<Professional, 'photoUrl' | 'gender'>) {
@@ -621,7 +621,7 @@ function ProfessionalEditor({
                 />
               )}
               <ComboField
-                label="Cargo ou especialidade"
+                label="Função"
                 value={person.role}
                 maxLength={120}
                 placeholder="Ex.: Cabeleireira"
@@ -630,9 +630,9 @@ function ProfessionalEditor({
               />
               <div className="settings-field">
                 <span className="settings-field-label">
-                  <label>Imagem padrão (sem foto)</label>
+                  <label>Sexo</label>
                 </span>
-                <div className="team-choice" role="radiogroup" aria-label="Imagem padrão">
+                <div className="team-choice" role="radiogroup" aria-label="Sexo">
                   {(['female', 'male'] as const).map((gender) => (
                     <button
                       key={gender}
@@ -691,7 +691,7 @@ function ProfessionalEditor({
                 checked={person.homeVisits === true}
                 onChange={(event) => set({ homeVisits: event.target.checked })}
               />
-              <span>Também atende em domicílio (vai até a casa da cliente)</span>
+              <span>Atende em domicílio (vai até a casa da cliente)</span>
             </label>
           ) : null}
           {attends ? (

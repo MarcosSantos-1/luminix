@@ -204,7 +204,12 @@ describe('profile editing', () => {
       method: 'PUT',
       url: `/clinics/${id('a')}/profile`,
       headers: as('a'),
-      payload: { ...profile, name: 'Lumière Studio' },
+      payload: {
+        ...profile,
+        name: 'Lumière Studio',
+        category: 'unhas',
+        defaultAudience: 'women',
+      },
     })
     expect(response.statusCode).toBe(200)
     const read = await app.inject({
@@ -218,6 +223,8 @@ describe('profile editing', () => {
       city: 'Campinas',
       postalCode: '13010000',
       foundedYear: '2010',
+      category: 'unhas',
+      defaultAudience: 'women',
     })
     // Slug stays stable when the name changes.
     expect(read.json().clinic.slug).toBe('lumiere-campinas')

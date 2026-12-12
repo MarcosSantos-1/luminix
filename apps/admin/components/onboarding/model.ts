@@ -445,7 +445,15 @@ export function parseMoneyInput(value: string) {
   return Math.max(0, Math.round(amount * 100))
 }
 
-export const durationChoices = [30, 45, 60, 90, 120, 150, 180, 240, 300]
+// The same choices in the onboarding and in the panel: change them here only.
+export const durationChoices = [15, 20, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240, 300]
+export const ruleChoices = {
+  notice: [0, 1, 2, 4, 8, 12, 24, 48],
+  window: [7, 15, 30, 60, 90],
+  cancel: [0, 2, 4, 8, 12, 24, 48],
+  specialCancel: [12, 24, 48, 72],
+  reschedule: [0, 2, 4, 8, 12, 24, 48],
+}
 
 export function formatDuration(minutes: number) {
   if (!Number.isFinite(minutes) || minutes <= 0) return ''

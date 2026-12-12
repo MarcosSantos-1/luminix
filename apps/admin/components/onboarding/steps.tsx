@@ -91,7 +91,8 @@ import {
 } from './ui'
 
 const priceOptions = [
-  { id: 'fixed', label: 'Preço fixo' },
+  { id: 'fixed', label: 'Valor fixo' },
+  { id: 'from', label: 'A partir de' },
   { id: 'quote', label: 'Sob consulta' },
 ]
 
@@ -278,7 +279,7 @@ function groupServicesByCategory(services: Service[]) {
 
 function priceLabel(service: Service) {
   if (service.priceType === 'quote') return 'Sob consulta'
-  return formatMoney(service.priceCents)
+  return `${service.priceType === 'from' ? 'A partir de ' : ''}${formatMoney(service.priceCents)}`
 }
 
 export function ClinicStep({
@@ -943,18 +944,6 @@ export function ServicesStep({
   }
 
   function open(position: number) {
-    setPayload({
-      ...payload,
-      services: payload.services.map((item, current) =>
-        current === position
-          ? {
-              ...item,
-              durationMinutes: item.durationMinutes < 30 ? 30 : item.durationMinutes,
-              priceType: item.priceType === 'from' ? 'fixed' : item.priceType,
-            }
-          : item,
-      ),
-    })
     setIndex(position)
     editor.open()
   }
@@ -1118,12 +1107,12 @@ export function ServicesStep({
               label="Como cobrar"
               menu="ice"
               icon={<Banknote size={18} />}
-              value={service.priceType === 'from' ? 'fixed' : service.priceType}
+              value={service.priceType}
               options={priceOptions}
               onChange={(value) => update({ priceType: value as Service['priceType'] })}
             />
             <GlassField
-              label="Preço"
+              label={service.priceType === 'from' ? 'Valor inicial' : 'Valor'}
               icon={<Banknote size={18} />}
               inputMode="decimal"
               isDisabled={service.priceType === 'quote'}

@@ -1,5 +1,7 @@
 'use client'
 
+import { durationChoices } from '@/components/onboarding/model'
+
 import { Button, Dropdown, Spinner } from '@heroui/react'
 import {
   BadgePercent,
@@ -105,7 +107,6 @@ type Suggestion = {
 }
 type Tab = 'services' | 'packages' | 'equipment'
 
-const durations = [15, 20, 30, 40, 45, 50, 60, 75, 90, 120, 150, 180, 240]
 // Paused services stay in the list (dimmed), so they can be brought back with one tap.
 const defaultFilters: FilterValue = { status: [], mode: [], price: [], other: [], category: [] }
 const sortOptions = [
@@ -697,7 +698,7 @@ function ServiceTile({
         {service.audience !== 'all' ? (
           <li>
             <UserRound size={13} aria-hidden />{' '}
-            {service.audience === 'women' ? 'Só mulheres' : 'Só homens'}
+            {service.audience === 'women' ? 'Feminino' : 'Masculino'}
           </li>
         ) : null}
         {service.bookings90d ? (
@@ -1162,7 +1163,7 @@ function ServiceEditor({
           <div className="svc-durations" role="radiogroup" aria-label="Duração">
             <span>Duração</span>
             <div>
-              {[...new Set([...durations, service.durationMinutes])]
+              {[...new Set([...durationChoices, service.durationMinutes])]
                 .sort((a, b) => a - b)
                 .map((minutes) => (
                   <button
@@ -1203,9 +1204,9 @@ function ServiceEditor({
           <div className="team-choice" role="radiogroup" aria-label="Público">
             {(
               [
-                ['all', 'Para todos'],
-                ['women', 'Só mulheres'],
-                ['men', 'Só homens'],
+                ['all', 'Todos'],
+                ['women', 'Feminino'],
+                ['men', 'Masculino'],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -1323,7 +1324,7 @@ function ServiceEditor({
               {service.audience !== 'all' ? (
                 <li>
                   <UserRound size={13} aria-hidden />{' '}
-                  {service.audience === 'women' ? 'Só mulheres' : 'Só homens'}
+                  {service.audience === 'women' ? 'Feminino' : 'Masculino'}
                 </li>
               ) : null}
             </ul>

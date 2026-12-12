@@ -23,6 +23,7 @@ import {
 import Image from 'next/image'
 import { useRef, useState } from 'react'
 import { useStaff } from '@/components/staff-provider'
+import { clinicCategoryOptions } from '@/lib/clinic-category'
 import { foundedYearProblem } from '@/lib/founded-year'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { useClinicApi, useClinicResource, type ClinicApi } from './clinic-api'
@@ -50,6 +51,8 @@ export type ProfileForm = {
   phone: string
   whatsapp: string
   foundedYear: string
+  category: string
+  defaultAudience: 'all' | 'women' | 'men'
   instagram: string
   facebook: string
   website: string
@@ -204,6 +207,8 @@ function ProfileEditor({
         phone: toE164Phone(form.phone),
         whatsapp: form.whatsapp ? toE164Phone(form.whatsapp) : '',
         foundedYear: form.foundedYear,
+        category: form.category,
+        defaultAudience: form.defaultAudience,
         instagram: form.instagram.trim(),
         facebook: form.facebook.trim(),
         website: form.website.trim(),
@@ -503,6 +508,25 @@ function ProfileEditor({
                 text: 'Não. O endereço do site continua o mesmo, para que links já compartilhados não quebrem. Se quiser, você muda o endereço em Site.',
               }}
               onChange={(name) => set({ name })}
+            />
+            <SelectField
+              label="Categoria"
+              value={form.category.startsWith('estetica') ? 'estetica-facial' : form.category}
+              placeholder="Como aparece para as clientes"
+              options={clinicCategoryOptions.map(({ id, label }) => ({ id, label }))}
+              onChange={(category) => set({ category })}
+            />
+            <SelectField
+              label="Público padrão"
+              value={form.defaultAudience}
+              options={[
+                { id: 'all', label: 'Todos' },
+                { id: 'women', label: 'Feminino' },
+                { id: 'men', label: 'Masculino' },
+              ]}
+              onChange={(value) =>
+                set({ defaultAudience: value as ProfileForm['defaultAudience'] })
+              }
             />
             <TextInput
               label="Ano de fundação"

@@ -261,6 +261,7 @@ describe('versioned core migration', () => {
       { name: '0149_space_category_separate.sql' },
       { name: '0150_whatsapp_default_on.sql' },
       { name: '0151_optional_luminix_bill.sql' },
+      { name: '0152_space_identity.sql' },
     ])
   })
 

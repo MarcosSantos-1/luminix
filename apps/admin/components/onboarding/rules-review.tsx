@@ -28,6 +28,7 @@ import {
   type DaySchedule,
   type Payload,
   type Service,
+  ruleChoices,
 } from './model'
 import { BlurDialog, ChoiceCard, GlassSelect, SectionIssue, StepEnd, type FieldErrors } from './ui'
 import { formatBrPhone } from '@/lib/phone'
@@ -414,7 +415,7 @@ export function RulesStep({
                   setHelp('notice'),
                 )}
                 value={String(notice)}
-                options={hourOptions([0, 1, 2, 4, 8, 12, 24, 48], notice, 1)}
+                options={hourOptions(ruleChoices.notice, notice, 1)}
                 onChange={(value) => change({ bookingNoticeHours: Number(value) })}
               />
               <GlassSelect
@@ -422,7 +423,7 @@ export function RulesStep({
                   setHelp('window'),
                 )}
                 value={String(windowDays)}
-                options={[...new Set([7, 15, 30, 60, windowDays])]
+                options={[...new Set([...ruleChoices.window, windowDays])]
                   .sort((a, b) => a - b)
                   .map((value) => ({
                     id: String(value),
@@ -447,7 +448,7 @@ export function RulesStep({
               <GlassSelect
                 label={fieldLabel('Prazo para cancelar sem ser tardio', () => setHelp('cancel'))}
                 value={String(preferences.cancellationHours)}
-                options={hourOptions([0, 4, 8, 12, 24, 48], preferences.cancellationHours, 4)}
+                options={hourOptions(ruleChoices.cancel, preferences.cancellationHours, 4)}
                 onChange={(value) => change({ cancellationHours: Number(value) })}
               />
               {special.length > 0 ? (
@@ -458,7 +459,7 @@ export function RulesStep({
                     )}
                     value={String(preferences.specialCancellationHours)}
                     options={hourOptions(
-                      [12, 24, 48, 72],
+                      ruleChoices.specialCancel,
                       preferences.specialCancellationHours,
                       24,
                     )}
@@ -481,7 +482,7 @@ export function RulesStep({
                 value={rescheduling == null ? 'same' : String(rescheduling)}
                 options={[
                   { id: 'same', label: 'O mesmo prazo do cancelamento (recomendado)' },
-                  ...hourOptions([0, 4, 8, 12, 24, 48], rescheduling ?? 12),
+                  ...hourOptions(ruleChoices.reschedule, rescheduling ?? 12),
                 ]}
                 onChange={(value) =>
                   change({ reschedulingHours: value === 'same' ? null : Number(value) })

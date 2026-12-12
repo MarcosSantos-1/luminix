@@ -34,7 +34,8 @@ export function clinicSettingsRoutes(
           await connection.query(
             `SELECT c.name, c.slug, c.status, c.share_code, s.locale, s.timezone, s.currency,
                     p.owner_name, p.contact_email, p.contact_phone, p.whatsapp_phone,
-                    p.founded_year, p.instagram, p.facebook, p.website, p.tax_id, p.tax_id_kind,
+                    p.founded_year, p.default_audience,
+                    p.public_showcase->>'spaceCategory' AS space_category, p.instagram, p.facebook, p.website, p.tax_id, p.tax_id_kind,
                     p.logo_asset_id, logo.large_object_key AS logo_key,
                     l.address_line, l.address_number, l.district, l.address_note, l.city,
                     l.state, l.postal_code
@@ -66,6 +67,8 @@ export function clinicSettingsRoutes(
                 phone: text(row.contact_phone),
                 whatsapp: text(row.whatsapp_phone),
                 foundedYear: text(row.founded_year),
+                category: text(row.space_category),
+                defaultAudience: row.default_audience ?? 'all',
                 instagram: text(row.instagram),
                 facebook: text(row.facebook),
                 website: text(row.website),
@@ -102,6 +105,8 @@ export function clinicSettingsRoutes(
             phone,
             whatsapp: optionalPhone,
             foundedYear: { type: 'string', maxLength: 4, pattern: '^$|^[0-9]{4}$' },
+            category: { type: 'string', maxLength: 40 },
+            defaultAudience: { type: 'string', enum: ['all', 'women', 'men'] },
             instagram: { type: 'string', maxLength: 120 },
             facebook: { type: 'string', maxLength: 300 },
             website: { type: 'string', maxLength: 300 },
@@ -130,6 +135,13 @@ export function clinicSettingsRoutes(
             tenant.clinicId,
             JSON.stringify(request.body),
           ])
+          const { category, defaultAudience } = request.body
+          if (category !== undefined || defaultAudience !== undefined)
+            await connection.query('SELECT luminix.save_space_identity($1::uuid, $2, $3)', [
+              tenant.clinicId,
+              category ?? null,
+              defaultAudience ?? null,
+            ])
           return { saved: true }
         },
         undefined,

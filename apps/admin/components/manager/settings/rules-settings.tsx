@@ -7,7 +7,7 @@ import {
   isSpecialService,
   normalizeLegacyDepositScope,
 } from '@/components/onboarding/deposit-policy'
-import type { Payload, Service } from '@/components/onboarding/model'
+import { ruleChoices, type Payload, type Service } from '@/components/onboarding/model'
 import { money } from '../business/format'
 import { formatPixKey, type PixKeyType } from '@/lib/pix-key'
 import { AnamnesisSettings } from './anamnesis-settings'
@@ -282,7 +282,7 @@ function RulesEditor({
               <Chips
                 label="Antecedência mínima"
                 value={p.bookingNoticeHours ?? 1}
-                options={[0, 1, 2, 4, 12, 24].map((value) => ({
+                options={ruleChoices.notice.map((value) => ({
                   value,
                   label: hoursLabel(value),
                 }))}
@@ -293,7 +293,7 @@ function RulesEditor({
               <Chips
                 label="Até quantos dias à frente"
                 value={p.bookingWindowDays ?? 30}
-                options={[7, 15, 30, 60, 90].map((value) => ({ value, label: `${value} dias` }))}
+                options={ruleChoices.window.map((value) => ({ value, label: `${value} dias` }))}
                 onChange={(bookingWindowDays) => prefs({ bookingWindowDays })}
               />
             </Line>
@@ -308,7 +308,7 @@ function RulesEditor({
               <Chips
                 label="Cancelar até"
                 value={p.cancellationHours}
-                options={[2, 4, 12, 24, 48].map((value) => ({
+                options={ruleChoices.cancel.map((value) => ({
                   value,
                   label: `${hoursLabel(value)} antes`,
                 }))}
@@ -321,7 +321,7 @@ function RulesEditor({
                 value={p.reschedulingHours ?? null}
                 options={[
                   { value: null, label: 'Mesmo prazo' },
-                  ...[2, 4, 12, 24].map((value) => ({
+                  ...ruleChoices.reschedule.map((value) => ({
                     value,
                     label: `${hoursLabel(value)} antes`,
                   })),
@@ -337,7 +337,7 @@ function RulesEditor({
                 <Chips
                   label="Prazo dos serviços especiais"
                   value={p.specialCancellationHours}
-                  options={[24, 48, 72].map((value) => ({
+                  options={ruleChoices.specialCancel.map((value) => ({
                     value,
                     label: `${hoursLabel(value)} antes`,
                   }))}
