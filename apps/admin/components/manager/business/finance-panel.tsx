@@ -20,6 +20,7 @@ import {
   Undo2,
   UsersRound,
   Wallet,
+  X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -74,7 +75,7 @@ type Bill = {
   entryId: string | null
   paidCents: number | null
   paidOn: string | null
-  /** The Luminix subscription: mandatory, settled like the others but never edited. */
+  /** The Luminix subscription: settled like the others, removable but never edited. */
   locked?: boolean
 }
 type PackageDue = {
@@ -117,6 +118,7 @@ type Finance = {
   packagesDue?: PackageDue[]
   team?: TeamPayee[]
   bills?: Bill[]
+  luminixHidden?: boolean
   expenseCategories?: CategoryRow[]
   trend?: TrendRow[]
   topClients?: { client: string; cents: number; visits: number }[]
@@ -283,6 +285,16 @@ export function FinancePanel({
     setReviewing(true)
     setSetup(true)
   }, [clinicId])
+
+  async function showLuminixBill(shown: boolean) {
+    setNotice(null)
+    try {
+      await api.put('finance/luminix-bill', { shown })
+      finance.reload()
+    } catch {
+      setNotice({ kind: 'error', text: 'Não foi possível mudar a lista de contas.' })
+    }
+  }
 
   if (finance.error && !data) return <LoadError message={finance.error} onRetry={finance.reload} />
   if (!data) return <SettingsSkeleton cards={2} />
@@ -640,11 +652,23 @@ export function FinancePanel({
                 return (
                   <li key={bill.id} className={`fin-bill is-${state.tone}`}>
                     <div className="fin-bill-top">
-                      <span className="fin-bill-emoji" aria-hidden>
-                        {billEmoji(bill.name, bill.category)}
-                      </span>
                       {bill.locked ? (
-                        <span className="fin-bill-locked">Obrigatória</span>
+                        <img className="fin-bill-logo" src="/brand/app-icon-192.png" alt="" />
+                      ) : (
+                        <span className="fin-bill-emoji" aria-hidden>
+                          {billEmoji(bill.name, bill.category)}
+                        </span>
+                      )}
+                      {bill.locked ? (
+                        <button
+                          type="button"
+                          className="fin-bill-edit"
+                          aria-label={`Tirar ${bill.name} da lista`}
+                          title="Não pago: tirar da lista"
+                          onClick={() => void showLuminixBill(false)}
+                        >
+                          <X size={15} />
+                        </button>
                       ) : (
                         <button
                           type="button"
@@ -688,6 +712,15 @@ export function FinancePanel({
             </p>
           </div>
         )}
+        {data.luminixHidden ? (
+          <button
+            type="button"
+            className="fin-bill-restore"
+            onClick={() => void showLuminixBill(true)}
+          >
+            <img src="/brand/app-icon-192.png" alt="" /> Voltar a mostrar a assinatura do Luminix
+          </button>
+        ) : null}
       </SettingsCard>
 
       <TeamPaySection

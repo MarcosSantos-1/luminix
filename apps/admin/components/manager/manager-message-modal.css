@@ -181,7 +181,8 @@
 
 @media (max-width: 480px) {
   .manager-message-footer .button:last-child {
-    flex: 1;
+    flex: 1 0 auto;
+    min-width: max-content;
   }
 }
 

@@ -258,6 +258,9 @@ describe('versioned core migration', () => {
       { name: '0146_no_double_rental.sql' },
       { name: '0147_client_home_ten_services_and_colors.sql' },
       { name: '0148_activity_starts_empty.sql' },
+      { name: '0149_space_category_separate.sql' },
+      { name: '0150_whatsapp_default_on.sql' },
+      { name: '0151_optional_luminix_bill.sql' },
     ])
   })
 

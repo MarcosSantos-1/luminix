@@ -2520,7 +2520,8 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.ca-gift-choices button {
+.ca-gift-choices button,
+.ca-gift-choices a {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -2535,7 +2536,8 @@
   text-align: left;
   cursor: pointer;
 }
-.ca-gift-choices button:hover {
+.ca-gift-choices button:hover,
+.ca-gift-choices a:hover {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .ca-gift-choices span:last-child {

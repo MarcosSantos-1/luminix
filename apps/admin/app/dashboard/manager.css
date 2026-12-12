@@ -3047,3 +3047,8 @@
   font-size: clamp(13px, calc(100cqi / 6.8), 23px);
   white-space: nowrap;
 }
+
+/* O título recebe o foco ao trocar de seção (leitor de tela), sem moldura visível. */
+.manager-shell h1[tabindex='-1']:focus {
+  outline: none;
+}

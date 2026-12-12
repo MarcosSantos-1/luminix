@@ -466,6 +466,17 @@ describe('inventory and marketing', () => {
     expect((await call('owner-b', 'GET', `/clinics/${c('b').id}/finance`)).json().bills).toEqual([
       expect.objectContaining({ name: 'Assinatura Luminix' }),
     ])
+    // A space that does not pay for Luminix leaves the bill out, and may bring it back.
+    const shown = `${base}/luminix-bill`
+    expect((await call('owner-a', 'PUT', shown, { shown: false })).statusCode).toBe(200)
+    const without = (await call('owner-a', 'GET', base)).json()
+    expect(without.luminixHidden).toBe(true)
+    expect(without.bills).toEqual([expect.objectContaining({ id: bill })])
+    expect((await call('owner-b', 'GET', `/clinics/${c('b').id}/finance`)).json().bills).toEqual([
+      expect.objectContaining({ name: 'Assinatura Luminix' }),
+    ])
+    expect((await call('owner-a', 'PUT', shown, { shown: true })).statusCode).toBe(200)
+    expect((await call('owner-a', 'GET', base)).json().bills).toHaveLength(2)
   })
 
   it('tracks stock with movements and never goes below zero', async () => {

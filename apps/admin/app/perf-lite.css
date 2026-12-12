@@ -68,7 +68,9 @@ html[data-perf='lite'] .manager-dialog .button {
 }
 
 html[data-perf='lite'] .manager-wave,
+html[data-perf='lite'] .mt-hole::before,
 html[data-perf='lite'] .mt-hole[data-task]::after,
+html[data-perf='lite'] .mt-pop,
 html[data-perf='lite'] .fs-fab::after {
   animation: none !important;
 }

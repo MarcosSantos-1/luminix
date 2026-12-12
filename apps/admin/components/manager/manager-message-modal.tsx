@@ -152,7 +152,7 @@ export function ManagerMessageModal({
                   Explorar por conta própria
                 </Button>
                 <Button onPress={onTour}>
-                  Começar tour <ArrowRight size={16} aria-hidden="true" />
+                  Começar <ArrowRight size={16} aria-hidden="true" />
                 </Button>
               </>
             ) : (

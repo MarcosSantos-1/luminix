@@ -37,6 +37,12 @@ import { serviceCategoryArt, spaceCategoryOf } from '../../lib/clinic-categories
 import Image from 'next/image'
 import type { PublicClinic } from '../../lib/public-clinic'
 import type { Appointment, OwnPackage, SpaceSummary } from '../../lib/client-app/types'
+import {
+  voucherHref,
+  voucherTitle,
+  voucherUntil,
+  type ClientVoucher,
+} from '../../lib/client-app/voucher'
 import { Avatar, Lines, SpaceLogo, StatusBadge, displayStatus } from './ui'
 
 type Slide = {
@@ -134,6 +140,8 @@ export type HomeViewProps = {
   seed: number
   /** Gifts she got with sessions left (ADR-049): a banner of their own, first. */
   gifts?: OwnPackage[]
+  /** Vouchers she can still use: each one gets a banner of its own. */
+  vouchers?: ClientVoucher[]
   /** Editor preview: the service cards can be dragged, swapped and removed. */
   editing?: boolean
 }
@@ -166,6 +174,7 @@ export function HomeView({
   clinic,
   seed,
   gifts = [],
+  vouchers = [],
   editing = false,
 }: HomeViewProps) {
   const space = { summary, appointments }
@@ -228,9 +237,37 @@ export function HomeView({
       ]
     : []
 
+  const voucherSlides: Slide[] = vouchers.slice(0, 3).map((voucher) => {
+    const service = services.find((item) => item.id === voucher.serviceId)
+    return {
+      key: `voucher-${voucher.id}`,
+      kind: 'gift',
+      node: (
+        <>
+          <span className="ca-gift-art" aria-hidden>
+            <span className="ca-gift-bow" />
+            <span className="ca-gift-lid" />
+            <span className="ca-gift-box" />
+          </span>
+          <p className="ca-slide-kicker">
+            <Gift size={14} aria-hidden /> Voucher para você
+          </p>
+          <h2>{voucherTitle(voucher, service?.name)}</h2>
+          <p className="ca-slide-meta">Válido até {voucherUntil(voucher)}</p>
+          <div className="ca-slide-foot">
+            <Link href={voucherHref(voucher)} className="ca-chip-button">
+              Usar voucher <ArrowRight size={16} aria-hidden />
+            </Link>
+          </div>
+        </>
+      ),
+    }
+  })
+
   const slides: Slide[] = [
     // A gift waiting to be used comes first: it is hers and already paid.
     ...giftSlide,
+    ...voucherSlides,
     // What the space is announcing comes first.
     ...(clinic?.banners ?? []).map((banner): Slide => ({
       key: `banner-${banner.id}`,

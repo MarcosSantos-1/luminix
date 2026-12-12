@@ -40,3 +40,13 @@ export const voucherLabel = (voucher: ClientVoucher) =>
     : voucher.type === 'percent'
       ? `${voucher.value}% de desconto`
       : `${formatMoney(voucher.value)} de desconto`
+
+export const voucherTitle = (voucher: ClientVoucher, serviceName?: string) =>
+  voucher.type === 'service' ? `${serviceName ?? 'Um serviço'} grátis` : voucherLabel(voucher)
+
+export const voucherUntil = (voucher: ClientVoucher) =>
+  voucher.expiresOn.slice(0, 10).split('-').reverse().join('/')
+
+/** Opens booking: on the voucher's own service when it pays for one. */
+export const voucherHref = (voucher: ClientVoucher) =>
+  voucher.serviceId ? `/cliente/agendar?servico=${voucher.serviceId}` : '/cliente/agendar'

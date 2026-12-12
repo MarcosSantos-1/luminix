@@ -56,6 +56,8 @@ function ServicePickerModal({
   const list = (services ?? []).filter(
     (item) =>
       item.status === 'active' &&
+      // A voucher only discounts a service of fixed price.
+      item.priceType === 'fixed' &&
       (!needle || `${item.name} ${item.category}`.toLocaleLowerCase('pt-BR').includes(needle)),
   )
   return (
@@ -349,11 +351,16 @@ export function VoucherModal({
             {canSend ? (
               <CheckboxField
                 label="Enviar o voucher por WhatsApp"
-                description="Sai sozinho em alguns minutos, das 8h às 20h, se o envio automático estiver disponível."
+                description="Sai na hora entre 8h e 20h. Emitido fora desse horário, sai a partir das 8h."
                 isSelected={send}
                 onChange={setSend}
               />
-            ) : null}
+            ) : (
+              <p className="apt-hint">
+                Para enviar por WhatsApp, a cliente precisa ter telefone e aceitar novidades (no
+                cadastro dela).
+              </p>
+            )}
             <p className="apt-hint">
               {type === 'service'
                 ? 'O atendimento desse serviço sai sem custo. Selecione o voucher ao criar o agendamento.'

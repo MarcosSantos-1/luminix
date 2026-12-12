@@ -508,6 +508,70 @@ function dialogOpen() {
 
 type Box = { top: number; left: number; width: number; height: number }
 
+type Side = 'top' | 'bottom' | 'right'
+
+const clamp = (value: number, max: number) => Math.min(Math.max(12, value), Math.max(12, max))
+
+/** Balloon beside the control with room for the arrow between the two; no control, no arrow. */
+function placeBalloon(box: Box | null, width: number, height: number) {
+  const view = { width: window.innerWidth, height: window.innerHeight }
+  const phone = view.width < 700
+  const size = phone ? 48 : 76
+  // Nothing to point at (the intro of a screen): out of the way, the page stays readable.
+  if (!box)
+    return {
+      top: clamp(view.height - height - 24, view.height - height - 12),
+      left: clamp(view.width - width - 24, view.width - width - 12),
+      dockTop: false,
+      arrow: null,
+    }
+  const gap = size + 8
+  const centerX = box.left + box.width / 2
+  const centerY = box.top + box.height / 2
+  // The side menu: balloon to the right of the item.
+  const right = !phone && box.left < 280 && box.width < 320 && box.height < 120
+  const dockTop = phone && centerY > view.height * 0.5
+  const roomBelow = view.height - box.top - box.height
+  let side: Side = right
+    ? 'right'
+    : roomBelow >= height + gap || box.top < height + gap
+      ? 'bottom'
+      : 'top'
+  // On a phone the balloon is docked: the arrow only says which control it is about.
+  if (phone) side = dockTop ? 'top' : 'bottom'
+  const fits =
+    side === 'right' ? true : side === 'bottom' ? roomBelow >= size + 4 : box.top >= size + 4
+  const arrow = fits
+    ? {
+        side,
+        top:
+          side === 'right'
+            ? centerY - size / 2
+            : side === 'bottom'
+              ? box.top + box.height + 2
+              : box.top - size - 2,
+        left:
+          side === 'right'
+            ? box.left + box.width + 2
+            : Math.min(Math.max(4, centerX - size / 2), view.width - size - 4),
+        size,
+      }
+    : null
+  const top =
+    side === 'right'
+      ? centerY - height / 2
+      : side === 'bottom'
+        ? box.top + box.height + gap
+        : box.top - height - gap
+  const left = side === 'right' ? box.left + box.width + gap : centerX - width / 2
+  return {
+    top: clamp(top, view.height - height - 12),
+    left: clamp(left, view.width - width - 12),
+    dockTop,
+    arrow,
+  }
+}
+
 /** Measures the control of the point (or the section title) and returns it. */
 function measureTarget(
   point: Target,
@@ -574,13 +638,7 @@ export function ManagerTour({
     return { step: after >= 0 ? Math.min(after + 1, available.length - 1) : 0, point: 0 }
   })
   const [box, setBox] = useState<Box | null>(null)
-  const [placement, setPlacement] = useState<{
-    top: number
-    left: number
-    side: 'top' | 'bottom'
-    /** Phone: the control is in the lower half (e.g. the checklist balloon), so dock on top. */
-    dockTop: boolean
-  }>()
+  const [placement, setPlacement] = useState<ReturnType<typeof placeBalloon>>()
   const [minimized, setMinimized] = useState(false)
   const [paused, setPaused] = useState(false)
   /** The control of this point is on screen (a required task can only wait for what exists). */
@@ -708,38 +766,15 @@ export function ManagerTour({
     }
   }, [point, pointKey])
 
-  // Balloon beside the control (centered when there is none); on a phone it docks (see CSS).
+  // The intro of a screen highlights nothing: the whole page is what is being shown.
+  const spotlight = found && point.spot !== 'section-heading' ? box : null
+
+  // Balloon beside the control; on a phone it docks (see CSS).
   useLayoutEffect(() => {
     const balloon = pop.current
     if (!balloon) return
-    const width = balloon.offsetWidth
-    const height = balloon.offsetHeight
-    const margin = 12
-    if (!box) {
-      setPlacement({
-        top: Math.max(margin, (window.innerHeight - height) / 2),
-        left: Math.max(margin, (window.innerWidth - width) / 2),
-        side: 'bottom',
-        dockTop: false,
-      })
-      return
-    }
-    const below = box.top + box.height + margin
-    const side =
-      below + height + margin <= window.innerHeight || box.top - height - margin < 0
-        ? 'bottom'
-        : 'top'
-    const top =
-      side === 'bottom'
-        ? Math.min(below, window.innerHeight - height - margin)
-        : box.top - height - margin
-    const left = Math.min(
-      Math.max(margin, box.left + box.width / 2 - width / 2),
-      window.innerWidth - width - margin,
-    )
-    const dockTop = window.innerWidth < 700 && box.top + box.height / 2 > window.innerHeight * 0.5
-    setPlacement({ top: Math.max(margin, top), left, side, dockTop })
-  }, [box, pointKey, taskDone, minimized, found])
+    setPlacement(placeBalloon(spotlight, balloon.offsetWidth, balloon.offsetHeight))
+  }, [spotlight, pointKey, taskDone, minimized, paused, found])
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
@@ -787,22 +822,40 @@ export function ManagerTour({
 
   return createPortal(
     <>
-      {box && found ? (
+      {spotlight ? (
         <div
           className="mt-hole"
           data-task={waiting ? '' : undefined}
           aria-hidden
           style={{
-            transform: `translate3d(${box.left}px, ${box.top}px, 0)`,
-            width: box.width,
-            height: box.height,
+            transform: `translate3d(${spotlight.left}px, ${spotlight.top}px, 0)`,
+            width: spotlight.width,
+            height: spotlight.height,
           }}
         />
+      ) : null}
+      {spotlight && placement?.arrow ? (
+        <div
+          key={pointKey}
+          className="mt-arrow"
+          data-side={placement.arrow.side}
+          aria-hidden
+          style={{
+            top: placement.arrow.top,
+            left: placement.arrow.left,
+            width: placement.arrow.size,
+            height: placement.arrow.size,
+          }}
+        >
+          {/* Points up; the side of the balloon turns it. */}
+          <svg viewBox="0 0 48 48">
+            <path d="M24 4 6 24h11v20h14V24h11Z" />
+          </svg>
+        </div>
       ) : null}
       <div
         ref={pop}
         className="mt-pop"
-        data-side={box ? placement?.side : undefined}
         data-dock={placement?.dockTop ? 'top' : undefined}
         role="dialog"
         aria-modal="false"
@@ -825,7 +878,7 @@ export function ManagerTour({
             <X size={16} aria-hidden />
           </button>
         </header>
-        <div aria-live="polite" aria-atomic="true">
+        <div key={pointKey} className="mt-body" aria-live="polite" aria-atomic="true">
           <h2 id="mt-title" tabIndex={-1} ref={heading}>
             {point.title}
           </h2>

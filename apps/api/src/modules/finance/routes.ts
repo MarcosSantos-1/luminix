@@ -149,7 +149,7 @@ export async function financeRoutes(
           connection.query(
             // The Luminix subscription follows the plan: monthly price, or the annual one split
             // by month, due on the day the paid (or trial) period ends.
-            `SELECT b.id, b.name, b.category, b.system_key,
+            `SELECT b.id, b.name, b.category, b.system_key, b.status,
                     CASE WHEN b.system_key IS NULL THEN b.amount_cents
                          WHEN access.state->>'plan' = 'annual' THEN 7500 ELSE 9990 END AS amount_cents,
                     CASE WHEN b.system_key IS NULL THEN b.due_day
@@ -161,7 +161,7 @@ export async function financeRoutes(
                CROSS JOIN (SELECT luminix.clinic_access_state($1) AS state) access
                LEFT JOIN luminix.finance_entries e ON e.clinic_id = b.clinic_id AND e.bill_id = b.id
                 AND e.bill_month = $2::date AND e.status = 'active'
-              WHERE b.clinic_id = $1 AND b.status = 'active'
+              WHERE b.clinic_id = $1 AND (b.status = 'active' OR b.system_key IS NOT NULL)
               ORDER BY b.system_key NULLS LAST, 6 NULLS LAST, lower(b.name) LIMIT 60`,
             [tenant.clinicId, first],
           ),
@@ -295,18 +295,22 @@ export async function financeRoutes(
             client: String(row.client),
             service: String(row.service),
           })),
-          bills: bills.rows.map((row) => ({
-            id: String(row.id),
-            name: String(row.name),
-            category: String(row.category),
-            // Mandatory bill of the platform: can be settled, never edited or removed.
-            locked: row.system_key != null,
-            amountCents: toNumber(row.amount_cents),
-            dueDay: row.due_day == null ? null : Number(row.due_day),
-            entryId: row.entry_id ? String(row.entry_id) : null,
-            paidCents: row.entry_id ? toNumber(row.paid_cents) : null,
-            paidOn: row.entry_id ? isoDate(row.paid_on) : null,
-          })),
+          // The Luminix subscription left out of the list by the space.
+          luminixHidden: bills.rows.some((row) => row.status === 'archived'),
+          bills: bills.rows
+            .filter((row) => row.status !== 'archived')
+            .map((row) => ({
+              id: String(row.id),
+              name: String(row.name),
+              category: String(row.category),
+              // Bill of the platform: can be settled or left out of the list, never edited.
+              locked: row.system_key != null,
+              amountCents: toNumber(row.amount_cents),
+              dueDay: row.due_day == null ? null : Number(row.due_day),
+              entryId: row.entry_id ? String(row.entry_id) : null,
+              paidCents: row.entry_id ? toNumber(row.paid_cents) : null,
+              paidOn: row.entry_id ? isoDate(row.paid_on) : null,
+            })),
           expenseCategories: categories.rows.map((row) => ({
             category: String(row.category),
             cents: toNumber(row.cents),
@@ -582,6 +586,29 @@ export async function financeRoutes(
           JSON.stringify({ ...request.body, id: request.params.billId }),
         ])
         return { id: request.params.billId }
+      }),
+  )
+
+  app.put<{ Params: { clinicId: string }; Body: { shown: boolean } }>(
+    '/clinics/:clinicId/finance/luminix-bill',
+    {
+      schema: {
+        params: clinicRefParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['shown'],
+          properties: { shown: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'finance:manage', async (connection, tenant) => {
+        await connection.query('SELECT luminix.set_luminix_bill($1::uuid, $2)', [
+          tenant.clinicId,
+          request.body.shown,
+        ])
+        return { shown: request.body.shown }
       }),
   )
 

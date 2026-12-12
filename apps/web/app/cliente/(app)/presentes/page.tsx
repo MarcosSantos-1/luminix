@@ -27,6 +27,7 @@ import {
   useClient,
 } from '../../../../lib/client-app/store'
 import { effectivePrice, formatMoney } from '../../../../lib/client-app/format'
+import { voucherHref, voucherTitle, voucherUntil } from '../../../../lib/client-app/voucher'
 import { bookableServices } from '../../../../lib/public-clinic'
 import { useClinic } from '../../../../components/client-app/use-clinic'
 import type { Gift as GiftItem, SpacePackages } from '../../../../lib/client-app/types'
@@ -281,6 +282,35 @@ export default function GiftsPage() {
         <Empty title="Presentes indisponíveis">
           <p>Este espaço ainda não recebe pacotes pelo app. Fale com o espaço para presentear.</p>
         </Empty>
+      )}
+
+      {!pack && space.vouchers.length > 0 && (
+        <section className="ca-section" aria-label="Seus vouchers">
+          <header>
+            <h2>Seus vouchers</h2>
+            <small>Toque para agendar com o desconto</small>
+          </header>
+          <ul className="ca-gift-choices">
+            {space.vouchers.map((voucher) => (
+              <li key={voucher.id}>
+                <Link href={voucherHref(voucher)}>
+                  <span className="ca-section-icon" aria-hidden>
+                    <Gift size={18} />
+                  </span>
+                  <span>
+                    <strong>
+                      {voucherTitle(
+                        voucher,
+                        clinic?.services.find((item) => item.id === voucher.serviceId)?.name,
+                      )}
+                    </strong>
+                    <small>Válido até {voucherUntil(voucher)}</small>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {pack ? (

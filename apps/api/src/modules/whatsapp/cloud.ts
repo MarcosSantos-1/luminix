@@ -174,6 +174,7 @@ type Envelope = {
     changes?: {
       value?: {
         metadata?: { phone_number_id?: string }
+        statuses?: { status?: string; errors?: { code?: number }[] }[]
         messages?: {
           id?: string
           from?: string
@@ -207,6 +208,15 @@ export function cloudIncoming(body: Envelope, phoneId: string) {
     })
 }
 
+/** Error codes of messages Meta accepted and then did not deliver (never the number). */
+export function cloudFailures(body: Envelope) {
+  return (body.entry ?? [])
+    .flatMap((e) => e.changes ?? [])
+    .flatMap((c) => c.value?.statuses ?? [])
+    .filter((s) => s.status === 'failed')
+    .map((s) => Number(s.errors?.[0]?.code) || 0)
+}
+
 export function cloudWebhook(
   app: FastifyInstance,
   config: Cloud,
@@ -235,6 +245,8 @@ export function cloudWebhook(
       } catch {
         return reply.code(400).send()
       }
+      for (const code of cloudFailures(body))
+        req.log.warn({ event: 'whatsapp_delivery_failed', code })
       for (const message of cloudIncoming(body, config.phoneId)) await answer(message)
       return reply.code(200).send()
     })

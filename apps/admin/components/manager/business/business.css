@@ -3084,13 +3084,32 @@
   background: #ffffff14;
   font-size: 26px;
 }
-.fin-bill-locked {
-  margin-left: auto;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.6;
+.fin-bill-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  object-fit: contain;
+}
+.fin-bill-restore {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px dashed color-mix(in srgb, var(--space-highlight, #ffd9ea) 35%, transparent);
+  border-radius: 999px;
+  color: var(--manager-muted);
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fin-bill-restore img {
+  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+}
+.fin-bill-restore:hover {
+  background: #ffffff14;
 }
 .fin-bill-edit {
   display: grid;
@@ -3162,7 +3181,8 @@
   .fin-bill {
     padding: 12px;
   }
-  .fin-bill-emoji {
+  .fin-bill-emoji,
+  .fin-bill-logo {
     width: 40px;
     height: 40px;
     font-size: 22px;

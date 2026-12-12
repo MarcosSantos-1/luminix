@@ -771,6 +771,8 @@ export function whatsappRoutes(
           depositMissing,
           depositReturns,
           welcomeNotices,
+          // A voucher issued by hand leaves right away (8h–20h).
+          voucherNotices,
         ])
           await sendNotices(channel, build, next, channel.identityId)
       }

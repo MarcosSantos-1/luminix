@@ -19,7 +19,7 @@
   font-size: 14px;
 }
 
-/* Recorte: um único elemento com sombra gigante faz o escurecimento e o furo. */
+/* Recorte: um único elemento com sombra gigante faz o escurecimento (leve) e o furo. */
 .mt-hole {
   position: fixed;
   top: 0;
@@ -28,32 +28,94 @@
   border-radius: 14px;
   box-shadow:
     0 0 0 2px var(--space-highlight, #ffd4e7),
-    0 0 0 200vmax rgb(12 5 12 / 58%);
+    0 0 0 5px var(--space-accent, #ec287a),
+    0 0 22px 8px var(--space-accent, #ec287a),
+    0 0 0 200vmax rgb(12 5 12 / 34%);
   pointer-events: none;
   transition:
-    transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
-    width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
-    height 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+    transform 0.34s cubic-bezier(0.2, 0.7, 0.2, 1),
+    width 0.34s cubic-bezier(0.2, 0.7, 0.2, 1),
+    height 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* "Faça agora": anel pulsando em volta do botão que espera o toque. */
+/* Neon respirando em volta do destaque. */
+.mt-hole::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 18px;
+  box-shadow:
+    0 0 18px 4px var(--space-highlight, #ff8fc4),
+    0 0 44px 14px var(--space-accent, #ec287a);
+  animation: mt-neon 1.8s ease-in-out infinite alternate;
+}
+
+/* "Faça agora": anel que se abre em volta do botão que espera o toque. */
 .mt-hole[data-task]::after {
   content: '';
   position: absolute;
-  inset: -2px;
+  inset: -5px;
   border-radius: inherit;
-  box-shadow: 0 0 0 3px var(--space-highlight, #ffd4e7);
-  animation: mt-pulse 1.6s ease-out infinite;
+  box-shadow:
+    0 0 0 3px var(--space-highlight, #ffd4e7),
+    0 0 18px 4px var(--space-accent, #ec287a);
+  animation: mt-pulse 1.4s ease-out infinite;
+}
+
+@keyframes mt-neon {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes mt-pulse {
   from {
-    opacity: 0.9;
+    opacity: 1;
     transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: scale(1.18);
+    transform: scale(1.3);
+  }
+}
+
+/* Seta grande de neon, balançando na direção do controle. */
+.mt-arrow {
+  position: fixed;
+  z-index: 62;
+  pointer-events: none;
+}
+
+.mt-arrow[data-side='top'] {
+  rotate: 180deg;
+}
+
+.mt-arrow[data-side='right'] {
+  rotate: -90deg;
+}
+
+.mt-arrow svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--space-accent, #ec287a);
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px var(--space-accent, #ec287a))
+    drop-shadow(0 0 24px var(--space-accent, #ec287a));
+  animation: mt-nudge 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes mt-nudge {
+  from {
+    transform: translateY(12px);
+  }
+  to {
+    transform: translateY(0);
   }
 }
 
@@ -64,18 +126,39 @@
   gap: 10px;
   width: min(360px, calc(100vw - 24px));
   padding: 14px 14px 12px;
-  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffd4e7) 35%, transparent);
+  border: 2px solid var(--space-accent, #ec287a);
   border-radius: 20px;
   background: var(--space-deep, #56203c);
   color: var(--manager-text, #fff);
-  box-shadow: 0 18px 44px #0d050d80;
-  animation: mt-in 0.2s ease-out;
+  box-shadow:
+    0 0 0 1px var(--space-highlight, #ffd4e7),
+    0 0 24px 4px var(--space-accent, #ec287a),
+    0 18px 44px #0d050d80;
+  animation:
+    mt-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3),
+    mt-glow 2s ease-in-out 0.3s infinite alternate;
+  transition:
+    top 0.34s cubic-bezier(0.2, 0.7, 0.2, 1),
+    left 0.34s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes mt-glow {
+  to {
+    box-shadow:
+      0 0 0 1px #fff,
+      0 0 48px 12px var(--space-accent, #ec287a),
+      0 18px 44px #0d050d80;
+  }
+}
+
+.mt-body {
+  animation: mt-in 0.35s ease-out;
 }
 
 @keyframes mt-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(14px) scale(0.97);
   }
 }
 
@@ -244,7 +327,7 @@
   z-index: 61;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  translate: -50% 0;
   animation: mt-in 0.2s ease-out;
 }
 
@@ -303,13 +386,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mt-hole,
+  .mt-hole::before,
+  .mt-hole[data-task]::after,
+  .mt-arrow svg,
+  .mt-body,
   .mt-pop,
   .mt-pill {
     transition: none;
-    animation: none;
-  }
-
-  .mt-hole[data-task]::after {
     animation: none;
   }
 }

@@ -37,6 +37,7 @@ export default function HomePage() {
       clinic={clinic}
       seed={seed}
       gifts={gifts && gifts.slug === slug ? gifts.list : []}
+      vouchers={space.vouchers}
     />
   )
 }
