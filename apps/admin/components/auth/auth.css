@@ -326,3 +326,33 @@ body:has(.auth-shell) {
   font-size: 12.5px;
   font-weight: 600;
 }
+
+/* Sign-up on phones: the items breathe, and the spacing follows the screen's height so the
+   whole screen still fits without scrolling (smaller gaps on short phones). */
+@media (max-width: 1023px) {
+  .auth-signup .auth-form-pane {
+    padding-top: max(clamp(16px, 3dvh, 32px), env(safe-area-inset-top));
+    padding-bottom: max(clamp(16px, 3dvh, 32px), env(safe-area-inset-bottom));
+  }
+  .auth-signup .auth-logo {
+    margin-bottom: clamp(18px, 5dvh, 48px);
+  }
+  .auth-signup h1 + p {
+    margin-top: clamp(6px, 1.4dvh, 12px);
+  }
+  .auth-signup .auth-form-pane > div > div:nth-of-type(2) {
+    margin-top: clamp(22px, 5dvh, 44px);
+  }
+  .auth-signup .auth-social {
+    gap: clamp(10px, 1.9dvh, 16px);
+  }
+  .auth-signup .auth-social-or {
+    margin: clamp(2px, 0.8dvh, 8px) 0;
+  }
+  .auth-signup .auth-social-note {
+    margin-top: clamp(4px, 1.2dvh, 12px);
+  }
+  .auth-signup .auth-form-pane > div > p:last-child {
+    margin-top: clamp(18px, 4.5dvh, 40px);
+  }
+}

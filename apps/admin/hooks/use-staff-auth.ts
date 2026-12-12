@@ -8,6 +8,7 @@ import {
   browserSessionPersistence,
   setPersistence,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   isSignInWithEmailLink,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -58,6 +59,21 @@ export function authMessage(code: string): string {
   return `Não foi possível concluir. Confira os dados e tente novamente.${code ? ` (${code})` : ''}`
 }
 
+/**
+ * Phones, installed apps and narrow embedded browsers: Google/Apple open in the same window and
+ * come back. A popup there often never reports back (the button stays "Abrindo o Google…").
+ */
+export function prefersRedirect() {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    /iphone|ipad|ipod|android/i.test(navigator.userAgent) ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth < 768
+  )
+}
+
 export function useStaffAuth() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -73,6 +89,16 @@ export function useStaffAuth() {
       }
     }, 0)
     return () => window.clearTimeout(timeout)
+  }, [])
+
+  // Back from Google/Apple in the same window (phones): a failed return shows its message.
+  useEffect(() => {
+    void getRedirectResult(getFirebaseAuth()).catch((caught: unknown) => {
+      const code =
+        typeof caught === 'object' && caught && 'code' in caught ? String(caught.code) : ''
+      const text = authMessage(code)
+      if (text) setError(text)
+    })
   }, [])
 
   async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
@@ -91,7 +117,7 @@ export function useStaffAuth() {
     }
   }
 
-  /** Google or Apple: popup first; a blocked popup falls back to a full-page redirect. */
+  /** Google or Apple: popup on computers (a blocked one falls back to a redirect), redirect on phones. */
   function social(kind: SocialProvider) {
     return run(async () => {
       const provider = kind === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com')
@@ -102,6 +128,10 @@ export function useStaffAuth() {
       } else provider.setCustomParameters({ prompt: 'select_account' })
       const auth = getFirebaseAuth()
       await setPersistence(auth, browserSessionPersistence)
+      if (prefersRedirect()) {
+        await signInWithRedirect(auth, provider)
+        return true
+      }
       try {
         await signInWithPopup(auth, provider)
       } catch (error) {

@@ -711,12 +711,18 @@ export async function signIn(emailInput: string, password: string): Promise<stri
   }
 }
 
-/** Opened from the home screen ("Adicionar à Tela de Início") instead of a browser tab. */
+/**
+ * Installed on the home screen, phones and narrow embedded browsers: Google/Apple open in the
+ * same window and come back. A popup there often never reports back (stuck "Abrindo o Google…").
+ */
 function installedApp() {
   if (typeof window === 'undefined') return false
   return (
     window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    /iphone|ipad|ipod|android/i.test(navigator.userAgent) ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth < 768
   )
 }
 
