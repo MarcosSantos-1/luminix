@@ -27,37 +27,14 @@ import { fetchSpace, useClinic } from './use-clinic'
 import { loadPackages } from '../../lib/client-app/store'
 import { Toaster } from './toast'
 import { PendingPayment } from './pending-payment'
+import { SafeAreaTint } from '../safe-area-tint'
 
 /**
  * Remembers `?espaco=<slug>` (button on the clinic site). Nothing is linked silently: the space
  * picker opens that space for confirmation once the visitor has a session and a record.
  */
-/**
- * Safari on iPhone paints the bars (safe areas) with the theme-color: the space's deep color on
- * the home (its hero starts at the top), the page's light background elsewhere.
- */
-function useSafeAreaTint(pathname: string) {
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      const app = document.querySelector<HTMLElement>('.ca')
-      const deep = app ? getComputedStyle(app).getPropertyValue('--deep').trim() : ''
-      const color = pathname === '/cliente' && deep ? deep : '#f3f3f6'
-      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-      if (!meta) {
-        meta = document.createElement('meta')
-        meta.name = 'theme-color'
-        document.head.appendChild(meta)
-      }
-      meta.content = color
-      document.documentElement.style.backgroundColor = color
-    })
-    return () => window.cancelAnimationFrame(frame)
-  })
-}
-
 export function ClientRoot({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  useSafeAreaTint(pathname)
   // Arriving from the site's "Acessar Meu Espaço": the space's loading screen covers the
   // redirects (session check, space list, record) until a screen the person must see is up.
   const [arriving, setArriving] = useState<{
@@ -92,6 +69,7 @@ export function ClientRoot({ children }: { children: ReactNode }) {
   }, [settled, arriving])
   return (
     <>
+      <SafeAreaTint />
       {children}
       {arriving && !settled ? (
         arriving.space ? (
