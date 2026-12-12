@@ -39,7 +39,7 @@ export function zapster(env = process.env): Channel[] {
       clinicId,
       identityId,
       phones,
-      async send({ number, text, imageUrl, buttons }: Message) {
+      async send({ number, text, imageUrl, buttons, copy }: Message) {
         if (!support && !phones.includes(number)) throw new Error('Recipient outside pilot')
         const post = async (extra: object) => {
           const response = await fetch('https://api.zapsterapi.com/v1/wa/messages', {
@@ -57,11 +57,12 @@ export function zapster(env = process.env): Channel[] {
           await response.body?.cancel()
           return response
         }
-        let response = await post(
-          buttons ? { buttons: buttons.map((b) => ({ ...b, type: 'reply' })) } : {},
-        )
+        const extra = copy
+          ? [{ type: 'copyable', label: 'Copiar mensagem', copy_code: copy }]
+          : buttons?.map((b) => ({ ...b, type: 'reply' }))
+        let response = await post(extra ? { buttons: extra } : {})
         // Buttons are a beta feature there: a rejected request goes again as plain text.
-        if (buttons && response.status >= 400 && response.status < 500) response = await post({})
+        if (extra && response.status >= 400 && response.status < 500) response = await post({})
         if (!response.ok) throw new Error(`WhatsApp submission failed (${response.status})`)
       },
     }

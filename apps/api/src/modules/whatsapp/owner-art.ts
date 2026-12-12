@@ -466,12 +466,14 @@ export async function artDeliveries(
       if (!number) return []
       const rows = (
         await conn.query(
-          `SELECT g.id, g.status, g.final_key, b.generation_id IS NOT NULL AS banner
+          `SELECT g.id, g.status, g.final_key, art.caption, b.generation_id IS NOT NULL AS banner
              FROM luminix.whatsapp_art_requests w
              JOIN luminix.marketing_generations g
                ON g.clinic_id = w.clinic_id AND g.id = w.generation_id
              LEFT JOIN luminix.marketing_app_banners b
                ON b.clinic_id = g.clinic_id AND b.generation_id = g.id
+             LEFT JOIN luminix.marketing_creatives art
+               ON art.clinic_id = g.clinic_id AND art.id = g.creative_id
             WHERE w.clinic_id = $1 AND g.status IN ('ready', 'attention', 'failed')
               AND w.created_at > now() - interval '24 hours'`,
           [tenant.clinicId],
@@ -498,6 +500,10 @@ export async function artDeliveries(
             text: row.banner
               ? `Seu banner ficou pronto! 🎨${check}\n\nResponda *PUBLICAR ${code}* para aparecer no app e na área da cliente, ou *DESCARTAR ${code}*.`
               : `Sua arte ficou pronta! 🎨${check}\n\nEla também está em *Marketing* no painel.`,
+            then:
+              !row.banner && row.caption
+                ? [{ number, text: String(row.caption).slice(0, 2000) }]
+                : undefined,
           }),
         }
       })

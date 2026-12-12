@@ -123,6 +123,11 @@
   transform-origin: bottom right;
   animation: fs-in 0.18s ease-out;
 }
+@keyframes fs-fade {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes fs-in {
   from {
     opacity: 0;
@@ -247,8 +252,24 @@
     bottom: calc(86px + env(safe-area-inset-bottom));
   }
 }
+.fs-backdrop {
+  display: none;
+}
+
 /* Celular: o balão fechado vira só o anel e a lista abre como folha. */
 @media (max-width: 699px) {
+  .fs-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    background: #0d050db8;
+    animation: fs-fade 0.2s ease-out;
+  }
+  .fs[data-open] {
+    z-index: 55;
+  }
   .fs-fab {
     padding: 5px;
   }

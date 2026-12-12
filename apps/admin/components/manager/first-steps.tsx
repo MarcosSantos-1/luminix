@@ -337,6 +337,10 @@ export function FirstSteps({
       data-inline={inline ? '' : undefined}
       data-complete={complete ? '' : undefined}
     >
+      {open && !inline ? (
+        // Phones only (CSS): the list behaves like a modal; a tap outside closes it.
+        <button type="button" className="fs-backdrop" aria-label="Fechar" onClick={close} />
+      ) : null}
       {open || inline ? (
         <div className="fs-panel" id="fs-panel">
           <header className="fs-head">

@@ -55,11 +55,10 @@ async function dispatch(
   ])
   if (!result.rows[0]?.claimed) return 'already_claimed'
   let sentId: string | void
+  let first: Message
   try {
-    sentId = await channel.send(
-      typeof message === 'function' ? await message() : message,
-      reference,
-    )
+    first = typeof message === 'function' ? await message() : message
+    sentId = await channel.send(first, reference)
   } catch (error) {
     if (!(error instanceof TemplateUnavailable)) throw error
     await db.query('SELECT luminix.release_whatsapp_dispatch($1)', [reference])
@@ -67,6 +66,16 @@ async function dispatch(
   }
   await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
   if (sentId) await db.query('SELECT luminix.note_whatsapp_message($1, $2)', [reference, sentId])
+  for (const next of first.then ?? []) {
+    // A short pause keeps them in order on the phone.
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    try {
+      await channel.send(next, reference)
+    } catch {
+      console.warn(JSON.stringify({ event: 'whatsapp_follow_up_failed' }))
+      break
+    }
+  }
   return 'accepted'
 }
 
@@ -681,8 +690,10 @@ export function whatsappRoutes(
           phone: number,
           message: {
             number,
-            text: String(row?.caption ?? '').slice(0, 1000) || 'Sua arte do Marketing.',
+            text: 'Sua arte do Marketing 🎨',
             imageUrl: await r2MarketingStorage.url(key),
+            // The caption goes alone, to paste or forward as it is.
+            then: row?.caption ? [{ number, text: String(row.caption).slice(0, 2000) }] : undefined,
           },
         }
         return null
@@ -723,12 +734,26 @@ export function whatsappRoutes(
         if (!row?.public_enabled || !number || !allows(channel, number))
           return { status: 'unavailable' }
         const site = `${(process.env.PUBLIC_CLINIC_WEB_ORIGIN || 'https://luminix.beauty').replace(/\/$/, '')}/c/${row.slug}`
+        const share = `✨ *${row.name}* agora tem site! Confira nossos tratamentos, valores e novidades, entre na sua área de cliente e marque seu horário:\n${site}`
         delivery = {
           channel,
           clinicId: tenant.clinicId,
           message: {
             number,
-            text: `🎉 *Seu site está no ar!*\n${site}\n\nEncaminhe a mensagem abaixo para suas clientes 👇\n\n✨ *${row.name}* agora tem site! Confira nossos tratamentos, valores e novidades, entre na sua área de cliente e marque seu horário:\n${site}`,
+            text: `💖 *Boas-vindas à Luminix!*\n\nQue alegria ter o *${row.name}* por aqui. É por este número que chegam seus avisos e artes, e é aqui que você pede ajuda.`,
+            then: [
+              {
+                number,
+                text: `🎉 *Seu site está no ar!*\n${site}\n\nEncaminhe a mensagem abaixo para suas clientes 👇`,
+                copy: share,
+              },
+              // Alone, so it can be forwarded as it is.
+              { number, text: share },
+              {
+                number,
+                text: '🎨 Depois de configurar sua marca em *Marketing*, no painel, você pode criar imagens por aqui: é só escrever *arte* ou *banner*.\n\n📅 Escreva *agenda* para ver seus horários.\n\n💬 Dúvidas sobre o Luminix? Pergunte aqui mesmo que o suporte ajuda.',
+              },
+            ],
           },
         }
         return null

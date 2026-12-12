@@ -247,7 +247,8 @@
     .manager-plan.card,
     .manager-main .kpi,
     .manager-main .fold,
-    .manager-main .fs-panel,
+    /* Only the card inside Ajuda: the floating list stays solid, or the page shows through. */
+    .manager-main .fs[data-inline] .fs-panel,
     .manager-main .ag-day,
     .manager-main .cli-card,
     .manager-main .connect-panel,

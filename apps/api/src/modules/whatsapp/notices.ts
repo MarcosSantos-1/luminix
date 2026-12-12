@@ -664,8 +664,10 @@ export async function artNotices(
           key: `art:${tenant.clinicId}:${row.id}`,
           message: async () => ({
             number,
-            text: `🎨 Sua arte "${row.title}" está pronta!\n\n${String(row.caption ?? '').slice(0, 900)}\n\nAjuste ou aprove em Marketing no painel.`,
+            text: `🎨 Sua arte "${row.title}" está pronta!\n\nAjuste ou aprove em Marketing no painel.`,
             imageUrl: await r2MarketingStorage.url(String(row.final_key)),
+            // The caption goes alone, to paste or forward as it is.
+            then: row.caption ? [{ number, text: String(row.caption).slice(0, 2000) }] : undefined,
           }),
         }))
     },

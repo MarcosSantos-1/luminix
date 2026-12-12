@@ -6,6 +6,10 @@ export type Message = {
   imageUrl?: string
   // Quick replies; the text must also say what to type, for channels without buttons.
   buttons?: { id: string; label: string }[]
+  // A button that copies this text (unofficial support number only; others ignore it).
+  copy?: string
+  // Sent right after this one, under the same claim: each on its own, ready to forward.
+  then?: Message[]
   // A pick list (up to 10). The text must also number the options, for channels without lists.
   list?: { button: string; rows: { id: string; title: string; description?: string }[] }
   // Business-initiated messages on the official API must use an approved template.
