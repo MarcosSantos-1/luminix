@@ -11,7 +11,6 @@ import {
   Layers,
   MessageCircle,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
   Tag,
   X,
@@ -32,13 +31,8 @@ import {
 } from '../../../../lib/public-clinic'
 import { serviceCategoryArt, spaceCategoryOf } from '../../../../lib/clinic-categories'
 import { useClinic } from '../../../../components/client-app/use-clinic'
-import {
-  Empty,
-  PageHeader,
-  ServiceFlags,
-  Sheet,
-  depositOf,
-} from '../../../../components/client-app/ui'
+import { ServiceSheet } from '../../../../components/client-app/service-sheet'
+import { Empty, PageHeader, ServiceFlags, Sheet } from '../../../../components/client-app/ui'
 
 const fold = (text: string) =>
   text
@@ -508,76 +502,12 @@ export default function ServicesPage() {
       )}
 
       {detail && (
-        <Sheet title={detail.name} onClose={() => setDetail(null)}>
-          <div className="ca-detail">
-            <small>{detail.category}</small>
-            {detail.description && <p>{detail.description}</p>}
-            <dl>
-              <div>
-                <dt>Duração</dt>
-                <dd>{durationLabel(detail.durationMinutes)}</dd>
-              </div>
-              <div>
-                <dt>Valor</dt>
-                <dd>
-                  {detail.promoPriceCents != null && detail.priceType !== 'quote' && (
-                    <s>{formatMoney(detail.priceCents)}</s>
-                  )}{' '}
-                  {priceLabel(detail)}
-                </dd>
-              </div>
-              <div>
-                <dt>Reserva</dt>
-                <dd>
-                  {detail.bookingMode === 'manual_release'
-                    ? 'Agenda especial'
-                    : detail.bookingMode === 'instant'
-                      ? 'Confirmação na hora'
-                      : 'O espaço confirma'}
-                </dd>
-              </div>
-              {depositOf(detail, space?.policy ?? null) ? (
-                <div>
-                  <dt>Sinal</dt>
-                  <dd>{formatMoney(depositOf(detail, space?.policy ?? null)!)}</dd>
-                </div>
-              ) : null}
-            </dl>
-            {detail.bookingMode === 'manual_release' ? (
-              <p className="ca-flag-note">
-                <CalendarClock size={16} aria-hidden />
-                <span>
-                  Serviço com agenda específica: só pode ser marcado nos dias em que o espaço abre
-                  essa agenda
-                  {detail.rentalDates?.length
-                    ? ` (${detail.rentalDates
-                        .slice(0, 4)
-                        .map((date) => date.slice(8, 10) + '/' + date.slice(5, 7))
-                        .join(', ')}${detail.rentalDates.length > 4 ? '…' : ''})`
-                    : ''}
-                  .
-                </span>
-              </p>
-            ) : null}
-            {depositOf(detail, space?.policy ?? null) ? (
-              <p className="ca-flag-note is-strong">
-                <ShieldCheck size={16} aria-hidden />
-                <span>
-                  Para reservar, este serviço pede um sinal. O restante você paga no espaço, ou paga
-                  tudo de uma vez se preferir.
-                </span>
-              </p>
-            ) : null}
-          </div>
-          <Link className="ca-button" href={`/cliente/agendar?servico=${detail.id}`}>
-            Escolher horário <ArrowRight size={18} aria-hidden />
-          </Link>
-          {packages?.payment.app && detail.priceType === 'fixed' && detail.priceCents > 0 && (
-            <Link className="ca-button ghost" href={`/cliente/presentes?servico=${detail.id}`}>
-              <Gift size={18} aria-hidden /> Dar de presente
-            </Link>
-          )}
-        </Sheet>
+        <ServiceSheet
+          service={detail}
+          policy={space?.policy ?? null}
+          canGift={Boolean(packages?.payment.app)}
+          onClose={() => setDetail(null)}
+        />
       )}
 
       {pack && (

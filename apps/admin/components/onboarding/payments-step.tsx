@@ -67,6 +67,7 @@ export function PaymentsStep({
   onReadyChange,
   onSettledChange,
   preview = false,
+  editing = false,
 }: {
   clinicId: string
   payload: Payload
@@ -76,11 +77,13 @@ export function PaymentsStep({
   onReadyChange: (ready: boolean) => void
   onSettledChange: (settled: boolean) => void
   preview?: boolean
+  /** After the onboarding (Financeiro): every part open, saving from any of them. */
+  editing?: boolean
   footer: ReactNode
 }) {
   const [phase, setPhase] = useState<ConnectPhase>('loading')
   const [part, setPart] = useState(0)
-  const [reached, setReached] = useState(0)
+  const [reached, setReached] = useState(editing ? parts.length - 1 : 0)
   const preferences = payload.preferences
   const inApp = preferences.acceptInApp
   const depositOn = (preferences.depositScope ?? 'none') !== 'none'
@@ -107,7 +110,7 @@ export function PaymentsStep({
 
   const selectOutside = () => {
     onReadyChange(false)
-    if (inApp) toast.info('Recebimento fora do app: você pode continuar sem a Stripe.')
+    if (inApp && !editing) toast.info('Recebimento fora do app: você pode continuar sem a Stripe.')
     setPayload({
       ...payload,
       preferences: { ...preferences, acceptInApp: false, packagePaymentMode: 'clinic_only' },
@@ -225,6 +228,7 @@ export function PaymentsStep({
           ) : (
             <ConnectPanel
               key={clinicId}
+              manage={editing}
               onReadyChange={onReadyChange}
               onSettledChange={onSettledChange}
               onPhaseChange={setPhase}
@@ -330,7 +334,7 @@ export function PaymentsStep({
           </Button>
         ) : null}
       </div>
-      {part === parts.length - 1 ? <StepEnd error={error} footer={footer} /> : null}
+      {editing || part === parts.length - 1 ? <StepEnd error={error} footer={footer} /> : null}
     </div>
   )
 }

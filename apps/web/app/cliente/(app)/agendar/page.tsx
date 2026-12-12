@@ -1,6 +1,7 @@
 'use client'
 
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
+import { ServiceSheet } from '../../../../components/client-app/service-sheet'
 import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
 import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
 import {
@@ -128,6 +129,8 @@ export default function BookingPage() {
   const [packChoice, setPackChoice] = useState<string | null | undefined>(undefined)
   const [filter, setFilter] = useState<'all' | 'packages' | 'promo' | string>('all')
   const [serviceId, setServiceId] = useState<string | null>(null)
+  // The service tapped in the list: its card opens before the time step.
+  const [detailId, setDetailId] = useState<string | null>(null)
   const [professional, setProfessional] = useState<string | null>(null)
   // The day the client picked on the calendar; its times show only after the pick.
   const [chosenDay, setDay] = useState<string | null>(null)
@@ -752,7 +755,7 @@ export default function BookingPage() {
                       <button
                         type="button"
                         aria-pressed={!pack && item.id === chosenId}
-                        onClick={() => pickService(item.id)}
+                        onClick={() => setDetailId(item.id)}
                       >
                         <span className="ca-book-text">
                           <small>{item.category}</small>
@@ -778,6 +781,21 @@ export default function BookingPage() {
                   <p>Tente outro nome ou filtro.</p>
                 </Empty>
               )}
+              {found
+                .filter((item) => item.id === detailId)
+                .map((item) => (
+                  <ServiceSheet
+                    key={item.id}
+                    service={item}
+                    policy={space.policy}
+                    canGift={Boolean(packages?.payment.app)}
+                    onChoose={() => {
+                      setDetailId(null)
+                      pickService(item.id)
+                    }}
+                    onClose={() => setDetailId(null)}
+                  />
+                ))}
             </>
           )}
         </section>

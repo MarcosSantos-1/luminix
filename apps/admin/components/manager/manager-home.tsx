@@ -428,7 +428,7 @@ export function ManagerHome({
   function go(target: GoTarget) {
     // "Receber pelo app" is its own page (Stripe); notices about it lead to the next steps.
     if (target.section === 'recebimentos') {
-      if (workspace) router.push(`/c/${workspace.clinicId}/recebimentos#proximos-passos`)
+      if (workspace) router.push(`/c/${workspace.clinicId}/recebimentos`)
       return
     }
     if (!allowedIds.includes(target.section as ManagerSectionId)) return

@@ -179,7 +179,7 @@ export function clinicSettingsRoutes(
             [tenant.clinicId],
           ),
           connection.query(
-            'SELECT accept_in_app, luminix.clinic_online_ready(clinic_id) AS ready FROM luminix.payment_preferences WHERE clinic_id = $1',
+            'SELECT accept_in_app, package_payment_mode, luminix.clinic_online_ready(clinic_id) AS ready FROM luminix.payment_preferences WHERE clinic_id = $1',
             [tenant.clinicId],
           ),
         ])
@@ -190,6 +190,7 @@ export function clinicSettingsRoutes(
         return {
           acceptInApp: payment?.accept_in_app === true,
           onlineReady: payment?.ready === true,
+          packagePaymentMode: payment?.package_payment_mode ?? 'clinic_only',
           rules: {
             bookingNoticeHours: hours(row.booking_notice_minutes) ?? 1,
             bookingWindowDays:

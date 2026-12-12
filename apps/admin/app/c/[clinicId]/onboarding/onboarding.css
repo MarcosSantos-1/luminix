@@ -6226,3 +6226,9 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
 .ob2:not([data-surface='solid']) .space-theme-option:not([aria-pressed='true']) {
   opacity: 0.85;
 }
+
+/* Recebimentos: o passo de Pagamentos sem a trilha de etapas do cadastro. */
+.ob2 .ob2-board.ob2-board-single {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}

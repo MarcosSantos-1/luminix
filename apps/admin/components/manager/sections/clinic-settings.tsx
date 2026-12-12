@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, HandCoins, Rocket, Wallet } from 'lucide-react'
+import { ArrowRight, Rocket, Wallet } from 'lucide-react'
 import { ReceiptsLink } from '@/components/payments/receipts-link'
 import { PersonalizationSettings } from '../settings/personalization-settings'
 import { ProfileSettings } from '../settings/profile-settings'
@@ -63,7 +63,9 @@ export function ClinicSettings({
           editorHref={`/c/${ref}/vitrine`}
         />
       )}
-      {tab === 'regras' && <RulesSettings clinicId={clinic.id} clinicName={clinic.name} />}
+      {tab === 'regras' && (
+        <RulesSettings clinicId={clinic.id} clinicName={clinic.name} paymentsHref={paymentsHref} />
+      )}
       {tab === 'personalizacao' && <PersonalizationSettings clinicId={clinic.id} />}
       {tab === 'equipe' && (
         <TeamSettings
@@ -83,9 +85,6 @@ export function ClinicSettings({
             >
               <div className="settings-payment-links">
                 <ReceiptsLink api={api} href={paymentsHref} className="settings-link-button" />
-                <Link className="settings-link-button" href={`${paymentsHref}#sinais`}>
-                  <HandCoins size={16} aria-hidden /> Configurar sinais
-                </Link>
               </div>
             </SettingsCard>
           )}
