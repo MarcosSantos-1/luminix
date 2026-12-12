@@ -191,3 +191,8 @@ export function priceLabel(
   if (service.priceType === 'quote') return 'Sob consulta'
   return `${service.priceType === 'from' ? 'A partir de ' : ''}${money(cents)}`
 }
+
+/** Whether the service attends this person; an unknown sex hides nothing. */
+export function fitsAudience(audience?: string | null, sex?: string | null) {
+  return !sex || !audience || audience === 'all' || (audience === 'women') === (sex === 'female')
+}

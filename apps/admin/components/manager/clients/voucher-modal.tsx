@@ -3,7 +3,7 @@
 import { Button, toast } from '@heroui/react'
 import { ChevronDown, Clock, Gift, Search, TicketPercent } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Service } from '../business/catalog-model'
+import { fitsAudience, type Service } from '../business/catalog-model'
 import {
   DateInputField,
   MoneyField,
@@ -45,10 +45,12 @@ function durationText(minutes: number) {
 /** Escolher o serviço do voucher: busca, preço e duração; tocar já escolhe. */
 function ServicePickerModal({
   services,
+  sex,
   onPick,
   onClose,
 }: {
   services: Service[] | null
+  sex: string | null
   onPick: (service: Service) => void
   onClose: () => void
 }) {
@@ -57,6 +59,7 @@ function ServicePickerModal({
   const list = (services ?? []).filter(
     (item) =>
       item.status === 'active' &&
+      fitsAudience(item.audience, sex) &&
       // A voucher only discounts a service of fixed price.
       item.priceType === 'fixed' &&
       (!needle || `${item.name} ${item.category}`.toLocaleLowerCase('pt-BR').includes(needle)),
@@ -120,6 +123,8 @@ export function VoucherModal({
 }) {
   const [client, setClient] = useState(initialClient)
   const [vouchers, setVouchers] = useState<ClientVoucher[]>([])
+  // Comes with the vouchers; until then the service list waits.
+  const [clientSex, setClientSex] = useState<string | null | undefined>(undefined)
   const [type, setType] = useState<ClientVoucher['discount_type']>('percent')
   const [amount, setAmount] = useState('')
   const [service, setService] = useState<Service | null>(null)
@@ -163,8 +168,12 @@ export function VoucherModal({
     if (!path) return
     let active = true
     void api
-      .get<{ vouchers: ClientVoucher[] }>(path)
-      .then((result) => active && setVouchers(result.vouchers))
+      .get<{ vouchers: ClientVoucher[]; clientSex?: string | null }>(path)
+      .then((result) => {
+        if (!active) return
+        setVouchers(result.vouchers)
+        setClientSex(result.clientSex ?? null)
+      })
       .catch(() => active && setLoadError('Não foi possível carregar os vouchers.'))
     return () => {
       active = false
@@ -254,6 +263,8 @@ export function VoucherModal({
                 onPress={() => {
                   setClient(null)
                   setVouchers([])
+                  setClientSex(undefined)
+                  setService(null)
                   setLoadError('')
                   resetNotice()
                 }}
@@ -404,7 +415,8 @@ export function VoucherModal({
       )}
       {picking ? (
         <ServicePickerModal
-          services={services}
+          services={clientSex === undefined && !loadError ? null : services}
+          sex={clientSex ?? null}
           onClose={() => setPicking(false)}
           onPick={(item) => {
             setService(item)

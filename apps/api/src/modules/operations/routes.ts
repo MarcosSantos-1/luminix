@@ -741,7 +741,12 @@ export async function operationRoutes(
             ORDER BY v.created_at DESC LIMIT 100`,
           [tenant.clinicId, request.params.clientId],
         )
-        return { vouchers: rows }
+        // The panel only offers services that attend this person.
+        const client = await connection.query(
+          'SELECT sex FROM luminix.clinic_clients WHERE clinic_id = $1 AND id = $2',
+          [tenant.clinicId, request.params.clientId],
+        )
+        return { vouchers: rows, clientSex: client.rows[0]?.sex ?? null }
       }),
   )
 
@@ -1401,6 +1406,7 @@ export async function operationRoutes(
           connection.query(
             `SELECT c.id, c.display_name,
                       CASE WHEN $2::boolean THEN c.contact_phone END AS contact_phone,
+                      c.sex,
                       m.small_object_key AS photo_key,
                       CASE WHEN $2::boolean THEN luminix.clinic_client_has_account_photo(c.clinic_id, c.id)
                         ELSE false END AS account_photo
@@ -1411,7 +1417,7 @@ export async function operationRoutes(
             [tenant.clinicId, can.has('client:read')],
           ),
           connection.query(
-            `SELECT id, name, category, duration_minutes, price_cents, price_type, luminix.service_rental_days(clinic_id, id, luminix.clinic_today(), 'infinity') AS rental_dates,
+            `SELECT id, name, category, audience, duration_minutes, price_cents, price_type, luminix.service_rental_days(clinic_id, id, luminix.clinic_today(), 'infinity') AS rental_dates,
               (SELECT jsonb_object_agg(day::text,luminix.minute_pairs(spans)) FROM
                 luminix.service_rental_calendar(s.clinic_id,s.id,$2::date,$3::date)) AS rental_hours
               FROM luminix.services s

@@ -36,6 +36,7 @@ import { professionalAvatar } from '@/components/onboarding/model'
 import { dateBr, initials, money, shortDateBr } from '../business/format'
 import { ClientAvatar } from '../client-photo'
 import { voucherDiscount, type ClientVoucher } from '../clients/voucher-modal'
+import { fitsAudience } from '../business/catalog-model'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { InviteClientActions } from '../clients/invite-client'
 import { QuickModal } from '../quick-modal'
@@ -70,6 +71,7 @@ type BookingClient = {
   photo_url?: string | null
   photo_large_url?: string | null
   account_photo?: boolean
+  sex?: 'female' | 'male' | null
 }
 
 export type BookingOptions = {
@@ -78,6 +80,7 @@ export type BookingOptions = {
     id: string
     name: string
     category?: string | null
+    audience?: string | null
     rental_dates?: string[] | null
     rental_hours?: Record<string, [number, number][]> | null
     duration_minutes: number
@@ -455,10 +458,11 @@ export function BookingModal({
   const selectableServices =
     lists?.services.filter(
       (item) =>
-        !item.rental_dates ||
-        (initialDate
-          ? item.rental_dates.includes(initialDate < today ? today : initialDate)
-          : item.rental_dates.some((day) => day >= today)),
+        fitsAudience(item.audience, client?.sex) &&
+        (!item.rental_dates ||
+          (initialDate
+            ? item.rental_dates.includes(initialDate < today ? today : initialDate)
+            : item.rental_dates.some((day) => day >= today))),
     ) ?? []
   // "Qual serviço?": searchable and split by category (the order of the first appearance).
   const serviceGroups = (() => {
@@ -803,6 +807,13 @@ export function BookingModal({
           clientId={clientId}
           clientName={clients.find((item) => item.id === clientId)?.display_name ?? 'a cliente'}
           today={today}
+          blockedServices={
+            new Set(
+              lists.services
+                .filter((item) => !fitsAudience(item.audience, client?.sex))
+                .map((item) => item.id),
+            )
+          }
           onBack={() => setSelling(false)}
           onSold={(message) => {
             setSelling(false)

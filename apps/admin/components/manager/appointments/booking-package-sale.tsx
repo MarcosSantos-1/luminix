@@ -19,6 +19,7 @@ export function BookingPackageSale({
   clientId,
   clientName,
   today,
+  blockedServices,
   onBack,
   onSold,
 }: {
@@ -26,6 +27,8 @@ export function BookingPackageSale({
   clientId: string
   clientName: string
   today: string
+  /** Services that do not attend this person: packages with any of them are not offered. */
+  blockedServices: Set<string>
   onBack: () => void
   onSold: (message: string) => void
 }) {
@@ -86,6 +89,12 @@ export function BookingPackageSale({
     }
   }
 
+  const packages = (catalog?.packages ?? []).filter(
+    (item) =>
+      ![item.serviceId, ...(item.items ?? []).map((line) => line.serviceId)].some(
+        (id) => id && blockedServices.has(id),
+      ),
+  )
   const installment = picked ? Math.ceil(picked.priceCents / Math.max(1, picked.sessions)) : 0
 
   return (
@@ -108,9 +117,9 @@ export function BookingPackageSale({
             <div className="bk-sale-loading">
               <Spinner size="sm" aria-label="Carregando" />
             </div>
-          ) : catalog.packages.length ? (
+          ) : packages.length ? (
             <ul className="bk-sale-list">
-              {catalog.packages.map((item) => (
+              {packages.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => choose(item)}>
                     <span className="bk-sale-icon" aria-hidden>

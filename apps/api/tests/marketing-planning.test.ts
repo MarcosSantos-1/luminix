@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -228,6 +229,16 @@ describe('voucher automático', () => {
       if (gift && typeof gift.message !== 'function') {
         expect(gift.message.text).toContain('15% de desconto')
         expect(gift.message.text).toContain('Volta logo!')
+      }
+      // Once on the send record it leaves the queue, so new ones are never stuck behind it.
+      if (gift) {
+        const reference = createHash('sha256')
+          .update(JSON.stringify([clinics.get('a'), gift.key]))
+          .digest('hex')
+        await connection.query('SELECT luminix.claim_whatsapp_dispatch($1)', [reference])
+        expect(
+          await voucherNotices(pool, channel(), clinics.get('a')!, identities.get('a')!),
+        ).toEqual([])
       }
       expect((await page('a')).sent).toEqual([
         expect.objectContaining({
