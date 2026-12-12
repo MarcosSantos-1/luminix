@@ -12,7 +12,7 @@ export function demoSpaceCode(slug: string) {
 export function summarizeSpace(clinic: PublicClinic): SpaceSummary {
   const demo = Boolean(getPreviewClinic(clinic.slug))
   // The space's own choice wins; without one, what most of its services are.
-  const chosen = clinic.heroCategory
+  const chosen = clinic.spaceCategory ?? clinic.heroCategory
   const category =
     chosen && Object.hasOwn(clinicCategories, chosen)
       ? (chosen as keyof typeof clinicCategories)

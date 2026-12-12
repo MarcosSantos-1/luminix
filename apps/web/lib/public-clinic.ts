@@ -46,6 +46,8 @@ export type PublicClinic = {
   name: string
   theme: string
   heroCategory?: string | null
+  /** What the space is (sign-up question); the cover (heroCategory) does not change it. */
+  spaceCategory?: string | null
   /** Chosen hero artwork ids (packages/contracts hero-art); unknown ids are ignored. */
   hero?: { bg?: string; art?: string } | null
   /** "links" page style (0084): buttons in order and the space's own background photo. */

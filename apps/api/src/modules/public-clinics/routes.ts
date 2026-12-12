@@ -18,7 +18,8 @@ function publicClinicSummary(projection: Record<string, unknown>) {
     state: location.state ?? null,
     address: [location.line, location.number].filter(Boolean).join(', ') || null,
     district: location.district ?? null,
-    category: clinic.heroCategory ?? null,
+    // The space's own category (sign-up); the cover image (heroCategory) never defines it.
+    category: clinic.spaceCategory ?? clinic.heroCategory ?? null,
   }
 }
 

@@ -70,9 +70,10 @@ export function dominantClinicCategory(services: PublicService[]): ClinicCategor
 /** The space's own category: what it chose, or what most of its services are. */
 export function spaceCategoryOf(clinic: {
   heroCategory?: string | null
+  spaceCategory?: string | null
   services: PublicService[]
 }) {
-  const chosen = clinic.heroCategory
+  const chosen = clinic.spaceCategory ?? clinic.heroCategory
   return chosen && Object.hasOwn(clinicCategories, chosen)
     ? (chosen as ClinicCategory)
     : dominantClinicCategory(clinic.services)
