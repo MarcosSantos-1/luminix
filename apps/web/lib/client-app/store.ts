@@ -16,6 +16,7 @@ import {
   reauthenticateWithPopup,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  linkWithRedirect,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
@@ -709,6 +710,15 @@ export async function signIn(emailInput: string, password: string): Promise<stri
   }
 }
 
+/** Opened from the home screen ("Adicionar à Tela de Início") instead of a browser tab. */
+function installedApp() {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  )
+}
+
 /**
  * Google or Apple. The first time, the client profile is created from the account's name and
  * e-mail (see `onUser`); the anamnesis comes next, as with e-mail sign-up.
@@ -721,6 +731,12 @@ export async function signInWith(kind: 'google' | 'apple'): Promise<string | nul
     provider.setCustomParameters({ locale: 'pt_BR' })
   } else provider.setCustomParameters({ prompt: 'select_account' })
   try {
+    // Installed on the iPhone's home screen the popup never reports back (the button would stay
+    // "Abrindo o Google…" forever): the same window goes to Google/Apple and comes back instead.
+    if (installedApp()) {
+      await signInWithRedirect(clientAuth(), provider)
+      return null
+    }
     await signInWithPopup(clientAuth(), provider)
     return null
   } catch (error) {
@@ -777,6 +793,10 @@ export async function connectGoogle(): Promise<string | null> {
   const user = clientAuth().currentUser
   if (!user) return 'Sessão encerrada. Entre de novo.'
   try {
+    if (installedApp()) {
+      await linkWithRedirect(user, new GoogleAuthProvider())
+      return null
+    }
     await linkWithPopup(user, new GoogleAuthProvider())
     return null
   } catch (error) {
