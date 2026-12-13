@@ -61,7 +61,9 @@ export default async function ServiceCatalog({
         backHref={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}
       />
       {banner ? (
-        <div className="clinic-catalog-banner">
+        <div
+          className={`clinic-catalog-banner${clinic.banners?.[0]?.imageUrl ? '' : ' is-portrait'}`}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={banner} alt={clinic.banners?.[0]?.title ?? clinic.name} />
         </div>

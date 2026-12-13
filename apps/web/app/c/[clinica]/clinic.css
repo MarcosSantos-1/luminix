@@ -3444,3 +3444,18 @@ html:has(.clinic-site[data-theme='azul']) {
 .clinic-site {
   border-top: env(safe-area-inset-top) solid var(--clinic-deep);
 }
+
+/* Sem banner próprio, o catálogo mostra o retrato recortado da categoria: ele fica num painel
+   com as cores do espaço, inteiro e apoiado no canto, em vez de solto sobre o fundo claro. */
+.clinic-catalog-banner.is-portrait {
+  position: relative;
+  isolation: isolate;
+  margin-top: 20px;
+  background:
+    radial-gradient(circle at 80% 20%, #ffffff22, transparent 50%),
+    linear-gradient(118deg, var(--clinic-deep) 0%, var(--clinic-accent) 100%);
+}
+.clinic-catalog-banner.is-portrait img {
+  object-fit: contain;
+  object-position: right bottom;
+}
