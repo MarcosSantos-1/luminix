@@ -28,7 +28,7 @@ export function ContactFields({
       <Field
         label="Celular (obrigatório)"
         value={formatPhoneInput(value.phone)}
-        placeholder="(11) 91234-5678"
+        placeholder="(11) 99999-9999"
         maxLength={19}
         onChangeText={(phone) => onChange({ ...value, phone })}
         keyboardType="phone-pad"

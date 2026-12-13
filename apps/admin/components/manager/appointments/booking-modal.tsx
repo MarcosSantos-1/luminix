@@ -1493,7 +1493,7 @@ export function QuickClientModal({
           label="WhatsApp"
           isRequired
           inputMode="tel"
-          placeholder="(11) 98765-4321"
+          placeholder="(11) 99999-9999"
           description="Com DDD. Confirmações e lembretes saem por aqui."
           value={form.phone}
           onChange={(phone) => {

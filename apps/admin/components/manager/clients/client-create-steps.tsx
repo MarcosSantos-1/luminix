@@ -246,7 +246,7 @@ export function ClientCreateSteps({
             isRequired
             type="tel"
             inputMode="tel"
-            placeholder="(11) 98765-4321"
+            placeholder="(11) 99999-9999"
             value={form.phone}
             description="Com DDD. Confirmações e lembretes saem por aqui."
             onChange={(phone) =>

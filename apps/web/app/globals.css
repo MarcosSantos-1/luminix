@@ -253,3 +253,17 @@ input:focus-visible {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Autofill (sugestão do teclado/navegador) não pinta o campo: fica o fundo do próprio campo. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--autofill-fg, var(--foreground));
+  caret-color: var(--autofill-fg, var(--foreground));
+  box-shadow: 0 0 0 1000px transparent inset;
+  background-clip: text;
+  transition:
+    background-color 600000s 0s,
+    color 600000s 0s;
+}

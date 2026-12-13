@@ -25,7 +25,7 @@ export function ContactFields({
           type="tel"
           inputMode="tel"
           required
-          placeholder="(11) 91234-5678"
+          placeholder="(11) 99999-9999"
           defaultValue={formatPhoneInput(phone)}
           autoComplete="tel"
           onInput={(event) => {

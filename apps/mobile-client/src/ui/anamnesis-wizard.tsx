@@ -9,6 +9,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -565,6 +566,7 @@ export function AnamnesisWizard({
     mode === 'new' ? {} : { ...(initial?.answers ?? {}) },
   )
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
+  const [viewingPhoto, setViewingPhoto] = useState(false)
   const [contact, setContact] = useState<Contact>(account)
   const [busy, setBusy] = useState(false)
   const [documentPhoto, setDocumentPhoto] = useState('')
@@ -917,7 +919,10 @@ export function AnamnesisWizard({
                   />
                 ) : question.kind === 'photo' ? (
                   <View key="photo" style={{ alignItems: 'center', gap: 16, paddingVertical: 10 }}>
-                    <View
+                    <Press
+                      label={photo ? 'Ver foto maior' : 'Sua foto'}
+                      disabled={!photo}
+                      onPress={() => setViewingPhoto(true)}
                       style={{
                         width: 168,
                         height: 168,
@@ -933,7 +938,56 @@ export function AnamnesisWizard({
                       ) : (
                         <Icon name="user" size={54} color={palette.accent} />
                       )}
-                    </View>
+                    </Press>
+                    {photo ? (
+                      <Text style={{ color: palette.muted, fontSize: 13 }}>Toque na foto para ver maior</Text>
+                    ) : null}
+                    <Modal
+                      visible={viewingPhoto && Boolean(photo)}
+                      transparent
+                      animationType="fade"
+                      onRequestClose={() => setViewingPhoto(false)}
+                    >
+                      <View
+                        style={{
+                          flex: 1,
+                          backgroundColor: 'rgba(10,4,8,0.92)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: 24,
+                          gap: 22,
+                        }}
+                      >
+                        {photo ? (
+                          <Image
+                            source={{ uri: photo }}
+                            style={{ width: '100%', aspectRatio: 1, borderRadius: 28 }}
+                            resizeMode="cover"
+                          />
+                        ) : null}
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                          <Press
+                            label="Remover foto"
+                            onPress={() => {
+                              setPhoto('')
+                              setViewingPhoto(false)
+                            }}
+                            style={[styles.chip, { backgroundColor: colors.danger }]}
+                          >
+                            <Icon name="trash-2" size={17} color="#fff" />
+                            <Text style={[styles.chipText, { color: '#fff' }]}>Remover</Text>
+                          </Press>
+                          <Press
+                            label="Fechar"
+                            onPress={() => setViewingPhoto(false)}
+                            style={[styles.chip, { backgroundColor: '#ffffff' }]}
+                          >
+                            <Icon name="x" size={17} color={colors.ink} />
+                            <Text style={styles.chipText}>Fechar</Text>
+                          </Press>
+                        </View>
+                      </View>
+                    </Modal>
                     <View style={{ flexDirection: 'row', gap: 10 }}>
                       <Press
                         onPress={() => void pick('camera')}

@@ -90,7 +90,7 @@ function validate(form: ProfileForm) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
     errors.email = 'Confira o e-mail. Exemplo: maria@gmail.com'
   if (!toE164Phone(form.phone))
-    errors.phone = 'Confira o telefone com DDD. Exemplo: (11) 98765-4321'
+    errors.phone = 'Confira o telefone com DDD. Exemplo: (11) 99999-9999'
   if (form.whatsapp && !toE164Phone(form.whatsapp))
     errors.whatsapp = 'Confira o WhatsApp com DDD, ou deixe em branco.'
   const yearProblem = foundedYearProblem(form.foundedYear)
@@ -344,7 +344,7 @@ function ProfileEditor({
               inputMode="tel"
               value={form.phone}
               required
-              placeholder="(11) 98765-4321"
+              placeholder="(11) 99999-9999"
               error={errors.phone}
               autoComplete="tel"
               onChange={(phone) => set({ phone: formatBrPhone(phone) })}
@@ -368,7 +368,7 @@ function ProfileEditor({
               type="tel"
               inputMode="tel"
               value={form.whatsapp}
-              placeholder="(11) 98765-4321"
+              placeholder="(11) 99999-9999"
               error={errors.whatsapp}
               hint="Clientes tocam no botão e já abrem a conversa com você."
               onChange={(whatsapp) => set({ whatsapp: formatBrPhone(whatsapp) })}

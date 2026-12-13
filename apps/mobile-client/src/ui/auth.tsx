@@ -224,7 +224,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
                   keyboardType="phone-pad"
                   autoComplete="tel"
                   textContentType="telephoneNumber"
-                  placeholder="(11) 90000-0000"
+                  placeholder="(11) 99999-9999"
                 />
               )}
               <Field

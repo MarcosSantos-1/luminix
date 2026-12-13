@@ -895,7 +895,9 @@ export function whatsappRoutes(
   })
   // On Fly only the `worker` group runs the minute timer; `app` machines just serve requests.
   if (process.env.FLY_PROCESS_GROUP === 'app') return
-  const timer = setInterval(tick, 60000)
+  // Every 20 s by default: a booking's message waited up to a minute just for this timer.
+  const every = Math.max(10_000, Number(process.env.WHATSAPP_TICK_MS) || 20_000)
+  const timer = setInterval(tick, every)
   timer.unref()
   app.addHook('onClose', async () => clearInterval(timer))
 }

@@ -12,7 +12,9 @@ import {
   ClipboardCheck,
   ImagePlus,
   RefreshCw,
+  Trash2,
   UserRound,
+  X,
 } from 'lucide-react'
 import {
   birthDateProblem,
@@ -432,6 +434,7 @@ export function AnamnesisWizard({
     ...(locked.birthDate ? { birthDate: locked.birthDate } : {}),
   }))
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
+  const [viewingPhoto, setViewingPhoto] = useState(false)
   const [contact, setContact] = useState<Contact>(account)
   const [busy, setBusy] = useState(false)
   const [documentPhoto, setDocumentPhoto] = useState('')
@@ -682,13 +685,53 @@ export function AnamnesisWizard({
                   </div>
                 ) : question.kind === 'photo' ? (
                   <div key="photo" className="aw-photo" data-filled={photo ? true : undefined}>
-                    <span className="aw-photo-frame">
-                      {photo ? (
+                    {photo ? (
+                      <button
+                        type="button"
+                        className="aw-photo-frame aw-photo-zoom"
+                        onClick={() => setViewingPhoto(true)}
+                        aria-label="Ver foto maior"
+                      >
                         <img src={photo} alt="Sua foto" />
-                      ) : (
+                      </button>
+                    ) : (
+                      <span className="aw-photo-frame">
                         <UserRound size={64} aria-hidden />
-                      )}
-                    </span>
+                      </span>
+                    )}
+                    {photo && <small className="aw-photo-tip">Toque na foto para ver maior</small>}
+                    {viewingPhoto && photo && (
+                      <div
+                        className="aw-photo-viewer"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Sua foto"
+                        onClick={() => setViewingPhoto(false)}
+                      >
+                        <div onClick={(event) => event.stopPropagation()}>
+                          <img src={photo} alt="Sua foto em tamanho maior" />
+                          <div className="aw-photo-viewer-actions">
+                            <button
+                              type="button"
+                              className="aw-photo-button is-danger"
+                              onClick={() => {
+                                setPhoto('')
+                                setViewingPhoto(false)
+                              }}
+                            >
+                              <Trash2 size={18} aria-hidden /> Remover
+                            </button>
+                            <button
+                              type="button"
+                              className="aw-photo-button"
+                              onClick={() => setViewingPhoto(false)}
+                            >
+                              <X size={18} aria-hidden /> Fechar
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <div className="aw-photo-buttons">
                       <label className="aw-photo-button is-primary">
                         <Camera size={20} aria-hidden />
