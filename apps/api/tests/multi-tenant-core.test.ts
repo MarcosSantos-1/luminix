@@ -270,6 +270,7 @@ describe('versioned core migration', () => {
       { name: '0158_platform_insights_goals.sql' },
       { name: '0159_platform_tables_rls.sql' },
       { name: '0160_platform_referrals_observability.sql' },
+      { name: '0161_platform_clinics_payments.sql' },
     ])
   })
 

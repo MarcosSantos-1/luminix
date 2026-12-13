@@ -200,3 +200,13 @@ describe('Kommite panel: referrals, announcements and observability', () => {
     expect(obs.errors[0]).toMatchObject({ route: '/x', status: 500 })
   })
 })
+
+describe('Kommite panel: in-app payments', () => {
+  it('shows the payment choice and no Stripe status without a connected account', async () => {
+    const list = (await call('GET', '/platform/clinics', 'boss')).json().clinics
+    expect(list.find((c: { id: string }) => c.id === clinic)).toHaveProperty('inAppPayments')
+    const stripe = await call('GET', `/platform/clinics/${clinic}/stripe`, 'boss')
+    expect(stripe.json()).toEqual({ status: null })
+    expect((await call('GET', `/platform/clinics/${clinic}/stripe`, 'staff')).statusCode).toBe(403)
+  })
+})

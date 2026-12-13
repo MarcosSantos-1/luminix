@@ -586,4 +586,31 @@ export async function platformRoutes(
       return { ok: true }
     },
   )
+
+  // Live Stripe Connect status of one space, read on demand (never stored by the panel).
+  app.get<{ Params: { clinicId: string } }>(
+    '/platform/clinics/:clinicId/stripe',
+    {
+      schema: {
+        params: { type: 'object', properties: { clinicId: { type: 'string', pattern: uuid } } },
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      const account = await database.query(
+        `SELECT luminix.platform_stripe_account($1::uuid, $2::uuid) AS id`,
+        [identity, request.params.clinicId],
+      )
+      const accountId = account.rows[0]?.id as string | null
+      if (!accountId) return { status: null }
+      try {
+        const { createConnectProvider } = await import('../payments/stripe-connect.js')
+        return { status: await createConnectProvider().status(accountId) }
+      } catch (error) {
+        request.log.warn({ event: 'platform_stripe_status_failed', err: (error as Error).message })
+        return reply.code(502).send({ error: 'Stripe indisponível' })
+      }
+    },
+  )
 }
