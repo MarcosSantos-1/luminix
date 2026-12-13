@@ -210,3 +210,28 @@ describe('Kommite panel: in-app payments', () => {
     expect((await call('GET', `/platform/clinics/${clinic}/stripe`, 'staff')).statusCode).toBe(403)
   })
 })
+
+describe('Kommite panel: someone keeps trying and failing', () => {
+  it('groups three refusals of the same action of a space within an hour', async () => {
+    const entry = (status: number) => ({
+      at: new Date().toISOString(),
+      method: 'POST',
+      route: '/clinics/:clinicId/onboarding/complete',
+      status,
+      message: 'Invalid professional hours',
+      clinicId: clinic,
+    })
+    await database.query(
+      "SELECT luminix.platform_record_requests('app:x', now(), 3, 0, 3, 30, 10, $1::jsonb)",
+      [JSON.stringify([entry(400), entry(400)])],
+    )
+    expect(await v('SELECT luminix.platform_repeated_failures() AS v')).toEqual([])
+    await database.query(
+      "SELECT luminix.platform_record_requests('app:x', now(), 1, 0, 1, 10, 10, $1::jsonb)",
+      [JSON.stringify([entry(400), { ...entry(400), clinicId: 'nada-disso' }])],
+    )
+    const repeated = await v('SELECT luminix.platform_repeated_failures() AS v')
+    expect(repeated).toHaveLength(1)
+    expect(repeated[0]).toMatchObject({ clinicId: clinic, count: 3, status: 400 })
+  })
+})

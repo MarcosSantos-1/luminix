@@ -9,6 +9,7 @@ type ErrorEntry = {
   route: string
   status: number
   message: string | null
+  clinicId?: string
 }
 
 /**
@@ -40,7 +41,26 @@ export function installRequestMetrics(app: FastifyInstance, database: SqlConnect
           status: reply.statusCode,
           message: failures.get(request) ?? null,
         })
-    } else if (reply.statusCode >= 400) bucket.e4 += 1
+    } else if (reply.statusCode >= 400) {
+      bucket.e4 += 1
+      // A space's action refused (400/409/422): kept with the space, so the watchdog can tell
+      // when someone keeps trying and failing. Sign-in, missing pages and rate limits are not.
+      const clinicId = (request.params as { clinicId?: string } | undefined)?.clinicId
+      if (
+        clinicId &&
+        request.method !== 'GET' &&
+        [400, 409, 422].includes(reply.statusCode) &&
+        errors.length < 100
+      )
+        errors.push({
+          at: new Date().toISOString(),
+          method: request.method,
+          route,
+          status: reply.statusCode,
+          message: failures.get(request) ?? null,
+          clinicId,
+        })
+    }
   })
   async function flush() {
     if (!bucket.requests) return

@@ -18,6 +18,18 @@ type Signals = {
 
 const STALE_SECONDS = 300
 
+/** Plain words for the action that keeps failing. */
+export function actionLabel(route: string) {
+  if (route.includes('/onboarding/complete')) return 'Concluir o cadastro (onboarding)'
+  if (route.includes('/onboarding')) return 'Salvar o cadastro (onboarding)'
+  if (route.includes('/availability')) return 'Salvar o horário do espaço'
+  if (route.includes('/team')) return 'Salvar a equipe ou a rotina de alguém'
+  if (route.includes('/appointments')) return 'Mexer num agendamento'
+  if (route.includes('/clients')) return 'Salvar um cliente'
+  if (route.includes('/services')) return 'Salvar um serviço'
+  return 'Uma ação do painel'
+}
+
 /** Health checks of the Kommite panel. Pure: returns every alert with its state. */
 export function evaluateHealth(signals: Signals, group: string, apiHealthy: boolean | null) {
   const config = marketingConfig()
@@ -125,6 +137,39 @@ export function startPlatformWatchdog(
           )
       }
       if (group === 'worker') {
+        // Someone keeps trying and the system keeps refusing: one alert per space and action.
+        const repeated = (await database.query('SELECT luminix.platform_repeated_failures() AS v'))
+          .rows[0]?.v as {
+          clinicId: string
+          clinicName: string | null
+          ownerEmail: string | null
+          route: string
+          status: number
+          count: number
+          message: string | null
+        }[]
+        for (const item of repeated ?? []) {
+          const key = `repeat:${item.clinicId.slice(0, 8)}:${item.route}`.slice(0, 80)
+          const title = `${item.clinicName ?? 'Um espaço'} tentou ${item.count}× e deu erro`
+          const detail = `${actionLabel(item.route)} (${item.route}) recusou ${item.count} vezes na última hora, código ${item.status}${item.message ? `: ${item.message}` : ''}. Dono: ${item.ownerEmail ?? '—'}.`
+          const result = (
+            await database.query('SELECT luminix.platform_alert($1, true, $2) AS v', [key, detail])
+          ).rows[0]?.v as { notify: 'opened' | 'still' | null; email: string | null }
+          if (result?.notify && result.email)
+            await send(platformAlertEmail({ to: result.email, kind: result.notify, title, detail }))
+        }
+        // Closes the ones that stopped failing.
+        const open = (
+          await database.query("SELECT key FROM luminix.platform_alert_keys('repeat:') AS key")
+        ).rows.map((row) => String(row.key))
+        const firing = new Set(
+          (repeated ?? []).map((item) =>
+            `repeat:${item.clinicId.slice(0, 8)}:${item.route}`.slice(0, 80),
+          ),
+        )
+        for (const key of open)
+          if (!firing.has(key))
+            await database.query('SELECT luminix.platform_alert($1, false, NULL)', [key])
         await database.query('SELECT luminix.platform_qualify_referrals()')
         const goals = (await database.query('SELECT luminix.platform_claim_goals() AS v')).rows[0]
           ?.v as {
