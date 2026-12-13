@@ -81,3 +81,57 @@ describe('Kommite platform admin', () => {
     expect(removed.json().access.complimentary).toBe(false)
   })
 })
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const v = async (sql: string): Promise<any> => (await database.query(sql)).rows[0]?.v
+
+describe('Kommite panel: goals, alerts, feedback and e-mails', () => {
+  it('renders every e-mail template and manages goals and feedback', async () => {
+    const emails = await call('GET', '/platform/emails', 'boss')
+    expect(emails.statusCode).toBe(200)
+    expect(emails.json().emails.length).toBeGreaterThan(10)
+    expect((await call('GET', '/platform/emails', 'staff')).statusCode).toBe(403)
+    const goals = await call('GET', '/platform/goals', 'boss')
+    expect(goals.json().goals.map((g: { target: number }) => g.target)).toContain(1000)
+    const created = await app.inject({
+      method: 'POST',
+      url: '/platform/feedback',
+      headers: { authorization: 'Bearer boss' },
+      payload: {
+        kind: 'todo',
+        title: 'Arrumar algo',
+        source: 'panel',
+        status: 'open',
+        priority: 'high',
+      },
+    })
+    expect(created.statusCode).toBe(200)
+    expect((await call('GET', '/platform/feedback', 'boss')).json().items).toHaveLength(1)
+    expect((await call('GET', '/platform/clinics', 'boss')).statusCode).toBe(200)
+    expect((await call('GET', '/platform/overview', 'boss')).json().onboardingSteps).toBeDefined()
+  })
+
+  it('claims a reached goal once and opens/resolves an alert once', async () => {
+    await app.inject({
+      method: 'PUT',
+      url: '/platform/settings/alert-email',
+      headers: { authorization: 'Bearer boss' },
+      payload: { email: 'dono@example.com' },
+    })
+    await app.inject({
+      method: 'POST',
+      url: '/platform/goals',
+      headers: { authorization: 'Bearer boss' },
+      payload: { metric: 'spaces', target: 1, label: 'Primeiro espaço', active: true },
+    })
+    const first = await v('SELECT luminix.platform_claim_goals() AS v')
+    expect(first.goals.map((g: { label: string }) => g.label)).toEqual(['Primeiro espaço'])
+    expect((await v('SELECT luminix.platform_claim_goals() AS v')).goals).toEqual([])
+    const open = (await database.query("SELECT luminix.platform_alert('x', true, 'd') AS v"))
+      .rows[0].v
+    expect(open).toMatchObject({ notify: 'opened', email: 'dono@example.com' })
+    expect((await v("SELECT luminix.platform_alert('x', true, 'd') AS v")).notify).toBeNull()
+    expect((await v("SELECT luminix.platform_alert('x', false, 'd') AS v")).notify).toBe('resolved')
+    expect((await v('SELECT luminix.platform_health_signals() AS v')).heartbeats).toBeDefined()
+  })
+})

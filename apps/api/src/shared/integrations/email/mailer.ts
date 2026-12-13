@@ -17,6 +17,7 @@ export type EmailTag =
   | 'appointment_no_show'
   | 'appointment_link'
   | 'connect_status'
+  | 'platform_alert'
 
 export type OutgoingEmail = {
   to: string

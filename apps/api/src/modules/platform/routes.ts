@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
+import { emailSamples, previewHtml } from './email-samples.js'
 
 type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>
 
@@ -225,6 +226,227 @@ export async function platformRoutes(
       const identity = await admin(request, reply)
       if (!identity) return reply
       await database.query('SELECT luminix.platform_announcement_delete($1::uuid, $2::uuid)', [
+        identity,
+        request.params.id,
+      ])
+      return { ok: true }
+    },
+  )
+
+  const r2Base = process.env.R2_PUBLIC_BASE_URL ?? null
+  app.get('/platform/config', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const { marketingConfig } = await import('../marketing/engine/config.js')
+    const config = marketingConfig()
+    return {
+      mediaBaseUrl: r2Base,
+      ai: {
+        dailyUsd: config.globalDailyUsd,
+        monthlyUsd: config.globalMonthlyUsd,
+        clinicMonthlyUsd: config.clinicMonthlyUsd,
+      },
+      whatsappBrazilBlocked: true,
+    }
+  })
+
+  app.get('/platform/emails', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    return {
+      emails: emailSamples().map(({ email, ...sample }) => ({
+        ...sample,
+        subject: email.subject,
+        fromName: email.fromName ?? null,
+        html: previewHtml(email),
+      })),
+    }
+  })
+
+  app.put<{ Body: { email: string } }>(
+    '/platform/settings/alert-email',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email'],
+          additionalProperties: false,
+          properties: { email: { type: 'string', minLength: 3, maxLength: 320 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      try {
+        await database.query('SELECT luminix.platform_set_alert_email($1::uuid, $2)', [
+          identity,
+          request.body.email.trim(),
+        ])
+      } catch (error) {
+        if ((error as { code?: string }).code === '22023')
+          return reply.code(400).send({ error: 'E-mail inválido' })
+        throw error
+      }
+      return { ok: true }
+    },
+  )
+
+  app.get('/platform/goals', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const result = await database.query('SELECT luminix.platform_goals_list($1::uuid) AS v', [
+      identity,
+    ])
+    return { goals: result.rows[0]?.v ?? [] }
+  })
+  const goalBody = {
+    type: 'object',
+    required: ['metric', 'target', 'label', 'active'],
+    additionalProperties: false,
+    properties: {
+      metric: {
+        type: 'string',
+        enum: ['active_non_exempt', 'paying', 'spaces', 'clients', 'appointments_month'],
+      },
+      target: { type: 'integer', minimum: 1, maximum: 10_000_000 },
+      label: { type: 'string', minLength: 1, maxLength: 120 },
+      active: { type: 'boolean' },
+    },
+  } as const
+  type GoalBody = { metric: string; target: number; label: string; active: boolean }
+  const saveGoal = async (identity: string, id: string | null, b: GoalBody) =>
+    (
+      await database.query(
+        'SELECT luminix.platform_goal_save($1::uuid, $2::uuid, $3, $4, $5, $6) AS id',
+        [identity, id, b.metric, b.target, b.label.trim(), b.active],
+      )
+    ).rows[0]
+  app.post<{ Body: GoalBody }>(
+    '/platform/goals',
+    { schema: { body: goalBody } },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      try {
+        return await saveGoal(identity, null, request.body)
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505')
+          return reply.code(409).send({ error: 'Já existe essa meta' })
+        throw error
+      }
+    },
+  )
+  app.put<{ Params: { id: string }; Body: GoalBody }>(
+    '/platform/goals/:id',
+    {
+      schema: {
+        params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } },
+        body: goalBody,
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      return saveGoal(identity, request.params.id, request.body)
+    },
+  )
+  app.delete<{ Params: { id: string } }>(
+    '/platform/goals/:id',
+    {
+      schema: { params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } } },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      await database.query('SELECT luminix.platform_goal_delete($1::uuid, $2::uuid)', [
+        identity,
+        request.params.id,
+      ])
+      return { ok: true }
+    },
+  )
+
+  app.get('/platform/feedback', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const result = await database.query('SELECT luminix.platform_feedback_list($1::uuid) AS v', [
+      identity,
+    ])
+    return { items: result.rows[0]?.v ?? [] }
+  })
+  const feedbackBody = {
+    type: 'object',
+    required: ['kind', 'title', 'source', 'status', 'priority'],
+    additionalProperties: false,
+    properties: {
+      kind: { type: 'string', enum: ['suggestion', 'feedback', 'bug', 'improvement', 'todo'] },
+      title: { type: 'string', minLength: 1, maxLength: 160 },
+      body: { type: ['string', 'null'], maxLength: 4000 },
+      source: { type: 'string', enum: ['panel', 'support', 'app', 'whatsapp'] },
+      clinicId: { type: ['string', 'null'], pattern: uuid },
+      status: { type: 'string', enum: ['open', 'doing', 'done', 'dismissed'] },
+      priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+    },
+  } as const
+  type FeedbackBody = {
+    kind: string
+    title: string
+    body?: string | null
+    source: string
+    clinicId?: string | null
+    status: string
+    priority: string
+  }
+  const saveFeedback = async (identity: string, id: string | null, b: FeedbackBody) =>
+    (
+      await database.query(
+        `SELECT luminix.platform_feedback_save($1::uuid, $2::uuid, $3, $4, $5, $6, $7::uuid, $8, $9) AS id`,
+        [
+          identity,
+          id,
+          b.kind,
+          b.title.trim(),
+          b.body ?? null,
+          b.source,
+          b.clinicId ?? null,
+          b.status,
+          b.priority,
+        ],
+      )
+    ).rows[0]
+  app.post<{ Body: FeedbackBody }>(
+    '/platform/feedback',
+    { schema: { body: feedbackBody } },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      return saveFeedback(identity, null, request.body)
+    },
+  )
+  app.put<{ Params: { id: string }; Body: FeedbackBody }>(
+    '/platform/feedback/:id',
+    {
+      schema: {
+        params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } },
+        body: feedbackBody,
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      return saveFeedback(identity, request.params.id, request.body)
+    },
+  )
+  app.delete<{ Params: { id: string } }>(
+    '/platform/feedback/:id',
+    {
+      schema: { params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } } },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      await database.query('SELECT luminix.platform_feedback_delete($1::uuid, $2::uuid)', [
         identity,
         request.params.id,
       ])

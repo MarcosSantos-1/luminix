@@ -18,6 +18,7 @@ import {
 } from './shared/integrations/firebase/admin.js'
 import { createFirebaseStaffDirectory } from './shared/integrations/firebase/staff-directory.js'
 import { createResendMailer } from './shared/integrations/email/mailer.js'
+import { startPlatformWatchdog } from './modules/platform/watchdog.js'
 
 if (existsSync('.env')) {
   loadEnvFile('.env')
@@ -34,6 +35,7 @@ try {
   await database.end()
   throw error
 }
+const platformMailer = createResendMailer()
 const app = await buildApp(
   {
     logger: createLoggerOptions(config),
@@ -46,7 +48,7 @@ const app = await buildApp(
       await getFirebaseAdminAuth().deleteUser(uid)
     },
     staffDirectory: createFirebaseStaffDirectory(),
-    mailer: createResendMailer(),
+    mailer: platformMailer,
     adminOrigin: process.env.ADMIN_APP_ORIGIN,
   },
 )
@@ -83,6 +85,7 @@ async function beat() {
 void beat()
 const heartbeatTimer = setInterval(() => void beat(), 60_000)
 heartbeatTimer.unref()
+const stopWatchdog = startPlatformWatchdog(database, platformMailer, app.log)
 if (background) void expirePixHolds()
 const stopPush = background ? startPushWorker(database, app.log) : () => undefined
 const stopBirthdays = background
@@ -110,6 +113,7 @@ const stopMarketing =
 app.addHook('onClose', async () => {
   if (pixTimer) clearInterval(pixTimer)
   clearInterval(heartbeatTimer)
+  stopWatchdog?.()
   stopPush()
   stopBirthdays()
   stopMarketing?.()
