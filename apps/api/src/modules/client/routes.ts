@@ -505,11 +505,13 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     async (request, reply) =>
       asClient(request, reply, null, async (connection) => {
         try {
-          return (
+          const claim = (
             await connection.query('SELECT luminix.client_claim_from_link($1) AS claim', [
               hashLinkToken(request.params.token),
             ])
-          ).rows[0]?.claim
+          ).rows[0]?.claim as { slug?: string } | undefined
+          if (claim?.slug) request.noticeSlug = claim.slug
+          return claim
         } catch (error) {
           const code = (error as { code?: string }).code
           if (code === 'P0002') return reply.code(404).send({ error: 'Link not found' })

@@ -140,7 +140,10 @@ export async function appointmentLinkRoutes(
       if (limited(request.ip))
         return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
       try {
-        const before = request.body.answer === 'canceled' ? await terms(request.params.token) : null
+        const found = await terms(request.params.token)
+        const before = request.body.answer === 'canceled' ? found : null
+        // The space's WhatsApp notices (confirmed, canceled) leave right after this answer.
+        if (found?.clinicId) request.noticeClinic = found.clinicId
         const result = await database.query(
           'SELECT luminix.answer_appointment_link($1, $2) AS result',
           [hashLinkToken(request.params.token), request.body.answer],

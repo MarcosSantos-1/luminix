@@ -827,14 +827,16 @@ export function whatsappRoutes(
   app.addHook('onResponse', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'OPTIONS' || reply.statusCode >= 400) return
     const url = req.routeOptions.url ?? ''
-    let clinicId = url.startsWith('/clinics/:clinicId/') ? req.noticeClinic : null
+    // Any route that knows the space marks it (staff routes, links, invites); the client area
+    // by the space's public code in the address.
+    let clinicId = req.noticeClinic
+    const slug =
+      req.noticeSlug ??
+      (url.startsWith('/client/spaces/:slug/') ? (req.params as { slug: string }).slug : null)
     try {
-      if (url.startsWith('/client/spaces/:slug/'))
-        clinicId = ((
-          await db.query('SELECT luminix.public_booking_clinic($1) AS id', [
-            (req.params as { slug: string }).slug,
-          ])
-        ).rows[0]?.id ?? null) as string | null
+      if (!clinicId && slug)
+        clinicId = ((await db.query('SELECT luminix.public_booking_clinic($1) AS id', [slug]))
+          .rows[0]?.id ?? null) as string | null
     } catch {
       app.log.warn({ event: 'whatsapp_notices_unavailable' })
     }
@@ -895,8 +897,9 @@ export function whatsappRoutes(
   })
   // On Fly only the `worker` group runs the minute timer; `app` machines just serve requests.
   if (process.env.FLY_PROCESS_GROUP === 'app') return
-  // Every 20 s by default: a booking's message waited up to a minute just for this timer.
-  const every = Math.max(10_000, Number(process.env.WHATSAPP_TICK_MS) || 20_000)
+  // Actions send right away (noticesNow); this sweep is the safety net and the clock for
+  // reminders, birthdays and retries. A minute is enough and keeps the database quiet at scale.
+  const every = Math.max(10_000, Number(process.env.WHATSAPP_TICK_MS) || 60_000)
   const timer = setInterval(tick, every)
   timer.unref()
   app.addHook('onClose', async () => clearInterval(timer))

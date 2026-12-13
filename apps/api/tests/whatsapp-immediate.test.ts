@@ -73,8 +73,13 @@ it('sends the booking notice right after the write, without the minute timer', a
     request.noticeClinic = clinic
     return {}
   })
+  // A link answered without a session (confirm by link) marks its space the same way.
+  app.post('/client/appointment-links/:token', async (request) => {
+    request.noticeClinic = clinic
+    return {}
+  })
 
-  await app.inject({ method: 'POST', url: `/clinics/${clinic}/probe` })
+  await app.inject({ method: 'POST', url: '/client/appointment-links/qualquer' })
   await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1), { timeout: 5000 })
   // A second write does not repeat the message.
   await app.inject({ method: 'POST', url: `/clinics/${clinic}/probe` })

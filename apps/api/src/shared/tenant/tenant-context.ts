@@ -12,6 +12,8 @@ declare module 'fastify' {
     tenantContext: TenantContext | null
     /** Clinic of an authorized staff request, kept for what runs after the response. */
     noticeClinic: string | null
+    /** Public code of the space an unauthenticated action touched (links, invites). */
+    noticeSlug: string | null
   }
 }
 
@@ -20,6 +22,7 @@ export async function registerTenantContext(app: FastifyInstance): Promise<void>
   // após validar identidade e membership. Headers enviados pelo cliente são ignorados.
   app.decorateRequest('tenantContext', null)
   app.decorateRequest('noticeClinic', null)
+  app.decorateRequest('noticeSlug', null)
 }
 
 export function requireTenantContext(request: FastifyRequest): TenantContext {

@@ -108,6 +108,7 @@ export async function inviteRoutes(
             request.body.shareAnamnesis,
           ])
         ).rows[0]?.slug
+        if (slug) request.noticeSlug = String(slug)
         return { ok: true, slug: String(slug) }
       }),
   )
