@@ -21,6 +21,7 @@ import type { BookingProfessional } from './booking-modal'
 import { canceledNote, confirmFlag, useCancellationGuard } from './cancellation-guard'
 import { ClosuresEditor } from './closures-editor'
 import { WeekPlanner } from './week-planner'
+import { clampToClinic } from '@/components/onboarding/schedule-sync'
 import { ToastNotice } from '@/components/ui/toast-notice'
 
 export type Period = { start: string; end: string }
@@ -106,6 +107,22 @@ export function problem(days: Day[]) {
   }
   return ''
 }
+
+/** First day a professional works outside the space (the server refuses it), in plain words. */
+export function outsideClinic(days: Day[], clinic: Day[]) {
+  for (const day of days) {
+    if (!day.enabled) continue
+    const open = clinic.find((item) => item.weekday === day.weekday)
+    const name = names[day.weekday]
+    if (!open?.enabled) return `${name}: o espaço está fechado nesse dia. Desligue o dia ou abra o espaço antes.`
+    if (day.start < open.start) return `${name}: começa às ${day.start}, antes do espaço abrir (${open.start}).`
+    if (day.end > open.end) return `${name}: vai até ${day.end}, depois do espaço fechar (${open.end}).`
+  }
+  return ''
+}
+
+export const fitToClinic = (days: Day[], clinic: Day[]) =>
+  days.map((day) => clampToClinic(day, clinic.find((item) => item.weekday === day.weekday)) as Day)
 
 export function summary(day: Day) {
   if (!day.enabled) return 'Fechado'
@@ -293,6 +310,8 @@ export function StandardWeek({
   const [done, setDone] = useState('')
   const { guard, dialog } = useCancellationGuard()
   const [touched, setTouched] = useState(false)
+  const [fixable, setFixable] = useState(false)
+  const [staleTeam, setStaleTeam] = useState<TeamMember[]>([])
   useEffect(() => {
     onDirtyChange?.(touched)
   }, [touched, onDirtyChange])
@@ -341,23 +360,69 @@ export function StandardWeek({
     }
   }
 
+  function memberBody(item: TeamMember, nextDays: Day[]) {
+    return {
+      name: item.name,
+      role: item.role,
+      gender: item.gender,
+      audience: item.audience,
+      photoAssetId: item.photoAssetId,
+      membershipId: item.membershipId,
+      serviceIds: item.serviceIds,
+      serviceAudiences: item.serviceAudiences,
+      days: [...nextDays].sort((left, right) => left.weekday - right.weekday),
+    }
+  }
+
+  /** After the space changes, who now works outside it (their saved routine). */
+  function outsideAfter(clinic: Day[]) {
+    return (team ?? []).filter((item) => outsideClinic(savedPersonDays(item.id), clinic))
+  }
+
+  function fitTeam() {
+    const targets = staleTeam
+    void run(async (confirm) => {
+      let last: unknown
+      for (const item of targets)
+        last = await api.put(`team/${item.id}`, {
+          ...confirmFlag(confirm),
+          ...memberBody(item, fitToClinic(savedPersonDays(item.id), clinicDays)),
+        })
+      setStaleTeam([])
+      setTeam(null)
+      void api
+        .get<{ professionals: TeamMember[] }>('team')
+        .then((data) => setTeam(data.professionals))
+        .catch(() => undefined)
+      return last
+    }, 'Rotina da equipe ajustada ao horário do espaço.')
+  }
+
   function saveWeek() {
     const issue = problem(days)
+    setFixable(false)
     if (issue) return setError(issue)
+    if (who !== 'clinic') {
+      const outside = outsideClinic(days, weekFrom(weekly))
+      if (outside) {
+        setFixable(true)
+        return setError(outside)
+      }
+    }
     if (who === 'clinic')
-      return void run(
-        (confirm) =>
-          api.put('availability', {
-            mode: 'weekly',
-            days: clinicDays.map((day) => ({
-              weekday: day.weekday,
-              isAvailable: day.enabled,
-              periods: toPeriods(day),
-            })),
-            ...confirmFlag(confirm),
-          }),
-        'Rotina do espaço atualizada.',
-      )
+      return void run(async (confirm) => {
+        const saved = await api.put('availability', {
+          mode: 'weekly',
+          days: clinicDays.map((day) => ({
+            weekday: day.weekday,
+            isAvailable: day.enabled,
+            periods: toPeriods(day),
+          })),
+          ...confirmFlag(confirm),
+        })
+        if (saved !== null) setStaleTeam(outsideAfter(clinicDays))
+        return saved
+      }, 'Rotina do espaço atualizada.')
     if (!member) return
     void run(
       (confirm) =>
@@ -454,6 +519,31 @@ export function StandardWeek({
         <p className="apt-error" role="alert">
           {error}
         </p>
+      ) : null}
+      {fixable && who !== 'clinic' && !readOnly ? (
+        <Button
+          variant="secondary"
+          onPress={() => {
+            setPersonDays((current) => ({ ...current, [who]: fitToClinic(days, weekFrom(weekly)) }))
+            setTouched(true)
+            setFixable(false)
+            setError('')
+          }}
+        >
+          Ajustar ao horário do espaço
+        </Button>
+      ) : null}
+      {staleTeam.length && canManageTeam ? (
+        <div className="apt-error" role="status">
+          <p>
+            {staleTeam.map((item) => item.name.split(' ')[0]).join(', ')}{' '}
+            {staleTeam.length > 1 ? 'trabalham' : 'trabalha'} fora do novo horário do espaço.
+            Ajuste para os dias fechados ficarem de folga e o horário caber no do espaço.
+          </p>
+          <Button isDisabled={saving} onPress={fitTeam}>
+            Ajustar rotina da equipe
+          </Button>
+        </div>
       ) : null}
       <ToastNotice message={done} onShown={() => setDone('')} />
       {readOnly ? null : footerSlot ? createPortal(saveBar, footerSlot) : saveBar}

@@ -99,6 +99,26 @@ function decidedFollows(
   return daysMatch && holidayMatches(prior.holidayHours, clinicHoliday)
 }
 
+/**
+ * A professional never works outside the space: a closed day turns off and the hours are cut to
+ * the space's opening (the server refuses anything else). Breaks outside the day are dropped.
+ */
+export function clampToClinic(day: DaySchedule, clinic: DaySchedule | undefined): DaySchedule {
+  if (!day.enabled) return day
+  if (!clinic?.enabled) return { ...day, enabled: false, breaks: [] }
+  const start = day.start < clinic.start ? clinic.start : day.start
+  const end = day.end > clinic.end ? clinic.end : day.end
+  if (start >= end) return { ...day, enabled: false, breaks: [] }
+  const breaks = (day.breaks ?? [])
+    .map((item) => ({
+      ...item,
+      start: item.start < start ? start : item.start,
+      end: item.end > end ? end : item.end,
+    }))
+    .filter((item) => item.start < item.end && item.start > start && item.end < end)
+  return { ...day, start, end, breaks }
+}
+
 export function syncProfessionalSchedules(payload: Payload): Payload {
   const roster = payload.professionals
 
@@ -116,7 +136,9 @@ export function syncProfessionalSchedules(payload: Payload): Payload {
       followsClinicHours: follows,
       days: (!prior || follows
         ? copyClinicDays(clinicTemplate, prior?.days)
-        : cloneWeekSchedule(prior.days)
+        : cloneWeekSchedule(prior.days).map((day) =>
+            clampToClinic(day, clinicTemplate.find((item) => item.weekday === day.weekday)),
+          )
       ).map(withDefaultInterval),
       holidayHours: withDefaultHolidayInterval(
         follows
