@@ -504,6 +504,9 @@ export async function operationRoutes(
         permission,
         async (connection, tenant) => {
           request.tenantContext = tenant
+          // Booking, canceling, completing or rescheduling here sends the WhatsApp right after the
+          // response, instead of waiting for the worker's minute sweep.
+          request.noticeClinic = tenant.clinicId
           try {
             return await work(connection, tenant)
           } finally {
