@@ -55,11 +55,14 @@ export function ClinicCatalogHeader({
   title,
   subtitle,
   backHref,
+  whatsapp,
 }: {
   clinic: PublicClinic
   title: string
   subtitle: string
   backHref: string
+  /** wa.me link of the space; the button shows only when the manager set one. */
+  whatsapp?: string | null
 }) {
   return (
     <header className="clinic-catalog-header">
@@ -72,6 +75,16 @@ export function ClinicCatalogHeader({
       <p>{clinic.name}</p>
       <h1>{title}</h1>
       <span className="clinic-catalog-sub">{subtitle}</span>
+      {whatsapp ? (
+        <a
+          className="clinic-catalog-cta"
+          href={`${whatsapp}?text=${encodeURIComponent('Olá! Vim pelo catálogo de serviços e gostaria de falar com vocês.')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Falar no WhatsApp
+        </a>
+      ) : null}
     </header>
   )
 }

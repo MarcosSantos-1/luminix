@@ -2356,6 +2356,16 @@ button.clinic-button {
   font-weight: 600;
   letter-spacing: -0.03em;
 }
+.clinic-catalog-header a.clinic-catalog-cta {
+  margin-top: 18px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--clinic-deep);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
 @media (max-width: 700px) {
   .clinic-topnav {
     padding-block: 8px;

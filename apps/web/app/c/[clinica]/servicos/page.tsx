@@ -5,7 +5,6 @@ import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-
 import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
 import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
 import { ClinicPackages } from '../clinic-packages'
-import { clinicCategories, dominantClinicCategory } from '../../../../lib/clinic-categories'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
 import {
   bookableServices,
@@ -37,13 +36,6 @@ export default async function ServiceCatalog({
   const promos = bookableServices(clinic.services).filter(
     (service) => service.promoPercent && service.promoPriceCents != null,
   )
-  // The space's own banner first; without one, the portrait of its category.
-  const category = clinic.heroCategory || dominantClinicCategory(clinic.services)
-  const banner =
-    clinic.banners?.[0]?.imageUrl ??
-    (category && Object.hasOwn(clinicCategories, category)
-      ? clinicCategories[category as keyof typeof clinicCategories].hero
-      : null)
   const contact = whatsappLink(clinic.whatsapp)
   return (
     <main
@@ -59,43 +51,8 @@ export default async function ServiceCatalog({
         title="Catálogo de serviços"
         subtitle="Conheça tudo o que fazemos. Toque em um serviço para ver detalhes e agendar."
         backHref={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}
+        whatsapp={contact}
       />
-      {banner && clinic.banners?.[0]?.imageUrl ? (
-        <div className="clinic-catalog-banner">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={banner} alt={clinic.banners?.[0]?.title ?? clinic.name} />
-        </div>
-      ) : banner ? (
-        <div className="clinic-catalog-banner is-portrait">
-          <div className="clinic-catalog-portrait-copy">
-            {category && Object.hasOwn(clinicCategories, category) ? (
-              <span className="clinic-catalog-portrait-tag">
-                {clinicCategories[category as keyof typeof clinicCategories].label}
-              </span>
-            ) : null}
-            <strong>{clinic.name}</strong>
-            <p>
-              {bookableServices(clinic.services).length}{' '}
-              {bookableServices(clinic.services).length === 1
-                ? 'serviço para agendar'
-                : 'serviços para agendar'}
-              . Escolha abaixo e marque seu horário.
-            </p>
-            {contact ? (
-              <a
-                className="clinic-catalog-portrait-cta"
-                href={contact}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Falar no WhatsApp
-              </a>
-            ) : null}
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={banner} alt="" aria-hidden />
-        </div>
-      ) : null}
       <div className="clinic-services">
         {promos.length ? (
           <section className="clinic-category" id="promocoes">
