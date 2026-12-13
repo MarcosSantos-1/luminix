@@ -807,7 +807,12 @@ export function whatsappRoutes(
       for (const next of queued) {
         queued.delete(next)
         const channel = configured.find((c) => c.clinicId === next)
-        if (!channel?.identityId) continue
+        if (!channel?.identityId) {
+          app.log.info({ event: 'whatsapp_now_no_channel', clinicId: next })
+          continue
+        }
+        const started = Date.now()
+        let sent = 0
         for (const build of [
           clientNotices,
           completedNotices,
@@ -818,7 +823,8 @@ export function whatsappRoutes(
           // A voucher issued by hand leaves right away (8h–20h).
           voucherNotices,
         ])
-          await sendNotices(channel, build, next, channel.identityId)
+          sent += await sendNotices(channel, build, next, channel.identityId)
+        app.log.info({ event: 'whatsapp_now', clinicId: next, sent, ms: Date.now() - started })
       }
     } finally {
       draining = false
@@ -842,6 +848,8 @@ export function whatsappRoutes(
     }
     // Not awaited: the response is gone and the provider may take seconds.
     if (clinicId) void noticesNow(clinicId)
+    else if (url.startsWith('/clinics/:clinicId/'))
+      app.log.info({ event: 'whatsapp_now_skipped', url, method: req.method })
   })
   let running = false
   async function reminders() {
