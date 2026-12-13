@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { loadEnvFile } from 'node:process'
 
+import { initSentry } from './shared/config/sentry.js'
 import { buildApp } from './app.js'
 import { startPushWorker } from './modules/push/worker.js'
 import { startBirthdayMailer } from './modules/notifications/birthday.js'
@@ -35,6 +36,7 @@ try {
   await database.end()
   throw error
 }
+const sentryOn = initSentry()
 const platformMailer = createResendMailer()
 const app = await buildApp(
   {
@@ -85,6 +87,7 @@ async function beat() {
 void beat()
 const heartbeatTimer = setInterval(() => void beat(), 60_000)
 heartbeatTimer.unref()
+if (sentryOn) app.log.info({ event: 'sentry_enabled' })
 const stopWatchdog = startPlatformWatchdog(database, platformMailer, app.log)
 if (background) void expirePixHolds()
 const stopPush = background ? startPushWorker(database, app.log) : () => undefined

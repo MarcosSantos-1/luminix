@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/node'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import { onlinePaymentsOf } from './modules/payments/online-checkout.js'
 
@@ -53,6 +54,12 @@ export async function buildApp(
     const status = error.statusCode ?? 500
     if (status < 500) return reply.send(error)
     request.log.error({ event: 'request_failed', err: error.message })
+    // No-op unless SENTRY_DSN started Sentry; the route goes along, never the body.
+    Sentry.withScope((scope) => {
+      scope.setTag('route', request.routeOptions.url ?? 'unknown')
+      scope.setTag('method', request.method)
+      Sentry.captureException(error)
+    })
     return reply.code(status).send({ error: 'Internal error' })
   })
   app.addHook('onSend', async (_request, reply) => {

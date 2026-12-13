@@ -12,6 +12,8 @@ type Signals = {
   whatsapp24h: number
   whatsappFailed24h: number
   pushPending: number
+  requests15m: number | string
+  errors15m: number | string
 }
 
 const STALE_SECONDS = 300
@@ -123,6 +125,7 @@ export function startPlatformWatchdog(
           )
       }
       if (group === 'worker') {
+        await database.query('SELECT luminix.platform_qualify_referrals()')
         const goals = (await database.query('SELECT luminix.platform_claim_goals() AS v')).rows[0]
           ?.v as {
           email: string | null

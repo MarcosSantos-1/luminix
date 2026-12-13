@@ -135,3 +135,68 @@ describe('Kommite panel: goals, alerts, feedback and e-mails', () => {
     expect((await v('SELECT luminix.platform_health_signals() AS v')).heartbeats).toBeDefined()
   })
 })
+
+describe('Kommite panel: referrals, announcements and observability', () => {
+  const post = (url: string, payload: unknown, method: 'POST' | 'PUT' = 'POST') =>
+    app.inject({
+      method,
+      url,
+      headers: { authorization: 'Bearer boss' },
+      payload: payload as never,
+    })
+
+  it('tracks an affiliate and qualifies the referral only when the space pays', async () => {
+    const affiliate = await post('/platform/affiliates', {
+      name: 'Amigo',
+      kind: 'friend',
+      code: 'amigo1',
+      rewardCents: 10000,
+    })
+    expect(affiliate.statusCode).toBe(200)
+    const referral = await post('/platform/referrals', {
+      affiliateId: affiliate.json().id,
+      clinicId: clinic,
+      status: 'pending',
+    })
+    expect(referral.statusCode).toBe(200)
+    expect(
+      (
+        await post('/platform/referrals', {
+          affiliateId: affiliate.json().id,
+          clinicId: clinic,
+          status: 'pending',
+        })
+      ).statusCode,
+    ).toBe(409)
+    expect(await v('SELECT luminix.platform_qualify_referrals() AS v')).toBe(0)
+    await db.query(
+      `UPDATE luminix.clinic_subscriptions SET paid_until = now() + interval '30 days' WHERE clinic_id = $1`,
+      [clinic],
+    )
+    expect(await v('SELECT luminix.platform_qualify_referrals() AS v')).toBe(1)
+    const data = (await call('GET', '/platform/referrals', 'boss')).json()
+    expect(data.affiliates[0]).toMatchObject({ code: 'AMIGO1', owedCents: 10000 })
+    expect((await call('GET', '/platform/referrals', 'staff')).statusCode).toBe(403)
+  })
+
+  it('saves a scheduled announcement with a button and records request metrics', async () => {
+    const saved = await post('/platform/announcements', {
+      title: 'Novidade',
+      body: 'Texto',
+      tone: 'success',
+      kind: 'novidade',
+      active: true,
+      startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+      ctaLabel: 'Ver',
+      ctaUrl: 'https://luminix.beauty',
+    })
+    expect(saved.statusCode).toBe(200)
+    expect(await v(`SELECT luminix.clinic_announcements('${clinic}') AS v`)).toEqual([])
+    await database.query(
+      `SELECT luminix.platform_record_requests('app:x', now(), 10, 1, 2, 500, 90, '[{"at":"2026-12-12T00:00:00Z","method":"GET","route":"/x","status":500,"message":"boom"}]')`,
+    )
+    const obs = (await call('GET', '/platform/observability', 'boss')).json()
+    expect(obs.last15m.requests).toBeGreaterThanOrEqual(10)
+    expect(obs.errors[0]).toMatchObject({ route: '/x', status: 500 })
+  })
+})

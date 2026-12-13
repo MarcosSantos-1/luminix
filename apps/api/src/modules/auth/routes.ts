@@ -83,7 +83,7 @@ export async function authRoutes(app: FastifyInstance, dependencies: AuthDepende
   await workspaceRoutes(app, authenticate, dependencies.tenantPool)
   await pushRoutes(app, authenticate, dependencies.tenantPool)
   await billingRoutes(app, authenticate, dependencies)
-  await platformRoutes(app, authenticate, dependencies.database)
+  await platformRoutes(app, authenticate, dependencies.database, dependencies.mailer)
   app.get<{ Querystring: { after?: string } }>(
     '/auth/clinics',
     {

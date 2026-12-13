@@ -1,7 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
+import type { Mailer } from '../../shared/integrations/email/mailer.js'
+import { platformAlertEmail } from './alert-email.js'
 import { emailSamples, previewHtml } from './email-samples.js'
+import { installRequestMetrics } from './request-metrics.js'
 
 type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>
 
@@ -27,7 +30,9 @@ export async function platformRoutes(
   app: FastifyInstance,
   authenticate: Authenticate,
   database: SqlConnection,
+  mailer?: Mailer,
 ) {
+  installRequestMetrics(app, database)
   const origins = platformOrigins()
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.startsWith('/platform/')) return
@@ -155,9 +160,15 @@ export async function platformRoutes(
       startsAt: { type: ['string', 'null'], format: 'date-time' },
       endsAt: { type: ['string', 'null'], format: 'date-time' },
       active: { type: 'boolean' },
+      kind: { type: 'string', enum: ['info', 'novidade', 'manutencao', 'dica'] },
+      ctaLabel: { type: ['string', 'null'], maxLength: 40 },
+      ctaUrl: { type: ['string', 'null'], maxLength: 500, pattern: '^(https://|/)' },
     },
   } as const
   type AnnouncementBody = {
+    kind?: string
+    ctaLabel?: string | null
+    ctaUrl?: string | null
     title: string
     body: string
     tone: string
@@ -170,7 +181,7 @@ export async function platformRoutes(
   async function saveAnnouncement(identity: string, id: string | null, body: AnnouncementBody) {
     const result = await database.query(
       `SELECT luminix.platform_announcement_save($1::uuid, $2::uuid, $3, $4, $5, $6::uuid,
-         $7::timestamptz, $8::timestamptz, $9) AS id`,
+         $7::timestamptz, $8::timestamptz, $9, $10, $11, $12) AS id`,
       [
         identity,
         id,
@@ -181,6 +192,9 @@ export async function platformRoutes(
         body.startsAt ?? null,
         body.endsAt ?? null,
         body.active,
+        body.kind ?? 'info',
+        body.ctaLabel?.trim() || null,
+        body.ctaUrl?.trim() || null,
       ],
     )
     return { id: result.rows[0]?.id }
@@ -447,6 +461,125 @@ export async function platformRoutes(
       const identity = await admin(request, reply)
       if (!identity) return reply
       await database.query('SELECT luminix.platform_feedback_delete($1::uuid, $2::uuid)', [
+        identity,
+        request.params.id,
+      ])
+      return { ok: true }
+    },
+  )
+
+  app.post('/platform/alerts/test', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const result = await database.query('SELECT luminix.platform_overview($1::uuid) AS v', [
+      identity,
+    ])
+    const to = (result.rows[0]?.v as { alertEmail?: string | null })?.alertEmail
+    if (!to) return reply.code(400).send({ error: 'Defina o e-mail de alertas primeiro' })
+    if (!mailer) return reply.code(503).send({ error: 'E-mail indisponível neste servidor' })
+    await mailer.send(
+      platformAlertEmail({
+        to,
+        kind: 'opened',
+        title: 'Teste de alerta do painel',
+        detail:
+          'Se você recebeu este e-mail, os alertas de saúde e as metas da Kommite chegam aqui. Nada está fora do ar.',
+      }),
+    )
+    request.log.info({ event: 'platform_alert_test_sent' })
+    return { ok: true, to }
+  })
+
+  app.get('/platform/observability', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const result = await database.query('SELECT luminix.platform_observability($1::uuid) AS v', [
+      identity,
+    ])
+    return {
+      ...(result.rows[0]?.v as object),
+      sentry: Boolean(process.env.SENTRY_DSN),
+    }
+  })
+
+  app.get('/platform/referrals', async (request, reply) => {
+    const identity = await admin(request, reply)
+    if (!identity) return reply
+    const result = await database.query('SELECT luminix.platform_referrals_data($1::uuid) AS v', [
+      identity,
+    ])
+    return result.rows[0]?.v
+  })
+  const affiliateBody = {
+    type: 'object',
+    required: ['name', 'kind', 'code', 'rewardCents'],
+    additionalProperties: false,
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 120 },
+      kind: { type: 'string', enum: ['friend', 'partner'] },
+      code: { type: 'string', pattern: '^[A-Za-z0-9]{3,20}$' },
+      email: { type: ['string', 'null'], maxLength: 320 },
+      phone: { type: ['string', 'null'], maxLength: 30 },
+      pixKey: { type: ['string', 'null'], maxLength: 140 },
+      rewardCents: { type: 'integer', minimum: 0, maximum: 1000000 },
+      active: { type: 'boolean' },
+      notes: { type: ['string', 'null'], maxLength: 2000 },
+    },
+  } as const
+  const referralBody = {
+    type: 'object',
+    required: ['affiliateId', 'status'],
+    additionalProperties: false,
+    properties: {
+      affiliateId: { type: 'string', pattern: uuid },
+      clinicId: { type: ['string', 'null'], pattern: uuid },
+      leadName: { type: ['string', 'null'], maxLength: 160 },
+      status: { type: 'string', enum: ['pending', 'qualified', 'paid', 'canceled'] },
+      rewardCents: { type: ['integer', 'null'], minimum: 0, maximum: 1000000 },
+      paymentNote: { type: ['string', 'null'], maxLength: 300 },
+    },
+  } as const
+  const idParams = {
+    type: 'object',
+    properties: { id: { type: 'string', pattern: uuid } },
+  } as const
+  for (const [path, fn, body] of [
+    ['affiliates', 'platform_affiliate_save', affiliateBody],
+    ['referrals', 'platform_referral_save', referralBody],
+  ] as const) {
+    const save = async (request: FastifyRequest, reply: FastifyReply, id: string | null) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      try {
+        const result = await database.query(
+          `SELECT luminix.${fn}($1::uuid, $2::uuid, $3::jsonb) AS id`,
+          [identity, id, JSON.stringify(request.body)],
+        )
+        return { id: result.rows[0]?.id }
+      } catch (error) {
+        const code = (error as { code?: string }).code
+        if (code === '23505')
+          return reply.code(409).send({ error: 'Já existe (código ou espaço repetido)' })
+        if (code === 'P0002') return reply.code(404).send({ error: 'Não encontrado' })
+        throw error
+      }
+    }
+    app.post(`/platform/${path}`, { schema: { body } }, (request, reply) =>
+      save(request, reply, null),
+    )
+    app.put<{ Params: { id: string } }>(
+      `/platform/${path}/:id`,
+      { schema: { params: idParams, body } },
+      (request, reply) => save(request, reply, request.params.id),
+    )
+  }
+  app.delete<{ Params: { id: string } }>(
+    '/platform/referrals/:id',
+    { schema: { params: idParams } },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      await database.query('SELECT luminix.platform_referral_delete($1::uuid, $2::uuid)', [
         identity,
         request.params.id,
       ])
