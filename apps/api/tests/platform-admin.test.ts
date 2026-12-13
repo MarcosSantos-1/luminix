@@ -66,7 +66,9 @@ describe('Kommite platform admin', () => {
 
   it('grants and removes complimentary access', async () => {
     const until = new Date(Date.now() + 365 * 86_400_000).toISOString()
-    const granted = await call('PUT', `/platform/clinics/${clinic}/complimentary`, 'boss', { until })
+    const granted = await call('PUT', `/platform/clinics/${clinic}/complimentary`, 'boss', {
+      until,
+    })
     expect(granted.statusCode).toBe(200)
     expect(granted.json().access).toMatchObject({ state: 'active', complimentary: true })
     const denied = await call('PUT', `/platform/clinics/${clinic}/complimentary`, 'staff', {

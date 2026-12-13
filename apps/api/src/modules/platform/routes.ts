@@ -8,7 +8,10 @@ const uuid = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
 /** Kommite panel origins (the owner's internal admin). Bearer tokens only, no cookies. */
 function platformOrigins() {
-  const listed = (process.env.PLATFORM_ADMIN_ORIGINS ?? 'https://kommite.com,https://www.kommite.com')
+  const listed = (
+    process.env.PLATFORM_ADMIN_ORIGINS ??
+    'https://kommite.com,https://www.kommite.com,https://kommite.vercel.app'
+  )
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
@@ -30,7 +33,14 @@ export async function platformRoutes(
     const origin = request.headers.origin
     const localDev =
       process.env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d{2,5}$/.test(origin ?? '')
-    if (origin && (origins.has(origin) || /^https:\/\/kommite-[a-z0-9-]+\.vercel\.app$/.test(origin) || localDev)) {
+    if (
+      origin &&
+      (origins.has(origin) ||
+        /^https:\/\/kommite-[a-z0-9]+-marcos-vinicius-projects-e3ba4548\.vercel\.app$/.test(
+          origin,
+        ) ||
+        localDev)
+    ) {
       reply.header('Access-Control-Allow-Origin', origin)
       reply.header('Vary', 'Origin')
       reply.header('Access-Control-Allow-Headers', 'authorization, content-type')
@@ -65,14 +75,18 @@ export async function platformRoutes(
   app.get('/platform/overview', async (request, reply) => {
     const identity = await admin(request, reply)
     if (!identity) return reply
-    const result = await database.query('SELECT luminix.platform_overview($1::uuid) AS v', [identity])
+    const result = await database.query('SELECT luminix.platform_overview($1::uuid) AS v', [
+      identity,
+    ])
     return result.rows[0]?.v
   })
 
   app.get('/platform/clinics', async (request, reply) => {
     const identity = await admin(request, reply)
     if (!identity) return reply
-    const result = await database.query('SELECT luminix.platform_clinics($1::uuid) AS v', [identity])
+    const result = await database.query('SELECT luminix.platform_clinics($1::uuid) AS v', [
+      identity,
+    ])
     return { clinics: result.rows[0]?.v ?? [] }
   })
 
@@ -204,7 +218,9 @@ export async function platformRoutes(
 
   app.delete<{ Params: { id: string } }>(
     '/platform/announcements/:id',
-    { schema: { params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } } } },
+    {
+      schema: { params: { type: 'object', properties: { id: { type: 'string', pattern: uuid } } } },
+    },
     async (request, reply) => {
       const identity = await admin(request, reply)
       if (!identity) return reply
