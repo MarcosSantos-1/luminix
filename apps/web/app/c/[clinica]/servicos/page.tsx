@@ -60,12 +60,40 @@ export default async function ServiceCatalog({
         subtitle="Conheça tudo o que fazemos. Toque em um serviço para ver detalhes e agendar."
         backHref={`/c/${encodeURIComponent(clinica)}${themeQuery}#servicos`}
       />
-      {banner ? (
-        <div
-          className={`clinic-catalog-banner${clinic.banners?.[0]?.imageUrl ? '' : ' is-portrait'}`}
-        >
+      {banner && clinic.banners?.[0]?.imageUrl ? (
+        <div className="clinic-catalog-banner">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={banner} alt={clinic.banners?.[0]?.title ?? clinic.name} />
+        </div>
+      ) : banner ? (
+        <div className="clinic-catalog-banner is-portrait">
+          <div className="clinic-catalog-portrait-copy">
+            {category && Object.hasOwn(clinicCategories, category) ? (
+              <span className="clinic-catalog-portrait-tag">
+                {clinicCategories[category as keyof typeof clinicCategories].label}
+              </span>
+            ) : null}
+            <strong>{clinic.name}</strong>
+            <p>
+              {bookableServices(clinic.services).length}{' '}
+              {bookableServices(clinic.services).length === 1
+                ? 'serviço para agendar'
+                : 'serviços para agendar'}
+              . Escolha abaixo e marque seu horário.
+            </p>
+            {contact ? (
+              <a
+                className="clinic-catalog-portrait-cta"
+                href={contact}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Falar no WhatsApp
+              </a>
+            ) : null}
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner} alt="" aria-hidden />
         </div>
       ) : null}
       <div className="clinic-services">
