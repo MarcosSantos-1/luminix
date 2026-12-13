@@ -446,3 +446,4 @@
   color: var(--confirm-muted);
   font-size: 12px;
 }
+.confirm-client-area { margin-top: 14px; text-decoration: none; text-align: center; }

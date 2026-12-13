@@ -9,6 +9,7 @@ import {
   Clock3,
   MapPin,
   ShieldAlert,
+  Smartphone,
   Stethoscope,
   UserRound,
 } from 'lucide-react'
@@ -408,6 +409,15 @@ function Ready({
             </a>
           ) : null}
         </div>
+      ) : null}
+
+      {link.clinic.slug ? (
+        <a
+          className="confirm-secondary confirm-client-area"
+          href={`/cliente?espaco=${encodeURIComponent(link.clinic.slug)}`}
+        >
+          <Smartphone size={18} aria-hidden /> Ir para a área do cliente de {link.clinic.name}
+        </a>
       ) : null}
 
       {link.answer === 'confirmed' && visit.awaitingDeposit && open ? (
