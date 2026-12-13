@@ -266,6 +266,9 @@ describe('versioned core migration', () => {
       { name: '0154_voucher_always_messaged.sql' },
       { name: '0155_whatsapp_delivery_status.sql' },
       { name: '0156_voucher_queue.sql' },
+      { name: '0157_platform_admin.sql' },
+      { name: '0158_platform_insights_goals.sql' },
+      { name: '0159_platform_tables_rls.sql' },
     ])
   })
 
