@@ -3450,11 +3450,11 @@ html:has(.clinic-site[data-theme='azul']) {
 .clinic-catalog-banner.is-portrait {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: 1fr minmax(220px, 42%);
+  display: flex;
   align-items: center;
   aspect-ratio: auto;
-  height: clamp(220px, 26vw, 300px);
+  min-height: clamp(220px, 24vw, 300px);
+  height: auto;
   max-height: none;
   margin-top: 20px;
   color: #fff;
@@ -3463,12 +3463,16 @@ html:has(.clinic-site[data-theme='azul']) {
     linear-gradient(118deg, var(--clinic-deep) 0%, var(--clinic-accent) 100%);
 }
 .clinic-catalog-banner.is-portrait img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
   height: 100%;
-  width: 100%;
+  width: 46%;
   object-fit: contain;
   object-position: right bottom;
 }
 .clinic-catalog-portrait-copy {
+  max-width: 58%;
   display: grid;
   gap: 10px;
   justify-items: start;
@@ -3503,9 +3507,8 @@ html:has(.clinic-site[data-theme='azul']) {
 }
 @media (max-width: 640px) {
   .clinic-catalog-banner.is-portrait {
-    grid-template-columns: 1fr 40%;
-    height: 220px;
+    min-height: 220px;
   }
-  .clinic-catalog-portrait-copy { padding: 20px 16px; gap: 8px; }
+  .clinic-catalog-portrait-copy { max-width: 64%; padding: 20px 16px; gap: 8px; }
   .clinic-catalog-portrait-copy p { font-size: 13px; }
 }
