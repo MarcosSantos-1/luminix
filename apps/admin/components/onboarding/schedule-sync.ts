@@ -148,6 +148,46 @@ export function syncProfessionalSchedules(payload: Payload): Payload {
   const existing = new Map(
     (payload.professionalSchedules ?? []).map((entry) => [entry.professionalId, entry]),
   )
+  // One person and no home visits: a single schedule ("Espaço & Fulana"). Her own breaks from an
+  // older draft move into the space once, then both are always the same copy, breaks included.
+  if (isOneAttendant(payload) && roster[0]) {
+    const person = roster[0]
+    const prior = existing.get(person.id)
+    const businessHours =
+      prior && prior.followsClinicHours === false
+        ? cloneWeekSchedule(payload.businessHours).map((day) => {
+            const own = prior.days.find((item) => item.weekday === day.weekday)
+            return day.enabled && own?.enabled
+              ? clampToClinic(
+                  { ...day, breaks: (own.breaks ?? []).map((item) => ({ ...item })) },
+                  day,
+                )
+              : day
+          })
+        : cloneWeekSchedule(payload.businessHours)
+    return {
+      ...payload,
+      businessHours,
+      professionalSchedules: [
+        {
+          professionalId: person.id,
+          name: person.name.trim(),
+          followsClinicHours: true,
+          days: cloneWeekSchedule(businessHours).map((day) =>
+            prior?.days.find((item) => item.weekday === day.weekday)?.homeVisit == null
+              ? day
+              : {
+                  ...day,
+                  homeVisit: prior.days.find((item) => item.weekday === day.weekday)?.homeVisit,
+                },
+          ),
+          holidayHours: payload.clinic.holidayHours
+            ? copyClinicHoliday(payload.clinic.holidayHours, prior?.holidayHours)
+            : undefined,
+        },
+      ],
+    }
+  }
   const clinicTemplate = cloneWeekSchedule(payload.businessHours)
   const clinicHoliday = payload.clinic.holidayHours
   const professionalSchedules: ProfessionalSchedule[] = roster.map((person) => {

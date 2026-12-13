@@ -497,8 +497,11 @@ export function HoursStep({
   const people = ready.professionalSchedules
   const you = solo ? people[0] : undefined
   const [picked, setPicked] = useState<string>('clinic')
+  // One person, no home visits: one schedule for "Espaço & Fulana" (sync keeps both equal).
+  const unified = isOneAttendant(ready)
+  const unifiedName = unified ? (solo ? 'você' : (people[0]?.name.split(' ')[0] ?? '')) : ''
   const known = picked === 'clinic' || people.some((person) => person.professionalId === picked)
-  const selected = known ? picked : 'clinic'
+  const selected = known && !unified ? picked : 'clinic'
   const editingClinic = selected === 'clinic'
   const activePerson = people.find((person) => person.professionalId === selected)
   const follows = !editingClinic && activePerson?.followsClinicHours !== false
@@ -598,13 +601,15 @@ export function HoursStep({
           )}
         </span>
         <span className="ob2-hours-person-copy">
-          <small className="ob2-hours-person-kicker">Comece por aqui</small>
-          <strong>Clínica</strong>
+          <small className="ob2-hours-person-kicker">
+            {unified ? 'Um horário só' : 'Comece por aqui'}
+          </small>
+          <strong>{unified ? `Espaço & ${unifiedName}` : 'Clínica'}</strong>
           <small>{scheduleSummary(ready.businessHours)}</small>
         </span>
         <span className="ob2-choice-mark is-single" aria-hidden />
       </Button>
-      {(solo ? (you ? [you] : []) : people).map((person) => {
+      {(unified ? [] : solo ? (you ? [you] : []) : people).map((person) => {
         const profile = ready.professionals.find((item) => item.id === person.professionalId)
         const active = selected === person.professionalId
         return (
@@ -642,7 +647,12 @@ export function HoursStep({
 
   return (
     <div className="ob2-stack ob2-hours-step">
-      {solo ? (
+      {unified ? (
+        <p className="ob2-hours-lead">
+          Como só {solo ? 'você atende' : `${unifiedName} atende`}, é um horário só: os dias, os
+          horários e os intervalos valem para o espaço e para {solo ? 'você' : unifiedName}.
+        </p>
+      ) : solo ? (
         <Card className="ob2-panel ob2-guide-card">
           <Card.Content className="ob2-guide-body">
             <span className="ob2-guide-icon" aria-hidden>

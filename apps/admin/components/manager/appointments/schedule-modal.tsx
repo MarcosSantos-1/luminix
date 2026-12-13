@@ -372,8 +372,21 @@ export function StandardWeek({
       )
     return weekFrom(professionalAvailability.filter((row) => String(row.professional_id) === id))
   }
-  const days = who === 'clinic' ? clinicDays : (personDays[who] ?? savedPersonDays(who))
-  const readOnly = who === 'clinic' ? !canManageHours : !canManageTeam || !member
+  const solo = soloAttendant(team)
+  // One person: a single week "Espaço & Fulana". Starts from the space's days and hours with her
+  // breaks, and saving writes the same week (breaks included) to both.
+  const unifiedStart =
+    solo && !touched ? personFromSpace(clinicDays, savedPersonDays(solo.id)) : null
+  const days = solo
+    ? (personDays[solo.id] ?? unifiedStart ?? clinicDays)
+    : who === 'clinic'
+      ? clinicDays
+      : (personDays[who] ?? savedPersonDays(who))
+  const readOnly = soloAttendant(team)
+    ? !canManageHours || !canManageTeam
+    : who === 'clinic'
+      ? !canManageHours
+      : !canManageTeam || !member
 
   async function run(work: (confirm: boolean) => Promise<unknown>, message: string) {
     setSaving(true)
@@ -431,7 +444,6 @@ export function StandardWeek({
     }, 'Rotina da equipe ajustada ao horário do espaço.')
   }
 
-  const solo = soloAttendant(team)
   const spaceBody = (week: Day[], confirm: boolean) => ({
     mode: 'weekly',
     days: week.map((day) => ({
@@ -447,9 +459,9 @@ export function StandardWeek({
     setFixable(false)
     if (issue) return setError(issue)
     // One person and the space are one thing: saving either saves both (only breaks are hers).
-    if (solo && (who === 'clinic' || who === solo.id)) {
-      const space = who === 'clinic' ? clinicDays : spaceFromPerson(days)
-      const own = who === 'clinic' ? personFromSpace(clinicDays, savedPersonDays(solo.id)) : days
+    if (solo) {
+      const space = days
+      const own = days
       return void run(
         async (confirm) => {
           const saved = await api.put('availability', spaceBody(space, confirm))
@@ -496,9 +508,11 @@ export function StandardWeek({
       <Button isDisabled={saving} onPress={saveWeek}>
         {saving
           ? 'Salvando…'
-          : person
-            ? `Salvar rotina de ${person.display_name.split(' ')[0]}`
-            : 'Salvar rotina do espaço'}
+          : solo
+            ? `Salvar horário do espaço e de ${solo.name.split(' ')[0]}`
+            : person
+              ? `Salvar rotina de ${person.display_name.split(' ')[0]}`
+              : 'Salvar rotina do espaço'}
       </Button>
     </div>
   )
@@ -506,7 +520,16 @@ export function StandardWeek({
   return (
     <div className="sch-standard">
       {dialog}
-      {professionals.length ? (
+      {solo ? (
+        <div className="sch-people" role="group" aria-label="De quem é a rotina">
+          <button type="button" aria-pressed>
+            <span className="sch-face">
+              <Store size={16} aria-hidden />
+            </span>
+            Espaço & {solo.name.split(' ')[0]}
+          </button>
+        </div>
+      ) : professionals.length ? (
         <div className="sch-people" role="group" aria-label="De quem é a rotina">
           <button type="button" aria-pressed={who === 'clinic'} onClick={() => setWho('clinic')}>
             <span className="sch-face">
@@ -551,7 +574,8 @@ export function StandardWeek({
           onChange={(next) => {
             setDone('')
             setTouched(true)
-            if (who === 'clinic') setClinicDays(next)
+            if (solo) setPersonDays((current) => ({ ...current, [solo.id]: next }))
+            else if (who === 'clinic') setClinicDays(next)
             else setPersonDays((current) => ({ ...current, [who]: next }))
           }}
         />
@@ -564,10 +588,10 @@ export function StandardWeek({
           {error}
         </p>
       ) : null}
-      {solo && (who === 'clinic' || who === solo.id) ? (
+      {solo ? (
         <p className="sch-note">
-          {solo.name.split(' ')[0]} é a única pessoa que atende: os dias e horários dela e os do
-          espaço são os mesmos. Só os intervalos são dela.
+          Só {solo.name.split(' ')[0]} atende, então é um horário só: dias, horários e intervalos
+          valem para o espaço e para ela.
         </p>
       ) : null}
       {fixable && who !== 'clinic' && !readOnly ? (
