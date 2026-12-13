@@ -67,6 +67,22 @@ async function expirePixHolds() {
 }
 const pixTimer = background ? setInterval(() => void expirePixHolds(), 60_000) : undefined
 pixTimer?.unref()
+// Heartbeat for the Kommite panel: shows whether each Fly machine (app and worker) is alive.
+const processName = `${process.env.FLY_PROCESS_GROUP ?? 'local'}:${process.env.FLY_MACHINE_ID ?? 'dev'}`
+const startedAt = new Date()
+async function beat() {
+  try {
+    await database.query('SELECT luminix.platform_heartbeat($1, $2::timestamptz)', [
+      processName,
+      startedAt.toISOString(),
+    ])
+  } catch (error) {
+    app.log.warn({ err: error }, 'Heartbeat failed')
+  }
+}
+void beat()
+const heartbeatTimer = setInterval(() => void beat(), 60_000)
+heartbeatTimer.unref()
 if (background) void expirePixHolds()
 const stopPush = background ? startPushWorker(database, app.log) : () => undefined
 const stopBirthdays = background
@@ -93,6 +109,7 @@ const stopMarketing =
     : undefined
 app.addHook('onClose', async () => {
   if (pixTimer) clearInterval(pixTimer)
+  clearInterval(heartbeatTimer)
   stopPush()
   stopBirthdays()
   stopMarketing?.()

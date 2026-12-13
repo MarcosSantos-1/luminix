@@ -18,6 +18,7 @@ import { inventoryRoutes } from '../inventory/routes.js'
 import { insightsRoutes } from '../insights/routes.js'
 import { workspaceRoutes } from '../workspace/routes.js'
 import { billingRoutes } from '../billing/routes.js'
+import { platformRoutes } from '../platform/routes.js'
 import { onlinePaymentsOf } from '../payments/online-checkout.js'
 import { refundDue } from '../payments/refunds.js'
 import { formatClinicGeocodeAddress, pickGeocodedPoint } from './geocode.js'
@@ -82,6 +83,7 @@ export async function authRoutes(app: FastifyInstance, dependencies: AuthDepende
   await workspaceRoutes(app, authenticate, dependencies.tenantPool)
   await pushRoutes(app, authenticate, dependencies.tenantPool)
   await billingRoutes(app, authenticate, dependencies)
+  await platformRoutes(app, authenticate, dependencies.database)
   app.get<{ Querystring: { after?: string } }>(
     '/auth/clinics',
     {

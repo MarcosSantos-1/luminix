@@ -100,6 +100,10 @@ export function createStaffAuthenticator(
         reply.code(403).send({ error: 'Identity unavailable' })
         return null
       }
+      // Last access for the Kommite funnel; throttled in the database, never blocks the request.
+      dependencies.database
+        .query('SELECT luminix.touch_identity_seen($1::uuid)', [identity.identity_id])
+        .catch(() => undefined)
       return String(identity.identity_id)
     } catch {
       request.log.warn({ event: 'auth_session_database_unavailable' }, 'Session unavailable')
