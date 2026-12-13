@@ -21,6 +21,7 @@ import type { BookingProfessional } from './booking-modal'
 import { canceledNote, confirmFlag, useCancellationGuard } from './cancellation-guard'
 import { ClosuresEditor } from './closures-editor'
 import { WeekPlanner } from './week-planner'
+import { SaveBar } from '@/components/manager/settings/settings-kit'
 import { clampToClinic } from '@/components/onboarding/schedule-sync'
 import { ToastNotice } from '@/components/ui/toast-notice'
 
@@ -620,7 +621,38 @@ export function StandardWeek({
         </div>
       ) : null}
       <ToastNotice message={done} onShown={() => setDone('')} />
-      {readOnly ? null : footerSlot ? createPortal(saveBar, footerSlot) : saveBar}
+      {readOnly ? null : footerSlot ? (
+        createPortal(saveBar, footerSlot)
+      ) : (
+        // Settings page: the same floating bar as the other settings, shown once something changed.
+        <SaveBar
+          dirty={touched}
+          state={
+            saving
+              ? { status: 'saving' }
+              : error
+                ? { status: 'error', message: error }
+                : done
+                  ? { status: 'saved', message: done }
+                  : { status: 'idle' }
+          }
+          onSave={saveWeek}
+          onDiscard={() => {
+            setClinicDays(weekFrom(weekly))
+            setPersonDays({})
+            setTouched(false)
+            setError('')
+            setFixable(false)
+          }}
+          label={
+            solo
+              ? `Salvar horário do espaço e de ${solo.name.split(' ')[0]}`
+              : person
+                ? `Salvar rotina de ${person.display_name.split(' ')[0]}`
+                : 'Salvar rotina do espaço'
+          }
+        />
+      )}
     </div>
   )
 }
