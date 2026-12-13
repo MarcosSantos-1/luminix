@@ -119,6 +119,29 @@ export function clampToClinic(day: DaySchedule, clinic: DaySchedule | undefined)
   return { ...day, start, end, breaks }
 }
 
+/** Only one person attends and nobody goes to clients' homes: she and the space are one thing. */
+export function isOneAttendant(payload: Payload) {
+  return payload.professionals.length === 1 && payload.clinic.homeService !== true
+}
+
+/** Same days and opening hours as `source`, keeping `own` breaks that still fit. */
+export function shareDays(source: DaySchedule[], own: DaySchedule[]): DaySchedule[] {
+  return own.map((day) => {
+    const base = source.find((item) => item.weekday === day.weekday)
+    if (!base) return day
+    return clampToClinic(
+      {
+        ...day,
+        enabled: base.enabled,
+        start: base.start,
+        end: base.end,
+        breaks: base.enabled ? day.breaks : [],
+      },
+      base,
+    )
+  })
+}
+
 export function syncProfessionalSchedules(payload: Payload): Payload {
   const roster = payload.professionals
 
@@ -136,9 +159,14 @@ export function syncProfessionalSchedules(payload: Payload): Payload {
       followsClinicHours: follows,
       days: (!prior || follows
         ? copyClinicDays(clinicTemplate, prior?.days)
-        : cloneWeekSchedule(prior.days).map((day) =>
-            clampToClinic(day, clinicTemplate.find((item) => item.weekday === day.weekday)),
-          )
+        : isOneAttendant(payload)
+          ? shareDays(clinicTemplate, cloneWeekSchedule(prior.days))
+          : cloneWeekSchedule(prior.days).map((day) =>
+              clampToClinic(
+                day,
+                clinicTemplate.find((item) => item.weekday === day.weekday),
+              ),
+            )
       ).map(withDefaultInterval),
       holidayHours: withDefaultHolidayInterval(
         follows

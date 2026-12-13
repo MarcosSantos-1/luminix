@@ -54,6 +54,8 @@ export type TeamMember = {
   photoUrl: string | null
   serviceIds: string[]
   serviceAudiences: Record<string, string>
+  attends?: boolean
+  homeVisits?: boolean
   days: Day[]
 }
 
@@ -114,15 +116,46 @@ export function outsideClinic(days: Day[], clinic: Day[]) {
     if (!day.enabled) continue
     const open = clinic.find((item) => item.weekday === day.weekday)
     const name = names[day.weekday]
-    if (!open?.enabled) return `${name}: o espaço está fechado nesse dia. Desligue o dia ou abra o espaço antes.`
-    if (day.start < open.start) return `${name}: começa às ${day.start}, antes do espaço abrir (${open.start}).`
-    if (day.end > open.end) return `${name}: vai até ${day.end}, depois do espaço fechar (${open.end}).`
+    if (!open?.enabled)
+      return `${name}: o espaço está fechado nesse dia. Desligue o dia ou abra o espaço antes.`
+    if (day.start < open.start)
+      return `${name}: começa às ${day.start}, antes do espaço abrir (${open.start}).`
+    if (day.end > open.end)
+      return `${name}: vai até ${day.end}, depois do espaço fechar (${open.end}).`
   }
   return ''
 }
 
+/**
+ * The only person who attends, with no home visits: the space and she are one thing. Days and
+ * opening hours are shared; only her breaks are her own.
+ */
+export function soloAttendant(team: TeamMember[] | null) {
+  const attending = (team ?? []).filter((item) => item.attends !== false)
+  return attending.length === 1 && !attending[0].homeVisits ? attending[0] : null
+}
+
+/** Her week with the space's days and hours, keeping her breaks that still fit. */
+export const personFromSpace = (space: Day[], own: Day[]) =>
+  space.map((day) => {
+    const mine = own.find((item) => item.weekday === day.weekday)
+    return clampToClinic(
+      { ...day, breaks: day.enabled ? (mine?.breaks ?? []).map((item) => ({ ...item })) : [] },
+      day,
+    ) as Day
+  })
+
+/** The space's week from hers: same days and hours, no breaks (those are hers). */
+export const spaceFromPerson = (own: Day[]) => own.map((day) => ({ ...day, breaks: [] }))
+
 export const fitToClinic = (days: Day[], clinic: Day[]) =>
-  days.map((day) => clampToClinic(day, clinic.find((item) => item.weekday === day.weekday)) as Day)
+  days.map(
+    (day) =>
+      clampToClinic(
+        day,
+        clinic.find((item) => item.weekday === day.weekday),
+      ) as Day,
+  )
 
 export function summary(day: Day) {
   if (!day.enabled) return 'Fechado'
@@ -398,10 +431,40 @@ export function StandardWeek({
     }, 'Rotina da equipe ajustada ao horário do espaço.')
   }
 
+  const solo = soloAttendant(team)
+  const spaceBody = (week: Day[], confirm: boolean) => ({
+    mode: 'weekly',
+    days: week.map((day) => ({
+      weekday: day.weekday,
+      isAvailable: day.enabled,
+      periods: toPeriods(day),
+    })),
+    ...confirmFlag(confirm),
+  })
+
   function saveWeek() {
     const issue = problem(days)
     setFixable(false)
     if (issue) return setError(issue)
+    // One person and the space are one thing: saving either saves both (only breaks are hers).
+    if (solo && (who === 'clinic' || who === solo.id)) {
+      const space = who === 'clinic' ? clinicDays : spaceFromPerson(days)
+      const own = who === 'clinic' ? personFromSpace(clinicDays, savedPersonDays(solo.id)) : days
+      return void run(
+        async (confirm) => {
+          const saved = await api.put('availability', spaceBody(space, confirm))
+          if (saved === null) return null
+          const person = await api.put(`team/${solo.id}`, {
+            ...confirmFlag(confirm),
+            ...memberBody(solo, own),
+          })
+          setClinicDays(space)
+          setPersonDays((current) => ({ ...current, [solo.id]: own }))
+          return person ?? saved
+        },
+        `Horário do espaço e de ${solo.name.split(' ')[0]} atualizados.`,
+      )
+    }
     if (who !== 'clinic') {
       const outside = outsideClinic(days, weekFrom(weekly))
       if (outside) {
@@ -411,33 +474,14 @@ export function StandardWeek({
     }
     if (who === 'clinic')
       return void run(async (confirm) => {
-        const saved = await api.put('availability', {
-          mode: 'weekly',
-          days: clinicDays.map((day) => ({
-            weekday: day.weekday,
-            isAvailable: day.enabled,
-            periods: toPeriods(day),
-          })),
-          ...confirmFlag(confirm),
-        })
+        const saved = await api.put('availability', spaceBody(clinicDays, confirm))
         if (saved !== null) setStaleTeam(outsideAfter(clinicDays))
         return saved
       }, 'Rotina do espaço atualizada.')
     if (!member) return
     void run(
       (confirm) =>
-        api.put(`team/${member.id}`, {
-          ...confirmFlag(confirm),
-          name: member.name,
-          role: member.role,
-          gender: member.gender,
-          audience: member.audience,
-          photoAssetId: member.photoAssetId,
-          membershipId: member.membershipId,
-          serviceIds: member.serviceIds,
-          serviceAudiences: member.serviceAudiences,
-          days: [...days].sort((left, right) => left.weekday - right.weekday),
-        }),
+        api.put(`team/${member.id}`, { ...confirmFlag(confirm), ...memberBody(member, days) }),
       `Rotina de ${member.name} atualizada.`,
     )
   }
@@ -520,6 +564,12 @@ export function StandardWeek({
           {error}
         </p>
       ) : null}
+      {solo && (who === 'clinic' || who === solo.id) ? (
+        <p className="sch-note">
+          {solo.name.split(' ')[0]} é a única pessoa que atende: os dias e horários dela e os do
+          espaço são os mesmos. Só os intervalos são dela.
+        </p>
+      ) : null}
       {fixable && who !== 'clinic' && !readOnly ? (
         <Button
           variant="secondary"
@@ -537,8 +587,8 @@ export function StandardWeek({
         <div className="apt-error" role="status">
           <p>
             {staleTeam.map((item) => item.name.split(' ')[0]).join(', ')}{' '}
-            {staleTeam.length > 1 ? 'trabalham' : 'trabalha'} fora do novo horário do espaço.
-            Ajuste para os dias fechados ficarem de folga e o horário caber no do espaço.
+            {staleTeam.length > 1 ? 'trabalham' : 'trabalha'} fora do novo horário do espaço. Ajuste
+            para os dias fechados ficarem de folga e o horário caber no do espaço.
           </p>
           <Button isDisabled={saving} onPress={fitTeam}>
             Ajustar rotina da equipe

@@ -17,6 +17,8 @@ import {
   copyClinicDays,
   copyClinicHoliday,
   syncProfessionalSchedules,
+  isOneAttendant,
+  shareDays,
 } from './schedule-sync'
 import { defaultBreak, TimePicker } from './time-picker'
 import { StepEnd, type FieldErrors } from './ui'
@@ -517,6 +519,10 @@ export function HoursStep({
     }
     setPayload({
       ...ready,
+      // The only attendant: her days and hours are the space's too (breaks stay as they are).
+      ...(isOneAttendant(ready)
+        ? { businessHours: shareDays(nextDays, cloneWeekSchedule(ready.businessHours)) }
+        : {}),
       professionalSchedules: ready.professionalSchedules.map((person) =>
         person.professionalId === selected ? { ...person, days: nextDays } : person,
       ),
