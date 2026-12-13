@@ -44,11 +44,19 @@ export const HANDOFF_TEXT = 'Vou chamar alguém da equipe para continuar com voc
 /** Keeps answers WhatsApp-sized: up to 3 parts, none empty or huge. */
 export function cleanParts(parts: unknown): string[] {
   if (!Array.isArray(parts)) return []
-  return parts
-    .filter((part): part is string => typeof part === 'string')
-    .map((part) => part.trim().slice(0, 900))
-    .filter(Boolean)
-    .slice(0, 3)
+  return (
+    parts
+      .filter((part): part is string => typeof part === 'string')
+      // WhatsApp bold is a single asterisk; Markdown's double ones would show up as they are.
+      .map((part) =>
+        part
+          .replace(/\*\*(.+?)\*\*/g, '*$1*')
+          .trim()
+          .slice(0, 900),
+      )
+      .filter(Boolean)
+      .slice(0, 3)
+  )
 }
 
 export function supportAi(db: SqlConnection, env = process.env) {

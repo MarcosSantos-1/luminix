@@ -303,6 +303,7 @@ it('keeps support answers short and paced like a person', async () => {
   const { humanPace } = await import('../src/modules/whatsapp/human.js')
   expect(cleanParts(['  oi ', '', 3, 'b', 'c', 'd'])).toEqual(['oi', 'b', 'c'])
   expect(cleanParts('texto')).toEqual([])
+  expect(cleanParts(['Abra **Agenda** > **“Horários”**'])).toEqual(['Abra *Agenda* > *“Horários”*'])
   expect(cleanParts(['x'.repeat(2000)])[0]).toHaveLength(900)
   const low = humanPace(() => 0)
   const high = humanPace(() => 1)
