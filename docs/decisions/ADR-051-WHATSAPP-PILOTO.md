@@ -50,6 +50,26 @@ ou assunto de conta pausam a IA nessa conversa por 12 horas (migration 0117, cha
 precisa excluir apenas `wasSentByApi`, para receber o que é digitado no celular. O piloto continua
 limitado aos telefones da lista.
 
+**Atualização 2026-12-13 — guia do painel, memória compartilhada e ritmo humano.**
+
+- **Guia:** `whatsapp/support-knowledge.ts` descreve onde fica cada coisa no painel, com os nomes
+  reais dos botões (Início, Agenda, Clientes, ficha, Serviços, Configurações, Recebimentos, Site,
+  Marketing, comandos da conversa). Vai inteiro nas instruções, que são o prefixo fixo do pedido e
+  ficam em cache no provedor. Busca por trechos (RAG com embeddings) só quando o guia passar de
+  ~30 mil tokens. Botão renomeado no painel exige atualizar o guia.
+- **Resposta:** 1 a 3 mensagens curtas (`messages[]`) e `handoff`. Pode usar emoji com moderação.
+  Fora do guia, a IA não inventa: chama a equipe. Perguntada, diz que é assistente virtual.
+- **Memória:** as últimas 12 falas das últimas 6 horas ficam em `whatsapp_support_turns`
+  (migration 0163), com chave opaca da conversa e sem telefone, para que as duas máquinas `app`
+  tenham o mesmo contexto. É exceção consciente à regra de não guardar conversas, limitada ao
+  suporte com donas de espaço; nada de clientes dos espaços. O limite de 20 mensagens por hora
+  passa a ser contado no banco.
+- **Ritmo humano (Zapster):** o webhook responde 204 na hora e a resposta segue em segundo plano:
+  ~2 s para marcar como lida, "digitando…" (`until_next_message`) durante a IA, tempo de digitação
+  de ~40 ms por caractere (3 a 14 s, com variação) e ~2,5 s entre as mensagens. Cada mensagem tem
+  sua chave de envio (`in:<id>`, `in:<id>:1`…), então reentrega não duplica. Um 429 da Zapster
+  espera o `Retry-After` uma vez.
+
 ## Zapster (2026-12-08)
 
 Alternativa à Uazapi, que bloqueou novas assinaturas. Secret `ZAPSTER_CHANNELS`, com `token` e

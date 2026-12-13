@@ -33,12 +33,36 @@ export function zapster(env = process.env): Channel[] {
     // The support number serves every space: each notice and command still checks the phone in the
     // space's own profile. A space's own instance stays limited to its list.
     const support = clinicId === undefined
+    const call = async (method: string, path: string, body: object) => {
+      const response = await fetch('https://api.zapsterapi.com/v1/wa/' + path, {
+        method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(10000),
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      await response.body?.cancel()
+      return response
+    }
     return {
       open: support,
       hook,
       clinicId,
       identityId,
       phones,
+      async markRead(messageId: string) {
+        await call('POST', `messages/${encodeURIComponent(messageId)}/read`, {
+          instance_id: instanceId,
+        })
+      },
+      async typing(number: string) {
+        // Lasts until the next message (capped by Zapster); never several chats at once per number.
+        await call('PATCH', `instances/${encodeURIComponent(instanceId)}/presence`, {
+          recipient: number,
+          status: 'typing',
+          duration_strategy: 'until_next_message',
+        })
+      },
       async send({ number, text, imageUrl, buttons, copy }: Message) {
         if (!support && !phones.includes(number)) throw new Error('Recipient outside pilot')
         const post = async (extra: object) => {
@@ -61,6 +85,12 @@ export function zapster(env = process.env): Channel[] {
           ? [{ type: 'copyable', label: 'Copiar mensagem', copy_code: copy }]
           : buttons?.map((b) => ({ ...b, type: 'reply' }))
         let response = await post(extra ? { buttons: extra } : {})
+        // 3 requests per second per token: one wait as long as Zapster asks, then one more try.
+        if (response.status === 429) {
+          const wait = Math.min(10, Number(response.headers.get('retry-after')) || 1)
+          await new Promise((resolve) => setTimeout(resolve, wait * 1000))
+          response = await post(extra ? { buttons: extra } : {})
+        }
         // Buttons are a beta feature there: a rejected request goes again as plain text.
         if (extra && response.status >= 400 && response.status < 500) response = await post({})
         if (!response.ok) throw new Error(`WhatsApp submission failed (${response.status})`)

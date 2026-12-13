@@ -211,6 +211,7 @@ it('answers support with AI until a person takes over the chat', async () => {
       if (sql.includes('pause_whatsapp_chat')) paused.add(values?.[0])
       if (sql.includes('whatsapp_chat_paused'))
         return { rows: [{ paused: paused.has(values?.[0]) }] }
+      if (sql.includes('whatsapp_support_context')) return { rows: [] }
       return { rows: [{ claimed: true }] }
     },
   }
@@ -220,7 +221,10 @@ it('answers support with AI until a person takes over the chat', async () => {
       sent.push(JSON.parse(init.body).text)
       return new Response(null, { status: 200 })
     }
-    const text = JSON.stringify({ reply: 'São 12 dias grátis.', handoff: false })
+    const text = JSON.stringify({
+      messages: ['São 12 dias grátis.', 'Quer que eu explique como começar?'],
+      handoff: false,
+    })
     return Response.json({
       output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
     })
@@ -237,11 +241,18 @@ it('answers support with AI until a person takes over the chat', async () => {
           message: { id, fromMe, text: 'teste', chatid: number + '@s.whatsapp.net' },
         },
       })
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
     await post('1', false)
+    // Answered at a person's pace: nothing goes out at once.
+    expect(sent).toEqual([])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(sent).toEqual(['São 12 dias grátis.', 'Quer que eu explique como começar?'])
     await post('2', true)
     await post('3', false)
-    expect(sent).toEqual(['São 12 dias grátis.'])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(sent).toHaveLength(2)
   } finally {
+    vi.useRealTimers()
     await app.close()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
@@ -284,5 +295,88 @@ it('receives and answers through Zapster only on the secret address', async () =
     await app.close()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
+  }
+})
+
+it('keeps support answers short and paced like a person', async () => {
+  const { cleanParts } = await import('../src/modules/whatsapp/support-ai.js')
+  const { humanPace } = await import('../src/modules/whatsapp/human.js')
+  expect(cleanParts(['  oi ', '', 3, 'b', 'c', 'd'])).toEqual(['oi', 'b', 'c'])
+  expect(cleanParts('texto')).toEqual([])
+  expect(cleanParts(['x'.repeat(2000)])[0]).toHaveLength(900)
+  const low = humanPace(() => 0)
+  const high = humanPace(() => 1)
+  // Short texts still "type" for a few seconds; long ones are capped.
+  expect(low.typing('ok')).toBe(2400)
+  expect(high.typing('x'.repeat(5000))).toBe(16800)
+  expect(low.typing('x'.repeat(200))).toBeLessThan(high.typing('x'.repeat(200)))
+  expect(low.read()).toBeGreaterThanOrEqual(1500)
+})
+
+it('remembers the support chat for every machine and caps it per hour', async () => {
+  const { PGlite } = await import('@electric-sql/pglite')
+  const { applyMigrations } = await import('../src/shared/database/migrations.js')
+  const db = new PGlite()
+  await applyMigrations({
+    async query(text, values) {
+      if (values) return db.query(text, values)
+      const results = await db.exec(text)
+      return { rows: results.at(-1)?.rows ?? [] }
+    },
+  })
+  const chat = 'a'.repeat(64)
+  const add = (role: string, body: string) =>
+    db.query('SELECT luminix.add_whatsapp_support_turn($1, $2, $3)', [chat, role, body])
+  await add('person', 'Como agendo?')
+  await add('support', 'Pelo Novo agendamento.')
+  const context = await db.query<{ role: string; body: string; sent_last_hour: number }>(
+    'SELECT * FROM luminix.whatsapp_support_context($1)',
+    [chat],
+  )
+  expect(context.rows.map((row) => row.role)).toEqual(['person', 'support'])
+  expect(context.rows[0]!.sent_last_hour).toBe(1)
+  await db.query(
+    "UPDATE luminix.whatsapp_support_turns SET created_at = now() - interval '7 hours'",
+  )
+  await add('person', 'Oi')
+  const fresh = await db.query('SELECT * FROM luminix.whatsapp_support_context($1)', [chat])
+  // Old turns are dropped on the next write.
+  expect(fresh.rows).toHaveLength(1)
+  await db.close()
+}, 60_000)
+
+it('marks as read and shows typing on Zapster', async () => {
+  const { zapster } = await import('../src/modules/whatsapp/zapster.js')
+  const calls: { url: string; method: string; body: Record<string, unknown> }[] = []
+  vi.stubGlobal('fetch', async (url: unknown, init: { method: string; body: string }) => {
+    calls.push({ url: String(url), method: init.method, body: JSON.parse(init.body) })
+    return new Response(null, { status: 204 })
+  })
+  try {
+    const [support] = zapster({
+      ZAPSTER_CHANNELS: JSON.stringify([
+        { token: 't', instanceId: 'inst1', hook: 'h'.repeat(32), phones: [] },
+      ]),
+    })
+    await support!.markRead!('msg 1')
+    await support!.typing!('5511987654321')
+    expect(calls).toEqual([
+      {
+        url: 'https://api.zapsterapi.com/v1/wa/messages/msg%201/read',
+        method: 'POST',
+        body: { instance_id: 'inst1' },
+      },
+      {
+        url: 'https://api.zapsterapi.com/v1/wa/instances/inst1/presence',
+        method: 'PATCH',
+        body: {
+          recipient: '5511987654321',
+          status: 'typing',
+          duration_strategy: 'until_next_message',
+        },
+      },
+    ])
+  } finally {
+    vi.unstubAllGlobals()
   }
 })

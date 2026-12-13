@@ -76,7 +76,40 @@ it('sends the morning agenda in the space slot and answers only the owner', asyn
   if (typeof message !== 'function') throw new Error('unexpected')
   const sent = await message()
   expect(sent.text).toContain('Bom dia, Ana!')
+  // 2030-03-11 is a Monday: the whole week, grouped by day.
+  expect(sent.text).toContain('Esta semana')
   expect(sent.text).toContain('*14:00* Cliente · Serviço')
+
+  // Tuesday 12: closed by default (no hours) and nothing booked, so no good morning.
+  const tuesday = (minute: number) => at(24 * 60 + minute)
+  expect(await agendaNotices(pool, support, clinic, identity, tuesday(slot))).toEqual([])
+  // Open on Tuesdays: the day's agenda goes out, even when it is free.
+  await db.query(
+    `INSERT INTO luminix.weekly_availability (clinic_id, weekday, is_available, periods)
+     VALUES ($1, 2, true, '[{"start":"09:00","end":"18:00"}]')`,
+    [clinic],
+  )
+  const [open] = await agendaNotices(pool, support, clinic, identity, tuesday(slot))
+  expect(open!.key).toBe(`agenda:${clinic}:2030-03-12`)
+  const openMessage = open!.message
+  if (typeof openMessage !== 'function') throw new Error('unexpected')
+  expect((await openMessage()).text).toContain('Hoje, terça-feira')
+  // A vacation of the whole space closes that Tuesday again.
+  await db.query(
+    `INSERT INTO luminix.schedule_closures (clinic_id, starts_on, ends_on, kind)
+     VALUES ($1, '2030-03-12', '2030-03-12', 'vacation')`,
+    [clinic],
+  )
+  expect(await agendaNotices(pool, support, clinic, identity, tuesday(slot))).toEqual([])
+  // Unless a visit was booked on that closed day anyway.
+  await db.query(
+    `INSERT INTO luminix.appointments
+       (clinic_id, clinic_client_id, service_id, starts_at, ends_at, booking_source)
+     VALUES ($1, $2, $3, '2030-03-12T13:00:00Z', '2030-03-12T13:30:00Z', 'manager')`,
+    [clinic, client, service],
+  )
+  expect(await agendaNotices(pool, support, clinic, identity, tuesday(slot))).toHaveLength(1)
+  await db.query("DELETE FROM luminix.appointments WHERE starts_at = '2030-03-12T13:00:00Z'")
 
   const spaces = [{ clinicId: clinic, identityId: identity }]
   const ask = (number: string, text: string) =>

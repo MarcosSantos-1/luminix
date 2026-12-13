@@ -30,6 +30,7 @@ import {
   type VisitMessageKind,
 } from './notices.js'
 import { supportAi } from './support-ai.js'
+import { humanPace, sleep } from './human.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
 import { artDeliveries, ownerArt, type OwnerArtDeps, type OwnerSpace } from './owner-art.js'
 import { marketingConfig } from '../marketing/engine/config.js'
@@ -165,7 +166,41 @@ export function whatsappRoutes(
   syncTimer.unref()
   app.addHook('onClose', async () => clearInterval(syncTimer))
   const authorized = createAuthorizedRoute(authenticate, pool)
-  const ai = supportAi()
+  const ai = supportAi(db)
+  const pace = humanPace()
+  const answering = new Set<string>()
+  /** Support AI answer: read, "digitando…", then 1–3 short messages with a pause between them. */
+  async function supportReply(
+    channel: Channel,
+    m: { number: string; id: string; raw: string },
+    chat: string,
+    fallback: string,
+  ) {
+    await sleep(pace.read())
+    await channel.markRead?.(m.id).catch(() => undefined)
+    await channel.typing?.(m.number).catch(() => undefined)
+    const started = Date.now()
+    let parts: string[]
+    try {
+      const answer = await ai!(chat, m.raw)
+      parts = answer.messages
+      if (answer.handoff) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chat])
+    } catch {
+      app.log.warn({ event: 'whatsapp_support_ai_unavailable' })
+      parts = [fallback]
+    }
+    for (const [index, part] of parts.entries()) {
+      if (index) {
+        await sleep(pace.between())
+        await channel.typing?.(m.number).catch(() => undefined)
+      }
+      // The first message already "typed" while the AI was thinking.
+      await sleep(pace.typing(part) - (index ? 0 : Date.now() - started))
+      const key = 'in:' + m.id + (index ? ':' + index : '')
+      const status = await dispatch(db, channel, key, { number: m.number, text: part })
+      if (status !== 'accepted') return
+    }
+  }
   // Booking by chat reads the public catalog and free times like the site, each conversation
   // with its own rate budget.
   const marketing = marketingConfig()
@@ -323,16 +358,16 @@ export function whatsappRoutes(
       const chat = chatKey(m.number)
       const state = await db.query('SELECT luminix.whatsapp_chat_paused($1) AS paused', [chat])
       if (state.rows[0]?.paused) return reply.code(204).send()
-      await dispatch(db, channel, 'in:' + m.id, async () => {
-        try {
-          const answer = await ai(chat, m.text)
-          if (answer.handoff) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chat])
-          return { number: m.number, text: answer.reply }
-        } catch {
-          app.log.warn({ event: 'whatsapp_support_ai_unavailable' })
-          return { number: m.number, text }
-        }
-      })
+      // The provider gets its answer now; the reply follows at a person's pace (it can take
+      // 10–30 s). A retried webhook on this machine is ignored; on another one the claim of
+      // each message still keeps it to one.
+      if (!answering.has(m.id)) {
+        answering.add(m.id)
+        if (answering.size > 1000) answering.clear()
+        void supportReply(channel, m, chat, text).catch((error) =>
+          app.log.warn({ event: 'whatsapp_support_reply_failed', error: (error as Error).message }),
+        )
+      }
       return reply.code(204).send()
     }
     await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })

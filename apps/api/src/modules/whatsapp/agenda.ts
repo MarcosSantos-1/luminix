@@ -172,7 +172,29 @@ export async function ownerAgenda(
   }
 }
 
-/** Due from the space's own minute until noon; the dispatch key keeps it to one a day. */
+/** Monday (1) to Sunday (0) of the local date, as in the weekly hours. */
+const weekdayOf = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay()
+
+/**
+ * Whether the space opens on that local date: the day's own setting (gear of the day, holiday)
+ * wins over the week; a closure of the whole space (vacation, mourning) closes it. Same rule as
+ * the free times of the site.
+ */
+const OPEN_SQL = `SELECT coalesce(
+    (SELECT is_available AND periods <> '[]'::jsonb FROM luminix.schedule_overrides
+      WHERE clinic_id = $1 AND local_date = $2::date),
+    (SELECT is_available AND periods <> '[]'::jsonb FROM luminix.weekly_availability
+      WHERE clinic_id = $1 AND weekday = $3),
+    false)
+  AND NOT EXISTS (SELECT 1 FROM luminix.schedule_closures
+      WHERE clinic_id = $1 AND professional_id IS NULL AND $2::date BETWEEN starts_on AND ends_on)
+  AS open`
+
+/**
+ * The owner's good morning, from the space's own minute until noon, once a day (dispatch key).
+ * Monday brings the whole week (Monday to Sunday). On the other days it only goes out when the
+ * space opens that day, or when a visit was booked on a closed day anyway.
+ */
 export async function agendaNotices(
   pool: TenantPool,
   support: Channel,
@@ -182,13 +204,14 @@ export async function agendaNotices(
 ): Promise<Notice[]> {
   const { date, minute } = localNow(now)
   if (minute < morningMinute(clinicId) || minute >= LAST_MINUTE) return []
-  const phone = await withClinicTransaction(
+  const monday = weekdayOf(date) === 1
+  const state = await withClinicTransaction(
     pool,
     identityId,
     clinicId,
     'agenda:read',
-    async (conn, tenant) =>
-      String(
+    async (conn, tenant) => {
+      const phone = String(
         (
           await conn.query(
             `SELECT coalesce(whatsapp_phone, contact_phone) AS phone FROM luminix.clinic_profiles
@@ -196,8 +219,24 @@ export async function agendaNotices(
             [tenant.clinicId],
           )
         ).rows[0]?.phone ?? '',
-      ),
+      )
+      if (monday) return { phone, due: true }
+      const open = (await conn.query(OPEN_SQL, [tenant.clinicId, date, weekdayOf(date)])).rows[0]
+        ?.open
+      if (open) return { phone, due: true }
+      const visits = await conn.query(
+        `SELECT 1 FROM luminix.appointments
+          WHERE clinic_id = $1 AND status IN ('scheduled', 'confirmed')
+            AND starts_at >= $2::date::timestamp AT TIME ZONE '${zone}'
+            AND starts_at < ($2::date + 1)::timestamp AT TIME ZONE '${zone}'
+          LIMIT 1`,
+        [tenant.clinicId, date],
+      )
+      return { phone, due: visits.rows.length > 0 }
+    },
   )
+  if (!state.due) return []
+  const { phone } = state
   const number = phone.slice(1)
   if (!number || !allows(support, number)) return []
   return [
@@ -205,12 +244,18 @@ export async function agendaNotices(
       key: `agenda:${clinicId}:${date}`,
       // Read only when it is really going out, with the agenda of that moment.
       message: async () => {
-        const agenda = await readAgenda(pool, { clinicId, identityId }, phone, date, date)
+        const last = monday ? addDays(date, 6) : date
+        const agenda = await readAgenda(pool, { clinicId, identityId }, phone, date, last)
         if (!agenda) throw new Error('Owner phone changed')
         const hello = `☀️ Bom dia${agenda.owner ? ', ' + agenda.owner : ''}!`
-        const body = agenda.rows.length
-          ? `Hoje, ${label(date)}, o *${agenda.space}* tem ${count(agenda.rows.length)}:\n\n${list(agenda.rows, false)}`
-          : `Hoje, ${label(date)}, a agenda do *${agenda.space}* está livre. 💕`
+        const total = agenda.rows.length
+        const body = monday
+          ? total
+            ? `Esta semana, de ${label(date)} a ${label(last)}, o *${agenda.space}* tem ${count(total)}:\n\n${list(agenda.rows, true)}`
+            : `Esta semana o *${agenda.space}* ainda não tem atendimentos marcados. Que tal mandar o link do site para as clientes? 💕`
+          : total
+            ? `Hoje, ${label(date)}, o *${agenda.space}* tem ${count(total)}:\n\n${list(agenda.rows, false)}`
+            : `Hoje, ${label(date)}, a agenda do *${agenda.space}* está livre. 💕`
         return {
           number,
           text: `${hello}\n\n${body}\n\nQuando quiser, escreva *agenda*, *agenda amanhã* ou *agenda da semana*.`,

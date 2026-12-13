@@ -272,6 +272,7 @@ describe('versioned core migration', () => {
       { name: '0160_platform_referrals_observability.sql' },
       { name: '0161_platform_clinics_payments.sql' },
       { name: '0162_platform_repeated_failures.sql' },
+      { name: '0163_whatsapp_support_memory.sql' },
     ])
   })
 

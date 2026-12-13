@@ -37,6 +37,10 @@ export type Channel = {
   // without it, only `phones` (pilot allow-list) can receive and write.
   open?: boolean
   send: Sender
+  /** Blue ticks on a received message (by the id in the webhook). Optional per provider. */
+  markRead?: (messageId: string) => Promise<void>
+  /** Shows "digitando…" in that chat until the next message goes out. Optional per provider. */
+  typing?: (number: string) => Promise<void>
 }
 
 export const allows = (c: Pick<Channel, 'open' | 'phones'>, number: string) =>
