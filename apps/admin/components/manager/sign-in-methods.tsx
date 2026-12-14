@@ -9,6 +9,7 @@ import {
   linkWithPopup,
   linkWithRedirect,
   unlink,
+  updatePassword,
   verifyBeforeUpdateEmail,
   type User,
 } from 'firebase/auth'
@@ -163,7 +164,26 @@ export function SignInMethods({ notice = '' }: { notice?: string }) {
     return run('password', async () => {
       const signed = getFirebaseAuth().currentUser
       if (!signed) throw new Error('No session')
-      await linkWithCredential(signed, EmailAuthProvider.credential(address, password))
+      const same = address === signed.email?.toLowerCase()
+      try {
+        await linkWithCredential(signed, EmailAuthProvider.credential(address, password))
+      } catch (caught) {
+        const code = codeOf(caught)
+        // E-mail protection on: Firebase only takes a new address after it is confirmed.
+        if (
+          code !== 'auth/operation-not-allowed' &&
+          code !== 'auth/email-change-needs-verification'
+        )
+          throw caught
+        if (same) await updatePassword(signed, password)
+        else {
+          await verifyBeforeUpdateEmail(signed, address)
+          setAdding(false)
+          setEmail('')
+          setPassword('')
+          return `Enviamos um link para ${address}. Confirme por lá, entre de novo (pela Apple ou pelo Google) e volte em Formas de entrar > E-mail e senha para criar a senha desse e-mail.`
+        }
+      }
       setAdding(false)
       setEmail('')
       setPassword('')
@@ -272,7 +292,7 @@ export function SignInMethods({ notice = '' }: { notice?: string }) {
                       if (method.id === 'password') {
                         setAdding((open) => !open)
                         setChanging(false)
-                        setEmail('')
+                        setEmail(user.email ?? '')
                         setError('')
                       } else void linkSocial(method.id)
                     }}
@@ -288,8 +308,8 @@ export function SignInMethods({ notice = '' }: { notice?: string }) {
       {adding ? (
         <div className="signin-method-form">
           <p>
-            Pode ser um e-mail diferente do da Apple ou do Google. Ele também passa a receber os
-            avisos e a recuperação da conta.
+            Pode ser o mesmo e-mail ou outro, diferente do da Apple ou do Google. Um e-mail novo
+            precisa ser confirmado antes e passa a receber os avisos e a recuperação da conta.
           </p>
           <div className="manager-form-grid">
             <TextInputField
