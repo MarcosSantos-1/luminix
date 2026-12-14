@@ -2142,3 +2142,117 @@
   overflow-wrap: anywhere;
   font-size: 13px;
 }
+
+/* ---------- Minha conta: formas de entrar ---------- */
+.signin-methods {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 18px;
+}
+.signin-methods-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.signin-methods-head p,
+.signin-method-form > p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  opacity: 0.78;
+}
+.signin-methods ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.signin-methods li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.signin-methods li.is-linked {
+  border-color: color-mix(in srgb, #22c55e 55%, transparent);
+  background: color-mix(in srgb, #22c55e 10%, transparent);
+}
+.signin-method-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: #111;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.signin-method-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  color: #fff;
+  background: #16a34a;
+}
+.signin-method-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.signin-method-text small {
+  overflow: hidden;
+  font-size: 12.5px;
+  opacity: 0.78;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.signin-methods li.is-linked .signin-method-text small {
+  opacity: 0.92;
+}
+.signin-method-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.signin-method-form {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.signin-method-form .manager-form-grid {
+  width: 100%;
+}
+.signin-method-eye {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+.signin-method-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .signin-methods li {
+    flex-wrap: wrap;
+  }
+  .signin-method-actions {
+    width: 100%;
+  }
+}

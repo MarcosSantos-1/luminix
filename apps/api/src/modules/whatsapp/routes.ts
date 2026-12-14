@@ -130,6 +130,11 @@ export function takenOver(event: Event) {
 /** Silence after the AI hands a chat to the team; a person typing on the phone keeps 12 hours. */
 export const HANDOFF_MINUTES = 30
 
+/** The owner's personal WhatsApp, warned with the e-mail whenever the AI calls the team. */
+export const SUPPORT_ALERT_WHATSAPP = (
+  process.env.SUPPORT_ALERT_WHATSAPP ?? '5511993005062'
+).replace(/\D/g, '')
+
 const chatKey = (number: string) => digest('support-chat:' + number).toString('hex')
 
 export function whatsappRoutes(
@@ -182,8 +187,20 @@ export function whatsappRoutes(
   const pace = humanPace()
   const answering = new Set<string>()
   const mailer = createResendMailer()
-  /** The AI handed a chat to the team: an e-mail to the Kommite alert address, with the chat. */
-  async function alertTeam(number: string, asked: string, answered: string[]) {
+  /**
+   * The AI handed a chat to the team: an e-mail to the Kommite alert address, with the chat, and a
+   * WhatsApp to the owner's personal phone from the support number.
+   */
+  async function alertTeam(
+    channel: Channel,
+    m: { number: string; id: string },
+    asked: string,
+    answered: string[],
+  ) {
+    const number = m.number
+    void alertOwnerPhone(channel, m, asked).catch((error) =>
+      app.log.warn({ event: 'whatsapp_handoff_phone_failed', error: (error as Error).message }),
+    )
     try {
       const to = (await db.query('SELECT luminix.support_alert_email() AS email')).rows[0]?.email
       if (!mailer || !to) return app.log.warn({ event: 'whatsapp_handoff_no_alert' })
@@ -202,6 +219,28 @@ export function whatsappRoutes(
       app.log.warn({ event: 'whatsapp_handoff_alert_failed', error: (error as Error).message })
     }
   }
+  /** Handoff on the owner's phone: who asked, what, and a wa.me link to answer. */
+  async function alertOwnerPhone(
+    channel: Channel,
+    m: { number: string; id: string },
+    asked: string,
+  ) {
+    const to = SUPPORT_ALERT_WHATSAPP
+    if (!to || phoneKey(to) === phoneKey(m.number)) return
+    const phone = m.number.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
+    const text = [
+      `🔔 *Suporte Luminix:* alguém precisa de você`,
+      '',
+      `📱 ${phone}`,
+      `💬 “${asked.replace(/\s+/g, ' ').slice(0, 300)}”`,
+      '',
+      `A Lu fica em silêncio por ${HANDOFF_MINUTES} min nessa conversa. Responder: https://wa.me/${m.number}`,
+    ].join('\n')
+    // No "digitando…" here: the number is typing the answer to the person in the other chat.
+    await sleep(pace.typing(text))
+    await dispatch(db, channel, 'handoff:' + m.id, { number: to, text })
+    app.log.info({ event: 'whatsapp_handoff_phoned' })
+  }
   /** Support AI answer: read, "digitando…", then 1–3 short messages with a pause between them. */
   async function supportReply(
     channel: Channel,
@@ -219,7 +258,7 @@ export function whatsappRoutes(
       parts = answer.messages
       if (answer.handoff) {
         await db.query('SELECT luminix.pause_whatsapp_chat($1, $2)', [chat, HANDOFF_MINUTES])
-        void alertTeam(m.number, m.raw, answer.messages)
+        void alertTeam(channel, m, m.raw, answer.messages)
       }
     } catch {
       app.log.warn({ event: 'whatsapp_support_ai_unavailable' })

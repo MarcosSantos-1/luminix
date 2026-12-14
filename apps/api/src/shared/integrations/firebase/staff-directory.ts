@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { Auth } from 'firebase-admin/auth'
 import { getFirebaseAdminAuth } from './admin.js'
 
@@ -7,6 +8,8 @@ export type StaffAccountInfo = {
   disabled: boolean
   email?: string
   name?: string
+  /** Ways to sign in: password, google.com, apple.com (with the address each one uses). */
+  providers?: { id: string; email?: string }[]
 }
 
 export type StaffDirectory = {
@@ -29,6 +32,12 @@ export type StaffDirectory = {
    * a password. Null otherwise, so the caller answers the same way for everybody.
    */
   passwordReset?(email: string): Promise<{ code: string; name: string } | null>
+  /**
+   * Kommite support gives a lost access back: the account keeps its UID (and every space), takes
+   * the new e-mail, loses its password and Google/Apple links and is signed out everywhere. The
+   * person then enters through the link sent to the new address and creates a password.
+   */
+  resetAccess?(uid: string, email: string): Promise<void>
 }
 
 export function createFirebaseStaffDirectory(
@@ -62,6 +71,7 @@ export function createFirebaseStaffDirectory(
             disabled: user.disabled,
             email: user.email,
             name: user.displayName,
+            providers: user.providerData.map((p) => ({ id: p.providerId, email: p.email })),
           })
       }
       return result
@@ -93,6 +103,29 @@ export function createFirebaseStaffDirectory(
       const link = await auth.generatePasswordResetLink(email)
       const code = new URL(link).searchParams.get('oobCode')
       return code ? { code, name: user.displayName ?? '' } : null
+    },
+    async resetAccess(uid, email) {
+      const auth = getAuth()
+      try {
+        const owner = await auth.getUserByEmail(email)
+        if (owner.uid !== uid)
+          throw Object.assign(new Error('Email in use'), { code: 'auth/email-already-exists' })
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'auth/user-not-found') throw error
+      }
+      const user = await auth.getUser(uid)
+      const social = user.providerData
+        .map((p) => p.providerId)
+        .filter((id) => id !== 'password' && id !== 'phone')
+      await auth.updateUser(uid, {
+        email,
+        emailVerified: false,
+        disabled: false,
+        // Nobody knows this one: the old password stops working until a new one is created.
+        password: randomBytes(24).toString('base64url'),
+        ...(social.length ? { providersToUnlink: social } : {}),
+      })
+      await auth.revokeRefreshTokens(uid)
     },
   }
 }

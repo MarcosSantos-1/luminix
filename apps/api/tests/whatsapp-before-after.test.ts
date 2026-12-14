@@ -272,7 +272,9 @@ it('pauses only for a while and e-mails the team when the AI hands a chat over',
   vi.stubEnv('RESEND_API_KEY', 'synthetic-resend')
   vi.stubEnv('EMAIL_FROM', 'Luminix <no-reply@test.invalid>')
   const emails: { to: string[]; subject: string; html: string }[] = []
+  const sent: string[] = []
   vi.stubGlobal('fetch', async (url: unknown, init: { body?: string }) => {
+    if (String(url).includes('zapster') && init.body) sent.push(init.body)
     if (String(url).includes('openai')) {
       const text = JSON.stringify({ messages: ['Vou chamar a equipe.'], handoff: true })
       return Response.json({
@@ -311,6 +313,10 @@ it('pauses only for a while and e-mails the team when the AI hands a chat over',
     expect(emails[0]!.subject).toContain('(11) 98765-4321')
     expect(emails[0]!.html).toContain('Quero cancelar meu plano')
     expect(emails[0]!.html).toContain('https://wa.me/' + number)
+    // The owner's personal phone hears it too, from the support number.
+    const phoned = sent.filter((body) => body.includes('"recipient":"5511993005062"'))
+    expect(phoned).toHaveLength(1)
+    expect(phoned[0]).toContain('Quero cancelar meu plano')
   } finally {
     vi.useRealTimers()
     await app.close()

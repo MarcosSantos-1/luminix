@@ -5,6 +5,7 @@ import type { Mailer } from '../../shared/integrations/email/mailer.js'
 import { platformAlertEmail } from './alert-email.js'
 import { emailSamples, previewHtml } from './email-samples.js'
 import { installRequestMetrics } from './request-metrics.js'
+import { memberAccessRoutes, type MemberAccessDependencies } from './member-access.js'
 
 type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>
 
@@ -31,6 +32,7 @@ export async function platformRoutes(
   authenticate: Authenticate,
   database: SqlConnection,
   mailer?: Mailer,
+  access: MemberAccessDependencies = {},
 ) {
   installRequestMetrics(app, database)
   const origins = platformOrigins()
@@ -71,6 +73,8 @@ export async function platformRoutes(
     }
     return identity
   }
+
+  memberAccessRoutes(app, admin, database, mailer, access)
 
   app.get('/platform/me', async (request, reply) => {
     const identity = await admin(request, reply)

@@ -53,6 +53,52 @@ export function staffInviteEmail(input: {
 }
 
 /**
+ * Kommite support gave a lost access back: the e-mail and the password were reset. The button
+ * signs in once (it confirms this address) and opens the first access to create a new password.
+ */
+export function accessRecoveryEmail(input: {
+  to: string
+  name: string
+  clinicName: string
+  link: string
+}): OutgoingEmail {
+  const first = firstName(input.name, '')
+  const clinic = escapeHtml(input.clinicName)
+  return {
+    to: input.to,
+    tag: 'access_recovery',
+    subject: 'Seu acesso ao Luminix foi recuperado',
+    ...renderEmail({
+      preheader: 'Entre com um clique e crie a sua nova senha.',
+      eyebrow: 'Segurança da conta',
+      title: first ? `${escapeHtml(first)}, seu acesso está de volta` : 'Seu acesso está de volta',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          html: [
+            `A pedido seu, o suporte do Luminix colocou este e-mail como o seu acesso ao painel${clinic ? ` do <strong>${clinic}</strong>` : ''}. A senha antiga e os acessos pelo Google ou pela Apple foram desligados.`,
+            'Toque no botão abaixo para entrar e criar a nova senha. Depois, em Minha conta, você pode vincular de novo o Google, a Apple ou outro e-mail.',
+          ],
+        },
+      ],
+      button: { label: 'Entrar e criar senha', href: input.link },
+      linkFallback: true,
+      footnote:
+        'O link vale por pouco tempo e só funciona uma vez. Se expirar, fale com o suporte do Luminix pelo WhatsApp. Se você não pediu esta recuperação, avise o suporte agora.',
+    }),
+    text: [
+      first ? `${first}, seu acesso está de volta.` : 'Seu acesso está de volta.',
+      '',
+      `A pedido seu, o suporte do Luminix colocou este e-mail como o seu acesso ao painel${input.clinicName ? ` do ${input.clinicName}` : ''}.`,
+      'Entre pelo link abaixo e crie a nova senha:',
+      input.link,
+      '',
+      'O link vale por pouco tempo e só funciona uma vez. Se você não pediu esta recuperação, avise o suporte agora.',
+    ].join('\n'),
+  }
+}
+
+/**
  * "Esqueci a senha": our own e-mail (logo, sender, wording) instead of Firebase's generic one.
  * The button opens Luminix's own page, which sets the new password with the one-time code.
  */

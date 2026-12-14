@@ -1,13 +1,14 @@
 'use client'
 
 import { Button, Spinner } from '@heroui/react'
-import { verifyBeforeUpdateEmail } from 'firebase/auth'
+import { getRedirectResult } from 'firebase/auth'
 import { getFirebaseAuth } from '@/lib/firebase'
 import { Camera, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { TextInputField } from '@/components/ui/fields'
 import { ClientAvatar } from './client-photo'
 import { QuickModal } from './quick-modal'
+import { linkMessage, linkReturnKey, SignInMethods } from './sign-in-methods'
 import type { ClinicApi } from './settings/clinic-api'
 
 export type OwnAccount = { name: string; email: string; role: string; photo: string | null }
@@ -69,10 +70,35 @@ export function AccountModal({
   const [photo, setPhoto] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [newEmail, setNewEmail] = useState('')
-  const [emailMessage, setEmailMessage] = useState('')
-  const [sendingEmail, setSendingEmail] = useState(false)
+  const [linkNotice, setLinkNotice] = useState('')
   const input = useRef<HTMLInputElement>(null)
+
+  // Back from Google/Apple in the same window (phones): finish the link and reopen Minha conta.
+  useEffect(() => {
+    let pending = ''
+    try {
+      pending = window.sessionStorage.getItem(linkReturnKey) ?? ''
+      window.sessionStorage.removeItem(linkReturnKey)
+    } catch {
+      pending = ''
+    }
+    if (!pending) return
+    const name = pending === 'google.com' ? 'Google' : 'Apple'
+    void getRedirectResult(getFirebaseAuth())
+      .then((result) =>
+        setLinkNotice(result ? `${name} vinculado. Agora você também entra com ${name}.` : ''),
+      )
+      .catch((caught: unknown) =>
+        setLinkNotice(
+          linkMessage(
+            typeof caught === 'object' && caught && 'code' in caught ? String(caught.code) : '',
+          ),
+        ),
+      )
+      .finally(() => onOpenChange(true))
+    // Only once, on the page the provider sent back to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!isOpen) return
@@ -114,36 +140,6 @@ export function AccountModal({
       setError('Não foi possível salvar. Tente de novo.')
     } finally {
       setSaving(false)
-    }
-  }
-
-  async function changeEmail() {
-    const email = newEmail.trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setEmailMessage('Informe um novo e-mail válido.')
-      return
-    }
-    setSendingEmail(true)
-    setEmailMessage('')
-    try {
-      const user = getFirebaseAuth().currentUser
-      if (!user || email === user.email?.toLowerCase()) {
-        setEmailMessage('Informe um endereço diferente do e-mail atual.')
-        return
-      }
-      await verifyBeforeUpdateEmail(user, email)
-      setNewEmail('')
-      setEmailMessage(
-        'Enviamos um link ao novo e-mail. Após confirmar, use o novo endereço para entrar.',
-      )
-    } catch (cause) {
-      setEmailMessage(
-        (cause as { code?: string })?.code === 'auth/requires-recent-login'
-          ? 'Entre novamente no Luminix antes de trocar o e-mail.'
-          : 'Não foi possível enviar a confirmação. Confira o endereço e tente novamente.',
-      )
-    } finally {
-      setSendingEmail(false)
     }
   }
 
@@ -218,38 +214,13 @@ export function AccountModal({
               onChange={setName}
             />
             <TextInputField
-              label="E-mail de acesso"
-              isDisabled
-              value={account.email}
-              description="Usado para entrar na sua conta Luminix."
-              onChange={() => undefined}
-            />
-            <TextInputField
               label="Nível de acesso"
               isDisabled
               value={roleLabels[account.role] ?? account.role}
               onChange={() => undefined}
             />
           </div>
-          <details className="account-change-email">
-            <summary>Alterar e-mail de acesso</summary>
-            <TextInputField
-              label="Novo e-mail"
-              type="email"
-              inputMode="email"
-              value={newEmail}
-              onChange={setNewEmail}
-            />
-            <Button
-              size="sm"
-              variant="secondary"
-              isDisabled={!newEmail.trim() || sendingEmail}
-              onPress={() => void changeEmail()}
-            >
-              Enviar confirmação
-            </Button>
-            {emailMessage ? <p role="status">{emailMessage}</p> : null}
-          </details>
+          <SignInMethods notice={linkNotice} />
         </>
       ) : null}
       {error ? (

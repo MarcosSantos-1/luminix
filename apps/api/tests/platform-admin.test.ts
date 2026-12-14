@@ -235,3 +235,122 @@ describe('Kommite panel: someone keeps trying and failing', () => {
     expect(repeated[0]).toMatchObject({ clinicId: clinic, count: 3, status: 400 })
   })
 })
+
+describe('Kommite panel: access recovery', () => {
+  it('lists the accesses of a space and gives a lost one back on a new e-mail', async () => {
+    const resets: [string, string][] = []
+    const links: string[] = []
+    const outbox: { to: string; tag: string }[] = []
+    const recovery = await buildApp(
+      {},
+      {
+        database,
+        verifyToken: async (token) => ({ uid: token }),
+        adminOrigin: 'https://app.luminix.beauty',
+        mailer: { send: async (email) => void outbox.push(email) },
+        staffDirectory: {
+          ensureAccount: async () => ({ uid: 'x', created: false }),
+          describe: async (uids) =>
+            new Map(
+              uids.map((uid) => [
+                uid,
+                {
+                  lastSignInAt: null,
+                  disabled: false,
+                  email: resets.find(([u]) => u === uid)?.[1] ?? 'antigo@icloud.com',
+                  providers: [{ id: 'apple.com', email: 'antigo@icloud.com' }],
+                },
+              ]),
+            ),
+          signInLink: async (email, url) => {
+            links.push(url)
+            return `https://luminix.firebaseapp.com/link?to=${email}`
+          },
+          resetAccess: async (uid, email) => {
+            if (email === 'outra@example.com')
+              throw Object.assign(new Error('in use'), { code: 'auth/email-already-exists' })
+            resets.push([uid, email])
+          },
+        },
+      },
+    )
+    await db.query('SELECT luminix.ensure_clinic_roles($1)', [clinic])
+    const member = (
+      await db.query<{ id: string }>(
+        `INSERT INTO luminix.clinic_memberships (clinic_id, identity_id, role_id, display_name)
+         SELECT $1, i.id, r.id, 'Marcos' FROM luminix.identities i, luminix.roles r
+          WHERE i.firebase_uid = 'staff' AND r.clinic_id = $1 AND r.name = 'owner'
+         RETURNING id`,
+        [clinic],
+      )
+    ).rows[0]!.id
+    const auth = (uid: string) => ({ authorization: `Bearer ${uid}` })
+    try {
+      const denied = await recovery.inject({
+        url: `/platform/clinics/${clinic}/members`,
+        headers: auth('staff'),
+      })
+      expect(denied.statusCode).toBe(403)
+      const listed = await recovery.inject({
+        url: `/platform/clinics/${clinic}/members`,
+        headers: auth('boss'),
+      })
+      expect(listed.json().members).toEqual([
+        expect.objectContaining({
+          id: member,
+          name: 'Marcos',
+          role: 'owner',
+          email: 'antigo@icloud.com',
+          providers: [{ id: 'apple.com', email: 'antigo@icloud.com' }],
+        }),
+      ])
+      const url = `/platform/clinics/${clinic}/members/${member}/reset-access`
+      const taken = await recovery.inject({
+        method: 'POST',
+        url,
+        headers: auth('boss'),
+        payload: { email: 'outra@example.com' },
+      })
+      expect(taken.statusCode).toBe(409)
+      expect(
+        (
+          await recovery.inject({
+            method: 'POST',
+            url,
+            headers: auth('staff'),
+            payload: { email: 'novo@example.com' },
+          })
+        ).statusCode,
+      ).toBe(403)
+      const reset = await recovery.inject({
+        method: 'POST',
+        url,
+        headers: auth('boss'),
+        payload: { email: ' Novo@Example.com ' },
+      })
+      expect(reset.statusCode).toBe(200)
+      expect(resets).toEqual([['staff', 'novo@example.com']])
+      expect(outbox).toEqual([
+        expect.objectContaining({ to: 'novo@example.com', tag: 'access_recovery' }),
+      ])
+      expect(links[0]).toBe(`https://app.luminix.beauty/login?acesso=link&c=${clinic}`)
+      expect(
+        (
+          await db.query<{ contact_email: string }>(
+            'SELECT contact_email FROM luminix.clinic_memberships WHERE id = $1',
+            [member],
+          )
+        ).rows[0]!.contact_email,
+      ).toBe('novo@example.com')
+      const again = await recovery.inject({
+        method: 'POST',
+        url: `/platform/clinics/${clinic}/members/${member}/access-link`,
+        headers: auth('boss'),
+      })
+      expect(again.json()).toEqual({ ok: true, email: 'novo@example.com' })
+      expect(outbox).toHaveLength(2)
+    } finally {
+      await recovery.close()
+    }
+  })
+})

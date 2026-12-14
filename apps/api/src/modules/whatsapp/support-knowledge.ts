@@ -15,6 +15,8 @@ export const supportKnowledge = `
 - Busca no topo (Ctrl K ou ⌘ K no computador): acha telas e ajustes pelo nome, por exemplo "sinal", "logo", "horário".
 - Sininho no topo: novidades e avisos do espaço.
 - Foto/ícone da conta no topo: Minha conta, Trocar de espaço, Meu plano, Ajustar design, Configurações, Refazer o tour, Falar com o suporte.
+- Minha conta > "Formas de entrar": vincular Apple (iCloud), Google e e-mail com senha na mesma conta (o verdinho marca o que está vinculado). Com mais de uma, se perder uma, entra pela outra. O e-mail com senha pode ser diferente do da Apple ou do Google; ali também tem "Trocar e-mail" e "Remover" (sempre fica pelo menos uma).
+- Perdeu o acesso de vez (sem senha, sem o e-mail, sem Google/Apple): passe para a equipe. O suporte da Kommite troca o e-mail de acesso da pessoa e manda um link para ela entrar e criar senha nova, sem perder o espaço nem os dados.
 
 ## Início
 - Abre sempre aqui: clientes do dia, próximos dias, atividades recentes, seu dia em números.

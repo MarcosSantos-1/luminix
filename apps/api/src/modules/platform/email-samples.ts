@@ -1,4 +1,5 @@
 import {
+  accessRecoveryEmail,
   passwordResetEmail,
   staffInviteEmail,
 } from '../../shared/integrations/email/access-email.js'
@@ -84,6 +85,18 @@ export function emailSamples(): Sample[] {
         name: 'Carla Souza',
         link: 'https://app.luminix.beauty/senha',
         area: 'gestao',
+      }),
+    },
+    {
+      key: 'access_recovery',
+      label: 'Acesso recuperado',
+      audience: 'Equipe',
+      trigger: 'Recuperação de acesso pelo painel Kommite',
+      email: accessRecoveryEmail({
+        to: 'carla@example.com',
+        name: 'Carla Souza',
+        clinicName: contact.clinicName,
+        link: 'https://app.luminix.beauty/login?acesso=link',
       }),
     },
     {
