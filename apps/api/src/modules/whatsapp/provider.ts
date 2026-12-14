@@ -41,6 +41,8 @@ export type Channel = {
   markRead?: (messageId: string) => Promise<void>
   /** Shows "digitando…" in that chat until the next message goes out. Optional per provider. */
   typing?: (number: string) => Promise<void>
+  /** Bytes of a photo received in this chat (the provider's link may need its credential). */
+  download?: (url: string) => Promise<Buffer>
 }
 
 export const allows = (c: Pick<Channel, 'open' | 'phones'>, number: string) =>

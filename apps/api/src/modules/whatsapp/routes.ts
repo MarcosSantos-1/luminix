@@ -9,7 +9,8 @@ import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clin
 import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
-import { fromZapster, zapster, type ZapsterEvent } from './zapster.js'
+import { fromZapster, mediaFromZapster, shapeOf, zapster, type ZapsterEvent } from './zapster.js'
+import { ownerPhoto, type Photo } from './before-after.js'
 import { parseAction, runAction } from './actions.js'
 import { agendaNotices, ownerAgenda } from './agenda.js'
 import {
@@ -32,7 +33,13 @@ import {
 import { supportAi } from './support-ai.js'
 import { humanPace, sleep } from './human.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
-import { artDeliveries, ownerArt, type OwnerArtDeps, type OwnerSpace } from './owner-art.js'
+import {
+  artDeliveries,
+  ownedSpaces,
+  ownerArt,
+  type OwnerArtDeps,
+  type OwnerSpace,
+} from './owner-art.js'
 import { marketingConfig } from '../marketing/engine/config.js'
 import {
   allows,
@@ -239,6 +246,67 @@ export function whatsappRoutes(
       return response.statusCode === 200 ? response.json() : null
     },
   }
+  /**
+   * A photo or other media on the support number. A space owner's photos become a before/after
+   * montage; anything else goes to the support AI as a note, so nobody is left without an answer.
+   */
+  const handleMedia = async (
+    channel: Channel,
+    media: Omit<Photo, 'url'> & { url: string | null },
+    reply: FastifyReply,
+  ) => {
+    if (channel.clinicId || !allows(channel, media.number)) return reply.code(204).send()
+    const chat = chatKey(media.number)
+    const state = await db.query('SELECT luminix.whatsapp_chat_paused($1) AS paused', [chat])
+    if (state.rows[0]?.paused) return reply.code(204).send()
+    const owned =
+      media.url && artDeps.enabled && channel.download
+        ? await ownedSpaces(pool, supportSpaces(channel, media.number), media.number)
+        : []
+    if (owned[0] && media.url) {
+      const photo = { ...media, url: media.url }
+      void ownerPhoto(
+        {
+          db,
+          pool,
+          storage: r2MarketingStorage,
+          log: app.log,
+          download: channel.download!,
+          sleep,
+          send: (key, message) => dispatch(db, channel, key, message),
+          pace: async (text) => {
+            await sleep(pace.read())
+            await channel.markRead?.(media.id).catch(() => undefined)
+            await channel.typing?.(media.number).catch(() => undefined)
+            await sleep(pace.typing(text))
+          },
+        },
+        owned[0],
+        photo,
+      ).catch((error) =>
+        app.log.warn({ event: 'whatsapp_photo_failed', error: (error as Error).message }),
+      )
+      return reply.code(204).send()
+    }
+    const what = media.url ? 'uma foto' : 'um áudio, figurinha, documento ou outro arquivo'
+    const note = `[A pessoa enviou ${what}${media.caption ? ', com a legenda: ' + media.caption.slice(0, 500) : ''}]`
+    const fallback =
+      'Recebi sua mensagem! Por aqui eu consigo ler só texto: me conta por escrito o que você precisa 😊'
+    if (ai && !answering.has(media.id)) {
+      answering.add(media.id)
+      if (answering.size > 1000) answering.clear()
+      void supportReply(
+        channel,
+        { number: media.number, id: media.id, raw: note },
+        chat,
+        fallback,
+      ).catch((error) =>
+        app.log.warn({ event: 'whatsapp_support_reply_failed', error: (error as Error).message }),
+      )
+    } else if (!ai)
+      await dispatch(db, channel, 'in:' + media.id, { number: media.number, text: fallback })
+    return reply.code(204).send()
+  }
   const handle = async (channel: Channel, event: Event, reply: FastifyReply) => {
     const human = !channel.clinicId && takenOver(event)
     if (human) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chatKey(human)])
@@ -384,10 +452,19 @@ export function whatsappRoutes(
     async (req, reply) => {
       const channel = zap.find((c) => matches(c.hook!, req.params.hook))
       if (!channel) return reply.code(401).send()
-      const event = fromZapster(req.body ?? {}, channel.phones)
-      if (!event) return reply.code(204).send()
+      const media = mediaFromZapster(req.body ?? {}, channel.phones)
+      if (media)
+        // Masked layout only (keys, types, hosts): Zapster documents no media format.
+        app.log.info({
+          event: 'whatsapp_media_received',
+          photo: Boolean(media.url),
+          shape: shapeOf(req.body?.data),
+        })
+      const event = media ? null : fromZapster(req.body ?? {}, channel.phones)
+      if (!media && !event) return reply.code(204).send()
       try {
-        return await handle(channel, event, reply)
+        if (media) return await handleMedia(channel, media, reply)
+        return await handle(channel, event!, reply)
       } catch (error) {
         // The route's own log is silent (the URL is a secret): say here that a reply failed.
         app.log.warn({ event: 'whatsapp_reply_failed', error: (error as Error).message })

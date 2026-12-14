@@ -1,6 +1,8 @@
 import { phoneKey } from './cloud.js'
 import type { Channel, Message } from './provider.js'
 
+const MAX_MEDIA = 16 * 1024 * 1024
+
 // Zapster (ADR-051). Webhooks carry no documented signature, so each instance gets a secret URL.
 export function zapster(env = process.env): Channel[] {
   if (!env.ZAPSTER_CHANNELS) return []
@@ -55,6 +57,30 @@ export function zapster(env = process.env): Channel[] {
           instance_id: instanceId,
         })
       },
+      async download(url: string) {
+        const target = new URL(url)
+        if (target.protocol !== 'https:') throw new Error('Insecure media link')
+        // The token only goes to Zapster itself; other hosts (a CDN) get a plain request.
+        const own =
+          target.hostname === 'zapsterapi.com' || target.hostname.endsWith('.zapsterapi.com')
+        const response = await fetch(target, {
+          redirect: 'follow',
+          signal: AbortSignal.timeout(20000),
+          headers: own ? { authorization: `Bearer ${token}` } : {},
+        })
+        if (!response.ok) {
+          await response.body?.cancel()
+          throw new Error(`Media download failed (${response.status})`)
+        }
+        const size = Number(response.headers.get('content-length') ?? 0)
+        if (size > MAX_MEDIA) {
+          await response.body?.cancel()
+          throw new Error('Media too large')
+        }
+        const bytes = Buffer.from(await response.arrayBuffer())
+        if (bytes.length > MAX_MEDIA) throw new Error('Media too large')
+        return bytes
+      },
       async typing(number: string) {
         // Lasts until the next message (capped by Zapster); never several chats at once per number.
         await call('PATCH', `instances/${encodeURIComponent(instanceId)}/presence`, {
@@ -106,7 +132,98 @@ export type ZapsterEvent = {
     origin?: string
     sender?: { id?: string }
     recipient?: { id?: string; type?: string }
-    content?: { text?: string; button_reply?: { id?: string } }
+    content?: { text?: string; button_reply?: { id?: string } } & Record<string, unknown>
+  } & Record<string, unknown>
+}
+
+type Found = { url: string; image: boolean; caption?: string }
+
+/**
+ * The photo in a received message. Zapster has no public schema for media, so this reads the
+ * usual shapes (content.media / content.image / content.url…): the first https link in the
+ * content, marked as image when a type or mimetype around it says so.
+ */
+export function mediaOf(content: unknown, hint = false): Found | null {
+  const visit = (node: unknown, depth: number, hint: boolean): Found | null => {
+    if (!node || typeof node !== 'object' || depth > 3) return null
+    const record = node as Record<string, unknown>
+    const kind = [
+      record.type,
+      record.mimetype,
+      record.mime_type,
+      record.mimeType,
+      record.content_type,
+    ]
+      .filter((v): v is string => typeof v === 'string')
+      .join(' ')
+    const image = hint || /image|photo|jpe?g|png|webp|heic/i.test(kind)
+    for (const key of ['url', 'link', 'media_url', 'file', 'download_url', 'src']) {
+      const value = record[key]
+      if (typeof value === 'string' && /^https:\/\//.test(value)) {
+        const caption = typeof record.caption === 'string' ? record.caption : undefined
+        return { url: value, image, ...(caption ? { caption } : {}) }
+      }
+    }
+    for (const [key, value] of Object.entries(record))
+      if (value && typeof value === 'object') {
+        const found = visit(value, depth + 1, image || /image|photo|picture/i.test(key))
+        if (found)
+          return {
+            ...found,
+            caption:
+              found.caption ?? (typeof record.caption === 'string' ? record.caption : undefined),
+          }
+      }
+    return null
+  }
+  const found = visit(content, 0, hint)
+  return found?.image ? found : null
+}
+
+/** Masked layout of a payload (key paths, types, hosts only) to learn a provider's format. */
+export function shapeOf(node: unknown, depth = 0): unknown {
+  if (Array.isArray(node)) return node.slice(0, 3).map((item) => shapeOf(item, depth + 1))
+  if (node && typeof node === 'object')
+    return depth > 4
+      ? '{…}'
+      : Object.fromEntries(Object.entries(node).map(([k, v]) => [k, shapeOf(v, depth + 1)]))
+  if (typeof node === 'string') {
+    try {
+      if (/^https?:\/\//.test(node)) return 'url:' + new URL(node).hostname
+    } catch {
+      return 'url'
+    }
+    return /^\d{4}-\d\d-\d\dT/.test(node) ? 'date' : 'string(' + node.length + ')'
+  }
+  return typeof node
+}
+
+/**
+ * A received message that is not plain text: a photo (with its link) or other media (audio,
+ * sticker, document: `url` null). Plain text and button replies stay with fromZapster.
+ */
+export function mediaFromZapster({ type, data }: ZapsterEvent, phones: string[]) {
+  if (type !== 'message.received' || !data?.id || data.recipient?.type !== 'chat') return null
+  const media = mediaOf(
+    data.content,
+    /image|photo/i.test(String(data.type ?? data.message_type ?? '')),
+  )
+  const text = typeof data.content?.text === 'string' ? data.content.text.trim() : ''
+  if (!media && (text || data.content?.button_reply?.id)) return null
+  const id = data.sender?.id ?? ''
+  const number = phones.find((p) => phoneKey(p) === phoneKey(id)) ?? id
+  if (!/^[1-9]\d{7,14}$/.test(number)) return null
+  const when = [data.created_at, data.timestamp, data.sent_at].find(
+    (v) => typeof v === 'string' || typeof v === 'number',
+  ) as string | number | undefined
+  const ms =
+    typeof when === 'number' ? (when < 1e12 ? when * 1000 : when) : when ? Date.parse(when) : NaN
+  return {
+    id: data.id,
+    number,
+    url: media?.url ?? null,
+    caption: (media?.caption ?? text).trim(),
+    sentAt: Number.isFinite(ms) ? new Date(ms) : new Date(),
   }
 }
 

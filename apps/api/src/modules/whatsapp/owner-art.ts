@@ -66,6 +66,8 @@ const NOT_A_REQUEST =
   /^(como|onde|quanto|qual|o que|por ?que)\b|\b(ver|receber|enviar|envia|cade|nao)\b/
 
 export function artRequest(text: string) {
+  // A before/after is made from the photos sent here, not by the art engine: support explains it.
+  if (/antes\s*e\s*depois/.test(text)) return null
   const asked = BARE.exec(text) ?? (NOT_A_REQUEST.test(text) ? null : REQUEST.exec(text))
   return asked?.[1] ?? null
 }
@@ -98,7 +100,7 @@ const picked = (text: string, size: number) => {
 }
 
 /** The spaces whose profile phone is this sender, among those the channel is configured for. */
-async function ownedSpaces(pool: TenantPool, spaces: OwnerSpace[], number: string) {
+export async function ownedSpaces(pool: TenantPool, spaces: OwnerSpace[], number: string) {
   const phone = recordPhone(number)
   const owned: Owned[] = []
   for (const space of spaces) {
