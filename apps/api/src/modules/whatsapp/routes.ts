@@ -41,6 +41,8 @@ import {
   type OwnerSpace,
 } from './owner-art.js'
 import { marketingConfig } from '../marketing/engine/config.js'
+import { platformAlertEmail } from '../platform/alert-email.js'
+import { createResendMailer } from '../../shared/integrations/email/mailer.js'
 import {
   allows,
   channels,
@@ -125,6 +127,9 @@ export function takenOver(event: Event) {
   return /^([1-9]\d{7,14})@s\.whatsapp\.net$/.exec(m.chatid ?? '')?.[1] ?? null
 }
 
+/** Silence after the AI hands a chat to the team; a person typing on the phone keeps 12 hours. */
+export const HANDOFF_MINUTES = 30
+
 const chatKey = (number: string) => digest('support-chat:' + number).toString('hex')
 
 export function whatsappRoutes(
@@ -176,6 +181,27 @@ export function whatsappRoutes(
   const ai = supportAi(db)
   const pace = humanPace()
   const answering = new Set<string>()
+  const mailer = createResendMailer()
+  /** The AI handed a chat to the team: an e-mail to the Kommite alert address, with the chat. */
+  async function alertTeam(number: string, asked: string, answered: string[]) {
+    try {
+      const to = (await db.query('SELECT luminix.support_alert_email() AS email')).rows[0]?.email
+      if (!mailer || !to) return app.log.warn({ event: 'whatsapp_handoff_no_alert' })
+      const phone = number.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
+      await mailer.send(
+        platformAlertEmail({
+          to: String(to),
+          kind: 'support',
+          title: `Alguém precisa de você no WhatsApp: ${phone}`,
+          detail: `A Lu passou a conversa para a equipe e fica em silêncio por ${HANDOFF_MINUTES} minutos nesse contato (ou até alguém responder pelo celular).\n\nA pessoa escreveu: “${asked.slice(0, 500)}”\n\nA Lu respondeu: “${answered.join(' ').slice(0, 500)}”`,
+          action: { label: 'Responder no WhatsApp', url: 'https://wa.me/' + number },
+        }),
+      )
+      app.log.info({ event: 'whatsapp_handoff_alerted' })
+    } catch (error) {
+      app.log.warn({ event: 'whatsapp_handoff_alert_failed', error: (error as Error).message })
+    }
+  }
   /** Support AI answer: read, "digitando…", then 1–3 short messages with a pause between them. */
   async function supportReply(
     channel: Channel,
@@ -191,7 +217,10 @@ export function whatsappRoutes(
     try {
       const answer = await ai!(chat, m.raw)
       parts = answer.messages
-      if (answer.handoff) await db.query('SELECT luminix.pause_whatsapp_chat($1)', [chat])
+      if (answer.handoff) {
+        await db.query('SELECT luminix.pause_whatsapp_chat($1, $2)', [chat, HANDOFF_MINUTES])
+        void alertTeam(m.number, m.raw, answer.messages)
+      }
     } catch {
       app.log.warn({ event: 'whatsapp_support_ai_unavailable' })
       parts = [fallback]

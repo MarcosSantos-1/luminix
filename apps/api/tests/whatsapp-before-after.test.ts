@@ -207,3 +207,63 @@ it('answers a photo from someone who is not a space owner through support', asyn
     vi.unstubAllEnvs()
   }
 })
+
+it('pauses only for a while and e-mails the team when the AI hands a chat over', async () => {
+  const { default: Fastify } = await import('fastify')
+  const { whatsappRoutes, HANDOFF_MINUTES } = await import('../src/modules/whatsapp/routes.js')
+  const app = Fastify()
+  const hook = 'synthetic-hook-secret-0123456789abcdef'
+  vi.stubEnv(
+    'ZAPSTER_CHANNELS',
+    JSON.stringify([{ token: 't', instanceId: 'i', hook, phones: [] }]),
+  )
+  vi.stubEnv('OPENAI_API_KEY', 'synthetic-key')
+  vi.stubEnv('RESEND_API_KEY', 'synthetic-resend')
+  vi.stubEnv('EMAIL_FROM', 'Luminix <no-reply@test.invalid>')
+  const emails: { to: string[]; subject: string; html: string }[] = []
+  vi.stubGlobal('fetch', async (url: unknown, init: { body?: string }) => {
+    if (String(url).includes('openai')) {
+      const text = JSON.stringify({ messages: ['Vou chamar a equipe.'], handoff: true })
+      return Response.json({
+        output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
+      })
+    }
+    if (String(url).includes('resend')) {
+      emails.push(JSON.parse(init.body!))
+      return Response.json({ id: 'e1' })
+    }
+    return new Response(null, { status: 204 })
+  })
+  const pauses: unknown[][] = []
+  const db = {
+    async query(sql: string, values?: unknown[]) {
+      if (sql.includes('pause_whatsapp_chat')) pauses.push(values ?? [])
+      if (sql.includes('whatsapp_chat_paused')) return { rows: [{ paused: false }] }
+      if (sql.includes('whatsapp_support_context')) return { rows: [] }
+      if (sql.includes('support_alert_email')) return { rows: [{ email: 'dono@test.invalid' }] }
+      return { rows: [{ claimed: true }] }
+    },
+  }
+  try {
+    whatsappRoutes(app, db, { connect: async () => Promise.reject(new Error()) }, async () => null)
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/zapster/' + hook,
+      payload: event({ text: 'Quero cancelar meu plano' }),
+    })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(HANDOFF_MINUTES).toBe(30)
+    expect(pauses).toEqual([[expect.any(String), 30]])
+    expect(emails).toHaveLength(1)
+    expect(emails[0]!.to).toEqual(['dono@test.invalid'])
+    expect(emails[0]!.subject).toContain('(11) 98765-4321')
+    expect(emails[0]!.html).toContain('Quero cancelar meu plano')
+    expect(emails[0]!.html).toContain('https://wa.me/' + number)
+  } finally {
+    vi.useRealTimers()
+    await app.close()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})
