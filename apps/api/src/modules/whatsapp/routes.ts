@@ -301,6 +301,7 @@ export function whatsappRoutes(
           storage: r2MarketingStorage,
           log: app.log,
           download: channel.download!,
+          marketing: artDeps.config,
           sleep,
           send: (key, message) => dispatch(db, channel, key, message),
           pace: async (text) => {

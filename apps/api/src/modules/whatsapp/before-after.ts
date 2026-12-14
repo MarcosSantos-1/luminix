@@ -3,7 +3,10 @@ import sharp, { type OverlayOptions } from 'sharp'
 import type { FastifyBaseLogger } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clinic-transaction.js'
+import { uploadMediaVariant } from '../clinics/media-storage.js'
 import { businessContext } from '../marketing/context.js'
+import type { MarketingConfig } from '../marketing/engine/config.js'
+import { createPiece } from '../marketing/requests.js'
 import { font, textPath, textWidth } from '../marketing/engine/fonts.js'
 import { mix, paletteOf } from '../marketing/engine/identity.js'
 import type { MarketingStorage } from '../marketing/engine/storage.js'
@@ -28,6 +31,10 @@ export type BeforeAfterDeps = {
   /** Time for a second photo sent together with the first to arrive (on any machine). */
   settle?: number
   sleep: (ms: number) => Promise<void>
+  /** The creative engine: with it, an AI piece with the two photos follows the montage. */
+  marketing?: MarketingConfig
+  /** Saves the pair in the library and asks for the piece (tests pass their own). */
+  art?: (space: OwnerSpace, before: Buffer, after: Buffer, caption: string) => Promise<void>
   /** The space's name, colors and logo (tests pass a fixed one). */
   brand?: (space: OwnerSpace) => Promise<Brand>
 }
@@ -40,6 +47,10 @@ export const FIRST_TEXT =
   'Recebi sua foto! 📸 Se for um *antes e depois*, me manda agora a foto do *depois* que eu monto pra você.\n\nSe for outra coisa, me conta por texto o que você precisa 😊'
 export const DONE_TEXT =
   'Prontinho! ✨ Aqui está o seu antes e depois.\n\nSe as fotos ficaram trocadas, é só mandar de novo: primeiro a do *antes*, depois a do *depois*.'
+export const ART_TEXT =
+  'E já estou criando com IA uma arte completa para o Instagram com essas fotos 🎨 Leva uns minutinhos, te mando aqui quando ficar pronta.'
+export const ART_FAILED_TEXT =
+  'Não consegui começar a arte com IA agora 😕 Você pode criar em *Marketing* no painel, com as fotos que já ficaram na pasta *Antes e depois*.'
 export const FAILED_TEXT =
   'Não consegui abrir essa foto 😕 Pode mandar de novo? Se puder, envie como foto (não como documento).'
 
@@ -122,6 +133,119 @@ export async function montage(before: Buffer, after: Buffer, brand: Brand) {
   return base.composite(layers).jpeg({ quality: 90 }).toBuffer()
 }
 
+/** A library photo needs its two webp sizes (480 and 1600 on the longest side). */
+async function libraryPhoto(
+  conn: Parameters<Parameters<typeof withClinicTransaction>[4]>[0],
+  clinicId: string,
+  bytes: Buffer,
+  title: string,
+) {
+  const asset = (
+    await conn.query('SELECT * FROM luminix.begin_media_upload($1::uuid, $2::text, $3::uuid)', [
+      clinicId,
+      'library_photo',
+      null,
+    ])
+  ).rows[0]
+  const assetId = String(asset.asset_id)
+  const variant = async (variant: 'small' | 'large', side: number) =>
+    uploadMediaVariant({
+      clinicId,
+      assetId,
+      kind: 'library_photo',
+      subjectRef: null,
+      variant,
+      body: await sharp(bytes)
+        .resize(side, side, { fit: 'inside' })
+        .webp({ quality: 86 })
+        .toBuffer(),
+    })
+  const small = await variant('small', 480)
+  const large = await variant('large', 1600)
+  await conn.query(
+    'SELECT * FROM luminix.complete_media_upload($1::uuid, $2::uuid, $3::integer, $4::integer)',
+    [clinicId, assetId, small.bytes, large.bytes],
+  )
+  const folder = async () =>
+    (
+      await conn.query(
+        "SELECT id FROM luminix.media_folders WHERE clinic_id = $1 AND system_key = 'before_after' AND status = 'active' LIMIT 1",
+        [clinicId],
+      )
+    ).rows[0]?.id
+  let folderId = await folder()
+  if (!folderId) {
+    // Reading the library creates the standard folders of a space that never opened it.
+    await conn.query('SELECT luminix.read_media_library($1::uuid)', [clinicId])
+    folderId = await folder()
+  }
+  return String(
+    (
+      await conn.query(
+        'SELECT luminix.add_media_item($1::uuid, $2::uuid, $3::uuid, $4::text) AS id',
+        [clinicId, folderId, assetId, title],
+      )
+    ).rows[0]!.id,
+  )
+}
+
+/** The pair goes to the "Antes e depois" folder and the engine makes a feed piece with it. */
+export async function requestArt(
+  deps: BeforeAfterDeps & { marketing: MarketingConfig },
+  space: OwnerSpace,
+  before: Buffer,
+  after: Buffer,
+  caption: string,
+) {
+  const day = new Date().toISOString().slice(0, 10)
+  const ids = await withClinicTransaction(
+    deps.pool,
+    space.identityId,
+    space.clinicId,
+    'media:manage',
+    async (conn, tenant) => ({
+      before: await libraryPhoto(conn, tenant.clinicId, before, `Antes (WhatsApp ${day})`),
+      after: await libraryPhoto(conn, tenant.clinicId, after, `Depois (WhatsApp ${day})`),
+    }),
+    { guardWrites: true },
+  )
+  await withClinicTransaction(
+    deps.pool,
+    space.identityId,
+    space.clinicId,
+    'marketing:manage',
+    async (conn, tenant) => {
+      const piece = await createPiece(
+        conn,
+        tenant.clinicId,
+        randomUUID(),
+        {
+          objective: 'service',
+          formats: ['portrait'],
+          family: 'auto',
+          mode: 'auto',
+          instructions: [
+            'Arte de antes e depois do tratamento com as fotos enviadas.',
+            caption ? 'A dona escreveu: ' + caption.slice(0, 300) : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          serviceId: null,
+          beforePhotoId: ids.before,
+          afterPhotoId: ids.after,
+        },
+        deps.marketing,
+      )
+      // Delivered by the notices cycle when it is ready, like any art asked by WhatsApp.
+      await conn.query('SELECT luminix.request_whatsapp_art($1, $2)', [
+        tenant.clinicId,
+        piece.generationId,
+      ])
+    },
+    { guardWrites: true },
+  )
+}
+
 async function brandOf(deps: BeforeAfterDeps, space: OwnerSpace): Promise<Brand> {
   const context = await withClinicTransaction(
     deps.pool,
@@ -190,18 +314,35 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
   ])
   try {
     const brand = await (deps.brand ?? ((s) => brandOf(deps, s)))(space)
-    const result = await montage(
-      await deps.storage.get(before.object_key),
-      await deps.storage.get(after.object_key),
-      brand,
-    )
+    const beforeBytes = await deps.storage.get(before.object_key)
+    const afterBytes = await deps.storage.get(after.object_key)
+    const result = await montage(beforeBytes, afterBytes, brand)
     const final = `${space.clinicId}/whatsapp/before-after/${randomUUID()}-final.jpg`
     await deps.storage.put(final, result, 'image/jpeg')
-    await deps.send('ba-done:' + pair, async () => ({
+    const status = await deps.send('ba-done:' + pair, async () => ({
       number: photo.number,
       text: DONE_TEXT,
       imageUrl: await deps.storage.url(final),
     }))
+    const art =
+      deps.art ??
+      (deps.marketing
+        ? (s: OwnerSpace, b: Buffer, a: Buffer, c: string) =>
+            requestArt({ ...deps, marketing: deps.marketing! }, s, b, a, c)
+        : null)
+    if (status === 'accepted' && art) {
+      try {
+        await art(space, beforeBytes, afterBytes, photo.caption)
+        await deps.pace(ART_TEXT)
+        await deps.send('ba-art:' + pair, { number: photo.number, text: ART_TEXT })
+      } catch (error) {
+        deps.log.warn({
+          event: 'whatsapp_before_after_art_failed',
+          error: (error as Error).message,
+        })
+        await deps.send('ba-art-failed:' + pair, { number: photo.number, text: ART_FAILED_TEXT })
+      }
+    }
   } catch (error) {
     deps.log.warn({ event: 'whatsapp_before_after_failed', error: (error as Error).message })
     await deps.send('ba-error:' + pair, {
