@@ -54,6 +54,9 @@ export const ART_FAILED_TEXT =
 export const FAILED_TEXT =
   'Não consegui abrir essa foto 😕 Pode mandar de novo? Se puder, envie como foto (não como documento).'
 
+/** Photos sent further apart than this are not one before/after. */
+const PAIR_WINDOW = 5 * 60_000
+
 const chatOf = (number: string) => digest('before-after:' + recordPhone(number)).toString('hex')
 
 /** Phone photos come in any size and orientation: upright, at most 1600 px, JPEG. */
@@ -140,11 +143,24 @@ async function libraryPhoto(
   bytes: Buffer,
   title: string,
 ) {
+  const folder = async () =>
+    (
+      await conn.query(
+        "SELECT id FROM luminix.media_folders WHERE clinic_id = $1 AND system_key = 'before_after' AND status = 'active' LIMIT 1",
+        [clinicId],
+      )
+    ).rows[0]?.id
+  let folderId = await folder()
+  if (!folderId) {
+    // Reading the library creates the standard folders of a space that never opened it.
+    await conn.query('SELECT luminix.read_media_library($1::uuid)', [clinicId])
+    folderId = await folder()
+  }
   const asset = (
     await conn.query('SELECT * FROM luminix.begin_media_upload($1::uuid, $2::text, $3::uuid)', [
       clinicId,
       'library_photo',
-      null,
+      folderId,
     ])
   ).rows[0]
   const assetId = String(asset.asset_id)
@@ -166,19 +182,6 @@ async function libraryPhoto(
     'SELECT * FROM luminix.complete_media_upload($1::uuid, $2::uuid, $3::integer, $4::integer)',
     [clinicId, assetId, small.bytes, large.bytes],
   )
-  const folder = async () =>
-    (
-      await conn.query(
-        "SELECT id FROM luminix.media_folders WHERE clinic_id = $1 AND system_key = 'before_after' AND status = 'active' LIMIT 1",
-        [clinicId],
-      )
-    ).rows[0]?.id
-  let folderId = await folder()
-  if (!folderId) {
-    // Reading the library creates the standard folders of a space that never opened it.
-    await conn.query('SELECT luminix.read_media_library($1::uuid)', [clinicId])
-    folderId = await folder()
-  }
   return String(
     (
       await conn.query(
@@ -294,15 +297,28 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
   ])
   await deps.sleep(deps.settle ?? 4000)
   const pending = (await deps.db.query('SELECT * FROM luminix.pending_whatsapp_photos($1)', [chat]))
-    .rows as { message_id: string; clinic_id: string; object_key: string }[]
+    .rows as { message_id: string; clinic_id: string; object_key: string; sent_at: unknown }[]
   if (!pending.some((p) => p.message_id === photo.id)) return
-  if (pending.length < 2) {
+  // Only photos sent close to this one pair with it: a lone photo of an earlier try is dropped.
+  const near = (p: (typeof pending)[0]) =>
+    Math.abs(new Date(String(p.sent_at)).getTime() - photo.sentAt.getTime()) <= PAIR_WINDOW
+  const stale = pending.filter((p) => !near(p))
+  if (stale.length) {
+    await deps.db.query('SELECT luminix.use_whatsapp_photos($1, $2)', [
+      chat,
+      stale.map((p) => p.message_id),
+    ])
+    await deps.storage.remove(stale.map((p) => p.object_key)).catch(() => undefined)
+  }
+  const fresh = pending.filter(near)
+  if (fresh.length < 2) {
     await deps.pace(FIRST_TEXT)
     await deps.send('ba-first:' + photo.id, { number: photo.number, text: FIRST_TEXT })
     return
   }
-  const [before, after] = pending as [(typeof pending)[0], (typeof pending)[0]]
-  // A third photo waits for the next pair; of the two, the claim below lets one handler build.
+  // The last two sent: a third photo in the burst means the first one was a mistake.
+  const [before, after] = fresh.slice(-2) as [(typeof fresh)[0], (typeof fresh)[0]]
+  const extra = fresh.slice(0, -2)
   if (photo.id !== before.message_id && photo.id !== after.message_id) return
   const pair = before.message_id + '+' + after.message_id
   await deps.pace(WAIT_TEXT)
@@ -310,7 +326,7 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
   if (status !== 'accepted') return
   await deps.db.query('SELECT luminix.use_whatsapp_photos($1, $2)', [
     chat,
-    [before.message_id, after.message_id],
+    [...extra, before, after].map((p) => p.message_id),
   ])
   try {
     const brand = await (deps.brand ?? ((s) => brandOf(deps, s)))(space)
@@ -340,6 +356,7 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
           event: 'whatsapp_before_after_art_failed',
           error: (error as Error).message,
         })
+        await deps.pace(ART_FAILED_TEXT)
         await deps.send('ba-art-failed:' + pair, { number: photo.number, text: ART_FAILED_TEXT })
       }
     }
@@ -351,6 +368,8 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
     })
   } finally {
     // The originals are client photos: only the montage stays.
-    await deps.storage.remove([before.object_key, after.object_key]).catch(() => undefined)
+    await deps.storage
+      .remove([...extra, before, after].map((p) => p.object_key))
+      .catch(() => undefined)
   }
 }

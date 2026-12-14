@@ -275,6 +275,7 @@ describe('versioned core migration', () => {
       { name: '0163_whatsapp_support_memory.sql' },
       { name: '0164_whatsapp_before_after.sql' },
       { name: '0165_whatsapp_handoff_alert.sql' },
+      { name: '0166_whatsapp_photos_sent_at.sql' },
     ])
   })
 

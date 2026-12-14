@@ -62,7 +62,13 @@ async function photoBytes(color: string) {
 }
 
 function harness(settled: (count: number) => boolean) {
-  const rows: { message_id: string; clinic_id: string; object_key: string; used: boolean }[] = []
+  const rows: {
+    message_id: string
+    clinic_id: string
+    object_key: string
+    used: boolean
+    sent_at: unknown
+  }[] = []
   const claims = new Set<string>()
   const files = new Map<string, Buffer>()
   const sent: { key: string; message: Message }[] = []
@@ -75,12 +81,18 @@ function harness(settled: (count: number) => boolean) {
         const v = values ?? []
         if (sql.includes('add_whatsapp_photo'))
           rows.push({
+            sent_at: v[4],
             message_id: String(v[1]),
             clinic_id: String(v[2]),
             object_key: String(v[3]),
             used: false,
           })
-        if (sql.includes('pending_whatsapp_photos')) return { rows: rows.filter((r) => !r.used) }
+        if (sql.includes('pending_whatsapp_photos'))
+          return {
+            rows: rows
+              .filter((r) => !r.used)
+              .sort((a, b) => String(a.sent_at).localeCompare(String(b.sent_at))),
+          }
         if (sql.includes('use_whatsapp_photos'))
           for (const r of rows) if ((v[1] as string[]).includes(r.message_id)) r.used = true
         return { rows: [] }
@@ -165,6 +177,14 @@ it('follows the montage with the AI piece made from the same photos', async () =
   const red = async (b: Buffer) => (await sharp(b).stats()).channels[0]!.mean > 120
   expect(await red(before)).toBe(true)
   expect(await red(after)).toBe(false)
+})
+
+it('never pairs a lone photo of an earlier try with a new one', async () => {
+  const { deps, sent, rows } = harness(() => true)
+  await ownerPhoto(deps, space, photo('OLD', 'https://cdn.test/after', 1))
+  await ownerPhoto(deps, space, photo('NEW', 'https://cdn.test/before', 20))
+  expect(sent.map((s) => s.message.text)).toEqual([FIRST_TEXT, FIRST_TEXT])
+  expect(rows.find((r) => r.message_id === 'OLD')!.used).toBe(true)
 })
 
 it('asks for the second photo when only one arrives', async () => {
