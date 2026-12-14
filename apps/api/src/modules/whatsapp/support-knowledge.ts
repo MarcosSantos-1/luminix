@@ -115,7 +115,7 @@ Quem agenda pelo site ou pelo app entra na agenda sozinha e o espaço recebe um 
 - "agenda", "agenda amanhã", "agenda da semana": a agenda do espaço (só para o WhatsApp cadastrado do espaço).
 - Toda segunda de manhã chega a agenda da semana; nos outros dias, a do dia, só quando o espaço abre.
 - "arte" ou "banner": cria uma imagem com a marca do espaço.
-- Antes e depois: a dona manda aqui duas fotos (primeiro a do antes, depois a do depois) e recebe em segundos a montagem lado a lado, com "Antes", "Depois", o logo e o nome do espaço. As fotos não são retocadas nem alteradas. Logo depois, a IA do Marketing cria uma arte completa para o Instagram com as mesmas fotos e manda aqui quando fica pronta (leva alguns minutos; as fotos também ficam na pasta "Antes e depois" do acervo). Só funciona do WhatsApp cadastrado no perfil do espaço. Use só fotos de clientes que autorizaram.
+- Antes e depois: a dona manda aqui duas fotos (primeiro a do antes, depois a do depois) e a IA do Marketing cria uma arte completa para o Instagram com elas, com "Antes", "Depois", o logo e o nome do espaço. Chega aqui em alguns minutos e também fica em *Marketing*; as fotos ficam na pasta "Antes e depois" do acervo. Só funciona do WhatsApp cadastrado no perfil do espaço. Use só fotos de clientes que autorizaram.
 
 ## Plano
 - Teste grátis de 12 dias, sem cartão. Depois R$ 99,90 por mês ou R$ 900 por ano, no Pix ou cartão. Detalhes em Minha conta > Meu plano.

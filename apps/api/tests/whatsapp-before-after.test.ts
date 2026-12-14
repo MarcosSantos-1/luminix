@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
 import {
-  ART_TEXT,
+  ART_FAILED_TEXT,
   DONE_TEXT,
   FIRST_TEXT,
   WAIT_TEXT,
@@ -162,7 +162,7 @@ it('builds one montage when two photos arrive together, in the order they were s
   expect(removed.every((key) => key.startsWith(space.clinicId + '/whatsapp/'))).toBe(true)
 })
 
-it('follows the montage with the AI piece made from the same photos', async () => {
+it('asks the AI piece with the same photos instead of the montage', async () => {
   const { deps, sent } = harness((n) => n === 2)
   const art = vi.fn(async () => undefined)
   deps.art = art
@@ -170,13 +170,26 @@ it('follows the montage with the AI piece made from the same photos', async () =
     ownerPhoto(deps, space, { ...photo('A', 'https://cdn.test/before', 1), caption: 'Limpeza' }),
     ownerPhoto(deps, space, photo('B', 'https://cdn.test/after', 2)),
   ])
-  expect(sent.map((s) => s.message.text)).toEqual([WAIT_TEXT, DONE_TEXT, ART_TEXT])
+  expect(sent.map((s) => s.message.text)).toEqual([WAIT_TEXT])
   expect(art).toHaveBeenCalledOnce()
   const [, before, after] = art.mock.calls[0] as unknown as [unknown, Buffer, Buffer]
   // The original photos go to the engine, in their order (before is the red one).
   const red = async (b: Buffer) => (await sharp(b).stats()).channels[0]!.mean > 120
   expect(await red(before)).toBe(true)
   expect(await red(after)).toBe(false)
+})
+
+it('sends the simple montage when the AI piece cannot start', async () => {
+  const { deps, sent } = harness((n) => n === 2)
+  deps.art = async () => {
+    throw new Error('plan limit')
+  }
+  await Promise.all([
+    ownerPhoto(deps, space, photo('A', 'https://cdn.test/before', 1)),
+    ownerPhoto(deps, space, photo('B', 'https://cdn.test/after', 2)),
+  ])
+  expect(sent.map((s) => s.message.text)).toEqual([WAIT_TEXT, ART_FAILED_TEXT])
+  expect(sent[1]!.message.imageUrl).toMatch(/-final\.jpg$/)
 })
 
 it('never pairs a lone photo of an earlier try with a new one', async () => {

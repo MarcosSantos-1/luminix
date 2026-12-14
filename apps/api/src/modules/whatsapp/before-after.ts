@@ -42,15 +42,13 @@ export type BeforeAfterDeps = {
 export type Photo = { id: string; number: string; url: string; caption: string; sentAt: Date }
 
 export const WAIT_TEXT =
-  'Recebi as duas fotos! 📸 Aguarde só um segundinho que vou montar o antes e depois pra você ✨'
+  'Recebi as duas fotos! 📸 Já estou criando com IA o seu antes e depois 🎨 Leva uns minutinhos, te mando aqui quando ficar pronto ✨'
 export const FIRST_TEXT =
   'Recebi sua foto! 📸 Se for um *antes e depois*, me manda agora a foto do *depois* que eu monto pra você.\n\nSe for outra coisa, me conta por texto o que você precisa 😊'
 export const DONE_TEXT =
   'Prontinho! ✨ Aqui está o seu antes e depois.\n\nSe as fotos ficaram trocadas, é só mandar de novo: primeiro a do *antes*, depois a do *depois*.'
-export const ART_TEXT =
-  'E já estou criando com IA uma arte completa para o Instagram com essas fotos 🎨 Leva uns minutinhos, te mando aqui quando ficar pronta.'
 export const ART_FAILED_TEXT =
-  'Não consegui começar a arte com IA agora 😕 Você pode criar em *Marketing* no painel, com as fotos que já ficaram na pasta *Antes e depois*.'
+  'Não consegui criar a arte com IA agora 😕 Fiz esta montagem simples com as suas fotos. Se quiser tentar a arte de novo, crie em *Marketing* no painel: as fotos estão na pasta *Antes e depois*.'
 export const FAILED_TEXT =
   'Não consegui abrir essa foto 😕 Pode mandar de novo? Se puder, envie como foto (não como documento).'
 
@@ -329,37 +327,35 @@ export async function ownerPhoto(deps: BeforeAfterDeps, space: OwnerSpace, photo
     [...extra, before, after].map((p) => p.message_id),
   ])
   try {
-    const brand = await (deps.brand ?? ((s) => brandOf(deps, s)))(space)
     const beforeBytes = await deps.storage.get(before.object_key)
     const afterBytes = await deps.storage.get(after.object_key)
-    const result = await montage(beforeBytes, afterBytes, brand)
-    const final = `${space.clinicId}/whatsapp/before-after/${randomUUID()}-final.jpg`
-    await deps.storage.put(final, result, 'image/jpeg')
-    const status = await deps.send('ba-done:' + pair, async () => ({
-      number: photo.number,
-      text: DONE_TEXT,
-      imageUrl: await deps.storage.url(final),
-    }))
     const art =
       deps.art ??
       (deps.marketing
         ? (s: OwnerSpace, b: Buffer, a: Buffer, c: string) =>
             requestArt({ ...deps, marketing: deps.marketing! }, s, b, a, c)
         : null)
-    if (status === 'accepted' && art) {
+    // The AI piece is the answer; it arrives by the art deliveries when ready.
+    if (art)
       try {
         await art(space, beforeBytes, afterBytes, photo.caption)
-        await deps.pace(ART_TEXT)
-        await deps.send('ba-art:' + pair, { number: photo.number, text: ART_TEXT })
+        return
       } catch (error) {
         deps.log.warn({
           event: 'whatsapp_before_after_art_failed',
           error: (error as Error).message,
         })
-        await deps.pace(ART_FAILED_TEXT)
-        await deps.send('ba-art-failed:' + pair, { number: photo.number, text: ART_FAILED_TEXT })
       }
-    }
+    // Without the engine (or when it refuses: plan limit), the simple montage still goes out.
+    const brand = await (deps.brand ?? ((s) => brandOf(deps, s)))(space)
+    const result = await montage(beforeBytes, afterBytes, brand)
+    const final = `${space.clinicId}/whatsapp/before-after/${randomUUID()}-final.jpg`
+    await deps.storage.put(final, result, 'image/jpeg')
+    await deps.send('ba-done:' + pair, async () => ({
+      number: photo.number,
+      text: art ? ART_FAILED_TEXT : DONE_TEXT,
+      imageUrl: await deps.storage.url(final),
+    }))
   } catch (error) {
     deps.log.warn({ event: 'whatsapp_before_after_failed', error: (error as Error).message })
     await deps.send('ba-error:' + pair, {
