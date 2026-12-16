@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   Bell,
@@ -140,6 +140,8 @@ export type HomeViewProps = {
   seed: number
   /** Gifts she got with sessions left (ADR-049): a banner of their own, first. */
   gifts?: OwnPackage[]
+  /** Section of the gifts she bought, above "Próximos horários". */
+  boughtGifts?: ReactNode
   /** Vouchers she can still use: each one gets a banner of its own. */
   vouchers?: ClientVoucher[]
   /** Editor preview: the service cards can be dragged, swapped and removed. */
@@ -172,6 +174,7 @@ export function HomeView({
   clinic,
   seed,
   gifts = [],
+  boughtGifts,
   vouchers = [],
   editing = false,
 }: HomeViewProps) {
@@ -421,40 +424,43 @@ export function HomeView({
           </nav>
         </div>
 
-        <section className="ca-section">
-          <header>
-            <h2>Próximos horários</h2>
-            <Link href="/cliente/agenda" className="ca-more">
-              Ver agenda <ArrowRight size={15} aria-hidden />
-            </Link>
-          </header>
-          {upcoming.length ? (
-            <ul className="ca-list">
-              {upcoming.slice(0, 3).map((item) => (
-                <li key={item.id}>
-                  <Link href={`/cliente/agenda?horario=${item.id}`}>
-                    <span className="ca-date-tile">
-                      <b>{item.start.slice(8, 10)}</b>
-                      {new Date(item.start)
-                        .toLocaleDateString('pt-BR', { month: 'short' })
-                        .replace('.', '')}
-                    </span>
-                    <span className="ca-list-text">
-                      <strong>{item.serviceName}</strong>
-                      <small>
-                        {timeLabel(item.start)} · {visitLength(item)}
-                        {item.presenceConfirmed ? '' : ' · confirme sua presença'}
-                      </small>
-                    </span>
-                    <StatusBadge appointment={item} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ca-muted">Quando você marcar um horário, ele aparece aqui.</p>
-          )}
-        </section>
+        <div className="ca-home-lists">
+          {boughtGifts}
+          <section className="ca-section">
+            <header>
+              <h2>Próximos horários</h2>
+              <Link href="/cliente/agenda" className="ca-more">
+                Ver agenda <ArrowRight size={15} aria-hidden />
+              </Link>
+            </header>
+            {upcoming.length ? (
+              <ul className="ca-list">
+                {upcoming.slice(0, 3).map((item) => (
+                  <li key={item.id}>
+                    <Link href={`/cliente/agenda?horario=${item.id}`}>
+                      <span className="ca-date-tile">
+                        <b>{item.start.slice(8, 10)}</b>
+                        {new Date(item.start)
+                          .toLocaleDateString('pt-BR', { month: 'short' })
+                          .replace('.', '')}
+                      </span>
+                      <span className="ca-list-text">
+                        <strong>{item.serviceName}</strong>
+                        <small>
+                          {timeLabel(item.start)} · {visitLength(item)}
+                          {item.presenceConfirmed ? '' : ' · confirme sua presença'}
+                        </small>
+                      </span>
+                      <StatusBadge appointment={item} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ca-muted">Quando você marcar um horário, ele aparece aqui.</p>
+            )}
+          </section>
+        </div>
       </div>
 
       <section className="ca-section">

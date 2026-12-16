@@ -18,9 +18,37 @@
 .ob2 a.ob2-exit:active {
   transform: scale(0.97);
 }
-.ob2 a.ob2-exit.is-wide {
-  width: 100%;
-  min-height: 54px;
+
+/* Saving and leaving stay within reach on this long page. */
+.ob2 .receipts-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(520px, calc(100% - 24px));
+  padding: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--space-deep, #5c1030) 90%, transparent);
+  border: 1px solid rgb(255 255 255 / 22%);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 38%);
+  backdrop-filter: blur(10px);
+}
+.ob2 .receipts-bar a.ob2-exit {
+  flex: none;
+  min-height: 52px;
+  box-shadow: none;
+}
+.ob2 .receipts-bar .button.ob2-cta {
+  flex: 1;
+  min-width: 0;
+}
+/* Room for the bar after the last card. */
+.ob2:has(.receipts-bar) {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom));
 }
 
 .gifts-card {

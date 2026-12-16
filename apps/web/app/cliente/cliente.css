@@ -1181,6 +1181,24 @@ html:has(body .ca) body {
   gap: 30px;
 }
 
+.ca-home-lists {
+  display: grid;
+  gap: 30px;
+  min-width: 0;
+}
+
+/* A narrow column: the status goes under the name instead of squeezing it. */
+.ca-home-lists .ca-gift-top {
+  flex-wrap: wrap;
+}
+.ca-home-lists .ca-gift-top > span:nth-child(2) {
+  flex: 1 1 calc(100% - 52px);
+  min-width: 0;
+}
+.ca-home-lists .ca-gift-status {
+  margin-left: 52px;
+}
+
 .ca-slider {
   display: grid;
   gap: 10px;

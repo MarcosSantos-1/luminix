@@ -23,7 +23,6 @@ import {
   loadGifts,
   loadPackages,
   renewGiftLink,
-  reportGiftPix,
   resumeGiftPayment,
   useClient,
 } from '../../../../lib/client-app/store'
@@ -34,6 +33,8 @@ import { useClinic } from '../../../../components/client-app/use-clinic'
 import type { Gift as GiftItem, SpacePackages } from '../../../../lib/client-app/types'
 import { Empty, PageHeader, Sheet } from '../../../../components/client-app/ui'
 import { toast } from '../../../../components/client-app/toast'
+import { GiftPix } from '../../../../components/client-app/gift-pix'
+import { giftShareText, markGiftSent } from '../../../../lib/client-app/gift-share'
 
 // Presente (ADR-049): buy a package for someone and send the link yourself.
 
@@ -52,11 +53,6 @@ const shortDate = (value: string) =>
     month: 'short',
     timeZone: value.length === 10 ? 'UTC' : 'America/Sao_Paulo',
   })
-
-function shareText(gift: GiftItem, spaceName: string) {
-  const name = gift.recipientName.split(' ')[0]
-  return `${name}, tenho um presente para você: ${gift.packageName} no ${spaceName}. Abra o link para ver e resgatar: ${gift.url}`
-}
 
 /** How the person who got it is using the gift (claimed or kept). */
 function usageText(gift: {
@@ -110,6 +106,8 @@ export default function GiftsPage() {
   const [returned, setReturned] = useState(false)
   const [method, setMethod] = useState<'pix' | 'card'>('pix')
   const [busy, setBusy] = useState(false)
+  // Right after "Gerar Pix": the code on screen, without looking for it down the page.
+  const [paying, setPaying] = useState<string | null>(null)
   const [keeping, setKeeping] = useState<GiftItem | null>(null)
 
   const refresh = useCallback(async () => {
@@ -217,25 +215,11 @@ export default function GiftsPage() {
     if (result.url) return window.location.assign(result.url)
     setBusy(false)
     setChosen(null)
-    await refresh()
-    toast.success('Agora é só pagar o Pix', 'O código está em “Seus presentes”.')
-  }
-
-  async function copyCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code)
-      toast.success('Código Pix copiado')
-    } catch {
-      toast.error('Não foi possível copiar', code)
-    }
-  }
-
-  async function report(gift: GiftItem) {
-    if (!slug) return
-    const problem = await reportGiftPix(slug, gift.id)
-    if (problem) toast.error('Não foi possível avisar', problem)
-    else toast.success('Espaço avisado', 'O link aparece assim que o pagamento for conferido.')
-    await refresh()
+    const list = await loadGifts(slug)
+    if (!list) return toast.success('Agora é só pagar o Pix', 'O código está em “Seus presentes”.')
+    setGifts(list)
+    // The list comes newest first.
+    setPaying(list.find((item) => item.status === 'awaiting' && item.directPix)?.id ?? null)
   }
 
   // Waiting for the space to check the bank: the link shows up without reloading.
@@ -250,6 +234,7 @@ export default function GiftsPage() {
     if (!gift.url) return
     try {
       await navigator.clipboard.writeText(gift.url)
+      markGiftSent(gift)
       toast.success('Link copiado')
     } catch {
       toast.error('Não foi possível copiar', gift.url)
@@ -260,7 +245,11 @@ export default function GiftsPage() {
     if (!gift.url) return
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Um presente para você', text: shareText(gift, spaceName) })
+        await navigator.share({
+          title: 'Um presente para você',
+          text: giftShareText(gift, spaceName),
+        })
+        markGiftSent(gift)
       } catch {
         // Closed by the person.
       }
@@ -293,6 +282,14 @@ export default function GiftsPage() {
     toast.success('O pacote agora é seu', 'Agende as sessões em Serviços.')
     await refresh()
   }
+
+  // Coming from the home: the list only exists after loading.
+  const loaded = gifts !== null
+  useEffect(() => {
+    if (loaded && window.location.hash === '#seus-presentes')
+      document.getElementById('seus-presentes')?.scrollIntoView()
+  }, [loaded])
+  const payingGift = gifts?.find((item) => item.id === paying && item.status === 'awaiting')
 
   if (!space) return null
 
@@ -477,7 +474,7 @@ export default function GiftsPage() {
       )}
 
       {gifts && gifts.length > 0 && (
-        <section className="ca-section" aria-label="Presentes enviados">
+        <section id="seus-presentes" className="ca-section" aria-label="Seus presentes">
           <header>
             <h2>Seus presentes</h2>
           </header>
@@ -519,9 +516,10 @@ export default function GiftsPage() {
                     </p>
                     <a
                       className="ca-button ca-gift-whatsapp"
-                      href={`https://wa.me/?text=${encodeURIComponent(shareText(gift, spaceName))}`}
+                      href={`https://wa.me/?text=${encodeURIComponent(giftShareText(gift, spaceName))}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => markGiftSent(gift)}
                     >
                       <MessageCircle size={18} aria-hidden /> Enviar pelo WhatsApp
                     </a>
@@ -554,54 +552,7 @@ export default function GiftsPage() {
                 )}
 
                 {gift.status === 'awaiting' && gift.directPix && (
-                  <div className="ca-gift-pix">
-                    {gift.directPix.disputed ? (
-                      <p className="ca-gift-meta">
-                        O espaço não localizou o Pix. Envie o comprovante pelo WhatsApp.
-                      </p>
-                    ) : gift.directPix.reported ? (
-                      <p className="ca-gift-meta">
-                        <Hourglass size={14} aria-hidden />
-                        <span>O espaço vai conferir. O link aparece aqui.</span>
-                      </p>
-                    ) : (
-                      gift.directPix.pix && (
-                        <p className="ca-gift-meta">
-                          Pix para {gift.directPix.pix.holder}. Copie o código, pague no seu banco e
-                          toque em “Já paguei”.
-                        </p>
-                      )
-                    )}
-                    {(!gift.directPix.reported || gift.directPix.disputed) &&
-                      gift.directPix.pix && (
-                        <>
-                          <button
-                            type="button"
-                            className="ca-button"
-                            onClick={() => void copyCode(gift.directPix!.pix!.code)}
-                          >
-                            <Copy size={18} aria-hidden /> Copiar código Pix
-                          </button>
-                          <button
-                            type="button"
-                            className="ca-button ghost"
-                            onClick={() => void report(gift)}
-                          >
-                            <Check size={18} aria-hidden /> Já paguei
-                          </button>
-                        </>
-                      )}
-                    {gift.directPix.contactPhone && (
-                      <a
-                        className="ca-link"
-                        href={`https://wa.me/${gift.directPix.contactPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Oi! Paguei um presente de ${formatMoney(gift.amountCents)} por Pix (${gift.packageName}, para ${gift.recipientName}). Pode confirmar?`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <MessageCircle size={16} aria-hidden /> Falar com o espaço
-                      </a>
-                    )}
-                  </div>
+                  <GiftPix slug={slug!} gift={gift} onReported={refresh} />
                 )}
 
                 {gift.status === 'awaiting' && !gift.directPix && (
@@ -633,6 +584,12 @@ export default function GiftsPage() {
             ))}
           </ul>
         </section>
+      )}
+
+      {payingGift && slug && (
+        <Sheet title="Pix do presente" onClose={() => setPaying(null)}>
+          <GiftPix slug={slug} gift={payingGift} onReported={refresh} />
+        </Sheet>
       )}
 
       {keeping && (

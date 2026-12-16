@@ -1,8 +1,10 @@
 'use client'
 
 import { Button, toast } from '@heroui/react'
-import { Check } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
+import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ClinicApiError,
   useClinicApi,
@@ -48,7 +50,15 @@ function problems(payload: Payload): FieldErrors {
  * Financeiro → Recebimentos: the onboarding's "Pagamentos", step by step, on the saved
  * configuration. One place to decide where the money goes, packages, deposit and absences.
  */
-export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clinicName: string }) {
+export function ReceiptsSetup({
+  clinicId,
+  clinicName,
+  backHref,
+}: {
+  clinicId: string
+  clinicName: string
+  backHref: string
+}) {
   const api = useClinicApi(clinicId)
   const resource = useClinicResource<RulesResponse>(api, 'booking-rules')
   const data = resource.data
@@ -72,6 +82,7 @@ export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clin
       <Editor
         api={api}
         clinicId={clinicId}
+        backHref={backHref}
         initial={payload}
         onSaved={resource.reload}
         gifts={<GiftCard api={api} data={data} />}
@@ -83,10 +94,12 @@ export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clin
 function Editor({
   api,
   clinicId,
+  backHref,
   initial,
   onSaved,
   gifts,
 }: {
+  backHref: string
   gifts: ReactNode
   api: ClinicApi
   clinicId: string
@@ -111,7 +124,11 @@ function Editor({
     const found = problems(payload)
     setFieldErrors(found)
     const first = Object.values(found)[0]
-    if (first) return setError(String(first))
+    if (first) {
+      // The message sits at the end of the page, possibly out of sight of the floating button.
+      toast.danger(String(first))
+      return setError(String(first))
+    }
     setError('')
     setBusy(true)
     const preferences = payload.preferences
@@ -138,38 +155,54 @@ function Editor({
         )
       else toast.success('Recebimentos salvos.')
     } catch {
-      setError('Não foi possível salvar. Confira os dados e tente de novo.')
+      const message = 'Não foi possível salvar. Confira os dados e tente de novo.'
+      setError(message)
+      toast.danger(message)
     } finally {
       setBusy(false)
     }
   }
 
+  // On the page itself: inside the glass cards "fixed" would be relative to the card.
+  const page = document.querySelector('main.ob2')
+  const bar = (
+    <div className="receipts-bar">
+      <Link
+        className="ob2-exit"
+        href={backHref}
+        onClick={(event) => {
+          if (dirty && !window.confirm('Sair sem salvar as mudanças?')) event.preventDefault()
+        }}
+      >
+        <ArrowLeft size={18} aria-hidden />
+        Voltar
+      </Link>
+      <Button className="ob2-cta" isDisabled={busy || !dirty} onPress={() => void save()}>
+        <Check size={18} aria-hidden />
+        {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Tudo salvo'}
+      </Button>
+    </div>
+  )
+
   return (
-    <PaymentsStep
-      editing
-      afterDeposit={gifts}
-      clinicId={clinicId}
-      payload={payload}
-      setPayload={(next) => {
-        setPayload(next)
-        setError('')
-      }}
-      error={error}
-      fieldErrors={fieldErrors}
-      onReadyChange={ignore}
-      onSettledChange={ignore}
-      footer={
-        <Button
-          className="ob2-cta"
-          fullWidth
-          isDisabled={busy || !dirty}
-          onPress={() => void save()}
-        >
-          <Check size={18} aria-hidden />
-          {busy ? 'Salvando…' : dirty ? 'Salvar' : 'Tudo salvo'}
-        </Button>
-      }
-    />
+    <>
+      <PaymentsStep
+        editing
+        afterDeposit={gifts}
+        clinicId={clinicId}
+        payload={payload}
+        setPayload={(next) => {
+          setPayload(next)
+          setError('')
+        }}
+        error={error}
+        fieldErrors={fieldErrors}
+        onReadyChange={ignore}
+        onSettledChange={ignore}
+        footer={null}
+      />
+      {page ? createPortal(bar, page) : null}
+    </>
   )
 }
 
