@@ -36,7 +36,7 @@ import { DayConfigModal } from '../appointments/day-config'
 import type { WeeklyRow, OverrideRow } from '../appointments/schedule-modal'
 import { canceledNote, confirmFlag, useCancellationGuard } from '../appointments/cancellation-guard'
 import { QuickModal } from '../quick-modal'
-import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
+import { ClinicApiError, useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { HelpTip } from '../settings/settings-kit'
 import { showToast } from '@/components/ui/toast-notice'
 import { useWorkspaceSignals } from '../workspace/workspace-signals'
@@ -445,6 +445,14 @@ function EquipmentEditor({
   onClose: (message?: string) => void
 }) {
   const isNew = !initial.id
+  // One professional treats one person at a time anyway: the number of machines only matters
+  // with two or more (or when the team cannot be read, or it was already raised).
+  const team = useClinicResource<{ professionals: { attends?: boolean }[] }>(api, 'team')
+  const askUnits =
+    (initial.units ?? 1) > 1 ||
+    (team.data
+      ? team.data.professionals.filter((person) => person.attends !== false).length > 1
+      : Boolean(team.error))
   const [step, setStep] = useState<'pick' | 'details'>(isNew ? 'pick' : 'details')
   const [item, setItem] = useState(initial)
   const [cost, setCost] = useState(
@@ -704,18 +712,22 @@ function EquipmentEditor({
                 value={item.name}
                 onChange={(name) => setItem({ ...item, name })}
               />
-              <SelectField
-                label="Quantos aparelhos iguais?"
-                value={String(item.units ?? 1)}
-                options={Array.from({ length: 10 }, (_, index) => ({
-                  id: String(index + 1),
-                  label: index ? `${index + 1} aparelhos` : '1 aparelho',
-                }))}
-                onChange={(units) => setItem({ ...item, units: Number(units) })}
-              />
-              <p className="settings-muted">
-                Cada aparelho atende uma pessoa por vez, mesmo com mais de um profissional.
-              </p>
+              {askUnits ? (
+                <>
+                  <SelectField
+                    label="Quantos aparelhos iguais?"
+                    value={String(item.units ?? 1)}
+                    options={Array.from({ length: 10 }, (_, index) => ({
+                      id: String(index + 1),
+                      label: index ? `${index + 1} aparelhos` : '1 aparelho',
+                    }))}
+                    onChange={(units) => setItem({ ...item, units: Number(units) })}
+                  />
+                  <p className="settings-muted">
+                    Cada aparelho atende uma pessoa por vez, mesmo com mais de um profissional.
+                  </p>
+                </>
+              ) : null}
               <div className="settings-grid">
                 <TextInputField
                   label="Fornecedor (opcional)"
