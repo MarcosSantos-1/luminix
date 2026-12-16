@@ -49,4 +49,4 @@ export const voucherUntil = (voucher: ClientVoucher) =>
 
 /** Opens booking: on the voucher's own service when it pays for one. */
 export const voucherHref = (voucher: ClientVoucher) =>
-  voucher.serviceId ? `/cliente/agendar?servico=${voucher.serviceId}` : '/cliente/agendar'
+  voucher.serviceId ? `/cliente/agendar?servico=${voucher.serviceId}` : '/cliente/servicos'

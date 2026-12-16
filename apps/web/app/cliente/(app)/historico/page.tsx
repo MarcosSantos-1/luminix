@@ -299,7 +299,7 @@ export default function HistoryPage() {
                 Ver todo o período
               </button>
             ) : (
-              <Link className="ca-link" href="/cliente/agendar">
+              <Link className="ca-link" href="/cliente/servicos">
                 Agendar um horário
               </Link>
             )}

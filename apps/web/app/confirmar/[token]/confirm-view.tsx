@@ -517,7 +517,7 @@ function Ready({
       {canceled ? (
         <>
           <p className="confirm-note">O horário ficou livre. Quando quiser, é só agendar outro.</p>
-          <a className="confirm-primary" href="/cliente/agendar">
+          <a className="confirm-primary" href="/cliente/servicos">
             <CalendarPlus size={19} aria-hidden /> Agendar outro horário
           </a>
         </>

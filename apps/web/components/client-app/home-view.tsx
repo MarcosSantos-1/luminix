@@ -6,11 +6,11 @@ import {
   ArrowRight,
   Bell,
   CalendarDays,
-  CalendarPlus,
   ChevronDown,
   Gift,
   Clock,
   History,
+  LayoutGrid,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -160,9 +160,7 @@ function bannerHref(
 ) {
   const service = banner.serviceId ? services.find((item) => item.id === banner.serviceId) : null
   const term = (service?.name ?? '').split(/\s[-–—:]\s|\s\(/)[0].trim()
-  return term.length >= 3
-    ? `/cliente/agendar?busca=${encodeURIComponent(term)}`
-    : '/cliente/agendar'
+  return term.length >= 3 ? `/cliente/servicos?q=${encodeURIComponent(term)}` : '/cliente/servicos'
 }
 
 export function HomeView({
@@ -315,7 +313,7 @@ export function HomeView({
                 <p className="ca-slide-kicker">Nenhum horário marcado</p>
                 <h2>Que tal reservar um tempo para você?</h2>
                 <div className="ca-slide-foot">
-                  <Link href="/cliente/agendar" className="ca-chip-button">
+                  <Link href="/cliente/servicos" className="ca-chip-button">
                     Agendar agora <ArrowRight size={16} aria-hidden />
                   </Link>
                 </div>
@@ -360,7 +358,7 @@ export function HomeView({
   ]
 
   const actions = [
-    { href: '/cliente/agendar', label: 'Agendar', icon: CalendarPlus, tone: 'primary' },
+    { href: '/cliente/servicos', label: 'Serviços', icon: LayoutGrid, tone: 'primary' },
     { href: '/cliente/agenda', label: 'Meus horários', icon: CalendarDays, tone: 'violet' },
     { href: '/cliente/historico', label: 'Histórico', icon: History, tone: 'amber' },
   ]

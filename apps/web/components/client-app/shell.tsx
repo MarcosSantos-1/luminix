@@ -178,7 +178,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ArrowLeftRight size={16} aria-hidden />
         </Link>
         <nav aria-label="Navegação principal">
-          <Link href="/cliente/agendar" className="ca-side-primary">
+          <Link href="/cliente/servicos" className="ca-side-primary">
             <Plus size={19} aria-hidden /> Agendar
           </Link>
           {sideLinks.map(({ href, label, icon: Icon }) => (

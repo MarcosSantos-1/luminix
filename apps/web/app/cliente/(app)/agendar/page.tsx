@@ -1,14 +1,7 @@
 'use client'
 
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
-import { ServiceSheet } from '../../../../components/client-app/service-sheet'
-import {
-  serviceVoucher,
-  useChosenDiscount,
-  VoucherBadge,
-  VoucherCards,
-  VoucherPrice,
-} from '../../../../components/client-app/voucher-cards'
+import { useChosenDiscount } from '../../../../components/client-app/voucher-cards'
 import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
 import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
 import {
@@ -30,19 +23,14 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
-  Gift,
-  Layers,
   Moon,
   QrCode,
-  Search,
   ShieldCheck,
-  Tag,
   Store,
   Sun,
   Sunrise,
   Users,
   Wallet,
-  X,
   House,
 } from 'lucide-react'
 import {
@@ -69,7 +57,6 @@ import type {
   Payment,
   Deposit,
   OwnPackage,
-  SpacePackage,
   SpacePackages,
 } from '../../../../lib/client-app/types'
 import { useClinic } from '../../../../components/client-app/use-clinic'
@@ -77,12 +64,10 @@ import {
   Avatar,
   Empty,
   PageHeader,
-  ServiceFlags,
   depositOf,
   depositRefundNote,
 } from '../../../../components/client-app/ui'
 import { toast } from '../../../../components/client-app/toast'
-import { bookableServices as listBookable } from '../../../../lib/public-clinic'
 
 const methods = [
   { value: 'local', label: 'Pagar no espaço', hint: 'No dia do atendimento', icon: Store },
@@ -104,15 +89,8 @@ const periods = [
 const weekdays = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const monthOf = (value: string) => value.slice(0, 7)
 
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-
-type Stage = 'service' | 'pro' | 'time' | 'pay' | 'review'
+type Stage = 'pro' | 'time' | 'pay' | 'review'
 const stageTitles: Record<Stage, string> = {
-  service: 'Serviço',
   pro: 'Profissional',
   time: 'Horário',
   pay: 'Pagamento',
@@ -122,7 +100,7 @@ const stageTitles: Record<Stage, string> = {
 export default function BookingPage() {
   const router = useRouter()
   const { space } = useClient()
-  const { clinic, status } = useClinic(space?.summary.slug ?? null)
+  const { clinic } = useClinic(space?.summary.slug ?? null)
   const [params, setParams] = useState<{
     service: string | null
     move: string | null
@@ -132,12 +110,6 @@ export default function BookingPage() {
   } | null>(null)
   const [owned, setOwned] = useState<OwnPackage | null>(null)
   const [packages, setPackages] = useState<SpacePackages | null>(null)
-  // undefined: whatever the link says (?pacote=); null: a plain service was picked.
-  const [packChoice, setPackChoice] = useState<string | null | undefined>(undefined)
-  const [filter, setFilter] = useState<'all' | 'packages' | 'promo' | string>('all')
-  const [serviceId, setServiceId] = useState<string | null>(null)
-  // The service tapped in the list: its card opens before the time step.
-  const [detailId, setDetailId] = useState<string | null>(null)
   const [professional, setProfessional] = useState<string | null>(null)
   // The day the client picked on the calendar; its times show only after the pick.
   const [chosenDay, setDay] = useState<string | null>(null)
@@ -151,14 +123,13 @@ export default function BookingPage() {
   const placeInput = useRef<HTMLInputElement>(null)
   const [method, setMethod] = useState<Payment['method']>('local')
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
-  const [query, setQuery] = useState('')
   const [availability, setAvailability] = useState<{
     key: string
     data: Availability | null
   } | null>(null)
   const [busy, setBusy] = useState(false)
   const [useVoucher, setUseVoucher] = useState(true)
-  const [at, setAt] = useState<Stage>('service')
+  const [at, setAt] = useState<Stage>('time')
   const [done, setDone] = useState<{
     start: string
     confirmed: boolean
@@ -176,14 +147,12 @@ export default function BookingPage() {
       pack: search.get('pacote'),
       own: search.get('meu-pacote'),
     })
-    // A banner: the first step with its search already typed.
-    const typed = search.get('busca')?.slice(0, 80)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    if (typed) setQuery(typed)
-    // Coming from a chosen service or package ("Agendar"): the next step is the time, with
-    // the whole package already picked.
-    if (search.get('servico') || search.get('pacote') || search.get('meu-pacote')) setAt('time')
-  }, [])
+    // Nothing chosen (an old banner link, with its search): Serviços has the list.
+    if (!['servico', 'pacote', 'meu-pacote', 'remarcar'].some((key) => search.get(key))) {
+      const typed = search.get('busca')?.slice(0, 80)
+      router.replace(`/cliente/servicos${typed ? `?q=${encodeURIComponent(typed)}` : ''}`)
+    }
+  }, [router])
 
   const slug = space?.summary.slug ?? null
   // Packages are booked as a whole: one choice, every session and service in it (ADR-044).
@@ -208,60 +177,19 @@ export default function BookingPage() {
       active = false
     }
   }, [slug, ownId])
-  const packId = packChoice === undefined ? (params?.pack ?? null) : packChoice
+  const packId = params?.pack ?? null
   const pack = packId ? (packages?.packages.find((item) => item.id === packId) ?? null) : null
   const moving = space?.appointments.find((item) => item.id === params?.move) ?? null
   const ownPack = !moving && ownId && owned?.id === ownId ? owned : null
   // A package opens its visit with its first service.
   const chosenId =
-    serviceId ??
     moving?.serviceId ??
     pack?.items[0]?.serviceId ??
     params?.service ??
     ownPack?.items.find((item) => item.left > 0)?.serviceId ??
     null
   const allServices = useMemo(() => clinic?.services ?? [], [clinic])
-  // Paused and special-agenda services without an open date do not show (a visit being moved
-  // keeps its own service: it is looked up in allServices below).
-  const blockedIds = space?.blockedServiceIds
-  const bookableServices = useMemo(
-    () => listBookable(allServices).filter((item) => !blockedIds?.includes(item.id)),
-    [allServices, blockedIds],
-  )
-  const [discount, toggleDiscount] = useChosenDiscount(space?.vouchers ?? [])
-  const term = fold(query.trim())
-  const found = useMemo(
-    () =>
-      filter === 'packages'
-        ? []
-        : bookableServices.filter(
-            (item) =>
-              (filter === 'all' ||
-                (filter === 'promo' ? Boolean(item.promoPercent) : item.category === filter)) &&
-              (!term ||
-                fold(`${item.name} ${item.category} ${item.description ?? ''}`).includes(term)),
-          ),
-    [bookableServices, term, filter],
-  )
-  const foundPackages = useMemo(
-    () =>
-      filter === 'all' || filter === 'packages'
-        ? (packages?.packages ?? []).filter(
-            (item) =>
-              // Every service of the package must still be bookable.
-              item.items.every((part) => bookableServices.some((s) => s.id === part.serviceId)) &&
-              (!term ||
-                fold(`${item.name} ${item.items.map((part) => part.name).join(' ')}`).includes(
-                  term,
-                )),
-          )
-        : [],
-    [packages, filter, term, bookableServices],
-  )
-  const categories = useMemo(
-    () => [...new Set(bookableServices.map((item) => item.category))],
-    [bookableServices],
-  )
+  const [discount] = useChosenDiscount(space?.vouchers ?? [])
   const service = allServices.find((item) => item.id === chosenId) ?? null
   const dates = (moving?.rentalDates ?? service?.rentalDates)?.filter(
     (value) => value >= dayKey(new Date()),
@@ -366,11 +294,24 @@ export default function BookingPage() {
       ),
     )
 
+  const leave = () => router.push(moving ? '/cliente/agenda' : '/cliente/servicos')
+
   const noDates = Boolean(
     chosenId &&
     service &&
     ((dates && dates.length === 0) || (openData && openData.days.length === 0)),
   )
+  if (!done && !moving && !service)
+    return !chosenId || (clinic && packages) ? (
+      <div className="ca-page ca-done">
+        <Empty title="Escolha um serviço para agendar">
+          <Link className="ca-button" href="/cliente/servicos">
+            Ver serviços
+          </Link>
+        </Empty>
+      </div>
+    ) : null
+
   if (noDates)
     return (
       <div className="ca-page ca-done">
@@ -382,20 +323,7 @@ export default function BookingPage() {
           {pack?.name ?? service?.name} está sem datas disponíveis para agendamento. Consulte
           novamente mais tarde ou fale com o espaço.
         </p>
-        <button
-          className="ca-button"
-          type="button"
-          onClick={() => {
-            if (params?.service || params?.pack || moving) {
-              if (window.history.length > 1) window.history.back()
-              else router.replace('/cliente/servicos')
-            } else {
-              setServiceId(null)
-              setPackChoice(null)
-              setAt('service')
-            }
-          }}
-        >
+        <button className="ca-button" type="button" onClick={leave}>
           Voltar
         </button>
       </div>
@@ -514,7 +442,6 @@ export default function BookingPage() {
         : price
   const showPay = Boolean(start && (payInApp || depositPix || pack))
   const flow: Stage[] = [
-    ...(moving || ownPack ? [] : (['service'] as Stage[])),
     ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
     'time',
     ...(payInApp || depositPix || pack ? (['pay'] as Stage[]) : []),
@@ -522,57 +449,19 @@ export default function BookingPage() {
   ]
   // A step the client cannot be on yet falls back to the first one still open.
   const view: Stage =
-    !moving && !service
-      ? 'service'
-      : at === 'service' && (moving || ownPack)
+    (at === 'time' || at === 'pay' || at === 'review') && agenda === null
+      ? 'pro'
+      : (at === 'pay' || at === 'review') && !start
         ? 'time'
-        : (at === 'time' || at === 'pay' || at === 'review') && agenda === null
-          ? 'pro'
-          : (at === 'pay' || at === 'review') && !start
-            ? 'time'
-            : flow.includes(at)
-              ? at
-              : 'time'
+        : flow.includes(at)
+          ? at
+          : 'time'
   const position = flow.indexOf(view)
-  const ready =
-    view === 'service'
-      ? Boolean(service)
-      : view === 'pro'
-        ? agenda !== null
-        : view === 'time'
-          ? Boolean(start)
-          : true
+  const ready = view === 'pro' ? agenda !== null : view === 'time' ? Boolean(start) : true
+  // Before the first step comes where she chose: the services, or her agenda when moving.
+  const back = () => (position > 0 ? setAt(flow[position - 1]) : leave())
   const reachable = (stage: Stage) =>
-    stage === 'service'
-      ? !moving && !ownPack
-      : stage === 'pro'
-        ? Boolean(service)
-        : stage === 'time'
-          ? agenda !== null
-          : Boolean(start)
-
-  function pickService(id: string) {
-    setPackChoice(null)
-    setServiceId(id)
-    setHomeChoice(false)
-    setProfessional(null)
-    setDay(null)
-    setMonth(null)
-    setTime(null)
-    setAmount('deposit')
-    setAt('time')
-  }
-
-  /** The whole package: its first service opens the visit; the rest are the next sessions. */
-  function pickPackage(item: SpacePackage) {
-    setPackChoice(item.id)
-    setServiceId(item.items[0]?.serviceId ?? null)
-    setProfessional(null)
-    setDay(null)
-    setMonth(null)
-    setTime(null)
-    setAt('time')
-  }
+    stage === 'pro' ? Boolean(service) : stage === 'time' ? agenda !== null : Boolean(start)
 
   async function confirm() {
     if (!start || !space) return
@@ -657,178 +546,7 @@ export default function BookingPage() {
         })}
       </ol>
 
-      {view === 'service' && (
-        <section className="ca-step ca-card-step" aria-label="Serviço">
-          <header className="ca-step-head">
-            <h2>Qual serviço?</h2>
-            <p>Escolha o que você quer fazer.</p>
-          </header>
-          {status === 'error' ? (
-            <Empty title="Não foi possível carregar os serviços" />
-          ) : clinic && !bookableServices.length ? (
-            <Empty title="Nenhum serviço com datas disponíveis para agendar" />
-          ) : (
-            <>
-              <label className="ca-search ca-search-field">
-                <Search size={18} aria-hidden />
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar serviço ou pacote"
-                  aria-label="Buscar serviço ou pacote"
-                />
-                {query && (
-                  <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')}>
-                    <X size={16} aria-hidden />
-                  </button>
-                )}
-              </label>
-              <div className="ca-chips" role="group" aria-label="Filtrar">
-                <button
-                  type="button"
-                  aria-pressed={filter === 'all'}
-                  onClick={() => setFilter('all')}
-                >
-                  Todos
-                </button>
-                {(packages?.packages.length ?? 0) > 0 && (
-                  <button
-                    type="button"
-                    className="ca-chip-special"
-                    aria-pressed={filter === 'packages'}
-                    onClick={() => setFilter(filter === 'packages' ? 'all' : 'packages')}
-                  >
-                    <Gift size={14} aria-hidden /> Pacotes
-                  </button>
-                )}
-                {bookableServices.some((item) => item.promoPercent) && (
-                  <button
-                    type="button"
-                    className="ca-chip-promo"
-                    aria-pressed={filter === 'promo'}
-                    onClick={() => setFilter(filter === 'promo' ? 'all' : 'promo')}
-                  >
-                    <Tag size={14} aria-hidden /> Em promoção
-                  </button>
-                )}
-                {categories.length > 1 &&
-                  categories.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      aria-pressed={filter === name}
-                      onClick={() => setFilter(filter === name ? 'all' : name)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-              </div>
-              <VoucherCards vouchers={space.vouchers} active={discount} onToggle={toggleDiscount} />
-              {!clinic ? (
-                <div className="ca-pick-list" aria-hidden>
-                  {[0, 1, 2].map((item) => (
-                    <span key={item} className="ca-skeleton ca-pick-skeleton" />
-                  ))}
-                </div>
-              ) : found.length || foundPackages.length ? (
-                <ul className="ca-pick-list ca-book-list">
-                  {foundPackages.map((item) => (
-                    <li key={`pack-${item.id}`}>
-                      <button
-                        type="button"
-                        className="ca-book-pack"
-                        aria-pressed={pack?.id === item.id}
-                        onClick={() => pickPackage(item)}
-                      >
-                        <span className="ca-book-icon" aria-hidden>
-                          {item.kind === 'combo' ? <Layers size={20} /> : <Gift size={20} />}
-                        </span>
-                        <span className="ca-book-text">
-                          <small>
-                            {item.kind === 'combo' ? 'Combo' : 'Pacote'} · {item.sessions}{' '}
-                            {item.sessions === 1 ? 'sessão' : 'sessões'}
-                          </small>
-                          <strong>{item.name}</strong>
-                          <em>
-                            {item.items
-                              .map((part) =>
-                                item.kind === 'combo'
-                                  ? `${part.sessions}× ${part.name}`
-                                  : part.name,
-                              )
-                              .join(' · ')}
-                          </em>
-                        </span>
-                        <span className="ca-book-price">
-                          {item.singleCents ? <s>{formatMoney(item.singleCents)}</s> : null}
-                          <b>{formatMoney(item.priceCents)}</b>
-                          <small>
-                            {formatMoney(Math.round(item.priceCents / item.sessions))}/sessão
-                          </small>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  {found.map((item) => {
-                    const offer = serviceVoucher(space.vouchers, item, discount)
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className={offer ? 'has-voucher' : undefined}
-                          aria-pressed={!pack && item.id === chosenId}
-                          onClick={() => setDetailId(item.id)}
-                        >
-                          <span className="ca-book-text">
-                            <small>{item.category}</small>
-                            <strong>{item.name}</strong>
-                            <em>
-                              <Clock size={13} aria-hidden /> {durationLabel(item.durationMinutes)}
-                            </em>
-                            <ServiceFlags service={item} policy={space.policy} />
-                            <VoucherBadge offer={offer} />
-                          </span>
-                          <span className="ca-book-price">
-                            {item.promoPriceCents != null && item.priceType !== 'quote' ? (
-                              <s>{formatMoney(item.priceCents)}</s>
-                            ) : null}
-                            <b>
-                              <VoucherPrice service={item} offer={offer} />
-                            </b>
-                            {item.promoPercent ? <small>-{item.promoPercent}%</small> : null}
-                          </span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <Empty title="Nada encontrado">
-                  <p>Tente outro nome ou filtro.</p>
-                </Empty>
-              )}
-              {found
-                .filter((item) => item.id === detailId)
-                .map((item) => (
-                  <ServiceSheet
-                    key={item.id}
-                    service={item}
-                    policy={space.policy}
-                    canGift={Boolean(packages?.payment.app || packages?.payment.giftPix)}
-                    offer={serviceVoucher(space.vouchers, item, discount)}
-                    onChoose={() => {
-                      setDetailId(null)
-                      pickService(item.id)
-                    }}
-                    onClose={() => setDetailId(null)}
-                  />
-                ))}
-            </>
-          )}
-        </section>
-      )}
-
-      {view !== 'service' && (service || moving) && (
+      {(service || moving) && (
         <div className="ca-picked">
           <span>
             <small>
@@ -861,14 +579,14 @@ export default function BookingPage() {
             </em>
           </span>
           {!moving && !ownPack && (
-            <button type="button" className="ca-link" onClick={() => setAt('service')}>
+            <Link href="/cliente/servicos" className="ca-link">
               Trocar
-            </button>
+            </Link>
           )}
         </div>
       )}
 
-      {view !== 'service' && service?.bookingMode === 'manual_release' && (
+      {service?.bookingMode === 'manual_release' && (
         <p className="ca-flag-note">
           <CalendarClock size={16} aria-hidden />
           Serviço com agenda específica: só aparecem os dias em que o espaço abre essa agenda.
@@ -1386,17 +1104,11 @@ export default function BookingPage() {
       )}
 
       {/* Choosing a service already moves on; the buttons appear once there is a choice. */}
-      {view !== 'review' && (view !== 'service' || ready) && (
+      {view !== 'review' && (
         <nav className="ca-wizard-nav" aria-label="Etapas">
-          {position > 0 && (
-            <button
-              type="button"
-              className="ca-button ghost"
-              onClick={() => setAt(flow[position - 1])}
-            >
-              <ArrowLeft size={18} aria-hidden /> Voltar
-            </button>
-          )}
+          <button type="button" className="ca-button ghost" onClick={back}>
+            <ArrowLeft size={18} aria-hidden /> Voltar
+          </button>
           <button
             type="button"
             className="ca-button"
@@ -1415,12 +1127,8 @@ export default function BookingPage() {
           </button>
         </nav>
       )}
-      {view === 'review' && position > 0 && (
-        <button
-          type="button"
-          className="ca-button ghost ca-back"
-          onClick={() => setAt(flow[position - 1])}
-        >
+      {view === 'review' && (
+        <button type="button" className="ca-button ghost ca-back" onClick={back}>
           <ArrowLeft size={18} aria-hidden /> Voltar
         </button>
       )}

@@ -175,7 +175,7 @@ export default function AgendaPage() {
         action={
           <Link
             className="ca-icon-button solid"
-            href="/cliente/agendar"
+            href="/cliente/servicos"
             aria-label="Novo agendamento"
           >
             <Plus size={19} aria-hidden />
