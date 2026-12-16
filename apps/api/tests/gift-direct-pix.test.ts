@@ -238,6 +238,26 @@ describe('presente por Pix direto', () => {
     expect((await enable()).statusCode).toBe(200)
   })
 
+  it('is on by default with a deposit and a Pix key, unless she turns it off', async () => {
+    const on = async () =>
+      asOwner(async () => (await sql('SELECT luminix.gifts_enabled($1) AS ok', [clinic]))[0].ok)
+    const set = (choice: boolean | null, scope: string) =>
+      asOwner(() =>
+        sql(
+          'UPDATE luminix.booking_policies SET gift_pix = $2, deposit_scope = $3 WHERE clinic_id = $1',
+          [clinic, choice, scope],
+        ),
+      )
+    await set(null, 'none')
+    expect(await on()).toBe(false)
+    await set(null, 'all')
+    expect(await on()).toBe(true)
+    await set(false, 'all')
+    expect(await on()).toBe(false)
+    await set(true, 'none')
+    expect(await on()).toBe(true)
+  })
+
   it('shows the Pix code and keeps the link closed after "já paguei"', async () => {
     const created = await buy()
     expect(created.statusCode).toBe(201)

@@ -2,7 +2,7 @@
 
 import { Button, toast } from '@heroui/react'
 import { Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   ClinicApiError,
   useClinicApi,
@@ -16,7 +16,7 @@ import type { Payload } from '@/components/onboarding/model'
 import { PaymentsStep } from '@/components/onboarding/payments-step'
 import type { FieldErrors } from '@/components/onboarding/ui'
 import { formatPixKey, pixKeyProblem } from '@/lib/pix-key'
-import { GiftPixCard } from './gift-pix-card'
+import { GiftCard } from './gift-pix-card'
 
 const noPix = { keyType: null, key: '', holderName: '', holdMinutes: 60 }
 
@@ -69,14 +69,13 @@ export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clin
     : noPix
   return (
     <>
-      {/* First on the page: at the end of the steps nobody found it. */}
-      <GiftPixCard
+      <Editor
         api={api}
-        initial={data.giftPix === true}
-        hasKey={Boolean(data.pix?.key)}
-        inApp={payload.preferences.acceptInApp}
+        clinicId={clinicId}
+        initial={payload}
+        onSaved={resource.reload}
+        gifts={<GiftCard api={api} data={data} />}
       />
-      <Editor api={api} clinicId={clinicId} initial={payload} onSaved={resource.reload} />
     </>
   )
 }
@@ -86,7 +85,9 @@ function Editor({
   clinicId,
   initial,
   onSaved,
+  gifts,
 }: {
+  gifts: ReactNode
   api: ClinicApi
   clinicId: string
   initial: Payload
@@ -146,6 +147,7 @@ function Editor({
   return (
     <PaymentsStep
       editing
+      afterDeposit={gifts}
       clinicId={clinicId}
       payload={payload}
       setPayload={(next) => {

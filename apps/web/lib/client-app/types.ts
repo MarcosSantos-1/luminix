@@ -199,6 +199,8 @@ export type PackagePayment = {
   app: boolean
   /** Gifts paid straight to the space's Pix (payments in the app are off). */
   giftPix?: boolean
+  /** False when the space turned gifts off. */
+  gifts?: boolean
 }
 export type SpacePackages = { payment: PackagePayment; packages: SpacePackage[] }
 

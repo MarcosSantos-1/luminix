@@ -106,16 +106,3 @@
   font-size: 13px;
   line-height: 1.5;
 }
-.gifts-card a.gifts-card-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 46px;
-  border-radius: 999px;
-  color: #fff;
-  background: var(--space-deep, #a8105a);
-  font-size: 14px;
-  font-weight: 750;
-  text-decoration: none;
-}

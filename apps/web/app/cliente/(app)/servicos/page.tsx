@@ -386,7 +386,7 @@ export default function ServicesPage() {
               </span>
               Pacotes
             </h2>
-            {packages?.payment.app ? (
+            {packages?.payment.app && packages.payment.gifts !== false ? (
               <Link className="ca-link" href="/cliente/presentes">
                 Dar de presente
               </Link>
@@ -519,7 +519,10 @@ export default function ServicesPage() {
         <ServiceSheet
           service={detail}
           policy={space?.policy ?? null}
-          canGift={Boolean(packages?.payment.app || packages?.payment.giftPix)}
+          canGift={Boolean(
+            (packages?.payment.app && packages.payment.gifts !== false) ||
+            packages?.payment.giftPix,
+          )}
           offer={serviceVoucher(vouchers, detail, discount)}
           onClose={() => setDetail(null)}
         />
@@ -583,7 +586,7 @@ export default function ServicesPage() {
           >
             Agendar com este pacote <ArrowRight size={18} aria-hidden />
           </Link>
-          {packages?.payment.app && (
+          {packages?.payment.app && packages.payment.gifts !== false && (
             <Link className="ca-button ghost" href={`/cliente/presentes?pacote=${pack.id}`}>
               <Gift size={18} aria-hidden /> Dar de presente
             </Link>

@@ -1,37 +1,52 @@
 'use client'
 
 import { toast } from '@heroui/react'
-import { ArrowRight, Gift } from 'lucide-react'
-import Link from 'next/link'
+import { Gift } from 'lucide-react'
 import { useState } from 'react'
-import { useClinicResource, type ClinicApi } from '@/components/manager/settings/clinic-api'
+import type { ClinicApi } from '@/components/manager/settings/clinic-api'
+import type { RulesResponse } from '@/components/manager/settings/rules-settings'
 import './receipts.css'
 
+/** The card from the saved rules; it starts over when a save changes them. */
+export function GiftCard({ api, data }: { api: ClinicApi; data: RulesResponse }) {
+  const hasKey = Boolean(data.pix?.key)
+  const inApp = data.giftsApp === true
+  const on = data.gifts === true
+  return (
+    <GiftPixCard
+      key={`${on}-${hasKey}-${inApp}`}
+      api={api}
+      initial={on}
+      hasKey={hasKey}
+      inApp={inApp}
+    />
+  )
+}
+
 /**
- * "Aceitar presentes". With payments in the app, gifts are sold there; without it, they are paid
- * to the space's Pix and confirmed by the team (ADR-049).
+ * "Aceitar presentes": on by default once the space can be paid for them (payments in the app,
+ * or a deposit with a Pix key). Paid to the Pix key, the team confirms each one (ADR-049).
  */
 export function GiftPixCard({
   api,
   initial,
   hasKey,
   inApp,
-  setupHref,
 }: {
   api: ClinicApi
+  /** What is saved, or the default. */
   initial: boolean
   hasKey: boolean
-  /** Payments in the app are on: gifts are already sold, paid there. */
+  /** Packages are paid in the app: gifts are paid there too. */
   inApp: boolean
-  /** Where to register the Pix key; absent on the Recebimentos page itself. */
-  setupHref?: string
 }) {
   const [enabled, setEnabled] = useState(initial)
   const [busy, setBusy] = useState(false)
-  const on = inApp || enabled
+  const payable = inApp || hasKey
+  const on = payable && enabled
 
   async function change() {
-    const next = !enabled
+    const next = !on
     setBusy(true)
     setEnabled(next)
     try {
@@ -61,45 +76,21 @@ export function GiftPixCard({
           aria-checked={on}
           aria-label="Aceitar presentes"
           className="gifts-switch"
-          disabled={inApp || busy || (!hasKey && !enabled)}
+          disabled={busy || !payable}
           onClick={() => void change()}
         >
           <span />
         </button>
       </div>
       <p className="gifts-card-note">
-        {inApp
-          ? 'Ligado: com o pagamento pelo app, a cliente compra e paga o presente ali mesmo.'
-          : !hasKey
-            ? setupHref
-              ? 'Para ligar, cadastre primeiro a sua chave Pix.'
-              : 'Para ligar, cadastre sua chave Pix no passo “Sua conta”, logo abaixo, e toque em Salvar.'
-            : 'A cliente paga na sua chave Pix e você confirma no painel (Início) ou respondendo no WhatsApp. O link só funciona depois disso.'}
+        {!payable
+          ? 'Para ligar, salve primeiro a sua chave Pix.'
+          : !on
+            ? 'Desligado: a opção de presentear não aparece para a cliente.'
+            : inApp
+              ? 'A cliente compra e paga o presente pelo app.'
+              : 'A cliente paga na sua chave Pix e você confirma no painel (Início) ou respondendo no WhatsApp. O link só funciona depois disso.'}
       </p>
-      {!inApp && !hasKey && setupHref ? (
-        <Link className="gifts-card-action" href={setupHref}>
-          Cadastrar chave Pix <ArrowRight size={16} aria-hidden />
-        </Link>
-      ) : null}
     </section>
-  )
-}
-
-/** The same card in Financeiro, loading what it needs. */
-export function GiftAccess({ api, setupHref }: { api: ClinicApi; setupHref: string }) {
-  const rules = useClinicResource<{ giftPix?: boolean; pix?: { key?: string } | null }>(
-    api,
-    'booking-rules',
-  )
-  const inApp = useClinicResource<{ active: boolean }>(api, 'payments/in-app')
-  if (!rules.data || !inApp.data) return null
-  return (
-    <GiftPixCard
-      api={api}
-      initial={rules.data.giftPix === true}
-      hasKey={Boolean(rules.data.pix?.key)}
-      inApp={inApp.data.active}
-      setupHref={setupHref}
-    />
   )
 }

@@ -84,3 +84,7 @@ Referência: {{5}}
 
 Confira na sua conta. Depois responda RECEBI ou NAO RECEBI seguido da referência.
 ```
+
+## Ligado por padrão (0172)
+
+`booking_policies.gift_pix` é a escolha do espaço: vazio segue o padrão (ligado com pacotes pagos pelo app, ou com sinal e chave Pix), `true`/`false` é o que a gestora marcou. Desligado vale também para o pagamento pela Stripe. O cartão fica em Recebimentos (passo Sinal) e em Configurações → Sinal.

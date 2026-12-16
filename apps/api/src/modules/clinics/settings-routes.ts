@@ -206,7 +206,7 @@ export function clinicSettingsRoutes(
                     special_cancellation_notice_minutes, rescheduling_notice_minutes,
                     client_instructions, late_change_retention_percent, no_show_retention_percent,
                     deposit_scope, deposit_percent, deposit_threshold_cents,
-                    pix_key, pix_key_type, pix_holder_name, deposit_hold_minutes, gift_pix
+                    pix_key, pix_key_type, pix_holder_name, deposit_hold_minutes
                FROM luminix.booking_policies WHERE clinic_id = $1`,
             [tenant.clinicId],
           ),
@@ -231,6 +231,13 @@ export function clinicSettingsRoutes(
             [tenant.clinicId],
           ),
         ])
+        const gifts = (
+          await connection.query(
+            `SELECT luminix.gifts_enabled($1) AS enabled,
+                    coalesce((SELECT app FROM luminix.package_payment_options($1)), false) AS app`,
+            [tenant.clinicId],
+          )
+        ).rows[0]
         const row = rules.rows[0]
         const payment = payments.rows[0]
         if (!row) return { rules: null, services: [], acceptInApp: false, onlineReady: false }
@@ -260,8 +267,9 @@ export function clinicSettingsRoutes(
             holderName: row.pix_holder_name ?? '',
             holdMinutes: Number(row.deposit_hold_minutes ?? 120),
           },
-          // Presente pago na chave do espaço, confirmado pela equipe.
-          giftPix: row.gift_pix === true,
+          // Aceitar presentes (a escolha ou o padrão) e se eles são pagos pelo app.
+          gifts: gifts?.enabled === true,
+          giftsApp: gifts?.app === true,
           services: services.rows.map((service) => ({
             id: String(service.id),
             name: String(service.name),

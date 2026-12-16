@@ -68,6 +68,7 @@ export function PaymentsStep({
   onSettledChange,
   preview = false,
   editing = false,
+  afterDeposit,
 }: {
   clinicId: string
   payload: Payload
@@ -80,6 +81,8 @@ export function PaymentsStep({
   /** After the onboarding (Financeiro): every part open, saving from any of them. */
   editing?: boolean
   footer: ReactNode
+  /** Shown at the end of "Sinal". */
+  afterDeposit?: ReactNode
 }) {
   const [phase, setPhase] = useState<ConnectPhase>('loading')
   const [part, setPart] = useState(0)
@@ -294,6 +297,7 @@ export function PaymentsStep({
               <PixFields payload={payload} setPayload={setPayload} fieldErrors={fieldErrors} />
             </Block>
           ) : null}
+          {afterDeposit}
         </>
       ) : null}
 

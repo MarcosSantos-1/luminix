@@ -169,7 +169,7 @@ export default function GiftsPage() {
   // Without payments in the app, the gift can go straight to the space's Pix.
   const directPix = Boolean(catalog && !catalog.payment.app && catalog.payment.giftPix)
   const offer: Option[] =
-    catalog && (catalog.payment.app || directPix)
+    catalog && ((catalog.payment.app && catalog.payment.gifts !== false) || directPix)
       ? [
           ...catalog.packages.map((item) => ({
             kind: 'package' as const,
@@ -311,11 +311,13 @@ export default function GiftsPage() {
         </p>
       )}
 
-      {catalog && !catalog.payment.app && !catalog.payment.giftPix && (
-        <Empty title="Presentes indisponíveis">
-          <p>Este espaço ainda não recebe pacotes pelo app. Fale com o espaço para presentear.</p>
-        </Empty>
-      )}
+      {catalog &&
+        !(catalog.payment.app && catalog.payment.gifts !== false) &&
+        !catalog.payment.giftPix && (
+          <Empty title="Presentes indisponíveis">
+            <p>Este espaço ainda não recebe pacotes pelo app. Fale com o espaço para presentear.</p>
+          </Empty>
+        )}
 
       {!pack && space.vouchers.length > 0 && (
         <section className="ca-section" aria-label="Seus vouchers">

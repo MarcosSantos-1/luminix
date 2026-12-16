@@ -253,6 +253,10 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
         reply,
         request.params.slug,
         async (connection, scope) => {
+          const enabled = (
+            await connection.query('SELECT luminix.gifts_enabled($1) AS ok', [scope!.clinicId])
+          ).rows[0]?.ok
+          if (enabled !== true) return { off: true as const }
           const row = (
             await connection.query(
               request.body.serviceId
@@ -280,7 +284,9 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           }
         },
       )) as
+        | { off: true }
         | {
+            off?: undefined
             id: string
             clinicId: string
             clientId: string
@@ -291,6 +297,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           }
         | undefined
       if (reply.sent || !started) return
+      if (started.off) return reply.code(409).send({ error: 'Gift unavailable' })
       const release = () =>
         asClient(request, reply, request.params.slug, async (connection, scope) => {
           await connection.query('SELECT luminix.client_release_gift($1, $2, $3)', [

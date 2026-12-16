@@ -2,7 +2,8 @@
 
 import { Banknote, CircleAlert, KeyRound, ListChecks } from 'lucide-react'
 import Image from 'next/image'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { GiftCard } from '@/components/payments/gift-pix-card'
 import {
   depositAmountCents,
   setServicesDeposit,
@@ -51,10 +52,27 @@ export function DepositTab({ clinicId, clinicName }: { clinicId: string; clinicN
   initial.preferences.pix = data.pix
     ? { ...data.pix, key: formatPixKey(data.pix.keyType, data.pix.key) }
     : noPix
-  return <Editor api={api} initial={initial} />
+  return (
+    <Editor
+      api={api}
+      initial={initial}
+      onSaved={resource.reload}
+      gifts={<GiftCard api={api} data={data} />}
+    />
+  )
 }
 
-function Editor({ api, initial }: { api: ClinicApi; initial: Payload }) {
+function Editor({
+  api,
+  initial,
+  onSaved,
+  gifts,
+}: {
+  api: ClinicApi
+  initial: Payload
+  onSaved: () => void
+  gifts: ReactNode
+}) {
   const [payload, setPayload] = useState(initial)
   const [saved, setSaved] = useState(initial)
   const [state, setState] = useState<SaveState>({ status: 'idle' })
@@ -93,6 +111,8 @@ function Editor({ api, initial }: { api: ClinicApi; initial: Payload }) {
     try {
       await api.put('booking-rules', toBody(payload, pix))
       setSaved(payload)
+      // The deposit and the key decide the default of the gifts card below.
+      onSaved()
       setState({ status: 'saved', message: 'Pronto! O sinal foi atualizado.' })
     } catch {
       setState({ status: 'error', message: 'Não foi possível salvar. Tente de novo.' })
@@ -251,6 +271,8 @@ function Editor({ api, initial }: { api: ClinicApi; initial: Payload }) {
           />
         </SettingsCard>
       ) : null}
+
+      {gifts}
 
       <SaveBar
         dirty={dirty}

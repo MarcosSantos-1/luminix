@@ -38,7 +38,9 @@ export type RulesResponse = {
   acceptInApp: boolean
   onlineReady?: boolean
   pix?: Pix
-  giftPix?: boolean
+  /** Aceitar presentes (ADR-049) and whether they are paid in the app. */
+  gifts?: boolean
+  giftsApp?: boolean
   packagePaymentMode?: Payload['preferences']['packagePaymentMode']
 }
 

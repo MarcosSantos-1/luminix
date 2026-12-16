@@ -1589,6 +1589,10 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           payment: {
             clinic: options?.clinic === true,
             app: options?.app === true,
+            // The space may have turned gifts off.
+            gifts:
+              (await connection.query('SELECT luminix.gifts_enabled($1) AS ok', [scope!.clinicId]))
+                .rows[0]?.ok === true,
             // Gifts paid to the space's own Pix, when payments in the app are off.
             giftPix:
               (await connection.query('SELECT luminix.gift_pix_ready($1) AS ok', [scope!.clinicId]))
