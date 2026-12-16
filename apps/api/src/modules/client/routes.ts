@@ -488,6 +488,35 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     }),
   )
 
+  // Confirmation screen: is this visit hers, free to join her account, or someone else's?
+  app.get<{ Params: { token: string } }>(
+    '/client/appointment-links/:token/ownership',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['token'],
+          properties: { token: { type: 'string', pattern: linkTokenPattern } },
+        },
+      },
+    },
+    async (request, reply) =>
+      asClient(request, reply, null, async (connection) => {
+        try {
+          const result = await connection.query(
+            'SELECT luminix.client_link_ownership($1) AS ownership',
+            [hashLinkToken(request.params.token)],
+          )
+          return { ownership: result.rows[0]?.ownership }
+        } catch (error) {
+          if ((error as { code?: string }).code === 'P0002')
+            return reply.code(404).send({ error: 'Link not found' })
+          throw error
+        }
+      }),
+  )
+
   // "Remarcar" on the confirmation screen: the record of that visit joins her account.
   app.post<{ Params: { token: string } }>(
     '/client/appointment-links/:token/claim',

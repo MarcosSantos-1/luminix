@@ -7,9 +7,9 @@ import {
   CalendarX2,
   Check,
   ChevronRight,
+  ClipboardPen,
   ExternalLink,
   Flower2,
-  Info,
   Clock3,
   MapPin,
   ShieldAlert,
@@ -20,7 +20,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import { expiresAt, type Level } from '@luminix/contracts/anamnesis'
 import { clinicTheme } from '../../../lib/public-clinic'
-import { claimVisit, useClient } from '../../../lib/client-app/store'
+import { claimVisit, signOut, useClient, visitOwnership } from '../../../lib/client-app/store'
+import { IdentityChoice } from '../../../components/client-app/identity-choice'
 
 type Answer = 'confirmed' | 'reschedule' | 'not_me' | 'canceled'
 
@@ -45,6 +46,7 @@ type Link = {
   terms: Terms | null
   answer: Answer | null
   clinic: Clinic
+  account?: { hasAccount: boolean; emailHint: string | null } | null
   appointment: {
     firstName: string
     service: string
@@ -272,6 +274,7 @@ export function ConfirmView({ token }: { token: string }) {
           />
         )}
       </div>
+      <IdentityChoice />
       <p className="confirm-footer">Enviado pelo Luminix em nome do espaço</p>
     </main>
   )
@@ -324,27 +327,61 @@ function Ready({
   const router = useRouter()
   const [moving, setMoving] = useState(false)
   const [moveProblem, setMoveProblem] = useState('')
+  const [owned, setOwned] = useState<{ email: string; value: string } | null>(null)
+  const email = account?.email ?? null
+  useEffect(() => {
+    if (!email) return
+    let live = true
+    // Unknown (offline, older API) stays usable: linking the visit checks it again.
+    void visitOwnership(token).then(
+      (value) => live && setOwned({ email, value: value ?? 'available' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [token, email])
+  const ownership = owned && owned.email === email ? owned.value : null
   const visit = link.appointment
   if (!visit) return null
   const back = `?voltar=${encodeURIComponent(`/confirmar/${token}`)}`
   const canceled = visit.status === 'canceled' || link.answer === 'canceled'
-  const open = !canceled && ['scheduled', 'confirmed'].includes(visit.status)
-  const confirmed = open && link.answer === 'confirmed'
+  const active = !canceled && ['scheduled', 'confirmed'].includes(visit.status)
+  const confirmed = active && link.answer === 'confirmed'
   const maps = link.clinic.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(link.clinic.address)}`
     : null
 
-  async function move() {
+  /** Links the visit to her account before doing anything with it. */
+  async function claim() {
     setMoving(true)
     setMoveProblem('')
     const result = await claimVisit(token)
-    if (result.appointmentId)
-      return router.push(`/cliente/agendar?remarcar=${result.appointmentId}`)
     setMoving(false)
-    setMoveProblem(
-      'Este horário está ligado a outra conta. Entre com a conta em que você recebeu o convite.',
-    )
+    if (!result.appointmentId) setMoveProblem(result.error ?? 'Não foi possível abrir agora.')
+    return result.appointmentId ?? null
   }
+
+  async function move() {
+    const id = await claim()
+    if (id) router.push(`/cliente/agendar?remarcar=${id}`)
+  }
+
+  async function answerAsMe(value: Answer) {
+    if (value !== 'not_me' && !(await claim())) return onAsk(null)
+    onAnswer(value)
+  }
+
+  async function open(path: string) {
+    if (await claim()) router.push(path)
+  }
+
+  const signedIn = Boolean(account)
+  const mine = signedIn && (ownership === 'mine' || ownership === 'available')
+  const elsewhere = signedIn && ownership === 'other'
+  const needsRecord = recordPending(link.anamnesis)
+  const owner = link.account?.emailHint ?? null
+  const hasAccount = Boolean(link.account?.hasAccount)
+  const space = link.clinic.slug ? encodeURIComponent(link.clinic.slug) : null
 
   const status = canceled
     ? { tone: 'bad', icon: CalendarX2, label: 'Horário cancelado' }
@@ -458,7 +495,7 @@ function Ready({
         </dl>
       </div>
 
-      {open ? (
+      {active ? (
         <div className="confirm-tiles">
           <a href={calendarHref(link, token)} target="_blank" rel="noopener noreferrer">
             <CalendarPlus size={20} aria-hidden /> Adicionar à agenda
@@ -471,18 +508,7 @@ function Ready({
         </div>
       ) : null}
 
-      {link.clinic.slug ? (
-        <a
-          className={`confirm-client-area ${confirmed ? 'confirm-primary' : 'confirm-secondary'}`}
-          href={`/cliente?espaco=${encodeURIComponent(link.clinic.slug)}`}
-        >
-          <Smartphone size={20} aria-hidden />
-          <span>Ir para a área do cliente</span>
-          <ChevronRight size={20} aria-hidden />
-        </a>
-      ) : null}
-
-      {link.answer === 'confirmed' && visit.awaitingDeposit && open ? (
+      {link.answer === 'confirmed' && visit.awaitingDeposit && active ? (
         <p className="confirm-note">
           O espaço ainda vai conferir o sinal por Pix. Assim que conferir, o horário fica
           confirmado.
@@ -496,15 +522,6 @@ function Ready({
           </a>
         </>
       ) : null}
-      {open && recordPending(link.anamnesis) ? (
-        <p className="confirm-note is-record">
-          <ShieldAlert size={16} aria-hidden />
-          <span>
-            Este espaço pede uma ficha de saúde antes do atendimento.{' '}
-            <a href="/cliente/anamnese">Preencher agora</a>
-          </span>
-        </p>
-      ) : null}
 
       {failure || moveProblem ? (
         <p className="confirm-error" role="alert">
@@ -512,46 +529,105 @@ function Ready({
         </p>
       ) : null}
 
-      {open && !account && confirmed ? (
-        <a className="confirm-help" href={`/cliente/entrar${back}`}>
-          <Info size={22} aria-hidden />
-          <span>
-            <strong>Precisa reagendar ou cancelar?</strong>
-            Entre na sua conta e cuide dos seus horários com facilidade.
-          </span>
-          <ChevronRight size={20} aria-hidden />
-        </a>
-      ) : open && !account ? (
-        <div className="confirm-actions">
-          {ready ? (
-            <>
-              <a className="confirm-primary" href={`/cliente/entrar${back}`}>
-                <Check size={19} aria-hidden /> Entrar e confirmar
-              </a>
-              <a className="confirm-secondary" href={`/cliente/cadastro${back}`}>
-                <UserRound size={18} aria-hidden /> Criar minha conta
-              </a>
-              <p className="confirm-fine">
-                Com a conta você confirma, remarca ou cancela, e volta direto para este horário.
-              </p>
-            </>
-          ) : (
-            <p className="confirm-note" role="status">
-              Carregando…
+      {active && !signedIn ? (
+        ready ? (
+          <div className="confirm-actions">
+            <p className="confirm-who">
+              {hasAccount ? (
+                <>
+                  Este horário está na conta <strong>{owner ?? 'que você já criou'}</strong>. Entre
+                  com ela para{' '}
+                  {confirmed ? 'remarcar ou cancelar' : 'confirmar, remarcar ou cancelar'}.
+                </>
+              ) : (
+                <>
+                  Para {confirmed ? 'remarcar ou cancelar' : 'confirmar, remarcar ou cancelar'},
+                  acesse sua conta Luminix. Depois você volta direto para este horário.
+                </>
+              )}
             </p>
-          )}
-        </div>
-      ) : open ? (
+            <a
+              className="confirm-primary"
+              href={`/cliente/${hasAccount ? 'entrar' : 'cadastro'}${back}`}
+            >
+              <Check size={19} aria-hidden />
+              {hasAccount
+                ? confirmed
+                  ? 'Entrar na minha conta'
+                  : 'Entrar e confirmar'
+                : 'Criar conta e continuar'}
+            </a>
+            <a
+              className="confirm-secondary"
+              href={`/cliente/${hasAccount ? 'cadastro' : 'entrar'}${back}`}
+            >
+              <UserRound size={18} aria-hidden />
+              {hasAccount ? 'Criar outra conta' : 'Já tenho conta'}
+            </a>
+          </div>
+        ) : (
+          <p className="confirm-note" role="status">
+            Carregando…
+          </p>
+        )
+      ) : null}
+
+      {active && signedIn && !ownership ? (
+        <p className="confirm-note" role="status">
+          Conferindo sua conta…
+        </p>
+      ) : null}
+
+      {active && elsewhere ? (
         <div className="confirm-actions">
+          <div className="confirm-record" role="alert">
+            <span aria-hidden>🔒</span>
+            <p>
+              <strong>Este horário não é desta conta</strong>
+              Você entrou como {account!.email}.
+              {owner ? ` O horário está na conta ${owner}.` : ' Entre com a conta certa.'}
+            </p>
+          </div>
+          <button type="button" className="confirm-primary" onClick={signOut}>
+            <UserRound size={18} aria-hidden /> Trocar de conta
+          </button>
+        </div>
+      ) : null}
+
+      {active && mine ? (
+        <div className="confirm-actions">
+          {needsRecord && space ? (
+            <>
+              <div className="confirm-record">
+                <span aria-hidden>📝</span>
+                <p>
+                  <strong>Falta só um passinho 💖</strong>
+                  Preencha por gentileza a sua ficha antes do atendimento. É rápido e fácil ✨
+                </p>
+              </div>
+              <button
+                type="button"
+                className={confirmed ? 'confirm-primary' : 'confirm-secondary'}
+                disabled={moving}
+                onClick={() =>
+                  void open(
+                    `/cliente/anamnese?espaco=${space}&voltar=${encodeURIComponent(`/confirmar/${token}`)}`,
+                  )
+                }
+              >
+                <ClipboardPen size={18} aria-hidden /> Preencher minha ficha
+              </button>
+            </>
+          ) : null}
           {!confirmed ? (
             <button
               type="button"
               className="confirm-primary"
-              disabled={Boolean(busy)}
-              onClick={() => onAnswer('confirmed')}
+              disabled={moving || Boolean(busy)}
+              onClick={() => void answerAsMe('confirmed')}
             >
               <Check size={19} aria-hidden />
-              {busy === 'confirmed' ? 'Confirmando…' : 'Confirmar presença'}
+              {busy === 'confirmed' || moving ? 'Confirmando…' : 'Confirmar presença'}
             </button>
           ) : null}
           {link.terms?.canReschedule ? (
@@ -561,8 +637,19 @@ function Ready({
               disabled={moving || Boolean(busy)}
               onClick={() => void move()}
             >
-              <CalendarClock size={18} aria-hidden />
-              {moving ? 'Abrindo…' : 'Remarcar'}
+              <CalendarClock size={18} aria-hidden /> Remarcar
+            </button>
+          ) : null}
+          {space ? (
+            <button
+              type="button"
+              className={`confirm-client-area ${confirmed && !needsRecord ? 'confirm-primary' : 'confirm-secondary'}`}
+              disabled={moving}
+              onClick={() => void open(`/cliente?espaco=${space}`)}
+            >
+              <Smartphone size={20} aria-hidden />
+              <span>Ir para a área do cliente</span>
+              <ChevronRight size={20} aria-hidden />
             </button>
           ) : null}
           <button type="button" className="confirm-cancel" onClick={() => onAsk('canceled')}>
@@ -574,17 +661,26 @@ function Ready({
         </div>
       ) : null}
 
+      {active && signedIn && !elsewhere ? (
+        <p className="confirm-fine">
+          Você está como {account!.email}.{' '}
+          <button type="button" className="confirm-switch" onClick={signOut}>
+            Trocar de conta
+          </button>
+        </p>
+      ) : null}
+
       {link.answer === 'not_me' ? (
         <p className="confirm-note" role="status">
           <Check size={16} aria-hidden /> Obrigado! Avisamos o espaço para conferir o cadastro.
         </p>
-      ) : open ? (
+      ) : active ? (
         <button type="button" className="confirm-link" onClick={() => onAsk('not_me')}>
           Não sou eu
         </button>
       ) : null}
 
-      {open && asking ? (
+      {active && asking ? (
         <div className="confirm-overlay" onClick={() => onAsk(null)}>
           <div
             className="confirm-dialog"
@@ -621,7 +717,7 @@ function Ready({
                 type="button"
                 className="confirm-danger"
                 disabled={Boolean(busy)}
-                onClick={() => onAnswer(asking)}
+                onClick={() => void answerAsMe(asking)}
               >
                 {busy ? 'Enviando…' : asking === 'canceled' ? 'Sim, cancelar' : 'Sim, não sou eu'}
               </button>

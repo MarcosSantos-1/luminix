@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- local data URL preview */
 
 import Image from 'next/image'
-import { useState, type ChangeEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -488,6 +488,14 @@ export function AnamnesisWizard({
   const atConsent = index >= total
   const discoveryOnly = Boolean(plan) && visible.every((item) => item.id === 'discovery')
 
+  // "Continuar" sits at the bottom: each step still opens from its top.
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (preview) return
+    for (let node = top.current?.parentElement; node; node = node.parentElement) node.scrollTop = 0
+    window.scrollTo(0, 0)
+  }, [index, preview])
+
   function set(key: string, value: AnswerValue | undefined) {
     setProblem('')
     setAnswers((current) => {
@@ -583,7 +591,7 @@ export function AnamnesisWizard({
   }[mode]
 
   return (
-    <div className="aw">
+    <div className="aw" ref={top}>
       <header className="aw-top">
         {index >= 0 ? (
           <button

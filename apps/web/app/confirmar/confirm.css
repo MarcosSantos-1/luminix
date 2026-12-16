@@ -794,31 +794,53 @@
     translate: 100% 0;
   }
 }
-.confirm-help {
+.confirm-who {
+  margin: 0;
+  color: var(--confirm-muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.confirm-record {
   display: flex;
-  align-items: center;
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--confirm-line);
   border-radius: 20px;
-  color: var(--confirm-deep);
   background: color-mix(in srgb, var(--confirm-light) 60%, #fff);
-  text-decoration: none;
 }
-.confirm-help > svg {
+.confirm-record > span {
+  display: grid;
+  place-items: center;
   flex: none;
-  color: var(--confirm-accent);
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 21px;
 }
-.confirm-help span {
-  flex: 1;
+.confirm-record p {
+  margin: 0;
   color: var(--confirm-muted);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
-.confirm-help strong {
+.confirm-record strong {
   display: block;
   color: var(--confirm-deep);
-  font-size: 14.5px;
+  font-size: 15px;
+}
+.confirm-switch {
+  padding: 0;
+  border: 0;
+  color: var(--confirm-accent);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
   .confirm *,

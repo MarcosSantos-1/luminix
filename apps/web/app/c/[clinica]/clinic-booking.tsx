@@ -38,6 +38,7 @@ import {
   setWhatsappConsent,
   signIn,
   signInWith,
+  signOut,
   signUp,
   useClient,
   visitorAvailability,
@@ -600,6 +601,9 @@ function BookingDialog({
                       </span>
                       <Check size={18} className="cb-me-check" aria-hidden />
                     </div>
+                    <button type="button" className="cb-switch" onClick={signOut}>
+                      Não é você? Trocar de conta
+                    </button>
                     <p className="cb-note">
                       Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
                       estiver instalado).

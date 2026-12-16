@@ -109,8 +109,14 @@ export async function appointmentLinkRoutes(
         // The storage key never leaves the API: only the public URL of the space's logo.
         const { logoKey, ...clinic } = link.clinic ?? {}
         const found = await terms(request.params.token)
+        const account = (
+          await database.query('SELECT luminix.appointment_link_account($1) AS account', [
+            hashLinkToken(request.params.token),
+          ])
+        ).rows[0]?.account
         return {
           ...link,
+          account: account ?? null,
           terms: found ? { ...found, clinicId: undefined } : null,
           clinic: { ...clinic, logoUrl: logoKey ? logoUrl(String(logoKey)) : null },
         }

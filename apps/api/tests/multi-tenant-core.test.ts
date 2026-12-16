@@ -279,6 +279,7 @@ describe('versioned core migration', () => {
       { name: '0167_platform_member_access.sql' },
       { name: '0168_service_evaluation.sql' },
       { name: '0169_gift_direct_pix.sql' },
+      { name: '0170_appointment_link_account.sql' },
     ])
   })
 

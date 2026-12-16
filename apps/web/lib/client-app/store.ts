@@ -1124,6 +1124,19 @@ export async function loadKnownIdentity(slug: string | null) {
   }
 }
 
+/** Whose visit a confirmation link is, for the signed-in person. Null when it cannot be told. */
+export async function visitOwnership(token: string) {
+  try {
+    return (
+      await api<{ ownership: 'mine' | 'available' | 'other' }>(
+        `/client/appointment-links/${token}/ownership`,
+      )
+    ).ownership
+  } catch {
+    return null
+  }
+}
+
 /** Takes the visit of a confirmation link into this account, to change it here. */
 export async function claimVisit(token: string) {
   try {

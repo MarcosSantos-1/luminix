@@ -307,8 +307,20 @@ describe('link de confirmação', () => {
         })
         await app.close()
       })()
+    const ownership = async (user: string) =>
+      (await call(user, 'GET', `${base}/ownership`)).json().ownership
+    expect(read.account).toEqual({ hasAccount: false, emailHint: null })
+    expect(await ownership('cliente-link')).toBe('available')
+    expect((await call(null, 'GET', `${base}/ownership`)).statusCode).toBe(401)
+
     const claimed = await profile('cliente-link')
     expect(claimed.statusCode).toBe(200)
+    expect(await ownership('cliente-link')).toBe('mine')
+    expect(await ownership('outra-pessoa')).toBe('other')
+    expect((await call(null, 'GET', base)).json().account).toEqual({
+      hasAccount: true,
+      emailHint: 'cl•••@example.com',
+    })
     expect(claimed.json()).toMatchObject({ appointmentId: appointment })
     // The record already has an account: nobody else takes it.
     expect((await profile('outra-pessoa')).statusCode).toBe(409)
