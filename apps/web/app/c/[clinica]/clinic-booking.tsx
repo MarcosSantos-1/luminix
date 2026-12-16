@@ -4,6 +4,7 @@ import './clinic-booking.css'
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -18,6 +19,7 @@ import {
   CalendarCheck,
   CalendarDays,
   Check,
+  ClipboardPen,
   Clock3,
   Lock,
   Mail,
@@ -31,9 +33,9 @@ import {
 } from 'lucide-react'
 import {
   book,
+  finishRedirectSignIn,
   linkSpace,
   setWhatsappConsent,
-  rememberPendingSpace,
   signIn,
   signInWith,
   signUp,
@@ -42,6 +44,13 @@ import {
   visitorOpenDays,
   refreshSpace,
 } from '../../../lib/client-app/store'
+import {
+  clearBookingDraft,
+  readBookingDraft,
+  saveBookingDraft,
+  type BookingDraft,
+} from '../../../lib/client-app/booking-draft'
+import { IdentityChoice } from '../../../components/client-app/identity-choice'
 import { voucherFor } from '../../../lib/client-app/voucher'
 import { VoucherToggle } from '../../../components/client-app/voucher-toggle'
 import type { Availability } from '../../../lib/client-app/types'
@@ -66,6 +75,9 @@ const format = (day: string, options: Intl.DateTimeFormatOptions) =>
     .replace('.', '')
 const fullDay = (day: string) => format(day, { weekday: 'long', day: 'numeric', month: 'long' })
 
+/** A page has more than one booking button: only one of them reopens a saved booking. */
+let resumer: object | null = null
+
 /** "Agendar avaliação" on the clinic site: service → day → professional → time → confirm. */
 export function ClinicBookingButton({
   slug,
@@ -89,6 +101,26 @@ export function ClinicBookingButton({
 }) {
   const bookable = services.filter((service) => service.bookingMode !== 'manual_release')
   const [open, setOpen] = useState(false)
+  const [resume, setResume] = useState<BookingDraft | null>(null)
+  const self = useRef({})
+  const offered = bookable.map((service) => service.id).join()
+  useEffect(() => {
+    const me = self.current
+    const draft = readBookingDraft(slug)
+    if (!draft || !offered.split(',').includes(draft.serviceId) || (resumer && resumer !== me))
+      return
+    resumer = me
+    setResume(draft)
+    setOpen(true)
+    return () => {
+      resumer = null
+    }
+  }, [slug, offered])
+  const close = () => {
+    clearBookingDraft()
+    setResume(null)
+    setOpen(false)
+  }
   if (!bookable.length)
     return (
       <a
@@ -114,7 +146,8 @@ export function ClinicBookingButton({
           name={name}
           logoUrl={logoUrl}
           services={bookable}
-          onClose={() => setOpen(false)}
+          resume={resume}
+          onClose={close}
         />
       )}
     </>
@@ -126,12 +159,14 @@ function BookingDialog({
   name,
   logoUrl,
   services: offered,
+  resume,
   onClose,
 }: {
   slug: string
   name: string
   logoUrl: string | null
   services: PublicService[]
+  resume: BookingDraft | null
   onClose: () => void
 }) {
   const { ready, account } = useClient()
@@ -149,13 +184,16 @@ function BookingDialog({
   const others = services.filter((service) => !isEvaluation(service))
   const preset =
     services.length === 1 ? services[0] : evaluations.length === 1 ? evaluations[0] : null
-  const [service, setService] = useState<PublicService | null>(preset)
-  const [rawStep, setStep] = useState<Step>(preset ? 'day' : 'service')
+  const resumed = resume ? (offered.find((item) => item.id === resume.serviceId) ?? null) : null
+  const [service, setService] = useState<PublicService | null>(resumed ?? preset)
+  const [rawStep, setStep] = useState<Step>(resumed ? 'confirm' : preset ? 'day' : 'service')
   const [loadedDays, setDays] = useState<{ key: string; days: string[] } | null>(null)
-  const [day, setDay] = useState<string | null>(null)
+  const [day, setDay] = useState<string | null>(resumed ? resume!.day : null)
   const [loadedSlots, setSlots] = useState<{ key: string; slots: Availability | null } | null>(null)
-  const [professional, setProfessional] = useState<string | null>(null)
-  const [time, setTime] = useState<string | null>(null)
+  const [professional, setProfessional] = useState<string | null>(
+    resumed ? resume!.professional : null,
+  )
+  const [time, setTime] = useState<string | null>(resumed ? resume!.time : null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<'confirmed' | 'scheduled' | null>(null)
@@ -256,6 +294,12 @@ function BookingDialog({
     setStep('time')
   }
 
+  // Saved only right before the page is left, so a closed modal never comes back by itself.
+  function keepDraft() {
+    if (service && day && time)
+      saveBookingDraft({ slug, serviceId: service.id, day, time, professional })
+  }
+
   async function confirm() {
     if (!service || !day || !time) return
     setBusy(true)
@@ -281,6 +325,7 @@ function BookingDialog({
     )
     setBusy(false)
     if (booked.error) return setError(booked.error)
+    clearBookingDraft()
     setResult(booked.status ?? 'scheduled')
     setStep('done')
   }
@@ -567,35 +612,52 @@ function BookingDialog({
                         onChange={setUseVoucher}
                       />
                     )}
-                    {error && (
-                      <p className="cb-error" role="alert">
-                        {error}
-                        {needsRecord && (
-                          <Link
-                            href={`/cliente/anamnese?espaco=${encodeURIComponent(slug)}&entrar=1`}
-                            onClick={() => rememberPendingSpace(slug)}
-                          >
-                            Preencher a ficha
-                          </Link>
+                    {needsRecord ? (
+                      <>
+                        <div className="cb-record" role="alert">
+                          <span aria-hidden>📝</span>
+                          <p>
+                            <strong>Falta só um passinho 💖</strong>
+                            Para facilitarmos o seu agendamento, preencha por gentileza a sua
+                            anamnese e informações. É rápido e fácil, e o horário que você escolheu
+                            fica guardado aqui ✨
+                          </p>
+                        </div>
+                        <Link
+                          className="cb-primary"
+                          href={`/cliente/anamnese?espaco=${encodeURIComponent(slug)}&entrar=1&voltar=${encodeURIComponent(
+                            typeof window === 'undefined' ? `/c/${slug}` : window.location.pathname,
+                          )}`}
+                          onClick={keepDraft}
+                        >
+                          <ClipboardPen size={18} aria-hidden /> Preencher minha anamnese
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        {error && (
+                          <p className="cb-error" role="alert">
+                            {error}
+                          </p>
                         )}
-                      </p>
+                        <button
+                          type="button"
+                          className="cb-primary"
+                          disabled={busy || !slotsReady}
+                          onClick={() => void confirm()}
+                        >
+                          {busy ? (
+                            <span className="cb-spinner" aria-hidden />
+                          ) : (
+                            <CalendarCheck size={18} aria-hidden />
+                          )}
+                          {busy ? 'Agendando…' : 'Confirmar agendamento'}
+                        </button>
+                      </>
                     )}
-                    <button
-                      type="button"
-                      className="cb-primary"
-                      disabled={busy}
-                      onClick={() => void confirm()}
-                    >
-                      {busy ? (
-                        <span className="cb-spinner" aria-hidden />
-                      ) : (
-                        <CalendarCheck size={18} aria-hidden />
-                      )}
-                      {busy ? 'Agendando…' : 'Confirmar agendamento'}
-                    </button>
                   </>
                 ) : (
-                  <GuestAuth />
+                  <GuestAuth onLeave={keepDraft} />
                 )}
               </>
             )}
@@ -731,7 +793,7 @@ function AppleLogo() {
 }
 
 /** Sign in or create the account without leaving the site; the choice stays on screen. */
-function GuestAuth() {
+function GuestAuth({ onLeave }: { onLeave: () => void }) {
   const [mode, setMode] = useState<'cadastro' | 'entrar'>('cadastro')
   const [busy, setBusy] = useState<'' | 'form' | 'google' | 'apple'>('')
   const [error, setError] = useState('')
@@ -741,10 +803,16 @@ function GuestAuth() {
     setError('')
     setWhatsappConsent(whatsapp)
     setBusy(kind)
+    onLeave()
     const problem = await signInWith(kind)
     setBusy('')
     if (problem) setError(problem)
   }
+
+  // Back from Google/Apple in the same window: a failure shows here.
+  useEffect(() => {
+    void finishRedirectSignIn().then((problem) => problem && setError(problem))
+  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -770,6 +838,7 @@ function GuestAuth() {
 
   return (
     <div className="cb-auth">
+      <IdentityChoice />
       <p className="cb-note">
         Para confirmar, use sua conta Luminix. É rápido, vale para todos os espaços e você recebe
         lembretes do horário.

@@ -6,11 +6,14 @@ import {
   CalendarPlus,
   CalendarX2,
   Check,
+  ChevronRight,
+  ExternalLink,
+  Flower2,
+  Info,
   Clock3,
   MapPin,
   ShieldAlert,
   Smartphone,
-  Stethoscope,
   UserRound,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -214,6 +217,11 @@ export function ConfirmView({ token }: { token: string }) {
 
   return (
     <main className="confirm" data-theme={clinicTheme(clinic?.theme ?? 'rosa')}>
+      <div className="confirm-lights" aria-hidden>
+        <i />
+        <i />
+        <i />
+      </div>
       <header className="confirm-hero">
         {clinic ? (
           <>
@@ -347,52 +355,104 @@ function Ready({
 
   return (
     <>
+      <span className={`confirm-seal is-${status.tone}`} aria-hidden>
+        {canceled ? (
+          <CalendarX2 size={34} />
+        ) : confirmed ? (
+          <Check size={40} strokeWidth={3.2} />
+        ) : (
+          <Clock3 size={34} />
+        )}
+      </span>
+      {confirmed ? (
+        <span className="confirm-sparks" aria-hidden>
+          {Array.from({ length: 10 }, (_, index) => (
+            <i key={index} />
+          ))}
+        </span>
+      ) : null}
       <p className={`confirm-status is-${status.tone}`} role="status">
         <StatusIcon size={15} aria-hidden /> {status.label}
       </p>
       <h1 className="confirm-title">
-        {canceled
-          ? `Pronto, ${visit.firstName}. Horário cancelado.`
-          : confirmed
-            ? `Te esperamos, ${visit.firstName}!`
-            : `Oi, ${visit.firstName}! Confirma seu horário?`}
+        {canceled ? (
+          <>
+            Pronto, <em>{visit.firstName}</em>. Horário cancelado.
+          </>
+        ) : confirmed ? (
+          <>
+            Te esperamos, <em>{visit.firstName}!</em>
+          </>
+        ) : (
+          <>
+            Oi, <em>{visit.firstName}!</em> Confirma seu horário?
+          </>
+        )}
       </h1>
+      {canceled ? null : (
+        <p className="confirm-lead">
+          {confirmed
+            ? 'Seu horário está confirmado. Confira os detalhes:'
+            : 'Confira os detalhes do seu atendimento:'}
+        </p>
+      )}
 
       <div className={`confirm-ticket${canceled ? ' is-void' : ''}`}>
         <div className="confirm-date" aria-hidden>
           <small>{weekday(visit.startsAt)}</small>
           <strong>{shortDay(visit.startsAt)}</strong>
-          <span>{clock(visit.startsAt)}</span>
+          <span>
+            <Clock3 size={13} /> {clock(visit.startsAt)}
+          </span>
+          <Flower2 className="confirm-petal" size={96} strokeWidth={1} />
         </div>
         <dl className="confirm-visit">
           <div>
-            <dt>
-              <Stethoscope size={14} aria-hidden /> Serviço
-            </dt>
+            <i aria-hidden>
+              <Flower2 size={19} />
+            </i>
+            <dt>Serviço</dt>
             <dd>{visit.service}</dd>
           </div>
           <div>
-            <dt>
-              <Clock3 size={14} aria-hidden /> Quando
-            </dt>
+            <i aria-hidden>
+              <CalendarCheck2 size={19} />
+            </i>
+            <dt>Quando</dt>
             <dd>
-              {dayLabel(visit.startsAt)}, {clock(visit.startsAt)} – {clock(visit.endsAt)}
+              {dayLabel(visit.startsAt)}
+              <small>
+                {clock(visit.startsAt)} – {clock(visit.endsAt)}
+              </small>
             </dd>
           </div>
           {visit.professional ? (
             <div>
-              <dt>
-                <UserRound size={14} aria-hidden /> Com
-              </dt>
+              <i aria-hidden>
+                <UserRound size={19} />
+              </i>
+              <dt>Com</dt>
               <dd>{visit.professional}</dd>
             </div>
           ) : null}
           {link.clinic.address ? (
             <div>
-              <dt>
-                <MapPin size={14} aria-hidden /> Onde
-              </dt>
+              <i aria-hidden>
+                <MapPin size={19} />
+              </i>
+              <dt>Onde</dt>
               <dd>{link.clinic.address}</dd>
+              {maps ? (
+                <a
+                  className="confirm-map"
+                  href={maps}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir no mapa"
+                >
+                  <ExternalLink size={16} aria-hidden />
+                </a>
+              ) : null}
             </div>
           ) : null}
         </dl>
@@ -413,10 +473,12 @@ function Ready({
 
       {link.clinic.slug ? (
         <a
-          className="confirm-secondary confirm-client-area"
+          className={`confirm-client-area ${confirmed ? 'confirm-primary' : 'confirm-secondary'}`}
           href={`/cliente?espaco=${encodeURIComponent(link.clinic.slug)}`}
         >
-          <Smartphone size={18} aria-hidden /> Ir para a área do cliente de {link.clinic.name}
+          <Smartphone size={20} aria-hidden />
+          <span>Ir para a área do cliente</span>
+          <ChevronRight size={20} aria-hidden />
         </a>
       ) : null}
 
@@ -450,7 +512,16 @@ function Ready({
         </p>
       ) : null}
 
-      {open && !account ? (
+      {open && !account && confirmed ? (
+        <a className="confirm-help" href={`/cliente/entrar${back}`}>
+          <Info size={22} aria-hidden />
+          <span>
+            <strong>Precisa reagendar ou cancelar?</strong>
+            Entre na sua conta e cuide dos seus horários com facilidade.
+          </span>
+          <ChevronRight size={20} aria-hidden />
+        </a>
+      ) : open && !account ? (
         <div className="confirm-actions">
           {ready ? (
             <>

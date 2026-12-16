@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { HoldInstallPrompt } from '../../components/client-app/hold-install-prompt'
+import { IdentityChoice } from '../../components/client-app/identity-choice'
 import { ClientRoot } from '../../components/client-app/shell'
 import './cliente.css'
 import './cliente-polish.css'
@@ -29,6 +30,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   return (
     <ClientRoot>
       <HoldInstallPrompt />
+      <IdentityChoice />
       {children}
     </ClientRoot>
   )

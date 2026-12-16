@@ -20,6 +20,7 @@ import {
   linkWithRedirect,
   signInWithPopup,
   signInWithRedirect,
+  unlink,
   signOut as firebaseSignOut,
   updatePassword,
   type User,
@@ -134,6 +135,17 @@ type State = {
     }
   >
   prefs: Prefs
+  otherIdentity: OtherIdentity | null
+}
+
+/** Google/Apple opened an account that answers to another e-mail: she says whether it is hers. */
+export type OtherIdentity = {
+  provider: 'google.com' | 'apple.com'
+  providerEmail: string
+  accountEmail: string
+  name: string | null
+  /** False when this is the account's only way in: unlinking would lock it. */
+  canUnlink: boolean
 }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'https://luminix-api.fly.dev').replace(
@@ -155,6 +167,7 @@ const INITIAL: State = {
   summaries: {},
   spaceData: {},
   prefs: DEFAULT_PREFS,
+  otherIdentity: null,
 }
 
 let state: State = INITIAL
@@ -616,10 +629,25 @@ export async function refreshSpace(slug: string) {
 async function onUser(user: User | null) {
   if (!user) {
     cachedAccount = null
-    set({ authReady: true, user: null, me: null, spaceData: {}, prefs: DEFAULT_PREFS })
+    set({
+      authReady: true,
+      user: null,
+      me: null,
+      spaceData: {},
+      prefs: DEFAULT_PREFS,
+      otherIdentity: null,
+    })
     return
   }
   const email = user.email ?? ''
+  // Before anything is read or written: the account may belong to someone else (an Apple ID
+  // linked to a space's management login, for instance).
+  const other = await otherIdentityOf(user)
+  if (other) {
+    set({ authReady: true, user: null, me: null, spaceData: {}, otherIdentity: other })
+    return
+  }
+  set({ otherIdentity: null })
   set({ user: { uid: user.uid, email }, prefs: readPrefs(email) })
   try {
     await refreshMe()
@@ -635,6 +663,63 @@ async function onUser(user: User | null) {
     set({ error: friendly(error) })
   }
   set({ authReady: true })
+}
+
+const ownKey = (uid: string, provider: string) => `luminix.cliente.conta.${uid}.${provider}`
+
+async function otherIdentityOf(user: User): Promise<OtherIdentity | null> {
+  try {
+    const provider = (await user.getIdTokenResult()).signInProvider
+    if (provider !== 'google.com' && provider !== 'apple.com') return null
+    const used = user.providerData.find((item) => item.providerId === provider)?.email
+    if (!used || !user.email || used.toLowerCase() === user.email.toLowerCase()) return null
+    if (localStorage.getItem(ownKey(user.uid, provider))) return null
+    return {
+      provider,
+      providerEmail: used,
+      accountEmail: user.email,
+      name: user.displayName,
+      canUnlink: user.providerData.length > 1,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** "Yes, this account is mine": remembered on this device. */
+export async function keepThisAccount() {
+  const user = clientAuth().currentUser
+  const other = state.otherIdentity
+  if (!user || !other) return
+  try {
+    localStorage.setItem(ownKey(user.uid, other.provider), '1')
+  } catch {
+    return
+  }
+  set({ authReady: false, otherIdentity: null })
+  await onUser(user)
+}
+
+/** Takes this Google/Apple off that account, so the next sign-in with it creates her own. */
+export async function unlinkOtherAccount(): Promise<string | null> {
+  const user = clientAuth().currentUser
+  const other = state.otherIdentity
+  if (!user || !other?.canUnlink) return 'Sessão encerrada. Entre de novo.'
+  try {
+    await unlink(user, other.provider)
+    await firebaseSignOut(clientAuth())
+    return null
+  } catch (error) {
+    return firebaseMessage(error)
+  }
+}
+
+export function useOtherIdentity() {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.otherIdentity,
+    () => null,
+  )
 }
 
 function start() {

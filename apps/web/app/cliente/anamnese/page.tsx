@@ -12,6 +12,7 @@ import {
   useClient,
   type SpaceAnamnesis,
 } from '../../../lib/client-app/store'
+import { safeReturnPath } from '../../../lib/client-app/booking-draft'
 import { Splash } from '../../../components/client-app/shell'
 import { Preparing } from '../../../components/client-app/ui'
 import {
@@ -32,12 +33,20 @@ import {
 export default function AnamnesisPage() {
   const router = useRouter()
   const { ready, account } = useClient()
-  const [params, setParams] = useState<{ slug: string | null; entering: boolean } | null>(null)
+  const [params, setParams] = useState<{
+    slug: string | null
+    entering: boolean
+    back: string | null
+  } | null>(null)
 
   useEffect(() => {
     const search = new URLSearchParams(window.location.search)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
-    setParams({ slug: search.get('espaco'), entering: search.get('entrar') === '1' })
+    setParams({
+      slug: search.get('espaco'),
+      entering: search.get('entrar') === '1',
+      back: safeReturnPath(search.get('voltar')),
+    })
   }, [])
   useEffect(() => {
     if (ready && !account) router.replace('/cliente/entrar')
@@ -71,6 +80,7 @@ export default function AnamnesisPage() {
       own={own}
       slug={space?.summary.slug ?? null}
       entering={params.entering}
+      back={params.back}
       nothingToAsk={nothingToAsk}
     />
   )
@@ -82,10 +92,11 @@ function Form(props: {
   own: boolean
   slug: string | null
   entering: boolean
+  back: string | null
   nothingToAsk: boolean
 }) {
   // Saving refreshes the account and would change the situation; the form keeps the one it opened.
-  const [{ mode, level, own, slug, entering, nothingToAsk }] = useState(props)
+  const [{ mode, level, own, slug, entering, back, nothingToAsk }] = useState(props)
   const router = useRouter()
   const { account } = useClient()
   const space = slug && account ? (account.spaces[slug] ?? null) : null
@@ -115,7 +126,8 @@ function Form(props: {
       live = false
     }
   }, [slug])
-  const goHome = useCallback(() => router.replace('/cliente'), [router])
+  // Came from a booking on the space's site: back there, where it reopens.
+  const goHome = useCallback(() => router.replace(back ?? '/cliente'), [router, back])
   const initial = own ? (space?.anamnesis ?? null) : (account?.anamnesis ?? null)
 
   async function save({ discovery, discoveryOnly, ...record }: WizardResult) {
@@ -126,6 +138,7 @@ function Form(props: {
     setSaving(false)
     if (failure) return setError(failure)
     if (entering && space) return setDone(true)
+    if (back) return router.replace(back)
     // First record of a new account: next comes choosing the space.
     if (!slug && mode === 'new') return router.replace('/cliente/espacos')
     router.replace(mode === 'edit' ? '/cliente/perfil' : '/cliente')

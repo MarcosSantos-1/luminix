@@ -30,6 +30,8 @@ self.addEventListener('activate', (event) =>
 
 self.addEventListener('fetch', (event) => {
   if (event.request.mode !== 'navigate') return
+  // Google/Apple sign-in pages (proxied from Firebase) go straight to the network.
+  if (new URL(event.request.url).pathname.startsWith('/__/')) return
   event.respondWith(
     fetch(event.request).catch(() =>
       caches.match(OFFLINE_URL).then((page) => page || Response.error()),
