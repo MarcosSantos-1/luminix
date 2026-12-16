@@ -2,18 +2,18 @@
 
 import {
   CalendarCheck2,
+  ArrowRight,
   CalendarClock,
   CalendarPlus,
   CalendarX2,
   Check,
-  ChevronRight,
   ClipboardPen,
   ExternalLink,
   Flower2,
   Clock3,
   MapPin,
   ShieldAlert,
-  Smartphone,
+  Sparkles,
   UserRound,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -643,13 +643,20 @@ function Ready({
           {space ? (
             <button
               type="button"
-              className={`confirm-client-area ${confirmed && !needsRecord ? 'confirm-primary' : 'confirm-secondary'}`}
+              className={`confirm-area${confirmed && !needsRecord ? ' is-featured' : ''}`}
               disabled={moving}
               onClick={() => void open(`/cliente?espaco=${space}`)}
             >
-              <Smartphone size={20} aria-hidden />
-              <span>Ir para a área do cliente</span>
-              <ChevronRight size={20} aria-hidden />
+              <span className="confirm-area-icon" aria-hidden>
+                <Sparkles size={22} />
+              </span>
+              <span className="confirm-area-text">
+                <strong>Minha área do cliente</strong>
+                <small>Seus horários, ficha e novidades</small>
+              </span>
+              <span className="confirm-area-go" aria-hidden>
+                <ArrowRight size={18} />
+              </span>
             </button>
           ) : null}
           <button type="button" className="confirm-cancel" onClick={() => onAsk('canceled')}>

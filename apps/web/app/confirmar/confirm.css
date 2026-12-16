@@ -769,20 +769,104 @@
   width: 26px;
   height: 26px;
 }
-.confirm-client-area {
+/* The client area is a destination, not one more action: a card with its own icon. */
+.confirm-area {
   position: relative;
   overflow: hidden;
-  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--confirm-accent) 26%, transparent);
+  border-radius: 22px;
+  color: var(--confirm-deep);
+  background:
+    radial-gradient(
+      90% 140% at 100% 0%,
+      color-mix(in srgb, var(--confirm-accent) 16%, transparent),
+      transparent 62%
+    ),
+    #fff;
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--confirm-deep) 10%, transparent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease;
 }
-.confirm-client-area span {
+.confirm-area:hover {
+  box-shadow: 0 16px 32px color-mix(in srgb, var(--confirm-deep) 16%, transparent);
+}
+.confirm-area:active {
+  transform: scale(0.98);
+}
+.confirm-area:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.confirm-area-icon,
+.confirm-area-go {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.confirm-area-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(145deg, var(--confirm-accent), var(--confirm-deep));
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--confirm-accent) 40%, transparent);
+}
+.confirm-area-text {
+  display: grid;
+  gap: 1px;
   flex: 1;
+  min-width: 0;
 }
-.confirm-client-area.confirm-primary::after {
+.confirm-area-text strong {
+  font-family: var(--font-display, inherit);
+  font-size: 16.5px;
+}
+.confirm-area-text small {
+  color: var(--confirm-muted);
+  font-size: 12.5px;
+}
+.confirm-area-go {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--confirm-accent);
+  background: var(--confirm-light);
+}
+.confirm-area.is-featured {
+  border-color: transparent;
+  color: #fff;
+  background:
+    radial-gradient(80% 140% at 90% 0%, rgb(255 255 255 / 26%), transparent 60%),
+    linear-gradient(135deg, var(--confirm-accent), var(--confirm-deep));
+  box-shadow: 0 16px 32px color-mix(in srgb, var(--confirm-accent) 38%, transparent);
+}
+.is-featured .confirm-area-icon {
+  color: var(--confirm-accent);
+  background: #fff;
+}
+.is-featured .confirm-area-text small {
+  color: rgb(255 255 255 / 82%);
+}
+.is-featured .confirm-area-go {
+  color: #fff;
+  background: rgb(255 255 255 / 18%);
+}
+.confirm-area.is-featured::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 28%) 50%, transparent 65%);
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 26%) 50%, transparent 65%);
   content: '';
   translate: -100% 0;
+  pointer-events: none;
   animation: confirm-gloss 4s ease-in-out infinite;
 }
 @keyframes confirm-gloss {

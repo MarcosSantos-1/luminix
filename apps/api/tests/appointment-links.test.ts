@@ -313,8 +313,18 @@ describe('link de confirmação', () => {
     expect(await ownership('cliente-link')).toBe('available')
     expect((await call(null, 'GET', `${base}/ownership`)).statusCode).toBe(401)
 
+    // She already has an account record; the space's card for her has none yet.
+    await asOwner(() =>
+      sql(`UPDATE luminix.client_profiles SET anamnesis = $1 WHERE contact_email = $2`, [
+        JSON.stringify({ version: 2, level: 3, answers: {}, answeredAt: new Date().toISOString() }),
+        'cliente-link@example.com',
+      ]),
+    )
+    expect(read.anamnesis.record).toBeNull()
+
     const claimed = await profile('cliente-link')
     expect(claimed.statusCode).toBe(200)
+    expect((await call(null, 'GET', base)).json().anamnesis.record).toMatchObject({ level: 3 })
     expect(await ownership('cliente-link')).toBe('mine')
     expect(await ownership('outra-pessoa')).toBe('other')
     expect((await call(null, 'GET', base)).json().account).toEqual({
