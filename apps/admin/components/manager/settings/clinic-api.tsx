@@ -80,7 +80,9 @@ export function useClinicApi(clinicId: string): ClinicApi {
         body: body === undefined ? undefined : JSON.stringify(body),
         cache: 'no-store',
         signal: AbortSignal.timeout(
-          path.startsWith('marketing/ai/') || path.startsWith('marketing/videos/')
+          path.startsWith('marketing/ai/') ||
+            path.startsWith('marketing/videos/') ||
+            path === 'onboarding/descriptions-ai'
             ? 70_000
             : 20_000,
         ),

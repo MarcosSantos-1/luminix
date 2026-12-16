@@ -24,6 +24,19 @@ export function serviceNeedsDeposit(service: Service, preferences: Payload['pref
 }
 
 /**
+ * What this service asks as a deposit, in cents. Null when it cannot be known yet: no fixed
+ * price or no usable percent.
+ */
+export function depositAmountCents(service: Service, clinicPercent: number | undefined) {
+  if (service.priceType !== 'fixed' || service.priceCents <= 0) return null
+  if (service.depositMode === 'fixed' && service.depositCents != null && service.depositCents > 0)
+    return Math.min(service.priceCents, service.depositCents)
+  const percent = service.depositMode === 'percent' ? service.depositPercent : clinicPercent
+  if (percent == null || !Number.isInteger(percent) || percent < 1 || percent > 100) return null
+  return Math.min(service.priceCents, Math.max(1, Math.round((service.priceCents * percent) / 100)))
+}
+
+/**
  * The onboarding only offers an explicit selection. Older scopes become the same services
  * marked one by one. Returns the same object when nothing changes.
  */

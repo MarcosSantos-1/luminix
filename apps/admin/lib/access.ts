@@ -103,6 +103,8 @@ const settingsPermissions: Record<ManagerSettingsSection, string> = {
   contato: 'settings:manage',
   vitrine: 'settings:manage',
   regras: 'settings:manage',
+  sinal: 'settings:manage',
+  avaliacao: 'service:manage',
   personalizacao: 'settings:manage',
   equipe: 'professional:manage',
   rotina: 'schedule:manage',

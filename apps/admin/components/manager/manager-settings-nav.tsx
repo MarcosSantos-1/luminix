@@ -3,8 +3,10 @@
 import { Button } from '@heroui/react'
 import { useEffect, useRef } from 'react'
 import {
+  Banknote,
   Building2,
   CalendarDays,
+  ClipboardCheck,
   CircleHelp,
   Globe,
   Mail,
@@ -32,6 +34,13 @@ export const managerSettingsSections = [
     label: 'Regras e combinados',
     icon: ShieldCheck,
     hint: 'Cancelamento, atrasos, sinal e políticas.',
+  },
+  { id: 'sinal', label: 'Sinal', icon: Banknote, hint: 'Quais serviços cobram e quanto.' },
+  {
+    id: 'avaliacao',
+    label: 'Avaliação',
+    icon: ClipboardCheck,
+    hint: 'A primeira visita de quem chega pelo site.',
   },
   {
     id: 'personalizacao',

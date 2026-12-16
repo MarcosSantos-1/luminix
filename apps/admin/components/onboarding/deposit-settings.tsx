@@ -15,12 +15,13 @@ import {
 import { DepositPixExplainer } from './deposit-pix-explainer'
 import { detectPixKeyType, formatPixKey, pixKeyLabels, type PixKeyType } from '@/lib/pix-key'
 import {
+  depositAmountCents,
   isSpecialService,
   serviceNeedsDeposit,
   setServicesDeposit,
   withDepositEnabled,
 } from './deposit-policy'
-import { configuredEquipment, equipmentPresentation } from './special-equipment'
+import { depositEquipment, equipmentPresentation } from './special-equipment'
 import './deposit-settings.css'
 
 function SwitchControl({
@@ -108,6 +109,26 @@ function DepositExample({ percent, services }: { percent?: number; services: Ser
   )
 }
 
+/** "Sinal R$ 30,00 de R$ 100,00": what the client pays to book, next to the price. */
+function DepositValue({ service, percent }: { service: Service; percent?: number }) {
+  const amount = depositAmountCents(service, percent)
+  const price =
+    service.priceType === 'fixed' && service.priceCents > 0 ? formatMoney(service.priceCents) : ''
+  return (
+    <small className="ob2-deposit-service-price">
+      {service.depositRequired && amount != null ? (
+        <>
+          <b>Sinal {formatMoney(amount)}</b> de {price}
+        </>
+      ) : service.depositRequired ? (
+        'Sem preço fixo'
+      ) : (
+        price
+      )}
+    </small>
+  )
+}
+
 function SpecialEquipment({
   payload,
   setPayload,
@@ -116,15 +137,7 @@ function SpecialEquipment({
   setPayload: (payload: Payload) => void
 }) {
   const special = payload.services.filter(isSpecialService)
-  const grouped = configuredEquipment(payload.services)
-  const groupedIds = new Set(grouped.flatMap((group) => group.serviceIds))
-  const loose = special.filter((service) => !groupedIds.has(service.id))
-  const groups = [
-    ...grouped,
-    ...(loose.length
-      ? [{ name: 'Outros tratamentos especiais', serviceIds: loose.map((s) => s.id) }]
-      : []),
-  ]
+  const groups = depositEquipment(payload.services)
   const byId = new Map(payload.services.map((service) => [service.id, service]))
   const charged = special.filter((service) => service.depositRequired).length
   return (
@@ -171,7 +184,7 @@ function SpecialEquipment({
                   }
                 />
               </div>
-              <details className="ob2-deposit-machine-services">
+              <details className="ob2-deposit-machine-services" open={items.length <= 6}>
                 <summary>
                   {items.length} {items.length === 1 ? 'tratamento' : 'tratamentos'} com este
                   aparelho
@@ -181,7 +194,8 @@ function SpecialEquipment({
                   {items.map((item) => (
                     <li key={item.id}>
                       {item.depositRequired ? <Check size={14} aria-hidden /> : <i aria-hidden />}
-                      {item.name}
+                      <span>{item.name}</span>
+                      <DepositValue service={item} percent={payload.preferences.depositPercent} />
                     </li>
                   ))}
                 </ul>
@@ -279,11 +293,7 @@ function RegularServices({
                     <Label>
                       <span className="ob2-deposit-service-name">{service.name}</span>
                     </Label>
-                    {service.priceType === 'fixed' && service.priceCents > 0 ? (
-                      <small className="ob2-deposit-service-price">
-                        {formatMoney(service.priceCents)}
-                      </small>
-                    ) : null}
+                    <DepositValue service={service} percent={payload.preferences.depositPercent} />
                   </Checkbox.Content>
                 </Checkbox>
               ))}

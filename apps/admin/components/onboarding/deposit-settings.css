@@ -572,3 +572,12 @@
   min-height: 36px;
   padding-inline: 14px;
 }
+
+.ob2-deposit-service-price b {
+  color: #ffe27a;
+  font-weight: 700;
+}
+.ob2-deposit-machine-services li > span {
+  flex: 1;
+  min-width: 0;
+}

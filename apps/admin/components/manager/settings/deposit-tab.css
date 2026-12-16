@@ -1,0 +1,147 @@
+/* Configurações → Sinal */
+.dep-percent {
+  display: grid;
+  gap: 8px;
+}
+.dep-percent > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dep-percent button {
+  min-width: 64px;
+  min-height: 44px;
+  border: 1px solid #ffffff33;
+  border-radius: 14px;
+  background: #ffffff0f;
+  color: inherit;
+  font-weight: 650;
+}
+.dep-percent button[aria-checked='true'] {
+  border-color: var(--space-accent, #ec287a);
+  background: var(--space-accent, #ec287a);
+  color: #fff;
+}
+.dep-group {
+  display: grid;
+  gap: 8px;
+}
+.dep-group > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+}
+.dep-group > header img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #fff;
+}
+.dep-group h4 {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.dep-group h4 small {
+  color: var(--manager-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.dep-group > header button,
+.dep-change {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dep-group > header button {
+  min-height: 40px;
+}
+.dep-group ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dep-group li {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #ffffff1f;
+  border-radius: 16px;
+  background: #ffffff0a;
+}
+.dep-group li.is-on {
+  border-color: #ffe27a80;
+  background: #ffe27a14;
+}
+.dep-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dep-switch {
+  position: relative;
+  flex: 0 0 44px;
+  height: 26px;
+  border: 1px solid #ffffff40;
+  border-radius: 999px;
+  background: #00000040;
+}
+.dep-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+.dep-switch[aria-checked='true'] {
+  border-color: var(--space-accent, #ec287a);
+  background: var(--space-accent, #ec287a);
+}
+.dep-switch[aria-checked='true']::after {
+  transform: translateX(18px);
+}
+.dep-name,
+.dep-value {
+  display: grid;
+  min-width: 0;
+}
+.dep-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.dep-name small,
+.dep-value small {
+  color: var(--manager-muted);
+  font-size: 12px;
+}
+.dep-value {
+  justify-items: end;
+  white-space: nowrap;
+}
+.dep-value strong {
+  color: #ffe27a;
+  font-size: 16px;
+}
+.dep-change {
+  justify-self: start;
+  margin-left: 56px;
+  min-height: 32px;
+}
+.dep-custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}

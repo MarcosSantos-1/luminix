@@ -120,6 +120,8 @@ export const settingsIndex: IndexEntry[] = [
   ),
   setting('equipe', 'Pessoas com acesso', 'Equipe', 'inativar remover reenviar senha'),
   setting('equipe', 'Níveis de acesso', 'Equipe', 'permissão gerente recepção profissional'),
+  setting('sinal', 'Sinal para reservar', 'Sinal', 'sinal entrada adiantamento pix cobrar'),
+  setting('avaliacao', 'Avaliação', 'Avaliação', 'primeira visita consulta avaliação'),
   setting('rotina', 'Agenda e expediente', 'Rotina', 'horário funcionamento abre fecha'),
   setting('rotina', 'Pagamentos', 'Rotina', 'pix cartão receber stripe conta'),
 ]

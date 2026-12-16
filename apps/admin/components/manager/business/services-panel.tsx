@@ -72,6 +72,7 @@ import {
   type Service,
   type TeamMember,
 } from './catalog-model'
+import { DescribeServices } from './describe-services'
 import { EquipmentTab, type Equipment } from './equipment-tab'
 import { HomeServiceCard } from './home-service-card'
 import { money, moneyInput, parseMoney, dateBr } from './format'
@@ -566,13 +567,22 @@ export function ServicesPanel({
             </div>
           </div>
 
+          {data.canManage ? (
+            <DescribeServices
+              api={api}
+              services={active}
+              team={data.team ?? []}
+              onSaved={changed}
+            />
+          ) : null}
+
           {evaluations.length ? (
             <p className="settings-muted svc-eval-note">
               <ClipboardCheck size={15} aria-hidden />
               <span>
                 {evaluations.map((service) => service.name).join(', ')}{' '}
                 {evaluations.length === 1 ? 'fica' : 'ficam'} fora desta lista: é a primeira visita
-                de quem chega pelo site, e continua disponível na agenda.
+                de quem chega pelo site. Para mudar, vá em Configurações → Avaliação.
               </span>
             </p>
           ) : null}

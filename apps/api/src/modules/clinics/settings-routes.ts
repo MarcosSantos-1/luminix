@@ -185,8 +185,14 @@ export function clinicSettingsRoutes(
                     duration_minutes, price_type, booking_mode, audience, is_sensitive,
                     cancellation_notice_minutes, deposit_required,
                     deposit_percent_override, deposit_fixed_cents,
-                    late_change_retention_percent, no_show_retention_percent
-               FROM luminix.services WHERE clinic_id = $1 AND status = 'active'
+                    late_change_retention_percent, no_show_retention_percent,
+                    (SELECT r.name FROM luminix.service_resources sr
+                       JOIN luminix.resources r
+                         ON r.clinic_id = sr.clinic_id AND r.id = sr.resource_id
+                      WHERE sr.clinic_id = s.clinic_id AND sr.service_id = s.id
+                        AND r.type = 'equipment' AND r.status = 'active'
+                      ORDER BY r.name LIMIT 1) AS resource_name
+               FROM luminix.services s WHERE clinic_id = $1 AND status = 'active'
               ORDER BY category, name, id LIMIT 80`,
             [tenant.clinicId],
           ),
@@ -235,7 +241,7 @@ export function clinicSettingsRoutes(
             bookingMode: service.booking_mode,
             audience: service.audience,
             sensitive: service.is_sensitive === true,
-            resourceName: '',
+            resourceName: String(service.resource_name ?? ''),
             cancellationHours: hours(service.cancellation_notice_minutes),
             depositRequired: service.deposit_required === true,
             depositMode:

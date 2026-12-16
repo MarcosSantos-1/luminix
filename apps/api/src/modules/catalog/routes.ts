@@ -198,6 +198,8 @@ export async function catalogRoutes(
             professionalIds: { type: 'array', maxItems: 100, uniqueItems: true, items: uuidSchema },
             // Also done at the client's home (kept as is when not sent).
             homeAvailable: { type: 'boolean' },
+            // First-visit evaluation (kept as is when not sent).
+            evaluation: { type: 'boolean' },
           },
         },
       },
@@ -208,7 +210,7 @@ export async function catalogRoutes(
         reply,
         'service:manage',
         async (connection, tenant) => {
-          const { professionalIds, homeAvailable, ...body } = request.body as Record<
+          const { professionalIds, homeAvailable, evaluation, ...body } = request.body as Record<
             string,
             unknown
           >
@@ -216,6 +218,11 @@ export async function catalogRoutes(
             tenant.clinicId,
             JSON.stringify({ ...body, id: request.params.serviceId }),
           ])
+          if (typeof evaluation === 'boolean')
+            await connection.query(
+              'SELECT luminix.set_service_evaluation($1::uuid, $2::uuid, $3)',
+              [tenant.clinicId, request.params.serviceId, evaluation],
+            )
           if (typeof homeAvailable === 'boolean')
             await connection.query('SELECT luminix.set_service_home($1::uuid, $2::uuid, $3)', [
               tenant.clinicId,

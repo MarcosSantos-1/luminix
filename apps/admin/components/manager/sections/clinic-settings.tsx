@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { ArrowRight, Rocket, Wallet } from 'lucide-react'
 import { ReceiptsLink } from '@/components/payments/receipts-link'
+import { DepositTab } from '../settings/deposit-tab'
+import { EvaluationSettings } from '../settings/evaluation-settings'
 import { PersonalizationSettings } from '../settings/personalization-settings'
 import { ProfileSettings } from '../settings/profile-settings'
 import { RoutineSettings } from '../settings/routine-settings'
@@ -66,6 +68,8 @@ export function ClinicSettings({
       {tab === 'regras' && (
         <RulesSettings clinicId={clinic.id} clinicName={clinic.name} paymentsHref={paymentsHref} />
       )}
+      {tab === 'sinal' && <DepositTab clinicId={clinic.id} clinicName={clinic.name} />}
+      {tab === 'avaliacao' && <EvaluationSettings clinicId={clinic.id} />}
       {tab === 'personalizacao' && <PersonalizationSettings clinicId={clinic.id} />}
       {tab === 'equipe' && (
         <TeamSettings

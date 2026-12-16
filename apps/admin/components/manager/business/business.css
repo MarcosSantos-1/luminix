@@ -5129,3 +5129,22 @@
   display: grid;
   gap: 8px;
 }
+
+/* Serviços sem descrição: o que falta completar. */
+.svc-todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #ffe27a80;
+  border-radius: 18px;
+  background: #ffe27a14;
+}
+.svc-todo > div {
+  flex: 1 1 240px;
+}
+.svc-todo p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}

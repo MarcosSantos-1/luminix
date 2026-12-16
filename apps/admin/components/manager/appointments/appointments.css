@@ -1881,6 +1881,16 @@ button.sh-client-link:focus-visible {
     font-size: 13px;
   }
 }
+/* Atendimento encerrado: um ou dois botões, sempre inteiros (a grade de três é do aberto). */
+.sh-row.is-closed {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.sh-row.is-closed .button {
+  height: auto;
+  padding: 10px 16px;
+  font-size: 15px;
+  white-space: normal;
+}
 @media (prefers-reduced-motion: reduce) {
   .sh-chevron {
     transition: none;
@@ -4533,4 +4543,48 @@ button.sh-client-link:focus-visible {
 }
 .qc-full > span:first-child {
   font-size: 22px;
+}
+
+/* Semana de sempre no celular: os dois horários dividem a linha e a lixeira fica junto deles. */
+@media (max-width: 600px) {
+  .sch-standard .sch-week li {
+    gap: 10px;
+    padding: 14px 12px;
+  }
+  .sch-standard .sch-day-body {
+    gap: 10px;
+  }
+  .sch-standard .sch-range {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto minmax(0, 1fr) 40px;
+    gap: 6px;
+  }
+  /* Sem café nem lixeira, a abertura ocupa as mesmas colunas do intervalo. */
+  .sch-standard .sch-range:not(.is-break) > :first-child {
+    grid-column: 2;
+  }
+  .sch-standard .sch-range .lx-field {
+    width: auto;
+    min-width: 0;
+  }
+  .sch-standard .sch-range > span {
+    text-align: center;
+  }
+  .sch-standard .sch-range.is-break > .button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+  .sch-standard .sch-day-tools {
+    display: grid;
+    gap: 6px;
+    padding: 0 46px 0 24px;
+  }
+  .sch-standard .sch-day-tools .button {
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+    border: 1px dashed #ffffff33;
+    white-space: normal;
+  }
 }

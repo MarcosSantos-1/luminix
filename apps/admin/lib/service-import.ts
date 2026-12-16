@@ -6,6 +6,8 @@ export type FoundService = {
   priceFrom: boolean
   durationMinutes: number | null
   match: string | null
+  /** Short text written by the AI; used only on new treatments. */
+  description?: string
 }
 
 type ImportedService = {
@@ -27,6 +29,7 @@ export type ImportRow = {
   catalogName: string | null
   priceCents: number | null
   durationMinutes: number | null
+  description?: string
 }
 
 const fold = (value: string) =>
@@ -76,6 +79,7 @@ export function planImport(
       catalogName,
       priceCents,
       durationMinutes,
+      description: (item.description ?? '').trim().slice(0, 300),
     })
   }
   return [...rows.values()]

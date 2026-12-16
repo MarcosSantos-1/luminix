@@ -100,7 +100,7 @@ export function ServiceImport({
         item ?? {
           categoria: row.category,
           nome: row.name,
-          descricao: '',
+          descricao: row.description ?? '',
           duracao_minutos: 60,
           preco_sugerido_brl: 0,
         },
@@ -186,6 +186,12 @@ export function ServiceImport({
           </>
         }
       >
+        {result?.added.length ? (
+          <p className="ob2-pay-warning" role="note">
+            <strong>Falta completar.</strong> Confira a duração e, depois do cadastro, abra Serviços
+            para revisar a descrição (a IA ajuda), ligar os produtos usados e escolher quem faz.
+          </p>
+        ) : null}
         {result?.failed ? (
           <p className="ob2-field-error" role="alert">
             {result.failed === 1

@@ -188,6 +188,28 @@ export function configuredEquipment(services: Service[]): EquipmentChoice[] {
   return [...groups.values()]
 }
 
+/**
+ * Special treatments grouped by machine for the deposit screens. A treatment saved without a
+ * linked machine takes the catalog's name for it, so laser hair removal is never just "other".
+ */
+export function depositEquipment(services: Service[]): EquipmentChoice[] {
+  const special = services.filter((service) => service.bookingMode === 'manual_release')
+  const groups = configuredEquipment(special)
+  const grouped = new Set(groups.flatMap((group) => group.serviceIds))
+  for (const suggestion of suggestedEquipment(special)) {
+    const ids = suggestion.serviceIds.filter((id) => !grouped.has(id))
+    if (!ids.length) continue
+    ids.forEach((id) => grouped.add(id))
+    const same = groups.find((group) => equipmentKey(group.name) === equipmentKey(suggestion.name))
+    if (same) same.serviceIds.push(...ids)
+    else groups.push({ name: suggestion.name, serviceIds: ids })
+  }
+  const rest = special.filter((service) => !grouped.has(service.id)).map((service) => service.id)
+  return rest.length
+    ? [...groups, { name: 'Outros tratamentos especiais', serviceIds: rest }]
+    : groups
+}
+
 export function applyEquipment(services: Service[], equipment: EquipmentChoice[]): Service[] {
   return services.map((service) => {
     const selected = equipment.find((item) => item.serviceIds.includes(service.id))

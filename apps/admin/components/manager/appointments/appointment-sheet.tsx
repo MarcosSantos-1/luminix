@@ -1074,7 +1074,7 @@ function SheetBody({
               ) : null}
             </>
           ) : (
-            <div className="sh-row">
+            <div className="sh-row is-closed">
               {!canRegisterPay ? null : (
                 <Button onPress={() => setView('pay')}>
                   <CircleDollarSign size={18} aria-hidden /> Registrar pagamento
