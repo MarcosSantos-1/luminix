@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
+import { pixCopyPaste, type PixKeyType } from '../../shared/pix.js'
 import { publicMediaUrl } from '../clinics/media-storage.js'
 import { PixUnavailableError, type OnlinePaymentsProvider } from '../payments/online-checkout.js'
 
@@ -59,6 +60,11 @@ export type GiftTools = {
   ) => Promise<string | null>
   /** Site origin where Stripe sends the buyer back, or null. */
   siteOrigin: () => string | null
+  /** The space's own Pix key, or null. */
+  spacePix: (
+    connection: SqlConnection,
+    clinicId: string,
+  ) => Promise<{ keyType: PixKeyType; key: string; holder: string; city: string } | null>
 }
 
 const slugParams = {
@@ -104,6 +110,18 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           scope!.clinicId,
           scope!.clientId,
         ])
+        // A Pix paid straight to the space: the code while it is still owed.
+        const owed = rows.filter((row) => row.direct_pix && row.status === 'awaiting')
+        const pix = owed.length ? await tools.spacePix(connection, scope!.clinicId) : null
+        const contact = owed.length
+          ? (
+              await connection.query(
+                `SELECT coalesce(whatsapp_phone, contact_phone) AS phone
+                   FROM luminix.clinic_profiles WHERE clinic_id = $1`,
+                [scope!.clinicId],
+              )
+            ).rows[0]?.phone
+          : null
         reply.header('Cache-Control', 'no-store')
         return {
           gifts: rows.map((row) => ({
@@ -118,6 +136,25 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
             openedAt: iso(row.opened_at),
             claimedAt: iso(row.claimed_at),
             createdAt: iso(row.created_at),
+            directPix:
+              row.direct_pix && row.status === 'awaiting'
+                ? {
+                    reported: Boolean(row.reported_at),
+                    disputed: Boolean(row.disputed_at),
+                    contactPhone: contact ? String(contact) : null,
+                    pix: pix
+                      ? {
+                          code: pixCopyPaste({
+                            ...pix,
+                            amountCents: Number(row.amount_cents),
+                            reference: `LX${String(row.id).replace(/-/g, '').slice(0, 10)}`,
+                          }),
+                          key: pix.key,
+                          holder: pix.holder,
+                        }
+                      : null,
+                  }
+                : null,
             // Once taken: how much of it was booked and used (the buyer follows it).
             usage:
               row.sessions_total == null
@@ -143,7 +180,8 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
       serviceId?: string
       recipientName: string
       message?: string
-      paymentMethod: 'pix' | 'card'
+      /** 'pix_direct': to the space's own key, confirmed by the team (no Stripe). */
+      paymentMethod: 'pix' | 'card' | 'pix_direct'
       /** The phone app: Stripe sends her back into the app, not to the site. */
       returnTo?: 'app'
     }
@@ -162,7 +200,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
             serviceId: { type: 'string', pattern: uuid },
             recipientName: { type: 'string', minLength: 1, maxLength: 60 },
             message: { type: 'string', maxLength: 280 },
-            paymentMethod: { type: 'string', enum: ['pix', 'card'] },
+            paymentMethod: { type: 'string', enum: ['pix', 'card', 'pix_direct'] },
             returnTo: { type: 'string', enum: ['app'] },
           },
         },
@@ -171,6 +209,33 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
     async (request, reply) => {
       if (!request.body.packageId === !request.body.serviceId)
         return reply.code(400).send({ error: 'Invalid request' })
+      const method = request.body.paymentMethod
+      if (method === 'pix_direct') {
+        const created = (await asClient(
+          request,
+          reply,
+          request.params.slug,
+          async (connection, scope) => {
+            const row = (
+              await connection.query(
+                'SELECT * FROM luminix.client_start_pix_gift($1, $2, $3, $4, $5, $6, $7)',
+                [
+                  scope!.clinicId,
+                  scope!.clientId,
+                  request.body.packageId ?? null,
+                  request.body.serviceId ?? null,
+                  request.body.recipientName,
+                  request.body.message ?? null,
+                  newGiftToken(),
+                ],
+              )
+            ).rows[0]
+            return { id: String(row.id), amountCents: Number(row.amount_cents) }
+          },
+        )) as { id: string; amountCents: number } | undefined
+        if (reply.sent || !created) return
+        return reply.code(201).send({ ...created, paymentUrl: null })
+      }
       const provider = tools.payments()
       const site = tools.siteOrigin()
       if (!provider || !site) return reply.code(409).send({ error: 'Payment unavailable' })
@@ -182,6 +247,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
       }
       if (reply.sent) return
       if (!account) return reply.code(409).send({ error: 'Payment unavailable' })
+      const stripeMethod = method as 'pix' | 'card'
       const started = (await asClient(
         request,
         reply,
@@ -235,7 +301,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           return true
         })
       const customer =
-        request.body.paymentMethod === 'card'
+        stripeMethod === 'card'
           ? await tools.customerFor(request, reply, provider, account).catch(() => null)
           : null
       if (reply.sent) return
@@ -245,7 +311,7 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           account,
           giftId: started.id,
           clinicId: started.clinicId,
-          method: request.body.paymentMethod,
+          method: stripeMethod,
           amountCents: started.amount,
           description: `Presente · ${started.packageName}`,
           businessName: started.clinicName,
@@ -323,6 +389,21 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
         return reply.code(503).send({ error: 'Payment unavailable' })
       }
     },
+  )
+
+  // "Já paguei" of a Pix sent to the space: the team is warned and confirms.
+  app.post<{ Params: { slug: string; giftId: string } }>(
+    '/client/spaces/:slug/gifts/:giftId/report',
+    { schema: { params: giftParams } },
+    async (request, reply) =>
+      asClient(request, reply, request.params.slug, async (connection, scope) => {
+        await connection.query('SELECT luminix.client_report_gift_pix($1, $2, $3)', [
+          scope!.clinicId,
+          scope!.clientId,
+          request.params.giftId,
+        ])
+        return { ok: true }
+      }),
   )
 
   // A fresh link (the previous one stops working).

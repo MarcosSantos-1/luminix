@@ -1496,7 +1496,7 @@ export async function loadGifts(slug: string): Promise<Gift[] | null> {
   }
 }
 
-/** Buys a package as a gift: returns Stripe's page to pay. */
+/** Buys a gift: returns Stripe's page to pay, or no page for a Pix sent to the space. */
 export async function buyGift(
   slug: string,
   input: {
@@ -1504,24 +1504,37 @@ export async function buyGift(
     item: { kind: 'package' | 'service'; id: string }
     recipientName: string
     message: string
-    method: 'pix' | 'card'
+    method: 'pix' | 'card' | 'pix_direct'
   },
 ) {
   try {
-    const result = await api<{ id: string; paymentUrl: string }>(`${spacePath(slug)}/gifts`, {
-      method: 'POST',
-      body: {
-        ...(input.item.kind === 'service'
-          ? { serviceId: input.item.id }
-          : { packageId: input.item.id }),
-        recipientName: input.recipientName.trim(),
-        ...(input.message.trim() ? { message: input.message.trim() } : {}),
-        paymentMethod: input.method,
+    const result = await api<{ id: string; paymentUrl: string | null }>(
+      `${spacePath(slug)}/gifts`,
+      {
+        method: 'POST',
+        body: {
+          ...(input.item.kind === 'service'
+            ? { serviceId: input.item.id }
+            : { packageId: input.item.id }),
+          recipientName: input.recipientName.trim(),
+          ...(input.message.trim() ? { message: input.message.trim() } : {}),
+          paymentMethod: input.method,
+        },
       },
-    })
+    )
     return { url: result.paymentUrl, error: null }
   } catch (error) {
     return { url: null, error: friendly(error) }
+  }
+}
+
+/** "Já paguei" of a Pix sent to the space. */
+export async function reportGiftPix(slug: string, giftId: string) {
+  try {
+    await api(`${spacePath(slug)}/gifts/${giftId}/report`, { method: 'POST' })
+    return null
+  } catch (error) {
+    return friendly(error)
   }
 }
 

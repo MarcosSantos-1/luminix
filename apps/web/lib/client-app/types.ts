@@ -194,7 +194,12 @@ export type Availability = {
 export type OpenDays = { today: string; lastDate: string; days: string[] }
 
 /** Where a package can be paid right now (ADR-044). */
-export type PackagePayment = { clinic: boolean; app: boolean }
+export type PackagePayment = {
+  clinic: boolean
+  app: boolean
+  /** Gifts paid straight to the space's Pix (payments in the app are off). */
+  giftPix?: boolean
+}
 export type SpacePackages = { payment: PackagePayment; packages: SpacePackage[] }
 
 /** A package the space sells (sessions of one service, or a combo). Sold by the team. */
@@ -227,6 +232,13 @@ export type Gift = {
   openedAt: string | null
   claimedAt: string | null
   createdAt: string
+  /** Paid straight to the space's Pix and still to be confirmed by it. */
+  directPix?: {
+    reported: boolean
+    disputed: boolean
+    contactPhone: string | null
+    pix: { code: string; key: string; holder: string } | null
+  } | null
   /** Once taken: booked and used sessions of the gift. */
   usage?: {
     sessionsTotal: number

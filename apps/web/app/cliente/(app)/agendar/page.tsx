@@ -814,7 +814,7 @@ export default function BookingPage() {
                     key={item.id}
                     service={item}
                     policy={space.policy}
-                    canGift={Boolean(packages?.payment.app)}
+                    canGift={Boolean(packages?.payment.app || packages?.payment.giftPix)}
                     offer={serviceVoucher(space.vouchers, item, discount)}
                     onChoose={() => {
                       setDetailId(null)

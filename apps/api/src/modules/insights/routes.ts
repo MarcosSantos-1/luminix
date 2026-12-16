@@ -351,6 +351,30 @@ export async function insightsRoutes(
               ORDER BY a.starts_at LIMIT 30`,
             [tenant.clinicId],
           )
+          // Presentes paid to the space's own Pix, still to be confirmed.
+          const gifts = await connection.query(
+            `SELECT g.id, g.amount_cents, g.recipient_name, g.reported_at, g.disputed_at,
+                    g.created_at, c.display_name AS buyer, coalesce(p.name, s.name) AS item
+               FROM luminix.package_gifts g
+               JOIN luminix.clinic_clients c
+                 ON c.clinic_id = g.clinic_id AND c.id = g.buyer_client_id
+               LEFT JOIN luminix.service_packages p
+                 ON p.clinic_id = g.clinic_id AND p.id = g.package_id
+               LEFT JOIN luminix.services s
+                 ON s.clinic_id = g.clinic_id AND s.id = g.service_id
+              WHERE g.clinic_id = $1 AND g.direct_pix AND g.status = 'awaiting'
+                AND (g.reported_at IS NOT NULL OR g.created_at > now() - interval '24 hours')
+              ORDER BY g.reported_at IS NOT NULL DESC, g.created_at LIMIT 30`,
+            [tenant.clinicId],
+          )
+          result.pendingGifts = gifts.rows.map((row) => ({
+            id: String(row.id),
+            buyer: String(row.buyer),
+            recipient: String(row.recipient_name),
+            item: String(row.item),
+            cents: toNumber(row.amount_cents),
+            reported: Boolean(row.reported_at) && !row.disputed_at,
+          }))
           result.depositReturns = returns.rows.map((row) => ({
             id: String(row.id),
             startsAt: new Date(String(row.starts_at)).toISOString(),

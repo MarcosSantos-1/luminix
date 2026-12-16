@@ -1994,6 +1994,31 @@ export async function operationRoutes(
       }),
   )
 
+  // Presente por Pix direto: the team checked the bank. Only then the gift link works.
+  for (const [action, sql] of [
+    ['confirm', 'SELECT luminix.staff_confirm_gift_pix($1::uuid, $2::uuid)'],
+    ['dispute', 'SELECT luminix.staff_refuse_gift_pix($1::uuid, $2::uuid, false)'],
+    ['cancel', 'SELECT luminix.staff_refuse_gift_pix($1::uuid, $2::uuid, true)'],
+  ] as const)
+    app.post<{ Params: { clinicId: string; giftId: string } }>(
+      `/clinics/:clinicId/gifts/:giftId/pix/${action}`,
+      {
+        schema: {
+          params: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['clinicId', 'giftId'],
+            properties: { ...clinicParams.properties, giftId: { type: 'string', pattern: uuid } },
+          },
+        },
+      },
+      async (request, reply) =>
+        authorized(request, reply, 'agenda:manage', async (connection, tenant) => {
+          await connection.query(sql, [tenant.clinicId, request.params.giftId])
+          return { ok: true }
+        }),
+    )
+
   // The rule says the deposit goes back and the team has sent the Pix.
   app.post<{ Params: { clinicId: string; appointmentId: string } }>(
     '/clinics/:clinicId/appointments/:appointmentId/deposit/returned',

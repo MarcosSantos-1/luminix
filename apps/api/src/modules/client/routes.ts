@@ -1557,7 +1557,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         ).rows[0]
         return {
           // Where a package can be paid now (ADR-044): at the space and/or in the app.
-          payment: { clinic: options?.clinic === true, app: options?.app === true },
+          payment: {
+            clinic: options?.clinic === true,
+            app: options?.app === true,
+            // Gifts paid to the space's own Pix, when payments in the app are off.
+            giftPix:
+              (await connection.query('SELECT luminix.gift_pix_ready($1) AS ok', [scope!.clinicId]))
+                .rows[0]?.ok === true,
+          },
           packages: packages.rows.map((row) => {
             const own = items.rows.filter((item) => String(item.package_id) === String(row.id))
             // What the same sessions cost one by one, when every service has a fixed price.
@@ -2703,6 +2710,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
   await giftRoutes(app, {
     database: dependencies.database,
     asClient: asClient as never,
+    spacePix,
     payments,
     readyAccount,
     customerFor: (request, reply, provider, account) =>

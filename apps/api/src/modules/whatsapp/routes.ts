@@ -18,6 +18,7 @@ import {
   clientNotices,
   completedNotices,
   depositChecks,
+  giftChecks,
   depositMissing,
   depositReturns,
   reportNotices,
@@ -962,6 +963,15 @@ export function whatsappRoutes(
     try {
       for (const notice of await build(pool, via, clinicId, identityId)) {
         const status = await dispatch(db, via, notice.key, notice.message)
+        // The owner still hears it while Meta has not approved the official template.
+        if (status === 'template_unavailable' && notice.fallback) {
+          const support = configured.find((c) => !c.clinicId && !c.official)
+          if (support && allows(support, notice.fallback.number)) {
+            if ((await dispatch(db, support, notice.key, notice.fallback)) === 'accepted')
+              accepted++
+          } else app.log.warn({ event: 'whatsapp_owner_fallback_unavailable', clinicId })
+          continue
+        }
         if (status !== 'accepted') continue
         await notice.sent?.()
         accepted++
@@ -998,6 +1008,7 @@ export function whatsappRoutes(
           clientNotices,
           completedNotices,
           depositChecks,
+          giftChecks,
           depositMissing,
           depositReturns,
           welcomeNotices,
@@ -1047,6 +1058,7 @@ export function whatsappRoutes(
           { via: channel, build: clientNotices },
           { via: channel, build: completedNotices },
           { via: channel, build: depositChecks },
+          { via: channel, build: giftChecks },
           { via: channel, build: depositMissing },
           { via: channel, build: depositReturns },
           { via: channel, build: welcomeNotices },

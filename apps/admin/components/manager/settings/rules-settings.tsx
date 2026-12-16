@@ -38,6 +38,7 @@ export type RulesResponse = {
   acceptInApp: boolean
   onlineReady?: boolean
   pix?: Pix
+  giftPix?: boolean
   packagePaymentMode?: Payload['preferences']['packagePaymentMode']
 }
 

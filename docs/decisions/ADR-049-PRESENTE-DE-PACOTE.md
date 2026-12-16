@@ -59,3 +59,28 @@ Luminix para usar. O envio de WhatsApp pelo Luminix para números do Brasil cont
 - Envio pelo Luminix (a compradora digita o número e escolhe dia e hora) fica para quando o CNPJ e a
   verificação da Meta saírem, como opção extra.
 - O app abre o link do presente no site; o resgate acontece no site e o pacote aparece no app.
+
+## Presente por Pix direto (2026-12-16, migration 0169)
+
+Para o espaço sem pagamento pelo app. A gestora liga em Financeiro → Recebimentos (exige chave
+Pix). A compradora recebe o código copia e cola e toca em "Já paguei"; a equipe confirma no painel
+ou respondendo `RECEBI <referência>` no WhatsApp. Só a confirmação libera o link e lança a entrada.
+Pedido sem aviso expira em 24 h; com aviso, não expira sozinho. O app nativo ainda não oferece
+esta forma de pagamento.
+
+Aviso à gestora: modelo `presente_informado` (Utilidade, Português BR; variáveis: compradora,
+presente, para quem, valor, referência). Enquanto a Meta não aprovar, sai em texto livre pelo
+número de suporte. Corpo proposto:
+
+```
+🎁 *Presente pago por Pix*
+
+{{1}} informou o pagamento de um presente.
+
+Presente: {{2}}
+Para: {{3}}
+Valor: {{4}}
+Referência: {{5}}
+
+Confira na sua conta. Depois responda RECEBI ou NAO RECEBI seguido da referência.
+```

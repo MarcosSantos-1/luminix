@@ -47,6 +47,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^marketing/ai/generations/${id}$`, 'i'),
     new RegExp(`^finance/team/${id}/settings$`, 'i'),
     /^settings\/anamnesis$/,
+    /^settings\/gift-pix$/,
     /^push\/subscription$/,
   ],
   POST: [
@@ -75,6 +76,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^catalog/rentals/${id}/(remove|exclusive|availability)$`, 'i'),
     new RegExp(`^marketing/(posts|creatives)/${id}/remove$`, 'i'),
     new RegExp(`^appointments/${id}/deposit/(confirm|dispute|returned)$`, 'i'),
+    new RegExp(`^gifts/${id}/pix/(confirm|dispute|cancel)$`, 'i'),
     new RegExp(`^appointments/${id}/(confirmation-link|whatsapp)$`, 'i'),
     new RegExp(`^appointments/${id}/refund$`, 'i'),
     new RegExp(`^clients/${id}/anamnesis-request$`, 'i'),

@@ -72,6 +72,42 @@ export async function runAction(
           [tenant.clinicId, action.code ?? null, deposit, phone],
         )
       ).rows
+      // The same words answer a gift paid by Pix: its code is the one in that message.
+      if (deposit && !rows.length && action.code) {
+        const gifts = (
+          await conn.query(
+            `SELECT g.id, c.display_name AS client, g.recipient_name
+               FROM luminix.package_gifts g
+               JOIN luminix.clinic_clients c
+                 ON c.clinic_id = g.clinic_id AND c.id = g.buyer_client_id
+              WHERE g.clinic_id = $1 AND g.direct_pix AND g.status = 'awaiting'
+                AND g.reported_at IS NOT NULL AND left(g.id::text, 8) = $2
+              LIMIT 2`,
+            [tenant.clinicId, action.code],
+          )
+        ).rows
+        if (gifts.length !== 1) return null
+        const gift = gifts[0]!
+        const who = `${gift.client} → ${gift.recipient_name}`
+        if (action.kind === 'received') {
+          await conn.query('SELECT luminix.staff_confirm_gift_pix($1, $2)', [
+            tenant.clinicId,
+            gift.id,
+          ])
+          return { reply: `✅ Presente confirmado e link liberado.\n${who}` }
+        }
+        await conn.query('SELECT luminix.staff_refuse_gift_pix($1, $2, $3)', [
+          tenant.clinicId,
+          gift.id,
+          action.kind === 'release',
+        ])
+        return {
+          reply:
+            action.kind === 'release'
+              ? `❌ Presente cancelado.\n${who}`
+              : `⏳ Nada foi cancelado: o pedido de presente continua aberto.\n${who}\n\nSe o Pix aparecer, responda *RECEBI ${action.code}*. Para cancelar, responda *CANCELAR ${action.code}*.`,
+        }
+      }
       // Without a code, answer only when there is no doubt about which visit it is.
       if (rows.length !== 1) return null
       const row = rows[0]!

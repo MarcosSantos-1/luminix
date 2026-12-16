@@ -18,6 +18,8 @@ import {
 export type Notice = {
   key: string
   message: Message | (() => Promise<Message>)
+  /** Free text for the support number, when the official template is not approved yet. */
+  fallback?: Message
   /** Runs only when the provider accepted the message (the panel shows it as sent). */
   sent?: () => Promise<void>
 }
@@ -576,6 +578,66 @@ export async function depositChecks(
             ],
             ...(channel.official && { template: { name: 'sinal_informado', params } }),
           },
+        }
+      })
+    },
+  )
+}
+
+// A gift paid by the space's own Pix (ADR-049): the owner checks the bank and answers here.
+export async function giftChecks(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  return withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:manage',
+    async (conn, tenant) => {
+      const owner = await ownerPhone(conn, tenant.clinicId)
+      if (!owner) return []
+      const rows = (
+        await conn.query(
+          `SELECT g.id, g.amount_cents, g.recipient_name, g.reported_at,
+                  c.display_name AS buyer, coalesce(p.name, s.name) AS item
+             FROM luminix.package_gifts g
+             JOIN luminix.clinic_clients c ON c.clinic_id = g.clinic_id AND c.id = g.buyer_client_id
+             LEFT JOIN luminix.service_packages p
+               ON p.clinic_id = g.clinic_id AND p.id = g.package_id
+             LEFT JOIN luminix.services s ON s.clinic_id = g.clinic_id AND s.id = g.service_id
+            WHERE g.clinic_id = $1 AND g.direct_pix AND g.status = 'awaiting'
+              AND g.reported_at IS NOT NULL AND g.disputed_at IS NULL`,
+          [tenant.clinicId],
+        )
+      ).rows
+      return rows.map((row) => {
+        const code = String(row.id).slice(0, 8)
+        const params = [
+          String(row.buyer),
+          String(row.item),
+          String(row.recipient_name),
+          money(row.amount_cents),
+          code,
+        ]
+        const message: Message = {
+          number: owner,
+          text: `🎁 *Presente pago por Pix*\n\n${params[0]} informou o pagamento de um presente.\n\n*Presente:* ${params[1]}\n*Para:* ${params[2]}\n*Valor:* ${params[3]}\n\nConfira na sua conta e responda:\n✅ *RECEBI ${code}* (o link do presente é liberado)\n❌ *NAO RECEBI ${code}*`,
+          buttons: [
+            { id: `recebi ${code}`, label: 'Recebi ✅' },
+            { id: `nao recebi ${code}`, label: 'Não localizado' },
+          ],
+        }
+        return {
+          // A new report after "não localizei" warns again.
+          key: `gift-reported:${row.id}:${new Date(String(row.reported_at)).getTime()}`,
+          message: {
+            ...message,
+            ...(channel.official && { template: { name: 'presente_informado', params } }),
+          },
+          ...(channel.official && { fallback: message }),
         }
       })
     },

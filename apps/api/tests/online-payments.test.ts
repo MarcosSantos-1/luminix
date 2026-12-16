@@ -889,7 +889,7 @@ describe('pagamento do atendimento pelo app', () => {
       return String(row.id)
     })
     const listed = (await call('ana-online', 'GET', `/client/spaces/${slug}/packages`)).json()
-    expect(listed.payment).toEqual({ clinic: true, app: false })
+    expect(listed.payment).toEqual({ clinic: true, app: false, giftPix: false })
     // Clinic only: paying in the app is refused, booking to pay there works.
     const refused = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
       serviceId: service,

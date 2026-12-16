@@ -16,6 +16,7 @@ import type { Payload } from '@/components/onboarding/model'
 import { PaymentsStep } from '@/components/onboarding/payments-step'
 import type { FieldErrors } from '@/components/onboarding/ui'
 import { formatPixKey, pixKeyProblem } from '@/lib/pix-key'
+import { GiftPixCard } from './gift-pix-card'
 
 const noPix = { keyType: null, key: '', holderName: '', holdMinutes: 60 }
 
@@ -66,17 +67,24 @@ export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clin
   payload.preferences.pix = data.pix
     ? { ...data.pix, key: formatPixKey(data.pix.keyType, data.pix.key) }
     : noPix
-  return <Editor api={api} clinicId={clinicId} initial={payload} />
+  return (
+    <>
+      <Editor api={api} clinicId={clinicId} initial={payload} onSaved={resource.reload} />
+      <GiftPixCard api={api} initial={data.giftPix === true} hasKey={Boolean(data.pix?.key)} />
+    </>
+  )
 }
 
 function Editor({
   api,
   clinicId,
   initial,
+  onSaved,
 }: {
   api: ClinicApi
   clinicId: string
   initial: Payload
+  onSaved: () => void
 }) {
   const [payload, setPayload] = useState(initial)
   const [saved, setSaved] = useState(initial)
@@ -114,6 +122,8 @@ function Editor({
         mode: waiting ? 'clinic_only' : preferences.packagePaymentMode,
       })
       setSaved(payload)
+      // The gift card below depends on the saved Pix key.
+      onSaved()
       if (waiting)
         toast.info(
           'Salvo. O pagamento pelo app liga depois que você enviar o cadastro na Stripe: aí é só salvar de novo.',

@@ -2878,3 +2878,17 @@
   color: #fff;
   opacity: 1;
 }
+
+/* Presente pago no Pix do espaço, à espera da confirmação. */
+.ca-gift-pix {
+  display: grid;
+  gap: 8px;
+}
+
+.ca-gift-pix .ca-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+}

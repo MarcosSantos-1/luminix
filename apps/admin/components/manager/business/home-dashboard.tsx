@@ -27,6 +27,7 @@ import { managerUpdates } from '../manager-updates'
 import { HomeBanner } from './home-banner'
 import { DepositChecklist, type PendingDeposit } from './deposit-checklist'
 import { DepositReturns, type DepositReturn } from './deposit-returns'
+import { GiftChecklist, type PendingGift } from './gift-checklist'
 import { AppointmentSheet, ClientAvatar } from '../appointments/appointment-sheet'
 import { BookingModal, QuickClientModal } from '../appointments/booking-modal'
 import {
@@ -65,6 +66,7 @@ type Dashboard = {
   /** Sinais por Pix to check (ADR-037); only for who manages the agenda. */
   pendingDeposits?: PendingDeposit[]
   depositReturns?: DepositReturn[]
+  pendingGifts?: PendingGift[]
   activity?: {
     entity: string
     action: string
@@ -263,7 +265,7 @@ export function HomeDashboard({
   const [reviewedDate, setReviewedDate] = useState<string>()
   const [opened, setOpened] = useState<AppointmentView | null>(null)
   const [quick, setQuick] = useState<
-    'booking' | 'agenda' | 'client' | 'deposits' | 'returns' | null
+    'booking' | 'agenda' | 'client' | 'deposits' | 'gifts' | 'returns' | null
   >(null)
   if (dashboard.error && !dashboard.data)
     return <LoadError message={dashboard.error} onRetry={dashboard.reload} />
@@ -323,8 +325,23 @@ export function HomeDashboard({
   const deposits = data.pendingDeposits ?? []
   const returns = data.depositReturns ?? []
   const reported = deposits.filter((item) => item.status === 'reported').length
+  const gifts = data.pendingGifts ?? []
+  const paidGifts = gifts.filter((item) => item.reported).length
   const banners: (Parameters<typeof HomeBanner>[0] & { id: string })[] = [
     // First: money the client says she already sent is waiting for the team.
+    ...(gifts.length
+      ? [
+          {
+            id: 'gifts',
+            title: 'Presentes para conferir',
+            text: paidGifts
+              ? `${paidGifts === 1 ? '1 cliente avisou' : `${paidGifts} clientes avisaram`} que pagou um presente por Pix. Confira no extrato e confirme.`
+              : `${gifts.length === 1 ? '1 presente aguarda' : `${gifts.length} presentes aguardam`} o pagamento.`,
+            icon: QrCode,
+            action: { label: 'Conferir', onPress: () => setQuick('gifts') },
+          },
+        ]
+      : []),
     ...(deposits.length
       ? [
           {
@@ -637,6 +654,13 @@ export function HomeDashboard({
         items={deposits}
         onOpenChange={(open) => setQuick(open ? 'deposits' : null)}
         onConfirmed={changed}
+      />
+      <GiftChecklist
+        api={api}
+        isOpen={quick === 'gifts'}
+        items={gifts}
+        onOpenChange={(open) => setQuick(open ? 'gifts' : null)}
+        onDone={changed}
       />
       <DepositReturns
         api={api}

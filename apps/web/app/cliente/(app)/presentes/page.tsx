@@ -23,6 +23,7 @@ import {
   loadGifts,
   loadPackages,
   renewGiftLink,
+  reportGiftPix,
   resumeGiftPayment,
   useClient,
 } from '../../../../lib/client-app/store'
@@ -165,26 +166,29 @@ export default function GiftsPage() {
     detail: string
     priceCents: number
   }
-  const offer: Option[] = catalog?.payment.app
-    ? [
-        ...catalog.packages.map((item) => ({
-          kind: 'package' as const,
-          id: item.id,
-          name: item.name,
-          detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
-          priceCents: item.priceCents,
-        })),
-        ...bookableServices(clinic?.services ?? [])
-          .filter((item) => item.priceType === 'fixed' && effectivePrice(item) >= 50)
-          .map((item) => ({
-            kind: 'service' as const,
+  // Without payments in the app, the gift can go straight to the space's Pix.
+  const directPix = Boolean(catalog && !catalog.payment.app && catalog.payment.giftPix)
+  const offer: Option[] =
+    catalog && (catalog.payment.app || directPix)
+      ? [
+          ...catalog.packages.map((item) => ({
+            kind: 'package' as const,
             id: item.id,
             name: item.name,
-            detail: '1 atendimento',
-            priceCents: effectivePrice(item),
+            detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
+            priceCents: item.priceCents,
           })),
-      ]
-    : []
+          ...bookableServices(clinic?.services ?? [])
+            .filter((item) => item.priceType === 'fixed' && effectivePrice(item) >= 50)
+            .map((item) => ({
+              kind: 'service' as const,
+              id: item.id,
+              name: item.name,
+              detail: '1 atendimento',
+              priceCents: effectivePrice(item),
+            })),
+        ]
+      : []
   const pack = offer.find((item) => item.kind === chosen?.kind && item.id === chosen?.id) ?? null
   const offeredPackages = offer.filter((item) => item.kind === 'package')
   const offeredServices = offer.filter((item) => item.kind === 'service')
@@ -200,14 +204,43 @@ export default function GiftsPage() {
       item: { kind: pack.kind, id: pack.id },
       recipientName,
       message: String(data.get('message') ?? ''),
-      method,
+      method: directPix ? 'pix_direct' : method,
     })
-    if (result.error || !result.url) {
+    if (result.error || (!directPix && !result.url)) {
       setBusy(false)
       return toast.error('Não foi possível continuar', result.error ?? '')
     }
-    window.location.assign(result.url)
+    if (result.url) return window.location.assign(result.url)
+    setBusy(false)
+    setChosen(null)
+    await refresh()
+    toast.success('Agora é só pagar o Pix', 'O código está em “Seus presentes”.')
   }
+
+  async function copyCode(code: string) {
+    try {
+      await navigator.clipboard.writeText(code)
+      toast.success('Código Pix copiado')
+    } catch {
+      toast.error('Não foi possível copiar', code)
+    }
+  }
+
+  async function report(gift: GiftItem) {
+    if (!slug) return
+    const problem = await reportGiftPix(slug, gift.id)
+    if (problem) toast.error('Não foi possível avisar', problem)
+    else toast.success('Espaço avisado', 'O link aparece assim que o pagamento for conferido.')
+    await refresh()
+  }
+
+  // Waiting for the space to check the bank: the link shows up without reloading.
+  const checking = gifts?.some((item) => item.directPix?.reported) ?? false
+  useEffect(() => {
+    if (!checking) return
+    const timer = window.setInterval(() => void refresh(), 15000)
+    return () => window.clearInterval(timer)
+  }, [checking, refresh])
 
   async function copy(gift: GiftItem) {
     if (!gift.url) return
@@ -278,7 +311,7 @@ export default function GiftsPage() {
         </p>
       )}
 
-      {catalog && !catalog.payment.app && (
+      {catalog && !catalog.payment.app && !catalog.payment.giftPix && (
         <Empty title="Presentes indisponíveis">
           <p>Este espaço ainda não recebe pacotes pelo app. Fale com o espaço para presentear.</p>
         </Empty>
@@ -343,39 +376,48 @@ export default function GiftsPage() {
               placeholder="Ex.: Feliz aniversário! Você merece esse cuidado."
             />
           </label>
-          <fieldset>
-            <legend>Como pagar</legend>
-            <div className="ca-methods" role="radiogroup" aria-label="Forma de pagamento">
-              {(
-                [
-                  { value: 'pix', label: 'Pix', hint: 'Na hora', icon: QrCode },
-                  { value: 'card', label: 'Cartão', hint: 'À vista', icon: CreditCard },
-                ] as const
-              ).map(({ value, label, hint, icon: Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={method === value}
-                  onClick={() => setMethod(value)}
-                >
-                  <i className="ca-radio" aria-hidden />
-                  <Icon size={20} aria-hidden />
-                  <span>
-                    <strong>{label}</strong>
-                    <small>{hint}</small>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          {!directPix && (
+            <fieldset>
+              <legend>Como pagar</legend>
+              <div className="ca-methods" role="radiogroup" aria-label="Forma de pagamento">
+                {(
+                  [
+                    { value: 'pix', label: 'Pix', hint: 'Na hora', icon: QrCode },
+                    { value: 'card', label: 'Cartão', hint: 'À vista', icon: CreditCard },
+                  ] as const
+                ).map(({ value, label, hint, icon: Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={method === value}
+                    onClick={() => setMethod(value)}
+                  >
+                    <i className="ca-radio" aria-hidden />
+                    <Icon size={20} aria-hidden />
+                    <span>
+                      <strong>{label}</strong>
+                      <small>{hint}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <p className="ca-gift-how">
-            Depois do pagamento, você envia o link pelo WhatsApp. Quem ganhar cria a conta no
-            Luminix e recebe o presente já pago. Se ninguém resgatar, ele fica com você.
+            {directPix
+              ? 'Você paga por Pix direto para o espaço. Depois que ele confirmar o recebimento, o link para enviar aparece aqui. '
+              : 'Depois do pagamento, você envia o link pelo WhatsApp. '}
+            Quem ganhar cria a conta no Luminix e recebe o presente já pago. Se ninguém resgatar,
+            ele fica com você.
           </p>
           <button type="submit" className="ca-button" disabled={busy}>
             <Gift size={18} aria-hidden />
-            {busy ? 'Abrindo pagamento…' : `Pagar ${formatMoney(pack.priceCents)} e gerar o link`}
+            {busy
+              ? 'Aguarde…'
+              : directPix
+                ? `Gerar Pix de ${formatMoney(pack.priceCents)}`
+                : `Pagar ${formatMoney(pack.priceCents)} e gerar o link`}
           </button>
         </form>
       ) : (
@@ -436,7 +478,13 @@ export default function GiftsPage() {
                       {gift.packageName} · {formatMoney(gift.amountCents)}
                     </small>
                   </span>
-                  <b className="ca-gift-status">{statusLabel[gift.status]}</b>
+                  <b className="ca-gift-status">
+                    {gift.directPix?.disputed
+                      ? 'Pix não localizado'
+                      : gift.directPix?.reported
+                        ? 'Aguardando o espaço'
+                        : statusLabel[gift.status]}
+                  </b>
                 </div>
 
                 {gift.status === 'ready' && gift.url && (
@@ -489,7 +537,58 @@ export default function GiftsPage() {
                   </div>
                 )}
 
-                {gift.status === 'awaiting' && (
+                {gift.status === 'awaiting' && gift.directPix && (
+                  <div className="ca-gift-pix">
+                    {gift.directPix.disputed ? (
+                      <p className="ca-gift-meta">
+                        O espaço não localizou o Pix. Envie o comprovante pelo WhatsApp.
+                      </p>
+                    ) : gift.directPix.reported ? (
+                      <p className="ca-gift-meta">
+                        <Hourglass size={14} aria-hidden />
+                        <span>O espaço vai conferir. O link aparece aqui.</span>
+                      </p>
+                    ) : (
+                      gift.directPix.pix && (
+                        <p className="ca-gift-meta">
+                          Pix para {gift.directPix.pix.holder}. Copie o código, pague no seu banco e
+                          toque em “Já paguei”.
+                        </p>
+                      )
+                    )}
+                    {(!gift.directPix.reported || gift.directPix.disputed) &&
+                      gift.directPix.pix && (
+                        <>
+                          <button
+                            type="button"
+                            className="ca-button"
+                            onClick={() => void copyCode(gift.directPix!.pix!.code)}
+                          >
+                            <Copy size={18} aria-hidden /> Copiar código Pix
+                          </button>
+                          <button
+                            type="button"
+                            className="ca-button ghost"
+                            onClick={() => void report(gift)}
+                          >
+                            <Check size={18} aria-hidden /> Já paguei
+                          </button>
+                        </>
+                      )}
+                    {gift.directPix.contactPhone && (
+                      <a
+                        className="ca-link"
+                        href={`https://wa.me/${gift.directPix.contactPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Oi! Paguei um presente de ${formatMoney(gift.amountCents)} por Pix (${gift.packageName}, para ${gift.recipientName}). Pode confirmar?`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle size={16} aria-hidden /> Falar com o espaço
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {gift.status === 'awaiting' && !gift.directPix && (
                   <div className="ca-gift-actions">
                     <button type="button" onClick={() => void resume(gift)}>
                       <CreditCard size={16} aria-hidden /> Concluir pagamento

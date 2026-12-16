@@ -150,6 +150,36 @@ export function clinicSettingsRoutes(
     },
   )
 
+  app.put<{ Params: { clinicId: string }; Body: { enabled: boolean } }>(
+    '/clinics/:clinicId/settings/gift-pix',
+    {
+      schema: {
+        params,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enabled'],
+          properties: { enabled: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'settings:manage',
+        async (connection, tenant) => {
+          await connection.query('SELECT luminix.staff_set_gift_pix($1::uuid, $2)', [
+            tenant.clinicId,
+            request.body.enabled,
+          ])
+          return { saved: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+
   app.get<{ Params: { clinicId: string } }>(
     '/clinics/:clinicId/payments/in-app',
     { schema: { params } },
@@ -176,7 +206,7 @@ export function clinicSettingsRoutes(
                     special_cancellation_notice_minutes, rescheduling_notice_minutes,
                     client_instructions, late_change_retention_percent, no_show_retention_percent,
                     deposit_scope, deposit_percent, deposit_threshold_cents,
-                    pix_key, pix_key_type, pix_holder_name, deposit_hold_minutes
+                    pix_key, pix_key_type, pix_holder_name, deposit_hold_minutes, gift_pix
                FROM luminix.booking_policies WHERE clinic_id = $1`,
             [tenant.clinicId],
           ),
@@ -230,6 +260,8 @@ export function clinicSettingsRoutes(
             holderName: row.pix_holder_name ?? '',
             holdMinutes: Number(row.deposit_hold_minutes ?? 120),
           },
+          // Presente pago na chave do espaço, confirmado pela equipe.
+          giftPix: row.gift_pix === true,
           services: services.rows.map((service) => ({
             id: String(service.id),
             name: String(service.name),

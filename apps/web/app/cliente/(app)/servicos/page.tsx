@@ -519,7 +519,7 @@ export default function ServicesPage() {
         <ServiceSheet
           service={detail}
           policy={space?.policy ?? null}
-          canGift={Boolean(packages?.payment.app)}
+          canGift={Boolean(packages?.payment.app || packages?.payment.giftPix)}
           offer={serviceVoucher(vouchers, detail, discount)}
           onClose={() => setDetail(null)}
         />
