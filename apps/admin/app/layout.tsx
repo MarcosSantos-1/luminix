@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import './perf-lite.css'
+import { InstallPromptListener } from '@/components/install-prompt-listener'
 import { AppToastProvider } from '@/components/app-toast-provider'
 import { StaffProvider } from '@/components/staff-provider'
 import { ConnectionWatcher } from '@/components/status/connection-watcher'
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <AppToastProvider />
         </StaffProvider>
         <ConnectionWatcher />
+        <InstallPromptListener />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
