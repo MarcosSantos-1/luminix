@@ -110,7 +110,7 @@ export async function packageRoutes(
             [tenant.clinicId],
           ),
           connection.query(
-            `SELECT id, name, supplier, default_cost_cents, status, promote FROM luminix.resources
+            `SELECT id, name, supplier, default_cost_cents, status, promote, units FROM luminix.resources
               WHERE clinic_id = $1 AND type = 'equipment'
               ORDER BY status, lower(name), id LIMIT 100`,
             [tenant.clinicId],
@@ -165,6 +165,7 @@ export async function packageRoutes(
             name: String(row.name),
             supplier: row.supplier ? String(row.supplier) : '',
             promote: row.promote === true,
+            units: Number(row.units ?? 1),
             defaultCostCents:
               seesMoney && row.default_cost_cents != null ? Number(row.default_cost_cents) : null,
             status: row.status,
@@ -580,6 +581,8 @@ export async function packageRoutes(
       serviceIds: { type: 'array', maxItems: 60, uniqueItems: true, items: uuidSchema },
       // "Deixar disponível": the device goes into the future banner/post (Marketing).
       promote: { type: 'boolean' },
+      // How many identical machines there are: how many people it treats at once.
+      units: { type: 'integer', minimum: 1, maximum: 20 },
     },
   } as const
   type EquipmentBody = {
@@ -588,6 +591,16 @@ export async function packageRoutes(
     defaultCostCents?: number | null
     serviceIds: string[]
     promote?: boolean
+    units?: number
+  }
+  async function saveUnits(
+    connection: SqlConnection,
+    clinicId: string,
+    id: string,
+    units: number | undefined,
+  ) {
+    if (units === undefined) return
+    await connection.query('SELECT luminix.set_equipment_units($1, $2, $3)', [clinicId, id, units])
   }
   async function savePromotion(
     connection: SqlConnection,
@@ -608,13 +621,14 @@ export async function packageRoutes(
     { bodyLimit: 8192, schema: { params: clinicRefParams, body: equipmentBody } },
     async (request, reply) =>
       authorized(request, reply, 'service:manage', async (connection, tenant) => {
-        const { promote, ...equipment } = request.body
+        const { promote, units, ...equipment } = request.body
         const saved = await connection.query(
           'SELECT luminix.save_rented_equipment($1, $2::jsonb) AS id',
           [tenant.clinicId, JSON.stringify(equipment)],
         )
         const id = String(saved.rows[0].id)
         await savePromotion(connection, tenant.clinicId, id, promote)
+        await saveUnits(connection, tenant.clinicId, id, units)
         return reply.code(201).send({ id })
       }),
   )
@@ -627,12 +641,13 @@ export async function packageRoutes(
     },
     async (request, reply) =>
       authorized(request, reply, 'service:manage', async (connection, tenant) => {
-        const { promote, ...equipment } = request.body
+        const { promote, units, ...equipment } = request.body
         await connection.query('SELECT luminix.save_rented_equipment($1, $2::jsonb)', [
           tenant.clinicId,
           JSON.stringify({ ...equipment, id: request.params.equipmentId }),
         ])
         await savePromotion(connection, tenant.clinicId, request.params.equipmentId, promote)
+        await saveUnits(connection, tenant.clinicId, request.params.equipmentId, units)
         return { id: request.params.equipmentId }
       }),
   )

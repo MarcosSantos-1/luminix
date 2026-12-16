@@ -81,6 +81,7 @@ export function GiftPage({ token }: { token: string }) {
   const [error, setError] = useState('')
   // Taken just now: the page says so before anything else happens.
   const [claimedNow, setClaimedNow] = useState<number | null>(null)
+  const [needsSex, setNeedsSex] = useState(false)
 
   useEffect(() => {
     void readGift(token, true).then(({ gift, error: problem }) => {
@@ -106,6 +107,7 @@ export function GiftPage({ token }: { token: string }) {
     setBusy(false)
     // One try per return: a failure stays on screen, and sign-ins later do not come back here.
     forgetPendingGift()
+    setNeedsSex(result.needsSex)
     if (result.error || !result.slug) return setError(result.error ?? '')
     // The space came with the link: no need to pick it in the list.
     takePendingSpace()
@@ -283,6 +285,11 @@ export function GiftPage({ token }: { token: string }) {
 
         {view.state === 'ready' && (
           <div className="gift-claim">
+            {view.audience === 'women' || view.audience === 'men' ? (
+              <p className="gift-until">
+                Tratamento feito só em {view.audience === 'women' ? 'mulheres' : 'homens'}.
+              </p>
+            ) : null}
             {view.claimUntil && (
               <p className="gift-until">Resgate até {dateLabel(view.claimUntil)}.</p>
             )}
@@ -330,6 +337,19 @@ export function GiftPage({ token }: { token: string }) {
               <p className="gift-error" role="alert">
                 {error}
               </p>
+            )}
+            {needsSex && (
+              <button
+                type="button"
+                className="gift-button"
+                onClick={() =>
+                  router.push(
+                    `/cliente/anamnese?voltar=${encodeURIComponent(`/presente/${token}`)}`,
+                  )
+                }
+              >
+                <ClipboardList size={18} aria-hidden /> Preencher minha ficha
+              </button>
             )}
           </div>
         )}

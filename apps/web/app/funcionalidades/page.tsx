@@ -47,7 +47,7 @@ export default function FeaturesPage() {
             <h1>O que o Luminix faz, tópico por tópico.</h1>
             <p className="lp-lead">
               Explicações curtas de cada parte do sistema, com imagens do painel e as dúvidas mais
-              comuns. O que ainda está chegando aparece marcado como “em breve”.
+              comuns.
             </p>
           </header>
 

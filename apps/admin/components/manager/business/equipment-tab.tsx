@@ -67,6 +67,8 @@ export type Equipment = {
   rentals: Rental[]
   /** "Deixar disponível": goes into the future banner and social post (Marketing). */
   promote?: boolean
+  /** Identical machines: how many people can be treated at the same time. */
+  units?: number
 }
 
 const methods = [
@@ -514,6 +516,7 @@ function EquipmentEditor({
       defaultCostCents: cents,
       serviceIds: item.serviceIds,
       promote: item.promote === true,
+      units: item.units ?? 1,
     }
     try {
       if (isNew) await api.post('catalog/equipment', body)
@@ -701,6 +704,18 @@ function EquipmentEditor({
                 value={item.name}
                 onChange={(name) => setItem({ ...item, name })}
               />
+              <SelectField
+                label="Quantos aparelhos iguais?"
+                value={String(item.units ?? 1)}
+                options={Array.from({ length: 10 }, (_, index) => ({
+                  id: String(index + 1),
+                  label: index ? `${index + 1} aparelhos` : '1 aparelho',
+                }))}
+                onChange={(units) => setItem({ ...item, units: Number(units) })}
+              />
+              <p className="settings-muted">
+                Cada aparelho atende uma pessoa por vez, mesmo com mais de um profissional.
+              </p>
               <div className="settings-grid">
                 <TextInputField
                   label="Fornecedor (opcional)"

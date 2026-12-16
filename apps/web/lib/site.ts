@@ -31,4 +31,4 @@ export function formatBRL(value: number): string {
  * Enquanto `false`, o site mostra a etiqueta "Em breve" nesses recursos. No lançamento, troque
  * para `true` (e marque os itens em lib/modules.ts como disponíveis).
  */
-export const AI_FEATURES_LIVE: boolean = false
+export const AI_FEATURES_LIVE: boolean = true

@@ -532,8 +532,17 @@ export async function giftRoutes(app: FastifyInstance, tools: GiftTools) {
           | (Record<string, unknown> & { clinic: Record<string, unknown> & { logoKey?: unknown } })
           | null
         if (!gift) return reply.code(404).send({ error: 'Gift not found' })
+        const audience = (
+          await tools.database.query('SELECT luminix.gift_link_audience($1) AS audience', [
+            request.params.token,
+          ])
+        ).rows[0]?.audience
         const { logoKey, ...clinic } = gift.clinic
-        return { ...gift, clinic: { ...clinic, logoUrl: logoUrl(logoKey) } }
+        return {
+          ...gift,
+          audience: audience ?? null,
+          clinic: { ...clinic, logoUrl: logoUrl(logoKey) },
+        }
       } catch {
         request.log.warn({ event: 'gift_link_read_failed' })
         return reply.code(503).send({ error: 'Gift unavailable' })

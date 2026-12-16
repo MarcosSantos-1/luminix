@@ -14,8 +14,6 @@ export const modules: { name: string; soon?: boolean }[] = [
   { name: 'Atendimento em domicílio' },
   { name: 'Relatórios' },
   { name: 'Calendário de campanhas' },
-  { name: 'WhatsApp com IA', soon: true },
-  { name: 'Artes e posts com IA', soon: true },
-  { name: 'Loja na área da cliente', soon: true },
-  { name: 'Assinaturas para clientes', soon: true },
+  { name: 'WhatsApp com IA' },
+  { name: 'Artes e posts com IA' },
 ]

@@ -282,6 +282,8 @@ describe('versioned core migration', () => {
       { name: '0170_appointment_link_account.sql' },
       { name: '0171_appointment_link_record.sql' },
       { name: '0172_gifts_on_by_default.sql' },
+      { name: '0173_gift_recipient_audience.sql' },
+      { name: '0174_equipment_capacity.sql' },
     ])
   })
 

@@ -1693,9 +1693,19 @@ export async function claimGift(token: string, shareAnamnesis: boolean) {
     )
     savePrefs({ activeSlug: result.slug })
     await refreshMe()
-    return { slug: result.slug, error: null }
+    return { slug: result.slug, error: null, needsSex: false }
   } catch (error) {
-    return { slug: null, error: friendly(error) }
+    const needsSex = error instanceof ApiError && error.code === 'Client sex required'
+    const mismatch = error instanceof ApiError && error.code === 'Service audience mismatch'
+    return {
+      slug: null,
+      needsSex,
+      error: needsSex
+        ? 'Este presente depende do sexo biológico. Preencha sua ficha para resgatar.'
+        : mismatch
+          ? 'O espaço não realiza este tratamento para o seu sexo biológico. Peça a quem presenteou para falar com o espaço.'
+          : friendly(error),
+    }
   }
 }
 

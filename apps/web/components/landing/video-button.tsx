@@ -13,6 +13,8 @@ export function VideoButton({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  // No video yet: no button that opens an empty window.
+  if (!DEMO_VIDEO_EMBED_URL) return null
 
   function show() {
     setOpen(true)

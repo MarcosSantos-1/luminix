@@ -303,6 +303,8 @@ function sqlFailure(error: unknown) {
   const code = (error as { code?: string })?.code
   if (code === '23P01' || message.includes('Slot taken'))
     return { status: 409, error: 'Slot taken' }
+  // The machine is with someone else at that time.
+  if (message.includes('Equipment busy')) return { status: 409, error: 'Slot taken' }
   if (message.includes('Equipment unavailable'))
     return { status: 409, error: 'Service unavailable' }
   if (message.includes('Cancellation closed')) return { status: 409, error: 'Cancellation closed' }
@@ -1364,6 +1366,28 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           [scope.clinicId, date],
         ),
       ])
+    // Machines already in use, whoever the professional is.
+    const usage = (
+      await connection.query(
+        `SELECT resource_id, units, starts_at, ends_at FROM luminix.equipment_usage($1, $2,
+           (SELECT client_package_id FROM luminix.appointments
+             WHERE clinic_id = $1 AND id = $4 AND clinic_client_id = $5 AND service_id = $2),
+           ($3::date - 1)::timestamptz, ($3::date + 2)::timestamptz, $4)`,
+        [scope.clinicId, serviceId, date, ignoreAppointmentId, scope.clientId],
+      )
+    ).rows.map((row) => ({
+      id: String(row.resource_id),
+      units: Number(row.units),
+      from: new Date(String(row.starts_at)).getTime(),
+      to: new Date(String(row.ends_at)).getTime(),
+    }))
+    const machineFull = (from: number, to: number) =>
+      usage.some((point) => {
+        if (point.from >= to || point.to <= from) return false
+        const at = Math.max(point.from, from)
+        const inUse = usage.filter((use) => use.id === point.id && use.from <= at && use.to > at)
+        return inUse.length >= point.units
+      })
     const spaceClosed = closures.rows.some((row) => row.professional_id == null)
     const away = new Set(
       closures.rows
@@ -1439,7 +1463,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
               new Date(String(row.starts_at)).getTime() < endsAt &&
               new Date(String(row.ends_at)).getTime() > startsAt.getTime(),
           )
-          if (clash) continue
+          if (clash || machineFull(startsAt.getTime(), endsAt)) continue
           result[professionalId].push(clock(start))
           if (finish - start !== durationMinutes)
             (ends[professionalId] ??= {})[clock(start)] = clock(finish)
@@ -1579,6 +1603,12 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             [scope!.clinicId],
           ),
         ])
+        // Packages only women (or men) can use, told before she gives one.
+        const audiences = await connection.query(
+          `SELECT id, luminix.gift_audience(clinic_id, id, NULL) AS audience
+             FROM luminix.service_packages WHERE clinic_id = $1 AND status = 'active'`,
+          [scope!.clinicId],
+        )
         const options = (
           await connection.query('SELECT * FROM luminix.package_payment_options($1)', [
             scope!.clinicId,
@@ -1599,6 +1629,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                 .rows[0]?.ok === true,
           },
           packages: packages.rows.map((row) => {
+            const audience = audiences.rows.find((item) => String(item.id) === String(row.id))
             const own = items.rows.filter((item) => String(item.package_id) === String(row.id))
             // What the same sessions cost one by one, when every service has a fixed price.
             const single = own.every((item) => item.price_type === 'fixed')
@@ -1617,6 +1648,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                   ? Number(row.duration_minutes)
                   : null,
               singleCents: single && single > Number(row.price_cents) ? single : null,
+              audience: audience?.audience ? String(audience.audience) : null,
               items: own.map((item) => ({
                 serviceId: String(item.service_id),
                 name: String(item.name),

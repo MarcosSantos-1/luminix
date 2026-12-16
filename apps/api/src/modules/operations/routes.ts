@@ -275,6 +275,20 @@ async function bookingWarnings(
   )
   if (hours.rows[0]?.missing_equipment)
     throw Object.assign(new Error('Equipment unavailable'), { code: '55000' })
+  // One machine, one person at a time: not something the manager can wave through.
+  const machine = await connection.query(
+    'SELECT luminix.equipment_full($1, $2, $3, $4, $5, $6) AS busy',
+    [
+      clinicId,
+      slot.serviceId,
+      slot.packageId ?? null,
+      slot.startsAt.toISOString(),
+      slot.endsAt.toISOString(),
+      ignoreAppointmentId,
+    ],
+  )
+  if (machine.rows[0]?.busy === true && slot.endsAt.getTime() > Date.now())
+    throw Object.assign(new Error('Equipment busy'), { code: '55000' })
   const availability = hours.rows.find((row) => row.day === local.date)
   const previous = hours.rows.find((row) => row.day === previousDate)
   const periods = (availability?.periods ?? []) as Period[]

@@ -165,6 +165,8 @@ export default function GiftsPage() {
     name: string
     detail: string
     priceCents: number
+    /** Only women or only men can use it. */
+    audience?: 'women' | 'men' | null
   }
   // Without payments in the app, the gift can go straight to the space's Pix.
   const directPix = Boolean(catalog && !catalog.payment.app && catalog.payment.giftPix)
@@ -177,6 +179,7 @@ export default function GiftsPage() {
             name: item.name,
             detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
             priceCents: item.priceCents,
+            audience: item.audience === 'women' || item.audience === 'men' ? item.audience : null,
           })),
           ...bookableServices(clinic?.services ?? [])
             .filter((item) => item.priceType === 'fixed' && effectivePrice(item) >= 50)
@@ -186,6 +189,7 @@ export default function GiftsPage() {
               name: item.name,
               detail: '1 atendimento',
               priceCents: effectivePrice(item),
+              audience: item.audience ?? null,
             })),
         ]
       : []
@@ -413,6 +417,16 @@ export default function GiftsPage() {
             Quem ganhar cria a conta no Luminix e recebe o presente já pago. Se ninguém resgatar,
             ele fica com você.
           </p>
+          {pack.audience && (
+            <label className="ca-check">
+              <input type="checkbox" required />
+              <span>
+                Este tratamento é feito só em{' '}
+                <strong>{pack.audience === 'women' ? 'mulheres' : 'homens'}</strong>. Confirmo que
+                quem vai ganhar pode fazê-lo.
+              </span>
+            </label>
+          )}
           <button type="submit" className="ca-button" disabled={busy}>
             <Gift size={18} aria-hidden />
             {busy

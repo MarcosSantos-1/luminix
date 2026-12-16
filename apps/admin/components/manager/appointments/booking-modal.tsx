@@ -610,6 +610,8 @@ export function BookingModal({
           : null
       if (caught instanceof ClinicApiError && caught.status === 409 && body?.warnings)
         setWarnings(body.warnings)
+      else if (body?.error === 'Equipment busy')
+        setError('O aparelho já está em uso nesse horário. Escolha outro horário.')
       else if (body?.error === 'Equipment unavailable')
         setError(
           'O aparelho não está disponível durante este atendimento. Escolha outro dia de locação.',

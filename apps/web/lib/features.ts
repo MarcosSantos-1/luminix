@@ -495,7 +495,7 @@ export const featureGroups: FeatureGroup[] = [
       {
         id: 'whatsapp-ia',
         title: 'Atendente com IA no WhatsApp',
-        status: 'em-breve',
+        status: 'disponivel',
         summary:
           'Um atendente virtual que responde dúvidas de preço e horário e marca pela conversa, até de madrugada.',
         points: [

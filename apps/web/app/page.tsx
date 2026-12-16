@@ -24,8 +24,6 @@ import {
   Palette,
   Percent,
   PiggyBank,
-  Repeat,
-  ShoppingBag,
   Smartphone,
   Sparkles,
   TrendingUp,
@@ -92,11 +90,6 @@ const everyday: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Gift, title: 'Vouchers e presentes', text: 'Mimos que trazem a cliente de volta.' },
   { icon: Cpu, title: 'Aparelhos alugados', text: 'A agenda abre só nos dias de aluguel.' },
   { icon: Camera, title: 'Fotos antes e depois', text: 'A evolução na ficha de cada cliente.' },
-]
-
-const later: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: ShoppingBag, title: 'Loja na área da cliente', text: 'Venda produtos pelo app.' },
-  { icon: Repeat, title: 'Assinaturas', text: 'Planos mensais de tratamento no cartão.' },
 ]
 
 const audiences = [
@@ -480,19 +473,6 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-            <div className="hm-later">
-              <p>Chegando depois</p>
-              <ul>
-                {later.map(({ icon: Icon, title, text }) => (
-                  <li key={title}>
-                    <Icon size={18} aria-hidden />
-                    <span>
-                      <b>{title}</b> {text}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
         </section>
 

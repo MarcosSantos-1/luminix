@@ -206,6 +206,7 @@ export type SpacePackages = { payment: PackagePayment; packages: SpacePackage[] 
 
 /** A package the space sells (sessions of one service, or a combo). Sold by the team. */
 export type SpacePackage = {
+  audience?: 'women' | 'men' | 'none' | null
   id: string
   name: string
   kind: 'sessions' | 'combo'
@@ -268,6 +269,8 @@ export type OwnPackage = {
 /** What a gift link shows to whoever opens it. */
 export type GiftView = {
   state: 'ready' | 'claimed' | 'expired'
+  /** Only women or only men can use it. */
+  audience?: 'women' | 'men' | 'none' | null
   recipientName: string
   buyerName: string
   message: string | null

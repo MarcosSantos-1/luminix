@@ -890,7 +890,7 @@ function ProfessionalEditor({
               description="Quando essa pessoa atende. Precisa ficar dentro do horário do espaço."
               help={{
                 title: 'E folgas ou férias?',
-                text: 'Aqui fica a semana normal. Folgas de um dia específico ficam na Agenda, em Horários. Em breve será possível marcar férias por profissional.',
+                text: 'Aqui fica a semana normal. Folgas de um dia específico ficam na Agenda, em Horários. Férias e licenças de cada profissional ficam na Agenda, em Fechamentos.',
               }}
             >
               <Button

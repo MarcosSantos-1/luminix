@@ -561,11 +561,13 @@ function SheetBody({
         return
       }
       setError(
-        body?.error === 'Equipment unavailable'
-          ? 'O aparelho não está disponível neste dia. Escolha outra data de locação.'
-          : body?.error === 'Outside manager booking window'
-            ? 'O atendimento precisa caber entre 2 horas antes da abertura e 4 horas depois do fechamento.'
-            : 'Não foi possível salvar. Tente de novo.',
+        body?.error === 'Equipment busy'
+          ? 'O aparelho já está em uso nesse horário. Escolha outro.'
+          : body?.error === 'Equipment unavailable'
+            ? 'O aparelho não está disponível neste dia. Escolha outra data de locação.'
+            : body?.error === 'Outside manager booking window'
+              ? 'O atendimento precisa caber entre 2 horas antes da abertura e 4 horas depois do fechamento.'
+              : 'Não foi possível salvar. Tente de novo.',
       )
     } finally {
       setBusy(false)
