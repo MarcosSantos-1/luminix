@@ -413,6 +413,68 @@ export async function insightsRoutes(
       }),
   )
 
+  // The on-screen notice of the panel: only what a client says she already paid by Pix. Light
+  // enough to be asked from any page, every few seconds.
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/pix-pending',
+    { schema: { params: clinicRefParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'agenda:read', async (connection, tenant) => {
+        const can = await rolePermissions(connection, tenant)
+        if (!can.has('agenda:manage')) return { gifts: [], deposits: [] }
+        await connection.query('SELECT luminix.expire_deposit_holds($1)', [tenant.clinicId])
+        const gifts = await connection.query(
+          `SELECT g.id, g.amount_cents, g.recipient_name, g.reported_at,
+                  c.display_name AS buyer, coalesce(p.name, s.name) AS item
+             FROM luminix.package_gifts g
+             JOIN luminix.clinic_clients c
+               ON c.clinic_id = g.clinic_id AND c.id = g.buyer_client_id
+             LEFT JOIN luminix.service_packages p
+               ON p.clinic_id = g.clinic_id AND p.id = g.package_id
+             LEFT JOIN luminix.services s
+               ON s.clinic_id = g.clinic_id AND s.id = g.service_id
+            WHERE g.clinic_id = $1 AND g.direct_pix AND g.status = 'awaiting'
+              AND g.reported_at IS NOT NULL AND g.disputed_at IS NULL
+            ORDER BY g.reported_at LIMIT 10`,
+          [tenant.clinicId],
+        )
+        const deposits = await connection.query(
+          `SELECT a.id, a.starts_at, a.deposit_cents, a.deposit_due_at, a.deposit_reported_at,
+                  c.display_name AS client, s.name AS service
+             FROM luminix.appointments a
+             JOIN luminix.clinic_clients c
+               ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+            WHERE a.clinic_id = $1 AND a.deposit_status = 'reported'
+              AND a.status IN ('scheduled', 'confirmed')
+            ORDER BY a.deposit_reported_at LIMIT 10`,
+          [tenant.clinicId],
+        )
+        const iso = (value: unknown) => new Date(String(value)).toISOString()
+        return {
+          gifts: gifts.rows.map((row) => ({
+            id: String(row.id),
+            buyer: String(row.buyer),
+            recipient: String(row.recipient_name),
+            item: String(row.item),
+            cents: toNumber(row.amount_cents),
+            reported: true,
+            reportedAt: iso(row.reported_at),
+          })),
+          deposits: deposits.rows.map((row) => ({
+            id: String(row.id),
+            startsAt: iso(row.starts_at),
+            client: String(row.client),
+            service: String(row.service),
+            cents: toNumber(row.deposit_cents),
+            status: 'reported',
+            dueAt: iso(row.deposit_due_at),
+            reportedAt: row.deposit_reported_at ? iso(row.deposit_reported_at) : null,
+          })),
+        }
+      }),
+  )
+
   app.get<{ Params: { clinicId: string }; Querystring: { from?: string; to?: string } }>(
     '/clinics/:clinicId/reports',
     {

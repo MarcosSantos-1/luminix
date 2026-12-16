@@ -601,3 +601,92 @@
     animation-duration: 3s;
   }
 }
+
+/* A Pix the client says she sent: on screen until it is checked or closed. */
+.pix-alert {
+  position: fixed;
+  z-index: 33;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  gap: 10px;
+  width: min(360px, calc(100% - 24px));
+  padding: 16px;
+  border-radius: 22px;
+  color: #2a1520;
+  background: #fff;
+  border: 2px solid var(--space-accent, #d6246e);
+  box-shadow: 0 18px 46px rgb(0 0 0 / 28%);
+}
+.pix-alert header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pix-alert header > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: #fff;
+  background: var(--space-accent, #d6246e);
+}
+.pix-alert header strong {
+  flex: 1;
+  font-size: 15px;
+}
+.pix-alert header small {
+  color: #745564;
+}
+.pix-alert header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  color: #745564;
+  background: #f6eef2;
+  cursor: pointer;
+}
+.pix-alert p {
+  margin: 0;
+  font-size: 14.5px;
+}
+.pix-alert p small {
+  display: block;
+  color: #745564;
+}
+.pix-alert .pix-alert-hint {
+  color: #745564;
+  font-size: 12.5px;
+}
+.pix-alert > div {
+  display: flex;
+  gap: 8px;
+}
+.pix-alert > div > :first-child {
+  flex: 1;
+}
+@media (max-width: 900px) {
+  /* Above the bottom navigation. */
+  .pix-alert {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    bottom: calc(env(safe-area-inset-bottom) + 96px);
+  }
+}
+.pix-alert > div .button {
+  min-height: 46px;
+  border-radius: 999px;
+  color: #a8105a;
+  background: #fbeef4;
+  font-weight: 700;
+}
+.pix-alert > div .button:first-child {
+  color: #fff;
+  background: var(--space-accent, #d6246e);
+}

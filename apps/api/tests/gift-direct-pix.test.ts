@@ -278,6 +278,12 @@ describe('presente por Pix direto', () => {
       ),
     )
     expect(notice.title).toContain('Presente')
+    // The panel's on-screen notice lists it.
+    const pending = await call('dona-online', 'GET', `/clinics/${clinic}/pix-pending`)
+    expect(pending.json()).toMatchObject({
+      gifts: [{ id: gift, buyer: 'Ana Online', cents: 18000, reported: true }],
+      deposits: [],
+    })
   })
 
   it('warns the owner on WhatsApp and RECEBI releases the link once', async () => {

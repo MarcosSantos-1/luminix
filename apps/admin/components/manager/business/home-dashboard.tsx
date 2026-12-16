@@ -22,6 +22,7 @@ import { managerNavigation, type ManagerSectionId } from '../demo-data'
 import { money, shortName } from './format'
 import { activityDetail, activityKinds, activityTitle, timeAgo } from '../workspace/activity-copy'
 import { useDebugNews } from '@/lib/debug-news'
+import { pixChecked } from '../workspace/pix-alert'
 import { useWorkspaceSignals, type GoTarget } from '../workspace/workspace-signals'
 import { managerUpdates } from '../manager-updates'
 import { HomeBanner } from './home-banner'
@@ -248,7 +249,9 @@ export function HomeDashboard({
     const timer = window.setInterval(update, 30_000)
     document.addEventListener('visibilitychange', update)
     window.addEventListener('focus', update)
+    window.addEventListener(pixChecked, reloadDashboard)
     return () => {
+      window.removeEventListener(pixChecked, reloadDashboard)
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', update)
       window.removeEventListener('focus', update)

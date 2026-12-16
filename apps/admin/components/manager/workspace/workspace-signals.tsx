@@ -1,5 +1,6 @@
 'use client'
 
+import { PixAlert } from './pix-alert'
 import { PushSettings } from './push-settings'
 import { useDebugNews } from '@/lib/debug-news'
 import { Button, Popover } from '@heroui/react'
@@ -192,6 +193,7 @@ export function WorkspaceSignals({
   return (
     <Context.Provider value={value}>
       {children}
+      <PixAlert api={api} clinicId={clinicId} tick={tick} onChecked={refresh} />
       {canAudit ? (
         <ActivityCenter
           api={api}
