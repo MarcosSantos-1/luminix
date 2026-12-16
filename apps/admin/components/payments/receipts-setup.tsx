@@ -69,8 +69,14 @@ export function ReceiptsSetup({ clinicId, clinicName }: { clinicId: string; clin
     : noPix
   return (
     <>
+      {/* First on the page: at the end of the steps nobody found it. */}
+      <GiftPixCard
+        api={api}
+        initial={data.giftPix === true}
+        hasKey={Boolean(data.pix?.key)}
+        inApp={payload.preferences.acceptInApp}
+      />
       <Editor api={api} clinicId={clinicId} initial={payload} onSaved={resource.reload} />
-      <GiftPixCard api={api} initial={data.giftPix === true} hasKey={Boolean(data.pix?.key)} />
     </>
   )
 }

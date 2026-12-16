@@ -7,11 +7,18 @@ import { useClinic } from '@/components/clinic-workspace'
 import { ReceiptsSetup } from '@/components/payments/receipts-setup'
 import '../onboarding/onboarding.css'
 import '../onboarding/surface.css'
+import '@/components/payments/receipts.css'
 
 export default function ReceiptsPage() {
   const { clinic, permissions } = useClinic()
   const canManage = permissions.includes('settings:manage')
   const base = `/c/${clinic.share_code || clinic.id}`
+  const exit = (className: string) => (
+    <Link className={className} href={canManage ? `${base}?secao=financeiro` : base}>
+      <ArrowLeft size={18} aria-hidden />
+      {canManage ? 'Voltar ao Financeiro' : 'Voltar ao painel'}
+    </Link>
+  )
   return (
     // Same look as the onboarding, where these choices are first made.
     <main className="ob2" data-surface="glass">
@@ -24,10 +31,7 @@ export default function ReceiptsPage() {
             width={190}
             height={34}
           />
-          <Link className="ob2-areas-link" href={canManage ? `${base}?secao=financeiro` : base}>
-            <ArrowLeft size={16} aria-hidden />{' '}
-            {canManage ? 'Voltar ao Financeiro' : 'Voltar ao painel'}
-          </Link>
+          {exit('ob2-exit')}
         </div>
         <div className="ob2-heading">
           <h1>Recebimentos</h1>
@@ -43,6 +47,8 @@ export default function ReceiptsPage() {
               <p className="ob2-copy">Só quem gerencia o espaço muda os recebimentos.</p>
             )}
           </div>
+          {/* The page is long: the way out is at the end of it too. */}
+          {exit('ob2-exit is-wide')}
         </div>
       </div>
     </main>

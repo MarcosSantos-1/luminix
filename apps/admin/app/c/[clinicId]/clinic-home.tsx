@@ -20,6 +20,7 @@ import { ClientsPanel } from '@/components/manager/sections/clients-panel'
 import { AgendaPanel } from '@/components/manager/sections/agenda-panel'
 import { ClinicSettings } from '@/components/manager/sections/clinic-settings'
 import { useClinicApi } from '@/components/manager/settings/clinic-api'
+import { GiftAccess } from '@/components/payments/gift-pix-card'
 import { ReceiptsLink } from '@/components/payments/receipts-link'
 import type { SearchFocus } from '@/components/manager/workspace/workspace-signals'
 import { allowedSections, allowedSettings } from '@/lib/access'
@@ -112,11 +113,14 @@ export function ClinicHome({
       initialSettingsTab={initialSettingsTab}
       paymentsAction={
         canManageSettings ? (
-          <ReceiptsLink
-            api={api}
-            href={`/c/${clinic.share_code || clinic.id}/recebimentos`}
-            className="manager-receipts-link"
-          />
+          <>
+            <ReceiptsLink
+              api={api}
+              href={`/c/${clinic.share_code || clinic.id}/recebimentos`}
+              className="manager-receipts-link"
+            />
+            <GiftAccess api={api} setupHref={`/c/${clinic.share_code || clinic.id}/recebimentos`} />
+          </>
         ) : undefined
       }
       media={
