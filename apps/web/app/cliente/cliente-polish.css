@@ -1006,3 +1006,20 @@
   color: #b3173f;
   font-size: 16px;
 }
+
+/* Avisos dentro das páginas: texto simples, sem cartão colorido. O que exige atenção vira diálogo. */
+.ca-flag-note,
+.ca-flag-note.is-strong {
+  padding: 4px 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+.ca-flag-note > svg,
+.ca-flag-note.is-strong > svg {
+  box-sizing: content-box;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+}

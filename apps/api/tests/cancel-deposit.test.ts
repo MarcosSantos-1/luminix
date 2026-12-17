@@ -178,6 +178,9 @@ describe('cancelamento da cliente com sinal por Pix', () => {
       await call('ana-pix', 'GET', `/client/spaces/${slug}/appointments/${id}/cancel`)
     ).json()
     expect(preview).toMatchObject({ late: false, pixDepositCents: 4500, pixReturnCents: 4500 })
+    // The dialog states the deadline: the last moment with no cost and how far before the visit.
+    expect(preview.noticeMinutes).toBe(60)
+    expect(Date.parse(preview.deadlineAt)).toBeGreaterThan(Date.now())
     const done = await call('ana-pix', 'POST', `/client/spaces/${slug}/appointments/${id}/cancel`)
     expect(done.statusCode).toBe(200)
     expect(await row(id)).toMatchObject({ status: 'canceled', deposit_return_cents: 4500 })

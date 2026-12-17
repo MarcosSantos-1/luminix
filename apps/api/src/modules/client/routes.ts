@@ -1903,6 +1903,15 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       // Service with a deposit (ADR-042): paid in the app or by the space's own Pix.
       deposit: moving || atHome ? null : await depositOffer(connection, scope, String(service.id)),
       professionals,
+      // How long before the visit she can still cancel with no cost (this service's rule).
+      cancelNoticeMinutes: Number(
+        (
+          await connection.query(
+            'SELECT coalesce(luminix.client_change_deadline_minutes($1, $2), 0) AS minutes',
+            [scope.clinicId, service.id],
+          )
+        ).rows[0]?.minutes ?? 0,
+      ),
       slots: homeClosed
         ? Object.fromEntries(Object.keys(slots).map((key) => [key, [] as string[]]))
         : slots,
@@ -2682,6 +2691,11 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
                            AND a.online_payment_status IS NULL AND a.deposit_cents > 0
                       THEN a.deposit_cents END AS pix_cents,
                     a.deposit_status AS pix_state,
+                    -- The last moment to cancel with no cost (the service's own deadline, or the space's).
+                    a.starts_at - make_interval(mins => coalesce(
+                      luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)) AS deadline_at,
+                    coalesce(luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)
+                      AS notice_minutes,
                     CASE WHEN now() > a.starts_at - make_interval(
                            mins => luminix.client_change_deadline_minutes(a.clinic_id, a.service_id))
                       THEN coalesce(sv.late_change_retention_percent,
@@ -2713,6 +2727,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         const paid = row.amount_cents == null ? null : Number(row.amount_cents)
         return {
           late: Boolean(row.late),
+          deadlineAt: new Date(String(row.deadline_at)).toISOString(),
+          noticeMinutes: Number(row.notice_minutes),
           paidCents: paid,
           refundCents: paid == null ? null : Number(row.refund_cents),
           // Pix paid to the space: it is the space that sends it back.

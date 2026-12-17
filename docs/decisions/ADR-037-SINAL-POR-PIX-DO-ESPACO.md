@@ -142,3 +142,16 @@ nunca paga ocupa o horário até alguém cancelar. O prazo do pagamento pela Str
 - **Prazo em três lugares:** "Cancelar até / Remarcar até / Serviços especiais"
   (`cancel-rules.tsx`) aparece em Regras e combinados, em Configurações → Sinal e em Recebimentos →
   Faltas e devoluções. Todos gravam as mesmas regras (`booking-rules`).
+
+## Diálogos na área da cliente e prazo de cancelamento visível (2026-12-17)
+
+- Avisos que pedem atenção deixam de ser cartões dentro da página e viram **diálogo sobre a tela**
+  (`AppDialog`, `components/client-app/dialog.tsx`): cancelar um horário e "Antes de confirmar" o
+  agendamento. Os cartões coloridos (`ca-flag-note`) restantes ficam como texto simples.
+- **Cancelar:** o diálogo mostra o prazo exato do serviço ("Até quinta-feira, 17/12, às 09:00 (8
+  horas antes do horário)" ou "Venceu em…"), o que acontece com o valor pago e, quando o espaço fica
+  com o sinal, o alerta vermelho com o valor no botão. A prévia (`GET .../cancel`) devolve
+  `deadlineAt` e `noticeMinutes`.
+- **Agendar:** antes de enviar, o diálogo resume horário, sinal ou pagamento, prazo para cancelar sem
+  custo (`cancelNoticeMinutes` na disponibilidade, regra do serviço) e o que acontece depois dele.
+- O app Expo ainda usa o texto anterior, sem o diálogo.

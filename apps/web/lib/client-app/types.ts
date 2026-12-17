@@ -183,6 +183,8 @@ export type Availability = {
   choose: boolean
   /** Pix/card are offered only when the space accepts payments in the app. */
   inAppPayments: boolean
+  /** Minutes before the visit up to which this service can be canceled with no cost. */
+  cancelNoticeMinutes?: number
   /** The service asks for a deposit: paid in the app (online) or by the space's Pix. */
   deposit?: { percent: number | null; cents?: number | null; online: boolean; pix: boolean } | null
   professionals: Professional[]

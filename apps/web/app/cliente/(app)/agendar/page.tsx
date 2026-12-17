@@ -1,6 +1,8 @@
 'use client'
 
+import { AppDialog } from '../../../../components/client-app/dialog'
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
+import { deadlineText, noticeText } from '../../../../lib/client-app/cancel-note'
 import { useChosenDiscount } from '../../../../components/client-app/voucher-cards'
 import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
 import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
@@ -123,6 +125,8 @@ export default function BookingPage() {
   const placeInput = useRef<HTMLInputElement>(null)
   const [method, setMethod] = useState<Payment['method']>('local')
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
+  // Before a new booking is sent, a dialog states the deposit and the cancellation rule.
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [availability, setAvailability] = useState<{
     key: string
     data: Availability | null
@@ -441,6 +445,17 @@ export default function BookingPage() {
         ? (depositCents ?? 0)
         : price
   const showPay = Boolean(start && (payInApp || depositPix || pack))
+  // The last moment to cancel with no cost, from this service's rule, and what is paid ahead.
+  const noticeMinutes = current?.cancelNoticeMinutes
+  const cancelDeadline =
+    start && noticeMinutes != null
+      ? new Date(Date.parse(`${start}:00-03:00`) - noticeMinutes * 60_000).toISOString()
+      : null
+  const moneyAhead = payNow
+  const latePercent = space?.policy?.retention?.lateChangePercent ?? 0
+  // What the space keeps if she cancels after the deadline (never more than the deposit).
+  const keptCents = depositPix && depositCents ? Math.round((depositCents * latePercent) / 100) : 0
+  const lossRule = latePercent > 0 && (depositPix ? keptCents > 0 : moneyAhead > 0 && payInApp)
   const flow: Stage[] = [
     ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
     'time',
@@ -906,27 +921,6 @@ export default function BookingPage() {
             </>
           ) : null}
 
-          {pack && !payInApp ? (
-            <div className="ca-flag-note is-strong">
-              <Store size={18} aria-hidden />
-              <span>
-                O pacote é pago no espaço, onde dá para combinar o parcelamento. Aqui você só
-                reserva a primeira sessão.
-              </span>
-            </div>
-          ) : null}
-
-          {depositPix && depositCents ? (
-            <div className="ca-flag-note is-strong">
-              <QrCode size={18} aria-hidden />
-              <span>
-                Sinal de <strong>{formatMoney(depositCents)}</strong> por Pix, direto para o espaço.
-                Depois de confirmar, você recebe o código Pix copia e cola. O restante,{' '}
-                {formatMoney(price - depositCents)}, é pago no dia.
-              </span>
-            </div>
-          ) : null}
-
           {payInApp && (
             <p className="ca-pay-divider">
               <span>Forma de pagamento</span>
@@ -1089,7 +1083,7 @@ export default function BookingPage() {
             type="button"
             className="ca-button"
             disabled={busy}
-            onClick={() => void confirm()}
+            onClick={() => (moving ? void confirm() : setRulesOpen(true))}
           >
             {busy
               ? 'Enviando…'
@@ -1102,6 +1096,88 @@ export default function BookingPage() {
           </button>
         </section>
       )}
+
+      <AppDialog
+        open={rulesOpen && !moving && Boolean(start)}
+        tone={lossRule ? 'warning' : 'info'}
+        title="Antes de confirmar"
+        busy={busy}
+        onClose={() => setRulesOpen(false)}
+        secondary={{ label: 'Voltar', onPress: () => setRulesOpen(false) }}
+        primary={{
+          label: busy
+            ? 'Enviando…'
+            : payInApp && payMethod !== 'local'
+              ? `Confirmar e pagar · ${formatMoney(payNow)}`
+              : 'Confirmar agendamento',
+          onPress: () => {
+            setRulesOpen(false)
+            void confirm()
+          },
+        }}
+      >
+        <ul className="ca-dialog-rules">
+          {service && start ? (
+            <li>
+              <small>Seu horário</small>
+              <span>
+                {service.name} · {dateLabel(start)} às {time}
+              </span>
+            </li>
+          ) : null}
+          {depositPix && depositCents ? (
+            <li>
+              <small>Sinal por Pix</small>
+              <span>
+                {formatMoney(depositCents)}, direto para o espaço. Depois de confirmar você recebe o
+                código Pix. O restante, {formatMoney(price - depositCents)}, é pago no dia.
+              </span>
+            </li>
+          ) : null}
+          {payInApp && payMethod !== 'local' ? (
+            <li>
+              <small>Pagamento agora</small>
+              <span>
+                {formatMoney(payNow)} pelo app, por {payMethod === 'pix' ? 'Pix' : 'cartão'}.
+                {payAmount === 'deposit' && price > payNow
+                  ? ` O restante, ${formatMoney(price - payNow)}, é pago no dia.`
+                  : ''}
+              </span>
+            </li>
+          ) : null}
+          {pack && !payInApp ? (
+            <li>
+              <small>Pacote</small>
+              <span>
+                O pacote é pago no espaço, onde dá para combinar o parcelamento. Aqui você só
+                reserva a primeira sessão.
+              </span>
+            </li>
+          ) : null}
+          <li>
+            <small>Cancelamento</small>
+            <span>
+              {space.policy && !space.policy.allowCancellation
+                ? 'Este espaço não permite cancelar pelo app. Para cancelar, fale com o espaço.'
+                : cancelDeadline
+                  ? `Sem custo até ${deadlineText(cancelDeadline)} (${noticeText(current?.cancelNoticeMinutes ?? 0)} do horário).`
+                  : 'Você pode cancelar pelo app.'}
+            </span>
+          </li>
+          {moneyAhead ? (
+            <li className={lossRule ? 'is-loss' : undefined}>
+              <small>Depois do prazo</small>
+              <span>
+                {depositPix
+                  ? keptCents > 0
+                    ? `Se cancelar depois desse prazo, o espaço fica com ${formatMoney(keptCents)} do sinal. Se faltar sem avisar, também.`
+                    : 'Se cancelar depois do prazo, o sinal é devolvido pela regra do espaço.'
+                  : depositRefundNote(space?.policy?.retention, true)}
+              </span>
+            </li>
+          ) : null}
+        </ul>
+      </AppDialog>
 
       {/* Choosing a service already moves on; the buttons appear once there is a choice. */}
       {view !== 'review' && (

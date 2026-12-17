@@ -185,6 +185,16 @@ afterAll(async () => {
 })
 
 describe('dia personalizado do espaço na área da cliente', () => {
+  it('a disponibilidade informa o prazo de cancelamento do serviço', async () => {
+    const answer = await call(
+      'visitante',
+      'GET',
+      `/client/public/${slug}/availability?serviceId=${depilacao}&date=${day(3)}`,
+    )
+    // 12 hours is the default of a space that never changed it.
+    expect(answer.json().cancelNoticeMinutes).toBe(720)
+  })
+
   it('sem personalizar, o último horário de 30 min é 17:30', async () => {
     const slots = (await slotsOf(day(3)))[sonia]!
     expect(slots).toContain('17:30')

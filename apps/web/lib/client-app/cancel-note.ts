@@ -1,6 +1,9 @@
 export type CancelPreview = {
   /** The deadline to change without cost has passed. */
   late?: boolean
+  /** The last moment to cancel with no cost (ISO) and how long before the visit that is. */
+  deadlineAt?: string
+  noticeMinutes?: number
   paidCents: number | null
   refundCents: number | null
   package: boolean
@@ -52,4 +55,34 @@ export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: nu
   if (back > 0)
     return `O prazo sem custo já passou. Vamos estornar ${money(back)} dos ${money(paid)} pagos; o espaço fica com ${money(paid - back)}. ${when}`
   return `O prazo sem custo já passou. Não há estorno: o espaço fica com os ${money(paid)} pagos.`
+}
+
+/** "8 horas antes", "1 dia antes", "na hora": how long before the visit she can still cancel. */
+export function noticeText(minutes: number) {
+  if (minutes <= 0) return 'até a hora do atendimento'
+  if (minutes < 60) return `${minutes} minutos antes`
+  const hours = minutes / 60
+  if (hours < 24 || hours % 24) {
+    const whole = Math.round(hours * 10) / 10
+    return `${String(whole).replace('.', ',')} ${whole === 1 ? 'hora' : 'horas'} antes`
+  }
+  const days = hours / 24
+  return `${days} ${days === 1 ? 'dia' : 'dias'} antes`
+}
+
+/** "quinta-feira, 17/12, às 09:00" in the space's time (São Paulo). */
+export function deadlineText(iso: string) {
+  const at = new Date(iso)
+  const day = at.toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  })
+  const time = at.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  })
+  return `${day}, às ${time}`
 }

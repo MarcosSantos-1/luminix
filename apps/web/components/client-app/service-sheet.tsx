@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, CalendarClock, Gift, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CalendarClock, Gift } from 'lucide-react'
 import { durationLabel, formatMoney, priceLabel } from '../../lib/client-app/format'
 import type { PublicService } from '../../lib/public-clinic'
 import { Sheet, depositOf } from './ui'
@@ -65,7 +65,10 @@ export function ServiceSheet({
           {depositOf(service, policy) ? (
             <div>
               <dt>Sinal</dt>
-              <dd>{formatMoney(depositOf(service, policy)!)}</dd>
+              <dd>
+                {formatMoney(depositOf(service, policy)!)}
+                <small> para reservar; o restante é pago no espaço</small>
+              </dd>
             </div>
           ) : null}
         </dl>
@@ -82,15 +85,6 @@ export function ServiceSheet({
                     .join(', ')}${service.rentalDates.length > 4 ? '…' : ''})`
                 : ''}
               .
-            </span>
-          </p>
-        ) : null}
-        {depositOf(service, policy) ? (
-          <p className="ca-flag-note is-strong">
-            <ShieldCheck size={16} aria-hidden />
-            <span>
-              Para reservar, este serviço pede um sinal. O restante você paga no espaço, ou paga
-              tudo de uma vez se preferir.
             </span>
           </p>
         ) : null}
