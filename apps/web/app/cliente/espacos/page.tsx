@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { recordState } from '@luminix/contracts/anamnesis'
+import { hasAnyRecord } from '../../../lib/client-app/record'
 import {
   chosenSpace,
   linkSpace,
@@ -81,7 +82,7 @@ export default function SpacesPage() {
   const [problem, setProblem] = useState('')
   const [canReturn, setCanReturn] = useState(false)
   const pendingHandled = useRef(false)
-  const hasRecord = Boolean(account?.anamnesis)
+  const hasRecord = Boolean(account && hasAnyRecord(account))
   const hasSpaces = Boolean(account && Object.keys(account.spaces).length)
 
   useEffect(() => {
@@ -159,7 +160,7 @@ export default function SpacesPage() {
 
   const goHome = useCallback(() => router.replace('/cliente'), [router])
 
-  if (!ready || !account || !account.anamnesis) return <Splash />
+  if (!ready || !account || !hasRecord) return <Splash />
   if (entering) return <Preparing space={entering} onDone={goHome} />
 
   const spaces = account.spaces
@@ -228,7 +229,7 @@ export default function SpacesPage() {
             aria-label="Meu perfil"
             onClick={() => router.push('/cliente/conta')}
           >
-            <Avatar name={account.name} photo={account.anamnesis.photo} size={36} />
+            <Avatar name={account.name} photo={account.anamnesis?.photo} size={36} />
             <ChevronRight size={16} aria-hidden />
           </button>
         </header>

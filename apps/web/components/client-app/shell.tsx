@@ -21,6 +21,7 @@ import {
   useClient,
 } from '../../lib/client-app/store'
 import { recordState } from '@luminix/contracts/anamnesis'
+import { hasAnyRecord } from '../../lib/client-app/record'
 import type { SpaceSummary } from '../../lib/client-app/types'
 import { Avatar, Preparing, SpaceLogo } from './ui'
 import { fetchSpace, useClinic } from './use-clinic'
@@ -113,7 +114,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // (`?espaco=`) and a choice already made in this tab go straight in.
   const [gate, setGate] = useState<'wait' | 'in' | 'picker'>('wait')
   useEffect(() => {
-    if (!ready || !account?.anamnesis) {
+    if (!ready || !account || !hasAnyRecord(account)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- tab storage is read after hydration
       if (ready) setGate('in')
       return
@@ -132,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? null
       : !account
         ? '/cliente/entrar'
-        : !account.anamnesis
+        : !hasAnyRecord(account)
           ? '/cliente/anamnese'
           : gate === 'picker'
             ? '/cliente/espacos'

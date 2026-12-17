@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { recordState } from '@luminix/contracts/anamnesis'
+import { hasAnyRecord } from '../../../lib/client-app/record'
 import { CalendarCheck2, Check, ClipboardList, Clock, Gift, Hourglass } from 'lucide-react'
 import {
   claimGift,
@@ -119,7 +120,7 @@ export function GiftPage({ token }: { token: string }) {
   // brand-new account has no health record yet, so "share" only means the record she fills next
   // serves this space. An account that already has a record still chooses on the screen.
   const autoTried = useRef(false)
-  const freshAccount = Boolean(account && !account.anamnesis)
+  const freshAccount = Boolean(account && !hasAnyRecord(account))
   useEffect(() => {
     if (autoTried.current || !ready || !account || !gift || gift.state !== 'ready') return
     if (peekPendingGift() !== token || !freshAccount) return

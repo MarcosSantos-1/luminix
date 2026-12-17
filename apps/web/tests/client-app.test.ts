@@ -178,3 +178,16 @@ test('ficha: alertas saem das respostas, contraindicações primeiro, e objetivo
   })
   assert.deepEqual(anamnesisGoals({}), { goals: [], regions: [] })
 })
+
+test('ficha só do espaço (não compartilhada) conta como ficha preenchida', async () => {
+  const { hasAnyRecord } = await import('../lib/client-app/record.ts')
+  const record = { level: 1 } as never
+  const space = (shareAnamnesis: boolean, anamnesis: unknown) =>
+    ({ shareAnamnesis, anamnesis }) as never
+  assert.equal(hasAnyRecord({ anamnesis: null, spaces: {} }), false)
+  assert.equal(hasAnyRecord({ anamnesis: record, spaces: {} }), true)
+  assert.equal(hasAnyRecord({ anamnesis: null, spaces: { a: space(false, record) } }), true)
+  // Compartilhada: o espaço lê a ficha da conta, que não existe.
+  assert.equal(hasAnyRecord({ anamnesis: null, spaces: { a: space(true, record) } }), false)
+  assert.equal(hasAnyRecord({ anamnesis: null, spaces: { a: space(false, null) } }), false)
+})
