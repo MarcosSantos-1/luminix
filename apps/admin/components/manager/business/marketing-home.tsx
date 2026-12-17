@@ -1,8 +1,10 @@
 'use client'
 
 import { Button } from '@heroui/react'
-import { CalendarDays, Check, Copy, Plus, Wand } from 'lucide-react'
+import { CalendarDays, Check, Copy, Plus, Trash2, Wand } from 'lucide-react'
 import { useState } from 'react'
+import { ToastNotice } from '@/components/ui/toast-notice'
+import { QuickModal } from '../quick-modal'
 import { useClinicResource, type ClinicApi } from '../settings/clinic-api'
 import { LoadError, SettingsSkeleton } from '../settings/settings-kit'
 import { MarketingArtAction } from './marketing-art-action'
@@ -105,6 +107,10 @@ export function MarketingHome({
   // Where banners waiting for approval are drawn: above everything else on the page.
   const [topSlot, setTopSlot] = useState<HTMLDivElement | null>(null)
   const [copiedId, setCopiedId] = useState<string>()
+  // The post being deleted (asks first) and the result message.
+  const [removing, setRemoving] = useState<Post | null>(null)
+  const [removingBusy, setRemovingBusy] = useState(false)
+  const [notice, setNotice] = useState('')
   const canManage = posts.data?.canManage === true
   const list = posts.data?.posts ?? []
   const week = Array.from({ length: 7 }, (_, index) => addDays(today, index))
@@ -122,6 +128,20 @@ export function MarketingHome({
       mediaItemId: post.mediaItemId,
     })
     posts.reload()
+  }
+
+  async function removePost(post: Post) {
+    setRemovingBusy(true)
+    try {
+      await api.post(`marketing/posts/${post.id}/remove`, {})
+      setRemoving(null)
+      setNotice(`"${post.title}" foi apagado.`)
+      posts.reload()
+    } catch {
+      setNotice('Não foi possível apagar. Tente de novo.')
+    } finally {
+      setRemovingBusy(false)
+    }
   }
 
   const copy = (id: string, text: string) =>
@@ -242,6 +262,16 @@ export function MarketingHome({
                             url={post.mediaUrl}
                             logoUrl={logoUrl}
                           />
+                          {canManage ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`Apagar ${post.title}`}
+                              onPress={() => setRemoving(post)}
+                            >
+                              <Trash2 size={14} aria-hidden /> Apagar
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
                     </li>
@@ -295,6 +325,42 @@ export function MarketingHome({
         onCreate={onAi}
         topSlot={topSlot}
       />
+
+      <ToastNotice message={notice} onShown={() => setNotice('')} />
+      {removing ? (
+        <QuickModal
+          isOpen
+          size="md"
+          onOpenChange={(open) => !open && !removingBusy && setRemoving(null)}
+          title="Apagar este post?"
+          subtitle="Ele sai do seu calendário e não dá para desfazer."
+          footer={
+            <>
+              <Button
+                variant="secondary"
+                isDisabled={removingBusy}
+                onPress={() => setRemoving(null)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                isDisabled={removingBusy}
+                onPress={() => void removePost(removing)}
+              >
+                <Trash2 size={15} aria-hidden /> {removingBusy ? 'Apagando…' : 'Apagar post'}
+              </Button>
+            </>
+          }
+        >
+          <p className="mk-muted">
+            {removing.title}
+            {removing.scheduledOn
+              ? ` · ${dayText(removing.scheduledOn, { weekday: 'long', day: 'numeric' })}`
+              : ''}
+          </p>
+        </QuickModal>
+      ) : null}
 
       {editing ? (
         <PostEditor
