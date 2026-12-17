@@ -134,11 +134,12 @@ export function ClinicHome({
             onOpenClient={(client) => go({ section: 'clientes', query: client.name })}
           />
         ),
-        clientes: ({ createSignal, focus, go }) => (
+        clientes: ({ createSignal, createManual, focus, go }) => (
           <ClientsPanel
             clinicId={clinic.id}
             clinicName={clinic.name}
             createSignal={createSignal}
+            createManual={createManual}
             focus={focus}
             onOpenPhotos={
               permissions.includes('media:read')

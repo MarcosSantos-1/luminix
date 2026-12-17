@@ -1385,6 +1385,11 @@ export function QuickClientModal({
   const { attach: showRepeated, ready: repeatedSeen } = useRevealWarning(duplicates)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // With a "manual" way out (the Clientes page and the home), adding a client always starts by
+  // asking how: send the sign-up link, or fill the record by hand. Inside a booking there is no
+  // such way out, so it goes straight to the short form.
+  const hasManual = Boolean(onOpenFull)
+  const [choosing, setChoosing] = useState(hasManual)
 
   useEffect(() => {
     if (!isOpen) return
@@ -1393,7 +1398,8 @@ export function QuickClientModal({
     setDuplicates(null)
     setError('')
     setCreated(null)
-  }, [isOpen])
+    setChoosing(hasManual)
+  }, [isOpen, hasManual])
 
   async function save(event?: FormEvent, confirmDuplicatePhone = false) {
     event?.preventDefault()
@@ -1410,11 +1416,11 @@ export function QuickClientModal({
         birthDate: form.birthDate,
         notes: form.notes,
         // The welcome with the sign-up and health-file link leaves on its own (ADR-052).
-        whatsappOptIn: Boolean(phone) && form.invite,
+        whatsappOptIn: Boolean(phone) && (hasManual || form.invite),
         confirmDuplicatePhone,
       })
       onCreated(`${form.name.trim()} cadastrada.`, client)
-      if (offerInvite) setCreated({ client, sent: Boolean(phone) && form.invite })
+      if (offerInvite) setCreated({ client, sent: Boolean(phone) && (hasManual || form.invite) })
       else onOpenChange(false)
     } catch (caught) {
       const body =
@@ -1456,16 +1462,70 @@ export function QuickClientModal({
       </QuickModal>
     )
 
+  if (choosing)
+    return (
+      <QuickModal
+        isOpen={isOpen}
+        onOpenChange={onOpenChange}
+        title="Adicionar cliente"
+        subtitle="Como você quer cadastrar?"
+        footer={
+          <Button variant="secondary" onPress={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+        }
+      >
+        <div className="qc-choices">
+          <button type="button" className="qc-full" onClick={() => setChoosing(false)}>
+            <span aria-hidden>📲</span>
+            <span>
+              <strong>Enviar link de cadastro</strong>
+              <small>
+                Você informa só o nome e o WhatsApp. A cliente recebe uma mensagem e preenche a
+                ficha sozinha, pelo celular.
+              </small>
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="qc-full"
+            onClick={() => {
+              onOpenChange(false)
+              onOpenFull?.()
+            }}
+          >
+            <span aria-hidden>📋</span>
+            <span>
+              <strong>Preencher a ficha manualmente</strong>
+              <small>
+                Você preenche os dados e a anamnese com ela. Depois, se quiser, ela recebe o link
+                para acessar a área do cliente.
+              </small>
+            </span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        </div>
+      </QuickModal>
+    )
+
   return (
     <QuickModal
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      title="Adicionar cliente"
-      subtitle="O essencial agora; CPF e o restante você completa na ficha."
+      title={hasManual ? 'Enviar link de cadastro' : 'Adicionar cliente'}
+      subtitle={
+        hasManual
+          ? 'A cliente recebe uma mensagem pelo WhatsApp e preenche a ficha sozinha.'
+          : 'O essencial agora; CPF e o restante você completa na ficha.'
+      }
       footer={
         <>
-          <Button variant="secondary" onPress={() => onOpenChange(false)}>
-            Cancelar
+          <Button
+            variant="secondary"
+            onPress={() => (hasManual ? setChoosing(true) : onOpenChange(false))}
+          >
+            {hasManual ? 'Voltar' : 'Cancelar'}
           </Button>
           {duplicates ? (
             <Button isDisabled={saving || !repeatedSeen} onPress={() => void save(undefined, true)}>
@@ -1503,7 +1563,7 @@ export function QuickClientModal({
             setDuplicates(null)
           }}
         />
-        {form.phone ? (
+        {form.phone && !hasManual ? (
           <div className="manager-field-wide">
             <CheckboxField
               isSelected={form.invite}
@@ -1514,23 +1574,6 @@ export function QuickClientModal({
           </div>
         ) : null}
       </form>
-      {onOpenFull ? (
-        <button
-          type="button"
-          className="qc-full"
-          onClick={() => {
-            onOpenChange(false)
-            onOpenFull()
-          }}
-        >
-          <span aria-hidden>📋</span>
-          <span>
-            <strong>Cadastro completo</strong>
-            <small>CPF, e-mail, nascimento e ficha de saúde</small>
-          </span>
-          <ChevronRight size={18} aria-hidden />
-        </button>
-      ) : null}
       {duplicates ? (
         <div ref={showRepeated} className="manager-warning-box" role="alert">
           <div>

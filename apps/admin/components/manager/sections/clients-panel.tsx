@@ -35,7 +35,7 @@ import { isValidBrazilianTaxId } from '@/lib/tax-id'
 import { CheckboxField, SearchInput, TextAreaField } from '@/components/ui/fields'
 import { ClientAvatar } from '../appointments/appointment-sheet'
 import { AccountRecovery } from '../clients/account-recovery'
-import { BookingModal } from '../appointments/booking-modal'
+import { BookingModal, QuickClientModal } from '../appointments/booking-modal'
 import { InviteClientActions } from '../clients/invite-client'
 import { dateBr, money, whatsapp } from '../business/format'
 import {
@@ -195,6 +195,7 @@ function clientChecks(now: number) {
 export function ClientsPanel({
   clinicId,
   createSignal = 0,
+  createManual = false,
   focus,
   onOpenPhotos,
 }: {
@@ -202,6 +203,8 @@ export function ClientsPanel({
   /** Kept for callers; the pop-up no longer repeats the space name. */
   clinicName?: string
   createSignal?: number
+  /** The request already chose "fill by hand" (home screen): skip the "how to add" question. */
+  createManual?: boolean
   focus?: SearchFocus | null
   /** "Fotos" on the record: opens the client's album in Mídia. */
   onOpenPhotos?: (client: { id: string; name: string }) => void
@@ -218,6 +221,8 @@ export function ClientsPanel({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [open, setOpen] = useState(false)
+  // "Adicionar cliente" starts here, the same pop-up as on the home: send the link or fill by hand.
+  const [chooser, setChooser] = useState(false)
   const [voucherClient, setVoucherClient] = useState<Client | null | undefined>(undefined)
   const [form, setForm] = useState(emptyForm)
   const [editing, setEditing] = useState<{ id: string; status: 'active' | 'archived' } | null>(null)
@@ -326,9 +331,9 @@ export function ClientsPanel({
 
   useEffect(() => {
     if (!createSignal) return
-    const timeout = window.setTimeout(openCreate, 0)
+    const timeout = window.setTimeout(createManual ? openCreate : () => setChooser(true), 0)
     return () => window.clearTimeout(timeout)
-  }, [createSignal])
+  }, [createSignal, createManual])
 
   async function openSheet(client: Client, from: DOMRect | null) {
     setSheet({ id: client.id, from })
@@ -655,12 +660,23 @@ export function ClientsPanel({
             <TicketPercent size={18} /> Voucher
           </Button>
         ) : null}
-        <Button data-manager-spotlight="add-client" onPress={openCreate}>
+        <Button data-manager-spotlight="add-client" onPress={() => setChooser(true)}>
           <Plus size={18} /> Adicionar cliente
         </Button>
       </div>
 
       <ToastNotice message={notice} onShown={() => setNotice('')} />
+      <QuickClientModal
+        api={api}
+        isOpen={chooser}
+        onOpenChange={setChooser}
+        onCreated={(message) => {
+          setNotice(message)
+          void load()
+        }}
+        onOpenFull={openCreate}
+        offerInvite
+      />
       {error && !open && (
         <p className="manager-data-error" role="alert">
           {error}
@@ -762,7 +778,7 @@ export function ClientsPanel({
               Limpar filtros
             </Button>
           ) : !query ? (
-            <Button onPress={openCreate}>Adicionar cliente</Button>
+            <Button onPress={() => setChooser(true)}>Adicionar cliente</Button>
           ) : null}
         </div>
       )}

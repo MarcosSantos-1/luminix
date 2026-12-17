@@ -684,7 +684,7 @@ export function HomeDashboard({
         isOpen={quick === 'client'}
         onOpenChange={(open) => setQuick(open ? 'client' : null)}
         onCreated={changed}
-        onOpenFull={() => onNavigate('Adicionar cliente')}
+        onOpenFull={() => onNavigate('Cadastro completo')}
         offerInvite
       />
       <DepositChecklist

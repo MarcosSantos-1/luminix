@@ -127,6 +127,8 @@ export function ManagerHome({
       ManagerSectionId,
       (context: {
         createSignal: number
+        /** The "+" asked for the manual (complete) form, skipping the "how to add" choice. */
+        createManual: boolean
         navigate: (label: string) => void
         /** Set when a search result opened this page with its search box filled. */
         focus: SearchFocus | null
@@ -173,9 +175,9 @@ export function ManagerHome({
   const section = navigation.find((item) => item.id === sectionId) ?? navigation[0]
   // "+" asks one page to open its creation form. It is tied to that page, so opening the
   // page later through the menu never reopens the form.
-  const [create, setCreate] = useState({ section: '', count: 0 })
-  const requestCreate = (target: string) =>
-    setCreate((current) => ({ section: target, count: current.count + 1 }))
+  const [create, setCreate] = useState({ section: '', count: 0, manual: false })
+  const requestCreate = (target: string, manual = false) =>
+    setCreate((current) => ({ section: target, count: current.count + 1, manual }))
   // Every page starts at the top, wherever the previous one was scrolled to.
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -184,9 +186,11 @@ export function ManagerHome({
   const [seenSection, setSeenSection] = useState(sectionId)
   if (seenSection !== sectionId) {
     setSeenSection(sectionId)
-    if (create.section && create.section !== sectionId) setCreate({ section: '', count: 0 })
+    if (create.section && create.section !== sectionId)
+      setCreate({ section: '', count: 0, manual: false })
   }
   const createSignal = create.section === sectionId ? create.count : 0
+  const createManual = create.section === sectionId && create.manual
   // "Minha conta": the name and photo the person keeps in this space win over the sign-in name.
   const [account, setAccount] = useState<OwnAccount | null>(null)
   const [accountOpen, setAccountOpen] = useState(false)
@@ -358,6 +362,11 @@ export function ManagerHome({
     if (label === 'Adicionar cliente') {
       select('clientes')
       requestCreate('clientes')
+      return
+    }
+    if (label === 'Cadastro completo') {
+      select('clientes')
+      requestCreate('clientes', true)
       return
     }
     if (label === 'Agenda semanal' || label === 'Agenda completa') {
@@ -688,7 +697,9 @@ export function ManagerHome({
         {realPanel && !tourOpen && !finishOpen && !messageOpen ? (
           <SectionIntro key={section.id} section={section.id} scope={firstStepsScope} />
         ) : null}
-        {realPanel ? realPanel({ createSignal, navigate, focus: panelFocus, go, tourOpen }) : null}
+        {realPanel
+          ? realPanel({ createSignal, createManual, navigate, focus: panelFocus, go, tourOpen })
+          : null}
         {section.id === 'inicio' && !realPanel && (
           <HomePanels
             announcement={announcement && showNews}
