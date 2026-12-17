@@ -1,7 +1,9 @@
 'use client'
 
 import { Check, Clock3, Copy, QrCode } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { PixReportedDialog } from './pix-reported-dialog'
 import { toast } from './toast'
 import { reportDeposit } from '../../lib/client-app/store'
 import type { Deposit } from '../../lib/client-app/types'
@@ -33,6 +35,8 @@ export function DepositPix({
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
+  const [informed, setInformed] = useState(false)
+  const router = useRouter()
 
   if (deposit.status === 'confirmed')
     return (
@@ -102,8 +106,7 @@ export function DepositPix({
             const failure = await reportDeposit(slug, appointmentId)
             setBusy(false)
             setProblem(failure ?? '')
-            if (!failure)
-              toast.success('Aviso enviado', 'O espaço confere o Pix e confirma o seu horário.')
+            if (!failure) setInformed(true)
           }}
         >
           {busy ? 'Enviando…' : 'Já paguei'}
@@ -114,6 +117,7 @@ export function DepositPix({
           {problem}
         </p>
       ) : null}
+      <PixReportedDialog open={informed} kind="deposit" onDone={() => router.push('/cliente')} />
     </div>
   )
 }

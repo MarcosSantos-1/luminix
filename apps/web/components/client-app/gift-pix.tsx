@@ -1,7 +1,9 @@
 'use client'
 
 import { Check, Clock3, Copy, MessageCircle } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { PixReportedDialog } from './pix-reported-dialog'
 import { formatMoney } from '../../lib/client-app/format'
 import { reportGiftPix } from '../../lib/client-app/store'
 import type { Gift } from '../../lib/client-app/types'
@@ -21,6 +23,8 @@ export function GiftPix({
   onReported: () => Promise<void> | void
 }) {
   const [busy, setBusy] = useState(false)
+  const [informed, setInformed] = useState(false)
+  const router = useRouter()
   const direct = gift.directPix
   if (!direct) return null
   const waiting = direct.reported && !direct.disputed
@@ -37,10 +41,15 @@ export function GiftPix({
   const report = async () => {
     setBusy(true)
     const problem = await reportGiftPix(slug, gift.id)
-    if (problem) toast.error('Não foi possível avisar', problem)
-    else toast.success('Espaço avisado', 'O link aparece assim que o pagamento for conferido.')
-    await onReported()
     setBusy(false)
+    // Refreshing now could unmount this screen and its dialog: it runs when she presses Ok.
+    if (problem) toast.error('Não foi possível avisar', problem)
+    else setInformed(true)
+  }
+  const finish = async () => {
+    setInformed(false)
+    await onReported()
+    router.push('/cliente')
   }
 
   return (
@@ -72,6 +81,7 @@ export function GiftPix({
           </button>
         </>
       )}
+      <PixReportedDialog open={informed} kind="gift" onDone={() => void finish()} />
       {direct.contactPhone && (
         <a
           className="ca-link"

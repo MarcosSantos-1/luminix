@@ -12,6 +12,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { PixReportedDialog } from '../../../components/client-app/pix-reported-dialog'
 import { clinicTheme } from '../../../lib/public-clinic'
 
 type Link = {
@@ -181,6 +182,7 @@ function Ready({
   const [busy, setBusy] = useState<'paid' | 'checkout' | null>(null)
   const [copied, setCopied] = useState(false)
   const [failure, setFailure] = useState('')
+  const [informed, setInformed] = useState(false)
   const visit = link.appointment
   const deposit = link.deposit
   const online = link.online
@@ -227,8 +229,10 @@ function Ready({
 
   async function reportPaid() {
     const done = await post('paid')
-    if (done && deposit)
+    if (done && deposit) {
       onChange({ ...link, pix: null, deposit: { ...deposit, status: 'reported' } })
+      setInformed(true)
+    }
   }
 
   async function openCheckout() {
@@ -365,6 +369,17 @@ function Ready({
         </div>
       ) : null}
 
+      <PixReportedDialog
+        open={informed}
+        kind="deposit"
+        onDone={() =>
+          window.location.assign(
+            link.clinic.slug
+              ? `/cliente?espaco=${encodeURIComponent(link.clinic.slug)}`
+              : '/cliente',
+          )
+        }
+      />
       {paid === 'reported' ? (
         <p className="confirm-note">
           Avisamos o espaço que você pagou. Assim que conferir no banco, o horário fica confirmado.
