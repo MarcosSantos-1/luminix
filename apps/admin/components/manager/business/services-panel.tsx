@@ -4,6 +4,7 @@ import { durationChoices } from '@/components/onboarding/model'
 
 import { Button, Dropdown, Spinner } from '@heroui/react'
 import {
+  Banknote,
   BadgePercent,
   CalendarCheck,
   Check,
@@ -69,8 +70,10 @@ import {
   priceListText,
   priceTypes,
   type Catalog,
+  type CatalogDeposit,
   type PriceType,
   type Service,
+  type ServiceDeposit,
   type TeamMember,
 } from './catalog-model'
 import { DescribeServices } from './describe-services'
@@ -203,6 +206,14 @@ export function ServicesPanel({
     professionalIds: [],
     bookings90d: 0,
     promotion: null,
+    deposit: {
+      required: false,
+      mode: 'inherit',
+      percent: null,
+      cents: null,
+      active: false,
+      shareCents: 0,
+    },
   })
 
   // The "+ Novo serviço" button at the top of the panel.
@@ -659,6 +670,7 @@ export function ServicesPanel({
           categories={categories}
           team={data.team ?? []}
           homeEnabled={data.homeService?.enabled === true}
+          depositInfo={data.deposit}
           onClose={(message) => {
             setEditing(null)
             if (message) changed(message)
@@ -733,6 +745,18 @@ function ServiceTile({
           <li>
             <UserRound size={13} aria-hidden />{' '}
             {service.audience === 'women' ? 'Feminino' : 'Masculino'}
+          </li>
+        ) : null}
+        {service.deposit?.required && service.priceType === 'fixed' ? (
+          <li
+            data-warn={!service.deposit.active || undefined}
+            title={
+              service.deposit.active
+                ? 'A cliente paga este valor para reservar.'
+                : 'Sinal ligado, mas ainda não cobrado: falta a chave Pix ou os pagamentos pelo app em Recebimentos.'
+            }
+          >
+            <Banknote size={13} aria-hidden /> Sinal {money(service.deposit.shareCents)}
           </li>
         ) : null}
         {service.bookings90d ? (
@@ -818,7 +842,7 @@ function ServiceTile({
   )
 }
 
-type EditorStep = 'what' | 'price' | 'booking' | 'team' | 'supplies' | 'review'
+type EditorStep = 'what' | 'price' | 'deposit' | 'booking' | 'team' | 'supplies' | 'review'
 
 /**
  * "Novo serviço" in steps: what it is (from a suggestion or typed), price and duration, how the
@@ -831,6 +855,7 @@ function ServiceEditor({
   categories,
   team,
   homeEnabled,
+  depositInfo,
   onClose,
 }: {
   api: ClinicApi
@@ -840,6 +865,7 @@ function ServiceEditor({
   /** Active professionals. With one, she does every service (no question). */
   team: TeamMember[]
   homeEnabled: boolean
+  depositInfo?: CatalogDeposit
   onClose: (message?: string) => void
 }) {
   const [service, setService] = useState(initial)
@@ -854,10 +880,22 @@ function ServiceEditor({
   const [picked, setPicked] = useState<Suggestion | null>(null)
   const [manual, setManual] = useState(!isNew)
   const [writing, setWriting] = useState(false)
+  const noDeposit: ServiceDeposit = {
+    required: false,
+    mode: 'inherit',
+    percent: null,
+    cents: null,
+    active: false,
+    shareCents: 0,
+  }
+  const [dep, setDep] = useState<ServiceDeposit>(initial.deposit ?? noDeposit)
+  const [depositPrice, setDepositPrice] = useState(moneyInput(initial.deposit?.cents ?? 0))
+  const depositCents = dep.mode === 'fixed' ? parseMoney(depositPrice) : null
   const [aiError, setAiError] = useState('')
   const steps: { id: EditorStep; label: string; emoji: string }[] = [
     { id: 'what', label: 'O serviço', emoji: '🔎' },
     { id: 'price', label: 'Preço e tempo', emoji: '💰' },
+    { id: 'deposit', label: 'Sinal', emoji: '💵' },
     { id: 'booking', label: 'Agendamento', emoji: '📅' },
     ...(team.length > 1 ? [{ id: 'team' as const, label: 'Quem faz', emoji: '👥' }] : []),
     ...(isNew ? [] : [{ id: 'supplies' as const, label: 'Produtos', emoji: '🧴' }]),
@@ -875,10 +913,17 @@ function ServiceEditor({
     name: !service.name.trim() ? 'Escreva o nome do serviço.' : '',
     category: !service.category.trim() ? 'Escolha ou escreva uma categoria.' : '',
     price: priceCents == null ? 'Confira o valor. Exemplo: 120,00' : '',
+    deposit:
+      dep.required && dep.mode === 'fixed' && !(depositCents && depositCents > 0)
+        ? 'Confira o valor do sinal. Exemplo: 50,00'
+        : dep.required && dep.mode === 'percent' && !(dep.percent && dep.percent >= 1)
+          ? 'Escolha o percentual do sinal.'
+          : '',
   }
   const stepErrors: Record<EditorStep, string[]> = {
     what: [errors.name, errors.category].filter(Boolean),
     price: [errors.price].filter(Boolean),
+    deposit: [errors.deposit].filter(Boolean),
     booking: [],
     team: [],
     supplies: [],
@@ -973,7 +1018,7 @@ function ServiceEditor({
   async function save() {
     if (Object.values(errors).some(Boolean)) {
       setShowErrors(true)
-      setStep(errors.price ? 'price' : 'what')
+      setStep(errors.price ? 'price' : errors.deposit ? 'deposit' : 'what')
       setState({ status: 'error', message: 'Confira os campos marcados.' })
       return
     }
@@ -993,6 +1038,20 @@ function ServiceEditor({
         // Solo spaces link the only professional; with a team, the ones chosen in "Quem faz".
         ...(team.length ? { professionalIds: solo ? [team[0].id] : who } : {}),
       })
+      const before = initial.deposit
+      const changedDeposit = isNew
+        ? dep.required
+        : dep.required !== before?.required ||
+          dep.mode !== before?.mode ||
+          (dep.mode === 'percent' && dep.percent !== before?.percent) ||
+          (dep.mode === 'fixed' && depositCents !== before?.cents)
+      if (changedDeposit)
+        await api.put(`catalog/services/${service.id}/deposit`, {
+          required: dep.required,
+          mode: dep.mode,
+          percent: dep.mode === 'percent' ? dep.percent : null,
+          cents: dep.mode === 'fixed' ? depositCents : null,
+        })
       if (supplies.dirty) await supplies.save()
       onClose(
         isNew
@@ -1017,6 +1076,14 @@ function ServiceEditor({
     .join(', ')
   const mode = bookingModes.find(({ id }) => id === service.bookingMode)
   const icon = createElement(serviceIcon(service.category, service.name), { size: 22 })
+  // What the client pays to book (the same math the server uses), over the typed price.
+  const depositShare = (() => {
+    if (!dep.required || service.priceType !== 'fixed' || !priceCents) return null
+    if (dep.mode === 'fixed') return depositCents ? Math.min(priceCents, depositCents) : null
+    const percent = dep.mode === 'percent' ? dep.percent : (depositInfo?.clinicPercent ?? 30)
+    if (!percent) return null
+    return Math.min(priceCents, Math.max(1, Math.round((priceCents * percent) / 100)))
+  })()
 
   return (
     <QuickModal
@@ -1290,6 +1357,109 @@ function ServiceEditor({
         </div>
       ) : null}
 
+      {step === 'deposit' ? (
+        <div className="svc-step">
+          {service.priceType !== 'fixed' ? (
+            <p className="settings-muted">
+              O sinal só vale para serviço de preço fixo. Em “Preço e tempo”, escolha “Valor fixo”
+              para cobrar sinal deste serviço.
+            </p>
+          ) : (
+            <>
+              <ToggleRow
+                title="Cobrar sinal deste serviço"
+                description="Parte do preço paga antes para garantir o horário. É descontada do valor final."
+                isSelected={dep.required}
+                onChange={(required) => setDep((current) => ({ ...current, required }))}
+              />
+              {dep.required ? (
+                <>
+                  <div className="svc-pick" role="radiogroup" aria-label="Quanto cobrar de sinal">
+                    {(
+                      [
+                        [
+                          'inherit',
+                          'Padrão do espaço',
+                          `${depositInfo?.clinicPercent ?? 30}% do preço`,
+                        ],
+                        ['percent', 'Outro percentual', 'Só para este serviço'],
+                        ['fixed', 'Valor fixo', 'Sempre o mesmo valor'],
+                      ] as const
+                    ).map(([mode, label, hint]) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="radio"
+                        aria-checked={dep.mode === mode}
+                        onClick={() =>
+                          setDep((current) => ({
+                            ...current,
+                            mode,
+                            percent: mode === 'percent' ? (current.percent ?? 30) : current.percent,
+                          }))
+                        }
+                      >
+                        <strong>{label}</strong>
+                        <small>{hint}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {dep.mode === 'percent' ? (
+                    <div
+                      className="svc-durations"
+                      role="radiogroup"
+                      aria-label="Percentual do sinal"
+                    >
+                      <span>Percentual</span>
+                      <div>
+                        {[...new Set([10, 20, 25, 30, 50, ...(dep.percent ? [dep.percent] : [])])]
+                          .sort((a, b) => a - b)
+                          .map((value) => (
+                            <button
+                              key={value}
+                              type="button"
+                              role="radio"
+                              aria-checked={dep.percent === value}
+                              onClick={() => setDep((current) => ({ ...current, percent: value }))}
+                            >
+                              {value}%
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+                  {dep.mode === 'fixed' ? (
+                    <MoneyField
+                      label="Valor do sinal"
+                      value={depositPrice}
+                      error={showErrors ? errors.deposit : undefined}
+                      onChange={setDepositPrice}
+                    />
+                  ) : null}
+                  {depositShare != null ? (
+                    <p className="svc-find-picked">
+                      <Check size={16} aria-hidden /> A cliente paga {money(depositShare)} para
+                      reservar
+                      {(priceCents ?? 0) > depositShare
+                        ? `; os outros ${money((priceCents ?? 0) - depositShare)} ficam para o atendimento.`
+                        : '.'}
+                    </p>
+                  ) : null}
+                  {depositInfo && !depositInfo.canCollect ? (
+                    <small className="svc-team-warn">
+                      <TriangleAlert size={14} aria-hidden /> O sinal só é cobrado quando o espaço
+                      tem chave Pix ou pagamentos pelo app. Configure em Financeiro → Recebimentos.
+                    </small>
+                  ) : null}
+                </>
+              ) : (
+                <p className="settings-muted">Sem sinal: a cliente reserva sem pagar nada antes.</p>
+              )}
+            </>
+          )}
+        </div>
+      ) : null}
+
       {step === 'booking' ? (
         <div className="svc-step">
           <div className="access-pick" role="radiogroup" aria-label="Como agendar">
@@ -1434,6 +1604,11 @@ function ServiceEditor({
                 <li>
                   <UserRound size={13} aria-hidden />{' '}
                   {service.audience === 'women' ? 'Feminino' : 'Masculino'}
+                </li>
+              ) : null}
+              {depositShare != null ? (
+                <li>
+                  <Banknote size={13} aria-hidden /> Sinal {money(depositShare)}
                 </li>
               ) : null}
             </ul>

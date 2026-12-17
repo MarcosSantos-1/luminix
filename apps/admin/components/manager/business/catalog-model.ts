@@ -11,7 +11,20 @@ export type HomeService = {
   days: number[]
   canManage: boolean
 }
+export type ServiceDeposit = {
+  /** The service asks for a deposit to book. */
+  required: boolean
+  /** inherit: the space's percent; percent: its own; fixed: a value in reais. */
+  mode: 'inherit' | 'percent' | 'fixed'
+  percent: number | null
+  cents: number | null
+  /** Asked at booking right now (fixed price and the space can collect it). */
+  active: boolean
+  /** What the deposit comes to over the list price. */
+  shareCents: number
+}
 export type Service = {
+  deposit?: ServiceDeposit
   /** Also done at the client's home. */
   homeAvailable?: boolean
   id: string
@@ -59,7 +72,15 @@ export type TeamMember = {
   /** Picks the illustration shown without a photo. */
   gender?: string
 }
+export type CatalogDeposit = {
+  scope: string
+  clinicPercent: number
+  /** The space has a Pix key or payments in the app: only then a deposit can be charged. */
+  canCollect: boolean
+  online: boolean
+}
 export type Catalog = {
+  deposit?: CatalogDeposit
   today: string
   canManage: boolean
   /** The active professionals, for "Quem faz". */

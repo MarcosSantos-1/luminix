@@ -1844,6 +1844,10 @@
 .biz-tile-actions .button.svc-pause {
   background: linear-gradient(135deg, #b45309, #f59e0b);
 }
+/* Sinal do serviço ligado mas ainda não cobrado (falta Pix ou Stripe). */
+.biz-tile-facts li[data-warn] {
+  color: #ffd28a;
+}
 /* Remover: botão discreto ao lado de Editar/Pausar; a confirmação troca a linha de ações. */
 .biz-tile-actions .button.svc-remove {
   flex: 0 0 auto;

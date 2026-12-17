@@ -277,6 +277,50 @@ function intersect(left: Period[], right: Period[]): Period[] {
   return result
 }
 
+type DayRow = { is_available?: unknown; periods?: unknown } | undefined
+
+/** First start and last end of a day's hours (breaks ignored); null when there are none. */
+function spanOf(periods: Period[]) {
+  if (!periods.length) return null
+  return [
+    Math.min(...periods.map((item) => minutes(item.start))),
+    Math.max(...periods.map((item) => minutes(item.end))),
+  ] as const
+}
+
+/** Her usual hours with the first start and the last end opened: her breaks stay, but her shift
+ *  ends no longer cap a day the space gave its own hours. */
+function openEnds(periods: Period[]): Period[] {
+  const sorted = [...periods].sort((a, b) => minutes(a.start) - minutes(b.start))
+  return sorted.map((item, index) => ({
+    start: index === 0 ? '00:00' : item.start,
+    end: index === sorted.length - 1 ? '24:00' : item.end,
+  }))
+}
+
+/**
+ * A professional's hours on a date the SPACE gave its own hours ("Personalizado", or a day it
+ * opened). Whoever follows the space works the space's day: her breaks stay, but her usual ends no
+ * longer cap it. That is the only attendant of the space (she and the space are one thing) and
+ * whoever has the same first start and last end as the space's week that weekday (copied hours).
+ * A professional with a shift of her own keeps it inside the space's day, as before. Must match
+ * luminix.schedule_appointment_states.
+ */
+function onSpaceDay(clinicPeriods: Period[], own: DayRow, space: DayRow, solo: boolean): Period[] {
+  const ownOpen = own?.is_available === true
+  const ownPeriods = (own?.periods ?? []) as Period[]
+  const ownSpan = ownOpen ? spanOf(ownPeriods) : null
+  const spaceSpan = space?.is_available === true ? spanOf((space.periods ?? []) as Period[]) : null
+  const sameShift =
+    ownSpan !== null &&
+    spaceSpan !== null &&
+    ownSpan[0] === spaceSpan[0] &&
+    ownSpan[1] === spaceSpan[1]
+  if (solo || sameShift)
+    return ownOpen ? intersect(clinicPeriods, openEnds(ownPeriods)) : clinicPeriods
+  return own ? intersect(clinicPeriods, ownOpen ? ownPeriods : []) : clinicPeriods
+}
+
 /**
  * Where a visit that may pause across the agenda's breaks ends (a combo longer than any single
  * period): the work minutes run inside the periods, in order, and the break is skipped. Returns
@@ -1303,6 +1347,16 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
       })
   }
 
+  /** The only person who attends: the space and she are one thing (same rule as the admin). */
+  async function onlyAttendant(connection: SqlConnection, scope: Scope) {
+    const rows = await connection.query(
+      `SELECT count(*)::integer AS total FROM luminix.professionals
+        WHERE clinic_id = $1 AND status = 'active' AND attends`,
+      [scope.clinicId],
+    )
+    return Number(rows.rows[0]?.total) === 1
+  }
+
   /** Free start times on one local day, per professional (key "" = the single clinic agenda). */
   async function freeSlots(
     connection: SqlConnection,
@@ -1396,6 +1450,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         .filter((row) => row.professional_id != null)
         .map((row) => String(row.professional_id)),
     )
+    const soloAttendant = await onlyAttendant(connection, scope)
     const clinicDay = override.rows[0] ?? weekly.rows[0]
     const clinicPeriods = (clinicDay?.is_available ? clinicDay.periods : []) as Period[]
     const notice = Number(policy.rows[0]?.booking_notice_minutes ?? 0)
@@ -1430,9 +1485,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         : ownDate
           ? intersect(clinicPeriods, (ownDate.is_available ? ownDate.periods : []) as Period[])
           : override.rows[0]
-            ? own
-              ? intersect(clinicPeriods, (own.is_available ? own.periods : []) as Period[])
-              : clinicPeriods
+            ? onSpaceDay(clinicPeriods, own, weekly.rows[0], soloAttendant)
             : own
               ? own.is_available
                 ? (own.periods as Period[])
@@ -1714,6 +1767,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         [scope.clinicId, today, last],
       ),
     ])
+    const soloAttendant = await onlyAttendant(connection, scope)
     const open = (row: { is_available?: unknown; periods?: unknown } | undefined) =>
       (row?.is_available ? row.periods : []) as Period[]
     const days: string[] = []
@@ -1741,9 +1795,12 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         const periods = ownDate
           ? intersect(clinicPeriods, open(ownDate))
           : override
-            ? own
-              ? intersect(clinicPeriods, open(own))
-              : clinicPeriods
+            ? onSpaceDay(
+                clinicPeriods,
+                own,
+                weekly.rows.find((row) => Number(row.weekday) === weekday),
+                soloAttendant,
+              )
             : own
               ? open(own)
               : clinicPeriods

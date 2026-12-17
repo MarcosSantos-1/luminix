@@ -31,13 +31,15 @@ export async function catalogRoutes(
     { schema: { params: clinicRefParams } },
     async (request, reply) =>
       authorized(request, reply, 'agenda:read', async (connection, tenant) => {
-        const [services, promotions, links, usage, today, permissions, team, home] =
+        const [services, promotions, links, usage, today, permissions, team, home, rules] =
           await Promise.all([
             connection.query(
               `SELECT s.id, s.name, coalesce(s.category, 'Cuidados') AS category, s.description,
                     s.price_cents, s.price_type, s.duration_minutes, s.booking_mode, s.audience,
                     s.is_sensitive, s.is_evaluation, s.home_available, s.status, promo.promotion_id, promo.percent, promo.ends_on,
-                    promo.price_cents AS promo_price_cents
+                    promo.price_cents AS promo_price_cents,
+                    s.deposit_required, s.deposit_percent_override, s.deposit_fixed_cents,
+                    luminix.service_requires_deposit(s.clinic_id, s.id) AS deposit_active
                FROM luminix.services s
                LEFT JOIN LATERAL luminix.service_promotion(s.clinic_id, s.id, luminix.clinic_today())
                  promo ON true
@@ -88,7 +90,14 @@ export async function catalogRoutes(
               'SELECT home_service, home_fee_cents, home_days FROM luminix.clinic_profiles WHERE clinic_id = $1',
               [tenant.clinicId],
             ),
+            connection.query(
+              `SELECT deposit_scope, deposit_percent, pix_key IS NOT NULL AS has_pix,
+                      luminix.clinic_online_ready(clinic_id) AS online
+                 FROM luminix.booking_policies WHERE clinic_id = $1`,
+              [tenant.clinicId],
+            ),
           ])
+        const clinicPercent = Number(rules.rows[0]?.deposit_percent ?? 30)
         const count = (rows: Record<string, unknown>[], id: string, field: string) =>
           Number(rows.find((row) => String(row.service_id) === id)?.[field] ?? 0)
         return {
@@ -100,6 +109,13 @@ export async function catalogRoutes(
             feeCents: Number(home.rows[0]?.home_fee_cents ?? 0),
             days: ((home.rows[0]?.home_days ?? []) as unknown[]).map(Number),
             canManage: permissions.has('settings:manage'),
+          },
+          // What the space can charge as a deposit (Pix key or payments in the app).
+          deposit: {
+            scope: String(rules.rows[0]?.deposit_scope ?? 'none'),
+            clinicPercent,
+            canCollect: rules.rows[0]?.has_pix === true || rules.rows[0]?.online === true,
+            online: rules.rows[0]?.online === true,
           },
           team: team.rows.map((row) => {
             let photoUrl: string | null = null
@@ -138,6 +154,33 @@ export async function catalogRoutes(
                   []) as unknown[]
               ).map(String),
               bookings90d: count(usage.rows, id, 'bookings'),
+              deposit: {
+                required: row.deposit_required === true,
+                mode:
+                  row.deposit_fixed_cents != null
+                    ? 'fixed'
+                    : row.deposit_percent_override != null
+                      ? 'percent'
+                      : 'inherit',
+                percent:
+                  row.deposit_percent_override == null
+                    ? null
+                    : Number(row.deposit_percent_override),
+                cents: row.deposit_fixed_cents == null ? null : Number(row.deposit_fixed_cents),
+                // Asked right now at booking (fixed price, and the space can collect it).
+                active: row.deposit_active === true,
+                // Same math as luminix.deposit_share: a fixed value, or a percent of the price.
+                shareCents: (() => {
+                  const price = Number(row.price_cents)
+                  if (row.deposit_fixed_cents != null)
+                    return Math.min(price, Number(row.deposit_fixed_cents))
+                  const percent =
+                    row.deposit_percent_override == null
+                      ? clinicPercent
+                      : Number(row.deposit_percent_override)
+                  return Math.min(price, Math.max(1, Math.round((price * percent) / 100)))
+                })(),
+              },
               promotion:
                 percent == null
                   ? null
@@ -309,6 +352,55 @@ export async function catalogRoutes(
             [tenant.clinicId, request.params.serviceId, request.body.status],
           )
           return { status: request.body.status }
+        },
+        undefined,
+        true,
+      ),
+  )
+
+  // The deposit of one service: on/off and how much (the clinic percent, its own, or a fixed value).
+  app.put<{
+    Params: { clinicId: string; serviceId: string }
+    Body: { required: boolean; mode: string; percent?: number | null; cents?: number | null }
+  }>(
+    '/clinics/:clinicId/catalog/services/:serviceId/deposit',
+    {
+      schema: {
+        params: clinicItemParams('serviceId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['required', 'mode'],
+          properties: {
+            required: { type: 'boolean' },
+            mode: { type: 'string', enum: ['inherit', 'percent', 'fixed'] },
+            percent: { anyOf: [{ type: 'integer', minimum: 1, maximum: 100 }, { type: 'null' }] },
+            cents: {
+              anyOf: [{ type: 'integer', minimum: 1, maximum: 100000000 }, { type: 'null' }],
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'service:manage',
+        async (connection, tenant) => {
+          const { required, mode, percent, cents } = request.body
+          await connection.query(
+            'SELECT luminix.set_service_deposit($1::uuid, $2::uuid, $3, $4, $5, $6)',
+            [
+              tenant.clinicId,
+              request.params.serviceId,
+              required,
+              mode,
+              mode === 'percent' ? (percent ?? null) : null,
+              mode === 'fixed' ? (cents ?? null) : null,
+            ],
+          )
+          return { saved: true }
         },
         undefined,
         true,

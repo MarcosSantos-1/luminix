@@ -214,6 +214,74 @@ describe('service catalog', () => {
   })
 })
 
+describe('service deposit', () => {
+  const id = '6d4a3b20-4444-4c2d-9e8f-000000000001'
+  const url = () => `/clinics/${c('a').id}/catalog/services/${id}/deposit`
+  const deposit = async () =>
+    (await call('owner-a', 'GET', `/clinics/${c('a').id}/catalog`))
+      .json()
+      .services.find((item: { id: string }) => item.id === id).deposit
+  it('turns the deposit on per service, with the clinic percent, its own or a fixed value', async () => {
+    expect(
+      (
+        await call(
+          'owner-a',
+          'PUT',
+          `/clinics/${c('a').id}/catalog/services/${id}`,
+          service({ name: 'Peeling', priceCents: 20000 }),
+        )
+      ).statusCode,
+    ).toBe(200)
+    expect(await deposit()).toMatchObject({ required: false, mode: 'inherit' })
+
+    expect(
+      (await call('reception-a', 'PUT', url(), { required: true, mode: 'inherit' })).statusCode,
+    ).toBe(403)
+    expect(
+      (await call('owner-b', 'PUT', url(), { required: true, mode: 'inherit' })).statusCode,
+    ).toBe(403)
+    expect(
+      (await call('owner-a', 'PUT', url(), { required: true, mode: 'percent', percent: 0 }))
+        .statusCode,
+    ).toBe(400)
+
+    expect(
+      (await call('owner-a', 'PUT', url(), { required: true, mode: 'percent', percent: 25 }))
+        .statusCode,
+    ).toBe(200)
+    expect(await deposit()).toMatchObject({
+      required: true,
+      mode: 'percent',
+      percent: 25,
+      cents: null,
+      shareCents: 5000,
+    })
+    const catalog = (await call('owner-a', 'GET', `/clinics/${c('a').id}/catalog`)).json()
+    expect(catalog.deposit.clinicPercent).toBe(30)
+
+    expect(
+      (await call('owner-a', 'PUT', url(), { required: true, mode: 'fixed', cents: 3000 }))
+        .statusCode,
+    ).toBe(200)
+    expect(await deposit()).toMatchObject({
+      mode: 'fixed',
+      cents: 3000,
+      percent: null,
+      shareCents: 3000,
+    })
+
+    expect(
+      (await call('owner-a', 'PUT', url(), { required: false, mode: 'inherit' })).statusCode,
+    ).toBe(200)
+    expect(await deposit()).toMatchObject({
+      required: false,
+      mode: 'inherit',
+      percent: null,
+      cents: null,
+    })
+  })
+})
+
 describe('promotions and appointment prices', () => {
   const promo = '7c1e5d20-2222-4a3b-8c9d-000000000001'
   it('applies the percent on the site and freezes it in new appointments', async () => {

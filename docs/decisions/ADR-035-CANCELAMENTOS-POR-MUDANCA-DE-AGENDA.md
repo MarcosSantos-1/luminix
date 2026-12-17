@@ -69,3 +69,20 @@ A opção **Liberar agendamento nesta locação** controla a agenda da equipe e 
 
 - O e-mail sai em melhor esforço (falha registrada em log, sem fila/retry).
 - Pendências em [TD-015](../technical-debt/TD-015-CANCELAMENTOS-POR-MUDANCA-DE-AGENDA.md).
+
+## Dia personalizado do espaço e quem o segue (2026-12-17, migration 0182)
+
+Defeito encontrado na Charme & Bela: o espaço personalizou o dia até 21h, mas a profissional
+continuava com o turno habitual até 18h e a área da cliente cruzava os dois, mostrando "Sem horário
+disponível" depois das 18h (o painel do gestor agenda fora do expediente, por isso não aparecia).
+
+Regra agora, no site (`onSpaceDay`, `client/routes.ts`) e na proteção de agendamentos
+(`schedule_appointment_states`): num dia em que o **espaço** tem horário próprio, segue o espaço
+quem é a **única pessoa que atende** ou quem tem **o mesmo primeiro início e último fim** do espaço
+naquele dia da semana. Para quem segue, as pausas habituais ficam, mas o fim do turno deixa de
+limitar o dia (`open_period_ends`); numa única atendente, um dia que o espaço abriu de propósito
+também vale. Quem tem **turno próprio** (início ou fim diferentes) continua dentro do dia do
+espaço, como antes, e o horário de um **dia da própria profissional** ("Planejar semanas") segue
+valendo dentro do espaço. Em espaço com mais de uma pessoa, quem não trabalha naquele dia da semana
+não passa a atender só porque o espaço abriu o dia.
+Testes: `personalized-day.test.ts` (reproduz o caso; falha com a regra anterior).

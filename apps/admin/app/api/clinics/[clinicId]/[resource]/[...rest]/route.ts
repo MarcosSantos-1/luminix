@@ -25,6 +25,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
   PUT: [
     /^whatsapp\/settings$/,
     new RegExp(`^catalog/services/${id}$`, 'i'),
+    new RegExp(`^catalog/services/${id}/deposit$`, 'i'),
     new RegExp(`^catalog/promotions/${id}$`, 'i'),
     new RegExp(`^inventory/items/${id}$`, 'i'),
     new RegExp(

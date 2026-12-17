@@ -10,7 +10,6 @@ let connection: SqlConnection
 let clinic: string
 let slug: string
 let laser: string
-let brush: string
 
 const basic = { sex: 'female', birthDate: '1992-04-10', allergies: 'no', cosmeticAllergy: 'no' }
 const anamnesis = {
@@ -117,15 +116,6 @@ beforeAll(async () => {
       await connection.query(
         `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes, booking_mode, deposit_required)
          VALUES ($1, 'Laser', 15000, 60, 'instant', true) RETURNING id`,
-        [clinic],
-      )
-    ).rows[0].id,
-  )
-  brush = String(
-    (
-      await connection.query(
-        `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes, booking_mode)
-         VALUES ($1, 'Escova', 8000, 60, 'instant') RETURNING id`,
         [clinic],
       )
     ).rows[0].id,

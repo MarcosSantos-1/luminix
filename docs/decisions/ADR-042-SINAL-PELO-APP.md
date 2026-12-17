@@ -67,3 +67,13 @@ valor cheio.
   equipe a revisar faltas e usar **Estornar** quando for devido. As preferências de devolução do
   Pix do espaço são combinados tratados pela equipe. A janela de cancelamento pelo app não define
   direitos legais da cliente. O site exibe a forma de devolução antes do pagamento.
+
+### Sinal no editor do serviço (2026-12-17, migration 0181)
+
+Serviços → Editar ganhou o passo **Sinal**: liga ou desliga o sinal do serviço e escolhe o valor
+(padrão do espaço, percentual próprio ou valor fixo). Grava nas mesmas colunas das Regras
+(`deposit_required`, `deposit_percent_override`, `deposit_fixed_cents`) por
+`PUT /clinics/:id/catalog/services/:id/deposit` (`set_service_deposit`, permissão `service:manage`).
+Ligar o sinal de um serviço num espaço com o sinal desligado passa a política para "serviços
+escolhidos". O cartão do serviço mostra "Sinal R$ X"; em destaque quando está ligado mas ainda não
+é cobrado (falta chave Pix ou pagamentos pelo app). Só vale para preço fixo.

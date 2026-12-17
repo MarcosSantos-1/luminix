@@ -431,6 +431,7 @@ const fixtures: Record<string, unknown> = {
   catalog: {
     today: '2026-11-09',
     canManage: true,
+    deposit: { scope: 'selected', clinicPercent: 30, canCollect: true, online: false },
     team: [
       { id: 'a1b2c3d4-0000-4000-8000-000000000201', name: 'Joana Lima', photoUrl: null },
       { id: 'a1b2c3d4-0000-4000-8000-000000000202', name: 'Maria Aparecida', photoUrl: null },
@@ -451,6 +452,14 @@ const fixtures: Record<string, unknown> = {
       bookings90d: 12 - index * 2,
       promotion:
         index === 1 ? { id: 'p1', percent: 20, endsOn: '2026-11-30', priceCents: 20000 } : null,
+      deposit: {
+        required: index === 0 || index === 1,
+        mode: index === 1 ? 'fixed' : 'inherit',
+        percent: null,
+        cents: index === 1 ? 5000 : null,
+        active: index === 0,
+        shareCents: index === 1 ? 5000 : Math.round(priceCents * 0.3),
+      },
     })),
     promotions: [
       {
