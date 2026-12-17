@@ -318,7 +318,7 @@ export async function staffApiImageWrite(
 /** Onboarding AI: a photo or document as base64, answered after a slow model call. */
 export async function staffApiAiWrite(
   request: Request,
-  path: `/clinics/${string}/onboarding/${'logo-ai' | 'service-import'}`,
+  path: `/clinics/${string}/onboarding/${'logo-ai' | 'service-import' | 'descriptions-ai'}`,
 ) {
   const headers = { 'Cache-Control': 'no-store' }
   const authorization = request.headers.get('authorization') ?? ''
