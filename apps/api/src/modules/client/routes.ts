@@ -2620,8 +2620,11 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             `SELECT a.client_package_id IS NOT NULL AS package, op.amount_cents,
                     now() > a.starts_at - make_interval(mins => coalesce(
                       luminix.client_change_deadline_minutes(a.clinic_id, a.service_id), 0)) AS late,
-                    CASE WHEN a.deposit_status = 'confirmed' AND a.online_payment_status IS NULL
+                    -- Pix to the space: paid and checked, told by her, or still to be paid.
+                    CASE WHEN a.deposit_status IN ('confirmed', 'reported', 'awaiting')
+                           AND a.online_payment_status IS NULL AND a.deposit_cents > 0
                       THEN a.deposit_cents END AS pix_cents,
+                    a.deposit_status AS pix_state,
                     CASE WHEN now() > a.starts_at - make_interval(
                            mins => luminix.client_change_deadline_minutes(a.clinic_id, a.service_id))
                       THEN coalesce(sv.late_change_retention_percent,
@@ -2660,6 +2663,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             ? {}
             : {
                 pixDepositCents: Number(row.pix_cents),
+                pixState: String(row.pix_state),
                 pixReturnCents:
                   Number(row.pix_cents) -
                   Math.round((Number(row.pix_cents) * Number(row.pix_kept_percent)) / 100),

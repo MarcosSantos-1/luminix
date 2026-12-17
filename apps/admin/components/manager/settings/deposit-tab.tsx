@@ -1,6 +1,6 @@
 'use client'
 
-import { Banknote, CircleAlert, KeyRound, ListChecks } from 'lucide-react'
+import { Banknote, CircleAlert, KeyRound, ListChecks, RotateCcw } from 'lucide-react'
 import Image from 'next/image'
 import { useState, type ReactNode } from 'react'
 import { GiftCard } from '@/components/payments/gift-pix-card'
@@ -15,6 +15,7 @@ import { MoneyField, SearchInput, SelectField, TextInputField } from '@/componen
 import { formatPixKey, pixKeyLabels, pixKeyProblem, type PixKeyType } from '@/lib/pix-key'
 import { money, moneyInput, parseMoney } from '../business/format'
 import { useClinicApi, useClinicResource, type ClinicApi } from './clinic-api'
+import { CancelRuleLines } from './cancel-rules'
 import { toBody, toPayload, type RulesResponse } from './rules-settings'
 import {
   LoadError,
@@ -180,6 +181,14 @@ function Editor({
             </div>
           </div>
         ) : null}
+      </SettingsCard>
+
+      <SettingsCard
+        icon={<RotateCcw size={20} />}
+        title="Cancelar e remarcar"
+        description="Até quando a cliente muda o horário pelo app. Depois disso, vale a regra do sinal. É o mesmo ajuste de Regras e combinados."
+      >
+        <CancelRuleLines payload={payload} setPayload={change} />
       </SettingsCard>
 
       {enabled ? (

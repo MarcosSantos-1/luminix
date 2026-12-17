@@ -1,5 +1,6 @@
 'use client'
 
+import { CancelRuleLines } from '@/components/manager/settings/cancel-rules'
 import { ConnectPanel, type ConnectPhase } from '@/components/payments/connect-panel'
 import { Button, Card, toast } from '@heroui/react'
 import { ArrowLeft, ArrowRight, Banknote, Check, CreditCard, Minus } from 'lucide-react'
@@ -303,6 +304,16 @@ export function PaymentsStep({
 
       {current === 'absence' ? (
         <>
+          {editing ? (
+            <Block title="Cancelar e remarcar">
+              <p className="ob2-copy">
+                Até quando a cliente muda o horário pelo app. Depois desse prazo, vale a regra do
+                sinal logo abaixo. É o mesmo ajuste de Configurações → Regras e combinados: mudou
+                aqui, muda lá.
+              </p>
+              <CancelRuleLines payload={payload} setPayload={setPayload} />
+            </Block>
+          ) : null}
           <SinalRules payload={payload} setPayload={setPayload} />
           {depositOn ? (
             <Block title="O que acontece com o dinheiro">

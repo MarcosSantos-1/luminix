@@ -289,6 +289,7 @@ describe('versioned core migration', () => {
       { name: '0177_staff_anamnesis_partial.sql' },
       { name: '0178_delete_service.sql' },
       { name: '0179_cancel_push_money.sql' },
+      { name: '0180_cancel_push_reported_and_client_note.sql' },
     ])
   })
 

@@ -125,3 +125,20 @@ nunca paga ocupa o horário até alguém cancelar. O prazo do pagamento pela Str
 - Testes: `cancel-deposit.test.ts` (dentro do prazo, fora com 50% e 100% de retenção, sem retenção,
   sinal não pago, cancelamento online fechado) e o cenário de cancelamento da cliente em
   `online-payments.test.ts`. A Stripe é simulada; o estorno real depende da conta conectada.
+
+## Alerta ao cancelar, Pix não conferido e espelho do prazo (2026-12-17, migration 0180)
+
+- **Área da cliente (site):** ao cancelar depois do prazo, quando a regra do espaço fica com o sinal,
+  o diálogo vira um alerta ("Atenção: você vai perder o sinal"), com o valor no botão
+  ("Cancelar e perder R$ X"). Quando o espaço vai devolver, a cliente lê que o espaço estornará por
+  Pix e que, em caso de dúvidas, deve falar com o espaço. O app Expo recebe o mesmo texto, sem o
+  destaque vermelho. A prévia (`GET .../cancel`) passa a devolver `pixState` (`confirmed`,
+  `reported`, `awaiting`); sinal ainda não pago não é perda.
+- **Pix informado e não conferido:** cancelar nesse estado não cria devolução registrada (o dinheiro
+  ainda não foi conferido); o push do gestor traz a instrução completa (conferir o extrato e devolver
+  ou ficar, pela regra).
+- **Cancelamento pelo espaço:** o push da cliente diz que o espaço vai devolver o sinal por Pix (ou
+  que o app estorna), com o convite a falar com a clínica.
+- **Prazo em três lugares:** "Cancelar até / Remarcar até / Serviços especiais"
+  (`cancel-rules.tsx`) aparece em Regras e combinados, em Configurações → Sinal e em Recebimentos →
+  Faltas e devoluções. Todos gravam as mesmas regras (`booking-rules`).

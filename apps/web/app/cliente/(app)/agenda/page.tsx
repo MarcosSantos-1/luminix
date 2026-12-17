@@ -2,7 +2,16 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BellRing, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Rows3 } from 'lucide-react'
+import {
+  BellRing,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Rows3,
+  TriangleAlert,
+} from 'lucide-react'
 import {
   answerHomeProposal,
   cancelAppointment,
@@ -12,7 +21,11 @@ import {
   resumePayment,
   useClient,
 } from '../../../../lib/client-app/store'
-import { cancelMoneyNote, type CancelPreview } from '../../../../lib/client-app/cancel-note'
+import {
+  cancelLoss,
+  cancelMoneyNote,
+  type CancelPreview,
+} from '../../../../lib/client-app/cancel-note'
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
 import { toast } from '../../../../components/client-app/toast'
 import {
@@ -518,10 +531,25 @@ export default function AgendaPage() {
                 Remarcar
               </Link>
               {asking?.id === open.id ? (
-                <div className="ca-pay-due" role="alertdialog" aria-label="Cancelar este horário?">
-                  <p>
-                    <strong>Cancelar este horário?</strong>
-                  </p>
+                <div
+                  className={`ca-pay-due${cancelLoss(asking.preview) > 0 ? ' is-loss' : ''}`}
+                  role="alertdialog"
+                  aria-label="Cancelar este horário?"
+                >
+                  {cancelLoss(asking.preview) > 0 ? (
+                    <p className="ca-loss-head">
+                      <TriangleAlert size={20} aria-hidden />
+                      <strong>
+                        {asking.preview?.pixState || asking.preview?.paidCents != null
+                          ? 'Atenção: você vai perder o sinal'
+                          : 'Atenção'}
+                      </strong>
+                    </p>
+                  ) : (
+                    <p>
+                      <strong>Cancelar este horário?</strong>
+                    </p>
+                  )}
                   {asking.preview?.late ? (
                     <p className="ca-flag-note is-strong">
                       Você está cancelando depois do prazo combinado com o espaço.
@@ -539,14 +567,28 @@ export default function AgendaPage() {
                     disabled={busy || asking.preview === undefined || asking.preview?.closed}
                     onClick={async () => {
                       setBusy(true)
+                      const preview = asking.preview
                       const failure = await cancelAppointment(space.summary.slug, open.id)
                       setBusy(false)
                       if (failure) return toast.error('Não foi possível cancelar', failure)
-                      toast.success('Horário cancelado', open.serviceName)
+                      const refund =
+                        preview?.pixState && preview.pixState !== 'awaiting'
+                          ? (preview.pixReturnCents ?? 0) > 0
+                          : false
+                      toast.success(
+                        'Horário cancelado',
+                        refund
+                          ? 'O espaço vai estornar o seu valor por Pix. Em caso de dúvidas, entre em contato com o espaço.'
+                          : open.serviceName,
+                      )
                       setOpen(null)
                     }}
                   >
-                    {busy ? 'Cancelando…' : 'Sim, cancelar'}
+                    {busy
+                      ? 'Cancelando…'
+                      : cancelLoss(asking.preview) > 0
+                        ? `Cancelar e perder ${formatMoney(cancelLoss(asking.preview))}`
+                        : 'Sim, cancelar'}
                   </button>
                   <button
                     type="button"

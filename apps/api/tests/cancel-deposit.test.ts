@@ -259,6 +259,77 @@ describe('cancelamento da cliente com sinal por Pix', () => {
     expect(body).not.toContain('nada a devolver')
   })
 
+  async function reportedVisit(nth: number, hour: string) {
+    const booked = (
+      await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: laser,
+        localStartsAt: `${nextWeekday(nth)}T${hour}`,
+        paymentMethod: 'local',
+        deposit: 'pix',
+      })
+    ).json()
+    await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments/${booked.id}/deposit-paid`)
+    return String(booked.id)
+  }
+
+  it('tells her the state of the deposit before canceling, even when the space has not checked it', async () => {
+    await rules(10080, 100)
+    const reported = await reportedVisit(1, '10:00')
+    expect(
+      (
+        await call('bia-pix', 'GET', `/client/spaces/${slug}/appointments/${reported}/cancel`)
+      ).json(),
+    ).toMatchObject({ late: true, pixState: 'reported', pixDepositCents: 4500, pixReturnCents: 0 })
+    const awaiting = (
+      await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: laser,
+        localStartsAt: `${nextWeekday(2)}T10:00`,
+        paymentMethod: 'local',
+        deposit: 'pix',
+      })
+    ).json()
+    expect(
+      (
+        await call('bia-pix', 'GET', `/client/spaces/${slug}/appointments/${awaiting.id}/cancel`)
+      ).json(),
+    ).toMatchObject({ late: true, pixState: 'awaiting', pixDepositCents: 4500 })
+  })
+
+  it('a Pix she reported but nobody checked: canceling late tells the team what to do', async () => {
+    await rules(10080, 100)
+    const kept = await reportedVisit(3, '10:00')
+    await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments/${kept}/cancel`)
+    let body = await lastStaffPush(kept)
+    expect(body).toContain('ainda não conferiu')
+    expect(body).toContain('o sinal fica com o espaço pela sua regra')
+
+    await rules(10080, 0)
+    const back = await reportedVisit(4, '10:00')
+    await call('bia-pix', 'POST', `/client/spaces/${slug}/appointments/${back}/cancel`)
+    body = await lastStaffPush(back)
+    expect(body).toContain('devolva tudo por Pix')
+  })
+
+  it('when the space cancels a confirmed deposit, the client is told it will be returned', async () => {
+    await rules(60, 0)
+    const id = await confirmedVisit(5)
+    expect(
+      (
+        await call('dona-pix', 'PUT', `/clinics/${clinic}/appointments/${id}/status`, {
+          status: 'canceled',
+          note: 'Imprevisto',
+        })
+      ).statusCode,
+    ).toBe(200)
+    await db.exec('RESET ROLE')
+    const [push] = await sql(
+      "SELECT body FROM luminix.push_outbox WHERE audience = 'client' AND title LIKE '%cancelado%' ORDER BY id DESC LIMIT 1",
+    )
+    await db.exec('SET ROLE luminix_api')
+    expect(String(push?.body)).toContain('O espaço vai devolver R$ 45,00 do seu sinal por Pix')
+    expect(String(push?.body)).toContain('Em caso de dúvidas, fale com a clínica')
+  })
+
   it('a space that closed online cancellation refuses a paid visit', async () => {
     await rules(60, 0)
     const id = await confirmedVisit(11)

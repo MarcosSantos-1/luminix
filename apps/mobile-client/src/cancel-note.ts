@@ -1,17 +1,51 @@
 export type CancelPreview = {
+  /** The deadline to change without cost has passed. */
+  late?: boolean
   paidCents: number | null
   refundCents: number | null
   package: boolean
   /** Past the deadline (or not allowed here): only the space can cancel. */
   closed: boolean
+  /** Sinal already paid to the space's own Pix, and what the rule sends back. */
+  pixDepositCents?: number | null
+  pixReturnCents?: number | null
+  /** The deposit of that Pix: paid and checked, told by her but not checked, or not paid yet. */
+  pixState?: 'confirmed' | 'reported' | 'awaiting'
 }
+
+/** The money the space keeps if she cancels now (what she would lose). */
+export function cancelLoss(preview: CancelPreview | null | undefined) {
+  if (!preview || preview.closed) return 0
+  const { pixDepositCents: pix, paidCents: paid, refundCents: back } = preview
+  if (pix != null) {
+    if (preview.pixState === 'awaiting') return 0
+    return Math.max(0, pix - (preview.pixReturnCents ?? pix))
+  }
+  if (paid == null || back == null) return 0
+  return Math.max(0, paid - back)
+}
+
+const ask = 'Em caso de dúvidas, entre em contato com o espaço.'
 
 /** What canceling does with the money, said before she confirms. Null: could not be checked. */
 export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: number) => string) {
   if (!preview) return 'Se você pagou pelo app, o estorno segue a regra de cancelamento do espaço.'
   if (preview.closed)
     return 'O prazo para cancelar por aqui já passou. Fale com o espaço para saber o que acontece com o que você pagou.'
-  const { paidCents: paid, refundCents: back } = preview
+  const { paidCents: paid, refundCents: back, pixDepositCents: pix } = preview
+  if (pix != null) {
+    const returns = preview.pixReturnCents ?? pix
+    if (preview.pixState === 'awaiting')
+      return preview.late
+        ? `Você ainda não pagou o sinal de ${money(pix)}, então não há valor a perder. Se já pagou, fale com o espaço antes de cancelar.`
+        : 'Você ainda não pagou o sinal. Nada será cobrado.'
+    const check = preview.pixState === 'reported' ? ' O espaço ainda vai conferir o seu Pix.' : ''
+    if (returns >= pix)
+      return `O espaço vai estornar ${money(returns)} do seu sinal por Pix.${check} ${ask}`
+    if (returns > 0)
+      return `O prazo sem custo já passou. O espaço estorna ${money(returns)} por Pix e fica com ${money(pix - returns)} do sinal.${check} ${ask}`
+    return `O prazo sem custo já passou e, pela regra do espaço, você perde o sinal de ${money(pix)}.${check}`
+  }
   if (paid == null || back == null)
     return preview.package ? 'A sessão volta para o seu pacote.' : null
   const when = 'No Pix volta na hora; no cartão, em alguns dias.'
