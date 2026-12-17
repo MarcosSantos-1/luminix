@@ -474,6 +474,18 @@ describe('pagamento do atendimento pelo app', () => {
     for (let tries = 0; tries < 20 && (await status()) !== 'failed'; tries++)
       await new Promise((resolve) => setTimeout(resolve, 25))
     expect(await status()).toBe('failed')
+    // The team is warned in the panel (push) and on Início while the money is stuck.
+    const [warning] = await asOwner(() =>
+      sql(
+        "SELECT title, body FROM luminix.push_outbox WHERE audience = 'staff' AND title LIKE '%Estorno%' ORDER BY id DESC LIMIT 1",
+      ),
+    )
+    expect(warning?.title).toContain('Estorno não concluído')
+    expect(String(warning?.body)).toContain('Tentar de novo')
+    const home = (await call('dona-online', 'GET', `/clinics/${clinic}/dashboard`)).json()
+    expect(home.failedRefunds).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: booked.id })]),
+    )
     refundWorks = true
     expect((await refund(booked.id)).statusCode).toBe(200)
     expect(await visit(booked.id)).toMatchObject({
@@ -808,6 +820,78 @@ describe('pagamento do atendimento pelo app', () => {
     // The retained deposit stays: the team cannot refund it from the panel.
     expect(refund.statusCode).toBe(409)
     expect(await visit(missedId)).toMatchObject({ online_payment_status: 'paid', paid: 5000 })
+  })
+
+  it('the client canceling a visit paid in the app: full refund in time, deposit kept late, and the team is told', async () => {
+    const [priced] = await asOwner(() =>
+      sql("SELECT id FROM luminix.services WHERE clinic_id = $1 AND name = 'Coloração'", [clinic]),
+    )
+    const book = async (hour: string) => {
+      const created = await call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: String(priced.id),
+        localStartsAt: `${nextWeekday()}T${hour}`,
+        paymentMethod: 'card',
+      })
+      expect(created.json()).toMatchObject({ id: expect.any(String) })
+      await hook({ id: `evt_client_cancel_${hour}`, session: `cs_test_${sessions}` })
+      return String(created.json().id)
+    }
+    const startsIn = (id: string, interval: string) =>
+      asOwner(() =>
+        sql(
+          `UPDATE luminix.appointments SET starts_at = now() + $3::interval,
+             ends_at = now() + $3::interval + interval '1 hour' WHERE clinic_id = $1 AND id = $2`,
+          [clinic, id, interval],
+        ),
+      )
+    const staffPush = async () =>
+      String(
+        (
+          await asOwner(() =>
+            sql(
+              "SELECT body FROM luminix.push_outbox WHERE audience = 'staff' AND title LIKE '%cancelado%' ORDER BY id DESC LIMIT 1",
+            ),
+          )
+        )[0]?.body,
+      )
+    const cancel = (id: string) =>
+      call('ana-online', 'POST', `/client/spaces/${slug}/appointments/${id}/cancel`)
+    const preview = async (id: string) =>
+      (await call('ana-online', 'GET', `/client/spaces/${slug}/appointments/${id}/cancel`)).json()
+
+    // In time (deadline 24h): everything is refunded by Stripe.
+    const early = await book('12:00')
+    await startsIn(early, '5 days')
+    expect(await preview(early)).toMatchObject({
+      late: false,
+      paidCents: 20000,
+      refundCents: 20000,
+    })
+    const before = refunds.length
+    const earlyDone = await cancel(early)
+    expect(earlyDone.statusCode).toBe(200)
+    expect(earlyDone.json()).toMatchObject({ ok: true, refunded: true })
+    expect(refunds.slice(before).some((item) => item.endsWith(':20000'))).toBe(true)
+    expect(await visit(early)).toMatchObject({
+      status: 'canceled',
+      online_payment_status: 'refunded',
+    })
+    expect(await staffPush()).toContain('voltam para a cliente pelo estorno automático da Stripe')
+
+    // Late (3 hours before; the rule keeps the deposit of R$ 50): the rest goes back.
+    const late = await book('11:00')
+    await startsIn(late, '3 hours')
+    expect(await preview(late)).toMatchObject({ late: true, paidCents: 20000, refundCents: 15000 })
+    const lateBefore = refunds.length
+    expect((await cancel(late)).json()).toMatchObject({ ok: true, refunded: true })
+    expect(refunds.slice(lateBefore).some((item) => item.endsWith(':15000'))).toBe(true)
+    expect(await visit(late)).toMatchObject({
+      status: 'canceled',
+      online_payment_status: 'partially_refunded',
+      paid: 5000,
+    })
+    const body = await staffPush()
+    expect(body).toContain('voltam R$ 150,00 e R$ 50,00 ficam com o espaço')
   })
 
   it('lists the packages the space sells, with the price one by one', async () => {

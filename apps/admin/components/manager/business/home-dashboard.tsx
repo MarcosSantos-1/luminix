@@ -67,6 +67,8 @@ type Dashboard = {
   /** Sinais por Pix to check (ADR-037); only for who manages the agenda. */
   pendingDeposits?: PendingDeposit[]
   depositReturns?: DepositReturn[]
+  /** Paid in the app, but Stripe could not send the money back: the team retries it. */
+  failedRefunds?: { id: string; startsAt: string; client: string; service: string; cents: number }[]
   pendingGifts?: PendingGift[]
   activity?: {
     entity: string
@@ -327,6 +329,7 @@ export function HomeDashboard({
       : onNavigate(sections.includes('marketing') ? 'Marketing' : 'Serviços')
   const deposits = data.pendingDeposits ?? []
   const returns = data.depositReturns ?? []
+  const failedRefunds = data.failedRefunds ?? []
   const reported = deposits.filter((item) => item.status === 'reported').length
   const gifts = data.pendingGifts ?? []
   const paidGifts = gifts.filter((item) => item.reported).length
@@ -355,6 +358,20 @@ export function HomeDashboard({
               : `${deposits.length === 1 ? '1 reserva aguarda' : `${deposits.length} reservas aguardam`} o pagamento do sinal.`,
             icon: QrCode,
             action: { label: 'Conferir', onPress: () => setQuick('deposits') },
+          },
+        ]
+      : []),
+    ...(failedRefunds.length
+      ? [
+          {
+            id: 'failed-refunds',
+            title: 'Estorno não concluído',
+            text:
+              failedRefunds.length === 1
+                ? `A Stripe não devolveu ${money(failedRefunds[0]!.cents)} para ${failedRefunds[0]!.client}. Abra o atendimento na agenda e toque em Tentar de novo.`
+                : `${failedRefunds.length} estornos não foram concluídos pela Stripe. Abra os atendimentos na agenda e toque em Tentar de novo.`,
+            icon: AlertTriangle,
+            action: { label: 'Abrir agenda', onPress: () => onNavigate('Agenda') },
           },
         ]
       : []),

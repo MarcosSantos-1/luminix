@@ -113,3 +113,15 @@ nunca paga ocupa o horário até alguém cancelar. O prazo do pagamento pela Str
   `payments-step.tsx`); revisar quando mudarem.
 - **Site:** o formato Links nasce com os contatos preenchidos, sem galeria; o último passo oferece
   enviar o link pelo número de suporte (`POST .../whatsapp/site-link`, sujeito à lista do piloto).
+
+## Aviso ao gestor no cancelamento e estorno que falha (2026-12-17, migration 0179)
+
+- **Cancelamento pela cliente:** o push do gestor passa a dizer o que fazer com o dinheiro já pago.
+  Sinal por Pix: "Devolva o sinal de R$ X por Pix (fora do app)", "Devolva R$ X; R$ Y ficam com o
+  espaço" ou "fica com o espaço: nada a devolver", conforme prazo e retenção. Pago no app (Stripe):
+  informa se volta tudo, parte ou nada pelo estorno automático. Sem sinal pago, a mensagem não muda.
+- **Estorno que a Stripe não concluiu:** `finish_refund` envia push (categoria `deposits`) e o
+  Início mostra "Estorno não concluído" até a equipe usar "Tentar de novo" no atendimento.
+- Testes: `cancel-deposit.test.ts` (dentro do prazo, fora com 50% e 100% de retenção, sem retenção,
+  sinal não pago, cancelamento online fechado) e o cenário de cancelamento da cliente em
+  `online-payments.test.ts`. A Stripe é simulada; o estorno real depende da conta conectada.

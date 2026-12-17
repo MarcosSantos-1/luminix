@@ -351,6 +351,18 @@ export async function insightsRoutes(
               ORDER BY a.starts_at LIMIT 30`,
             [tenant.clinicId],
           )
+          // Paid in the app (Stripe) and the automatic refund did not go through: it waits for the team.
+          const failed = await connection.query(
+            `SELECT a.id, a.starts_at, s.name AS service, c.display_name AS client,
+                    coalesce(op.refund_cents, op.amount_cents) AS cents
+               FROM luminix.online_payments op
+               JOIN luminix.appointments a ON a.clinic_id = op.clinic_id AND a.id = op.appointment_id
+               JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+               JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+              WHERE op.clinic_id = $1 AND op.refund_status = 'failed'
+              ORDER BY a.starts_at LIMIT 30`,
+            [tenant.clinicId],
+          )
           // Presentes paid to the space's own Pix, still to be confirmed.
           const gifts = await connection.query(
             `SELECT g.id, g.amount_cents, g.recipient_name, g.reported_at, g.disputed_at,
@@ -374,6 +386,13 @@ export async function insightsRoutes(
             item: String(row.item),
             cents: toNumber(row.amount_cents),
             reported: Boolean(row.reported_at) && !row.disputed_at,
+          }))
+          result.failedRefunds = failed.rows.map((row) => ({
+            id: String(row.id),
+            startsAt: new Date(String(row.starts_at)).toISOString(),
+            client: String(row.client),
+            service: String(row.service),
+            cents: toNumber(row.cents),
           }))
           result.depositReturns = returns.rows.map((row) => ({
             id: String(row.id),
