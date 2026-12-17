@@ -4,6 +4,8 @@ import { Label, Slider } from '@heroui/react'
 import {
   Blend,
   Droplets,
+  Moon,
+  Sun,
   Layers2,
   Palette,
   ChevronDown,
@@ -22,8 +24,10 @@ import {
 } from 'react'
 import { ThemePicker } from '@/components/space-theme'
 import { isPerfLite, setPerfMode } from '@/lib/performance'
-import { spaceThemes, type SpaceTheme } from '@/lib/space-theme'
+import { managerAppearanceKey, spaceThemes, type SpaceTheme } from '@/lib/space-theme'
 import './manager-appearance.css'
+import './manager-light.generated.css'
+import './manager-light.css'
 
 const controls = [
   { key: 'opacity', label: 'Opacidade', min: 10, max: 90, unit: '%' },
@@ -52,9 +56,10 @@ const presets = [
   },
 ]
 
-type Appearance = { glass: Glass | null; theme: SpaceTheme | null }
-const deviceKey = 'luminix.admin.appearance.v1'
-const defaults: Appearance = { glass: null, theme: null }
+type Mode = 'dark' | 'light'
+type Appearance = { glass: Glass | null; theme: SpaceTheme | null; mode: Mode }
+const deviceKey = managerAppearanceKey
+const defaults: Appearance = { glass: null, theme: null, mode: 'dark' }
 let temporary: string | null = null
 
 function parseAppearance(raw: string | null): Appearance {
@@ -72,6 +77,7 @@ function parseAppearance(raw: string | null): Appearance {
     return {
       glass: valid ? glass : null,
       theme: spaceThemes.find(({ id }) => id === item?.theme)?.id ?? null,
+      mode: item?.mode === 'light' ? 'light' : 'dark',
     }
   } catch {
     return defaults
@@ -139,7 +145,7 @@ export function ManagerAppearanceShell({
 }) {
   const raw = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
   const appearance = useMemo(() => parseAppearance(raw), [raw])
-  const { glass: saved, theme } = appearance
+  const { glass: saved, theme, mode } = appearance
   const mobile = useSyncExternalStore(subscribeMobile, mobileSnapshot, () => false)
   const active = saved ?? (mobile ? mobileInitial : initial)
   const value = active
@@ -166,6 +172,14 @@ export function ManagerAppearanceShell({
     }
   }, [theme])
 
+  // The light mode lives on <html>: dialogs, menus and toasts are portaled out of the shell.
+  useEffect(() => {
+    document.documentElement.dataset.managerMode = mode
+    return () => {
+      delete document.documentElement.dataset.managerMode
+    }
+  }, [mode])
+
   /** Lite mode (lib/performance.ts): known only in the browser, read once on mount. */
   const [lite, setLite] = useState(false)
   useEffect(() => {
@@ -184,7 +198,7 @@ export function ManagerAppearanceShell({
     '--manager-glass-edge': `${Math.round(active.edge * 0.65)}%`,
   } as CSSProperties
   return (
-    <div {...shell} data-manager-glass="custom" style={style}>
+    <div {...shell} data-manager-glass="custom" data-manager-mode={mode} style={style}>
       {children}
       <div
         id="manager-glass-panel"
@@ -206,6 +220,24 @@ export function ManagerAppearanceShell({
             <X size={18} />
           </button>
         </header>
+        <div className="manager-mode-picker" role="group" aria-label="Modo do painel">
+          {(
+            [
+              { id: 'dark', label: 'Escuro', icon: Moon },
+              { id: 'light', label: 'Claro', icon: Sun },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => save({ ...appearance, mode: id })}
+            >
+              <Icon size={16} aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
         <details className="manager-palette-picker" open>
           <summary>
             <Palette size={16} aria-hidden />
@@ -284,7 +316,7 @@ export function ManagerAppearanceShell({
         <button
           className="manager-glass-reset"
           type="button"
-          disabled={!saved && !theme}
+          disabled={!saved && !theme && mode === 'dark'}
           onClick={() => save(defaults)}
         >
           <RotateCcw size={15} aria-hidden />

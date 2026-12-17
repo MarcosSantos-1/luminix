@@ -160,3 +160,14 @@ do backend; Configurações mostra os dados reais da clínica e o código de ace
 **Ajustar design** fica no cabeçalho do desktop e no menu de perfil do celular em todas as seções. A página de recebimentos também oferece o atalho no cabeçalho. O editor ajusta o material dos cards, controles e navegação e permite escolher a paleta do painel. A preferência fica no navegador, vale para todas as seções e abas abertas e não exige gravação na API da clínica. Ao abrir o painel pela primeira vez após a atualização, um ajuste anterior da Home é reaproveitado se existir para o espaço e a pessoa atuais.
 
 **Restaurar padrão** recupera as superfícies translúcidas originais e a paleta do espaço. O tema da vitrine, o site publicado e os aplicativos continuam sob os controles de personalização da clínica. O rodapé do Início oferece o tour no menu **Debug**.
+
+### Modo claro do gestor — 2026-12-17
+
+**Ajustar design** tem a chave **Escuro / Claro** (por dispositivo, junto da paleta, em `luminix.admin.appearance.v1`). No claro os cards ficam brancos, o texto escuro e a cor do tema aparece só nos destaques; cada paleta ganha a sua versão clara. O modo vale para todo o gestor (`/dashboard` e `/c/:clinicId`) e é aplicado em `<html data-manager-mode>`, antes da primeira pintura (script de boot em `lib/space-theme.ts`), porque diálogos, menus e avisos saem do shell por portal.
+
+Implementação, em duas camadas sob `:root[data-manager-mode='light']` (o escuro não é alterado):
+
+- `components/manager/manager-light.generated.css`: gerado por `pnpm --filter @luminix/admin light:generate` a partir dos CSS do gestor (branco/preto translúcido vira card branco ou tinta, texto pastel escurece, tintas do accent ficam suaves, estados selecionados viram accent cheio). **Rode o gerador depois de mudar cores nos CSS do gestor e comite o resultado.**
+- `components/manager/manager-light.css`: tokens (`--ml-*`; no claro `--space-deep` vira superfície clara e `--space-highlight` vira o tom escuro do accent), logo, botões neon e exceções à mão. Tem prioridade sobre o gerado.
+
+Fora do escopo: editor do site (`site-editor.css`), vitrine, onboarding e site publicado. Limite conhecido: as telas só foram conferidas visualmente na prévia `/dashboard` e na fixture `/qa-settings-local` (Início, Agenda, Clientes, Serviços, Marketing, Configurações); Financeiro, Estoque, Relatórios e Mídia reais dependem de dados da API e devem ser revisados com uma clínica de teste.

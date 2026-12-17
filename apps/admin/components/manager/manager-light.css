@@ -1,0 +1,184 @@
+/*
+ * Modo claro do painel ("Ajustar design" > Claro): cartões brancos, texto escuro, a cor do tema só
+ * nos destaques. O marcador é <html data-manager-mode="light"> (diálogos, menus e avisos saem do
+ * shell por portal, então não dá para prender o modo ao shell).
+ *
+ * Duas camadas, ambas sob :root[data-manager-mode='light'], ou seja, o escuro não muda:
+ *   1. manager-light.generated.css: conversão automática do branco/preto translúcido dos CSS do
+ *      gestor (scripts/generate-manager-light.mjs).
+ *   2. Este arquivo: tokens, superfícies do "vidro" e exceções à mão. Tem prioridade sobre o gerado.
+ */
+
+/*
+ * Tokens. As cores base saem do accent do tema (--space-accent), então cada tema ganha a sua
+ * versão clara. Definidos em <body> (que pode ter a paleta do dispositivo), no shell e nos
+ * diálogos, porque o manager.css também define tokens neles.
+ */
+:root[data-manager-mode='light'] body,
+:root[data-manager-mode='light']
+  :is(.manager-shell, .manager-dialog, .manager-account-menu, .manager-glass-editor) {
+  color-scheme: light;
+  --ml-ink: color-mix(in srgb, var(--space-accent, #d6246e) 22%, #1b0e15);
+  --ml-ink-soft: color-mix(in srgb, var(--space-accent, #d6246e) 16%, #6a5760);
+  --ml-accent: var(--space-accent, #d6246e);
+  --ml-accent-ink: color-mix(in srgb, var(--space-accent, #d6246e) 78%, #000);
+  --ml-page: color-mix(in srgb, var(--space-accent, #d6246e) 6%, #fbf8f9);
+  --ml-card: #fff;
+  --ml-line: color-mix(in srgb, var(--space-accent, #d6246e) 14%, #e6dde1);
+  --ml-tint: color-mix(in srgb, var(--space-accent, #d6246e) 9%, #fff);
+  --ml-tint-strong: color-mix(in srgb, var(--space-accent, #d6246e) 16%, #fff);
+
+  /*
+   * O escuro usa --space-deep como superfície e --space-highlight como texto/ícone claro.
+   * No claro eles se invertem: pílulas, menus, diálogos e painéis ficam claros sem tocar neles.
+   */
+  --space-deep: var(--ml-tint);
+  --space-highlight: var(--ml-accent-ink);
+
+  --foreground: var(--ml-ink);
+  --muted: var(--ml-ink-soft);
+  --accent: var(--ml-accent);
+  --accent-foreground: #fff;
+  --surface: var(--ml-card);
+  --surface-foreground: var(--ml-ink);
+  --field-background: #fff;
+  --field-foreground: var(--ml-ink);
+  --field-placeholder: color-mix(in srgb, var(--ml-ink-soft) 70%, #fff);
+  --focus: var(--ml-accent);
+  --manager-text: var(--ml-ink);
+  --manager-muted: var(--ml-ink-soft);
+  --manager-surface: var(--ml-tint);
+  --manager-border: var(--ml-line);
+  color: var(--ml-ink);
+}
+
+/* Fundo da página: claro, com um toque da cor do tema (no lugar da arte escura). */
+:root[data-manager-mode='light'] .manager-shell::before,
+:root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom']::before {
+  background-color: var(--ml-page);
+  background-image:
+    radial-gradient(
+      circle at 92% -6%,
+      color-mix(in srgb, var(--ml-accent) 16%, transparent),
+      transparent 46%
+    ),
+    radial-gradient(
+      circle at -8% 104%,
+      color-mix(in srgb, var(--ml-accent) 10%, transparent),
+      transparent 42%
+    );
+}
+
+/* O "vidro" vira cartão branco: as mesmas peças que já seguem as variáveis do vidro. */
+:root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom'] {
+  --manager-glass-fill: var(--ml-card);
+  --manager-glass-rim: var(--ml-line);
+  --manager-glass-material: var(--ml-card);
+}
+/* Sem desfoque: sobre fundo claro ele só custa desempenho. A cor e a borda já vêm das variáveis acima. */
+:root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom'] * {
+  backdrop-filter: none;
+}
+
+/* Destaques "neon" (cartões de ação, horários): continuam coloridos, com texto branco. */
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  :is(.manager-main, .manager-header-actions)
+  .lx-neon.button {
+  color: #fff;
+  border: 1px solid #ffffff59;
+  background: linear-gradient(
+    145deg,
+    var(--ml-accent),
+    color-mix(in srgb, var(--ml-accent) 62%, #000)
+  );
+  box-shadow:
+    0 10px 22px color-mix(in srgb, var(--ml-accent) 30%, transparent),
+    inset 0 1px #ffffff70;
+  backdrop-filter: none;
+}
+
+/* Botões "de vidro" são botões primários com o fundo trocado: aqui o texto vira tinta. */
+:root[data-manager-mode='light']
+  :is(
+    .manager-main .button--secondary:not(.lx-neon),
+    .manager-action.button:not(.lx-neon),
+    .manager-shortcuts .button:not(.lx-neon),
+    .manager-search-trigger,
+    .manager-design-trigger,
+    .manager-icon-button.button,
+    .manager-collapse,
+    .manager-brand
+  ) {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .manager-shell .button:hover {
+  background-color: var(--ml-tint);
+}
+
+/* Logo: a versão rosa da marca no lugar da branca; nos outros temas recolore pelo filtro da arte. */
+:root[data-manager-mode='light'] .manager-shell .manager-brand-word {
+  content: url('/brand/logo-letter-default.webp');
+  filter: var(--space-art-filter, none);
+}
+:root[data-manager-mode='light'] .manager-shell .manager-brand-mark {
+  filter: brightness(0) saturate(100%) invert(18%) sepia(75%) saturate(4000%) hue-rotate(320deg);
+}
+
+/* Avatar do menu da conta. */
+:root[data-manager-mode='light'] .manager-profile .avatar {
+  color: #fff;
+  background: linear-gradient(135deg, var(--ml-accent), var(--ml-accent-ink));
+}
+
+/* Etiquetas de status: pastel sobre fundo claro (no escuro são pastel sobre fundo escuro). */
+:root[data-manager-mode='light'] .manager-status.chip {
+  color: #166534;
+  background: #dcfce7;
+}
+:root[data-manager-mode='light'] .manager-status.pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+/* Painel "Ajustar design": branco; vidro (opacidade, desfoque...) não existe no claro, então some. */
+:root[data-manager-mode='light'] .manager-glass-editor {
+  color: var(--ml-ink);
+  background: var(--ml-card);
+  border-color: var(--ml-line);
+  box-shadow: 0 16px 52px rgb(40 12 28 / 20%);
+}
+:root[data-manager-mode='light']
+  .manager-glass-editor
+  :is(
+    .manager-glass-presets,
+    .manager-glass-sliders,
+    label.manager-glass-color:not(.manager-perf-toggle)
+  ) {
+  display: none;
+}
+:root[data-manager-mode='light']
+  .manager-glass-editor
+  :is(.manager-mode-picker button[aria-pressed='true'], .space-theme-option[aria-pressed='true']) {
+  color: #fff;
+  background: var(--ml-accent);
+  border-color: var(--ml-accent);
+}
+:root[data-manager-mode='light'] .manager-glass-editor .space-theme-option[aria-pressed='true'] {
+  color: var(--ml-ink);
+  background: var(--ml-tint-strong);
+  outline-color: var(--ml-accent);
+}
+
+/* Carregando: o esqueleto do HeroUI é branco translúcido, invisível sobre cartão branco. */
+:root[data-manager-mode='light'] .skeleton {
+  background-color: color-mix(in srgb, var(--ml-ink) 8%, transparent);
+}
+:root[data-manager-mode='light'] .skeleton--shimmer::before {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--ml-ink) 7%, transparent),
+    transparent
+  );
+}

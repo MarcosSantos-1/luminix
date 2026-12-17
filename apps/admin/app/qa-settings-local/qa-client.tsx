@@ -65,6 +65,7 @@ const fixtures: Record<string, unknown> = {
     profile: {
       name: 'Studio Lumière',
       ownerName: 'Maria Aparecida',
+      category: 'estetica-facial',
       email: 'maria@example.com',
       phone: '+5511987654321',
       whatsapp: '+5511987654321',
@@ -1336,6 +1337,8 @@ export default function QASettings({
             nextBefore: null,
           } as T
         }
+        if (path === 'first-steps')
+          return { services: 6, hours: true, published: false, clients: 3, appointments: 4 } as T
         if (path === 'notices')
           return {
             notices: [

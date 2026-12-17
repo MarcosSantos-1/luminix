@@ -1,0 +1,311 @@
+/*
+ * Gera components/manager/manager-light.generated.css: a versão clara (modo "Claro" de
+ * "Ajustar design") de cada regra dos CSS do gestor que usa branco/preto translúcido pensado para
+ * fundo escuro. O escuro continua sendo a fonte da verdade; nada do que ele define é alterado.
+ *
+ *   pnpm --filter @luminix/admin light:generate
+ *
+ * Regras de conversão (sempre sob :root[data-manager-mode='light']):
+ *   - texto branco (color/fill/stroke)  -> tinta escura, mantendo a opacidade;
+ *   - fundo branco translúcido          -> tinta escura bem suave (vira "camada" sobre o cartão);
+ *   - fundo preto translúcido           -> idem, mais suave (campos e cavidades);
+ *   - borda/contorno branco translúcido -> --ml-line;
+ *   - gradientes com branco translúcido -> mesma troca do fundo.
+ *   Fica como está: texto branco sobre fundo colorido (gradiente/accent, botões primários,
+ *   estados selecionados), sombras e véus (overlay/backdrop/scrim).
+ * Exceções e retoques à mão ficam em manager-light.css (carregado depois).
+ * Fora do escopo: o editor do site (site-editor.css), que é uma página própria, fora do gestor.
+ */
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import postcss from 'postcss'
+import * as prettier from 'prettier'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const outFile = join(root, 'components/manager/manager-light.generated.css')
+const PREFIX = ":root[data-manager-mode='light']"
+
+const sources = [
+  'app/dashboard/manager.css',
+  'components/payments/connect-panel.css',
+  'components/payments/receipts.css',
+  'components/ui/fields.css',
+  'components/ui/color-picker.css',
+  'components/ui/scrollbar.css',
+]
+function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) walk(path)
+    else if (name.endsWith('.css') && !/manager-light|manager-appearance/.test(name))
+      sources.push(relative(root, path).replaceAll('\\', '/'))
+  }
+}
+walk(join(root, 'components/manager'))
+
+const colorToken =
+  /#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{4}\b|#[0-9a-fA-F]{3}\b|\brgba?\([^)]*\)|\bwhite\b|\bblack\b/g
+
+/** { r, g, b, a } de um token de cor simples, ou null (var(), color-mix etc.). */
+function parseColor(token) {
+  const t = token.toLowerCase()
+  if (t === 'white') return { r: 255, g: 255, b: 255, a: 1 }
+  if (t === 'black') return { r: 0, g: 0, b: 0, a: 1 }
+  if (t.startsWith('#')) {
+    let h = t.slice(1)
+    if (h.length <= 4) h = [...h].map((c) => c + c).join('')
+    const n = (i) => parseInt(h.slice(i, i + 2), 16)
+    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 }
+  }
+  const m = t.match(/rgba?\(([^)]*)\)/)
+  if (!m) return null
+  const p = m[1].split(/[\s,/]+/).filter(Boolean)
+  if (p.length < 3 || p.slice(0, 3).some((v) => Number.isNaN(Number(v)))) return null
+  let a = 1
+  if (p[3] !== undefined) a = p[3].endsWith('%') ? parseFloat(p[3]) / 100 : Number(p[3])
+  return { r: +p[0], g: +p[1], b: +p[2], a }
+}
+function rgbToHsl({ r, g, b }) {
+  r /= 255
+  g /= 255
+  b /= 255
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  if (max === min) return { h: 0, s: 0, l }
+  const d = max - min
+  const sat = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  const h =
+    max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: h * 60, s: sat, l }
+}
+const luminance = ({ r, g, b }) => {
+  const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+}
+/** Tom claro/pastel (texto pensado para fundo escuro)? Branco puro fica de fora (tem regra própria). */
+const isPastel = (c) => c && !isWhite(c) && !isBlack(c) && luminance(c) >= 0.38
+/** O mesmo tom, escurecido o bastante para ler sobre branco. Cinza claro vira a tinta suave. */
+function darken(c) {
+  const { h, s } = rgbToHsl(c)
+  if (s < 0.14) return ink(Math.min(1, c.a))
+  const sat = Math.round(Math.min(0.85, Math.max(s, 0.45)) * 100)
+  const out = `hsl(${Math.round(h)} ${sat}% 27%`
+  return c.a < 0.98 ? `${out} / ${Math.round(c.a * 100)}%)` : `${out})`
+}
+/** Fundo escuro e translúcido (marrom, verde-escuro...) vira o mesmo tom bem claro. */
+const isDarkTint = (c) =>
+  c && !isBlack(c) && c.a < 0.85 && luminance(c) < 0.12 && rgbToHsl(c).s > 0.12
+function lightTint(c) {
+  const { h, s } = rgbToHsl(c)
+  return `hsl(${Math.round(h)} ${Math.round(Math.min(s, 0.9) * 100)}% 94%)`
+}
+/** Borda pastel/translúcida: o mesmo tom, mais escuro, para aparecer sobre branco. */
+function borderTone(c) {
+  const { h, s } = rgbToHsl(c)
+  return `hsl(${Math.round(h)} ${Math.round(Math.max(s, 0.4) * 100)}% 45% / ${Math.round(Math.min(1, c.a * 1.3) * 100)}%)`
+}
+const isWhite = (c) => c && c.r >= 250 && c.g >= 250 && c.b >= 250
+const isBlack = (c) => c && c.r <= 12 && c.g <= 12 && c.b <= 12
+const pct = (a) => `${Math.max(1, Math.round(a * 100))}%`
+const ink = (a) =>
+  a >= 0.98 ? 'var(--ml-ink)' : `color-mix(in srgb, var(--ml-ink) ${pct(a)}, transparent)`
+
+const textProps = /^(color|fill|stroke|caret-color|-webkit-text-fill-color)$/
+const bgProps = /^(background|background-color|background-image)$/
+const borderProps = /^(border(-[a-z]+)*(-color)?|outline(-color)?|column-rule(-color)?)$/
+const veil = /overlay|backdrop|scrim|veil|dim\b/i
+/** Estados (hover/selecionado) e pecinhas finas precisam de tinta visível, não de branco liso. */
+const tintSelector =
+  /:hover|:focus|:active|:disabled|\[aria-pressed|\[aria-selected|\[aria-current|\[data-|is-active|is-selected|skeleton|track|progress|meter|divider|separator|\brule\b|handle|thumb|switch|kbd|badge|chip|pill|tag\b|dot\b/i
+const keepWhiteSelector =
+  /button--primary|lx-neon|is-selected|is-active|is-picked|is-on\b|aria-pressed=['"]?true|aria-selected=['"]?true|aria-checked=['"]?true|data-selected|data-pressed|--danger|--accent|-cta\b|\.chip--accent/
+
+/** O fundo da regra é colorido (accent, gradiente ou cor opaca)? Então o texto branco fica. */
+function hasColoredBg(rule) {
+  let colored = false
+  rule.walkDecls(bgProps, (d) => {
+    // color-mix(cor N%, outra) com N < 60 é uma tinta suave, não um fundo colorido.
+    const v = d.value
+      .replace(/\s+/g, ' ')
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .replace(
+        /color-mix\(in srgb,\s*(?:var\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-z]+)\s+(\d{1,2})%\s*,[^()]*\)/g,
+        (all, n) => (Number(n) < 60 ? '' : all),
+      )
+    if (/var\(--space-(accent|neon|accent-soft|accent-2)/.test(v)) colored = true
+    for (const token of v.match(colorToken) ?? []) {
+      const c = parseColor(token)
+      if (c && c.a >= 0.6 && !isWhite(c) && !isBlack(c)) colored = true
+      if (c && isBlack(c) && c.a >= 0.6) colored = true
+    }
+  })
+  return colored
+}
+
+/** Aplica fn aos pedaços do valor que ficam fora de var(...) (o fallback de var já é a cor do escuro). */
+function mapOutsideVar(value, fn) {
+  return value
+    .split(/(var\((?:[^()]|\([^()]*\))*\))/)
+    .map((part) => (part.startsWith('var(') ? part : fn(part)))
+    .join('')
+}
+
+/** Troca os tokens de cor de um valor segundo o tipo da propriedade. Retorna null se nada mudou. */
+function convert(prop, value, rule) {
+  value = value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
+  const selector = rule.selector
+  if (textProps.test(prop)) {
+    if (keepWhiteSelector.test(selector) || hasColoredBg(rule)) return null
+    let changed = false
+    const out = mapOutsideVar(value, (part) =>
+      part.replace(colorToken, (token) => {
+        const c = parseColor(token)
+        if (isWhite(c)) {
+          changed = true
+          return ink(c.a)
+        }
+        if (isPastel(c)) {
+          changed = true
+          return darken(c)
+        }
+        return token
+      }),
+    )
+    return changed ? out : null
+  }
+  if (bgProps.test(prop)) {
+    if (veil.test(selector)) return null
+    let changed = false
+    // Selecionado/ativo/primário: texto branco, então o fundo vira o accent cheio (e não vidro).
+    if (keepWhiteSelector.test(selector)) {
+      const solid = value.replace(
+        /color-mix\(in srgb,\s*var\(--space-(?:accent|highlight)[^)]*\)\s+\d{1,2}%\s*,\s*(?:[^()]|\([^()]*\))*\)/g,
+        'var(--ml-accent)',
+      )
+      return solid !== value ? solid : null
+    }
+    // Tinta do accent (color-mix(accent N%, algo), N < 60): no escuro é N% de rosa sobre vidro
+    // escuro; no claro vira ~30% disso sobre BRANCO opaco, para o cartão ficar branco com um toque.
+    if (!keepWhiteSelector.test(selector)) {
+      const softer = value.replace(
+        /color-mix\(in srgb,\s*(var\(--space-(?:accent|highlight)[^)]*\))\s+(\d{1,2})%\s*,\s*(?:[^()]|\([^()]*\))*\)/g,
+        (all, accent, n) =>
+          Number(n) < 60
+            ? `color-mix(in srgb, ${accent} ${Math.max(4, Math.round(Number(n) * 0.3))}%, #fff)`
+            : all,
+      )
+      if (softer !== value) {
+        changed = true
+        value = softer
+      }
+    }
+    const out = mapOutsideVar(value, (part) =>
+      part.replace(colorToken, (token) => {
+        const c = parseColor(token)
+        // Vidro fraco (branco < 11%): no claro é cartão branco. Mais forte, ou estado/pecinha: tinta.
+        if (isWhite(c) && c.a < 0.11 && !tintSelector.test(selector)) {
+          changed = true
+          return '#fff'
+        }
+        if (isWhite(c) && c.a < 0.5) {
+          changed = true
+          return ink(c.a * 0.5)
+        }
+        if (isBlack(c) && c.a < 0.5) {
+          changed = true
+          return ink(c.a * 0.35)
+        }
+        if (isDarkTint(c)) {
+          changed = true
+          return lightTint(c)
+        }
+        return token
+      }),
+    )
+    return changed ? out : null
+  }
+  if (borderProps.test(prop)) {
+    let changed = false
+    const out = mapOutsideVar(value, (part) =>
+      part.replace(colorToken, (token) => {
+        const c = parseColor(token)
+        if ((isWhite(c) || isBlack(c)) && c.a < 1) {
+          changed = true
+          return 'var(--ml-line)'
+        }
+        if (c && c.a < 0.9 && (isPastel(c) || isDarkTint(c))) {
+          changed = true
+          return borderTone(c)
+        }
+        return token
+      }),
+    )
+    return changed ? out : null
+  }
+  return null
+}
+
+function prefixSelector(selector) {
+  return selector
+    .split(/,(?![^(]*\))/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => (/^(html|:root|body)\b/.test(part) ? null : `${PREFIX} ${part}`))
+    .filter(Boolean)
+    .join(',\n')
+}
+
+const skipAtRules = new Set([
+  'keyframes',
+  '-webkit-keyframes',
+  'font-face',
+  'property',
+  'import',
+  'charset',
+])
+
+function transform(container) {
+  const out = []
+  container.each((node) => {
+    if (node.type === 'rule') {
+      const decls = []
+      node.each((child) => {
+        if (child.type !== 'decl') return
+        const next = convert(child.prop, child.value, node)
+        if (next !== null)
+          decls.push(`  ${child.prop}: ${next}${child.important ? ' !important' : ''};`)
+      })
+      const selector = prefixSelector(node.selector)
+      if (decls.length && selector) out.push(`${selector} {\n${decls.join('\n')}\n}`)
+    } else if (node.type === 'atrule' && node.nodes && !skipAtRules.has(node.name)) {
+      const inner = transform(node)
+      if (inner.length) out.push(`@${node.name} ${node.params} {\n${inner.join('\n')}\n}`)
+    }
+  })
+  return out
+}
+
+let total = 0
+const chunks = []
+for (const file of sources) {
+  const css = readFileSync(join(root, file), 'utf8')
+  const rules = transform(postcss.parse(css, { from: file }))
+  if (!rules.length) continue
+  total += rules.length
+  chunks.push(`/* ${file} */\n${rules.join('\n')}`)
+}
+
+const header = `/*
+ * GERADO por scripts/generate-manager-light.mjs: não edite à mão.
+ * Rode "pnpm --filter @luminix/admin light:generate" depois de mudar cores dos CSS do gestor.
+ * Retoques e exceções ficam em manager-light.css.
+ */
+`
+// Mesmo formato do restante do repositório (pnpm format:check).
+const raw = `${header}\n${chunks.join('\n\n')}\n`
+const config = (await prettier.resolveConfig(outFile)) ?? {}
+writeFileSync(outFile, await prettier.format(raw, { ...config, filepath: outFile }))
+console.log(`${total} regras em ${chunks.length} arquivos -> ${relative(root, outFile)}`)

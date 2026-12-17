@@ -489,3 +489,27 @@
   margin: 2px 0 0;
   opacity: 0.8;
 }
+
+/* Escuro / Claro, no topo de "Ajustar design". */
+.manager-mode-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.manager-mode-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  border: 1px solid #ffffff30;
+  border-radius: 12px;
+  color: inherit;
+  background: #ffffff0f;
+  font-size: 13px;
+  font-weight: 550;
+}
+.manager-mode-picker button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--space-accent, #b82667) 52%, transparent);
+  border-color: var(--space-highlight, #ffc9df);
+}
