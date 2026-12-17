@@ -68,22 +68,8 @@ ou respondendo `RECEBI <referência>` no WhatsApp. Só a confirmação libera o 
 Pedido sem aviso expira em 24 h; com aviso, não expira sozinho. O app nativo ainda não oferece
 esta forma de pagamento.
 
-Aviso à gestora: modelo `presente_informado` (Utilidade, Português BR; variáveis: compradora,
-presente, para quem, valor, referência). Enquanto a Meta não aprovar, sai em texto livre pelo
-número de suporte. Corpo proposto:
-
-```
-🎁 *Presente pago por Pix*
-
-{{1}} informou o pagamento de um presente.
-
-Presente: {{2}}
-Para: {{3}}
-Valor: {{4}}
-Referência: {{5}}
-
-Confira na sua conta. Depois responda RECEBI ou NAO RECEBI seguido da referência.
-```
+Aviso à gestora: texto livre com botões, sempre pelo número de suporte (não oficial). O número
+oficial fala só com clientes, então o modelo `presente_informado` não é mais usado.
 
 ## Ligado por padrão (0172)
 

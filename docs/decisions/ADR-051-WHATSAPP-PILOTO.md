@@ -108,8 +108,9 @@ Referências do provedor: [início rápido](https://docs.uazapi.com/docs/getting
 - `SIM` / `REMARCAR` (código opcional se houver um único horário): só do telefone da ficha, para
   horário marcado pela equipe nas próximas 48 h. Remarcar apenas avisa o espaço.
 - Botões existem só na Zapster (recurso beta do provedor); sem eles vale a resposta escrita.
-- Na API oficial, aprovar também `sinal_informado` e `confirme_presenca`; os parâmetros atuais
-  estão em `notices.ts`.
+- Na API oficial, aprovar também `confirme_presenca`; os parâmetros atuais estão em `notices.ts`.
+  Os avisos à dona (sinal ou presente informado, sinal a devolver) saem sempre pelo número de
+  suporte.
 
 ## Envio pelo atendimento (2026-12-10)
 

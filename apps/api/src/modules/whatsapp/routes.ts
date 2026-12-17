@@ -964,15 +964,6 @@ export function whatsappRoutes(
     try {
       for (const notice of await build(pool, via, clinicId, identityId)) {
         const status = await dispatch(db, via, notice.key, notice.message)
-        // The owner still hears it while Meta has not approved the official template.
-        if (status === 'template_unavailable' && notice.fallback) {
-          const support = configured.find((c) => !c.clinicId && !c.official)
-          if (support && allows(support, notice.fallback.number)) {
-            if ((await dispatch(db, support, notice.key, notice.fallback)) === 'accepted')
-              accepted++
-          } else app.log.warn({ event: 'whatsapp_owner_fallback_unavailable', clinicId })
-          continue
-        }
         if (status !== 'accepted') continue
         await notice.sent?.()
         accepted++
@@ -987,6 +978,15 @@ export function whatsappRoutes(
     }
     return accepted
   }
+  // What the space's owner has to act on (a Pix to check or to send back) leaves from the
+  // support number, the Luminix contact with the space. The official number only talks to
+  // clients, so without a support number these go out only from the space's own unofficial one.
+  const ownerNotices = new Set<typeof clientNotices>([depositChecks, giftChecks, depositReturns])
+  const senderOf = (build: typeof clientNotices, channel: Channel) =>
+    ownerNotices.has(build)
+      ? (configured.find((c) => !c.clinicId && !c.official) ??
+        (channel.official ? undefined : channel))
+      : channel
   // Booking, rescheduling and canceling go out right after the request that did it; the minute
   // timer stays for reminders and as the retry. One clinic at a time, repeated writes coalesce.
   const queued = new Set<string>()
@@ -1016,8 +1016,10 @@ export function whatsappRoutes(
           welcomeNotices,
           // A voucher issued by hand leaves right away (8h–20h).
           voucherNotices,
-        ])
-          sent += await sendNotices(channel, build, next, channel.identityId)
+        ]) {
+          const via = senderOf(build, channel)
+          if (via) sent += await sendNotices(via, build, next, channel.identityId)
+        }
         app.log.info({ event: 'whatsapp_now', clinicId: next, sent, ms: Date.now() - started })
       }
     } finally {
@@ -1081,7 +1083,10 @@ export function whatsappRoutes(
                 artDeliveries(p, r2MarketingStorage, c, clinic, identity),
             },
           )
-        for (const { via, build } of jobs) {
+        for (const job of jobs) {
+          const build = job.build
+          const via = senderOf(build, job.via)
+          if (!via) continue
           const accepted = await sendNotices(via, build, clinicId, identityId)
           if (build === agendaNotices) mornings += accepted
         }

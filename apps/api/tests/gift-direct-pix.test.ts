@@ -294,14 +294,10 @@ describe('presente por Pix direto', () => {
     const official = { official: true, open: true, phones: [], send: async () => {} }
     const [notice] = await giftChecks(pool, official, clinic, String(identity))
     const code = gift.slice(0, 8)
-    expect(notice.message).toMatchObject({
-      number: '5511999999999',
-      template: {
-        name: 'presente_informado',
-        params: ['Ana Online', 'Limpeza de pele', 'Bia', expect.any(String), code],
-      },
-    })
-    expect(notice.fallback?.text).toContain(`RECEBI ${code}`)
+    // Never the official template: the owner is reached from the support number.
+    expect(notice.message).toMatchObject({ number: '5511999999999' })
+    expect(notice.message).not.toHaveProperty('template')
+    expect((notice.message as { text: string }).text).toContain(`RECEBI ${code}`)
 
     const answer = () =>
       runAction(pool, clinic, String(identity), '5511999999999', parseAction(`RECEBI ${code}`)!)

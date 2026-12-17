@@ -19,7 +19,6 @@ export type Notice = {
   key: string
   message: Message | (() => Promise<Message>)
   /** Free text for the support number, when the official template is not approved yet. */
-  fallback?: Message
   /** Runs only when the provider accepted the message (the panel shows it as sent). */
   sent?: () => Promise<void>
 }
@@ -612,7 +611,6 @@ export async function depositChecks(
               { id: `recebi ${code}`, label: 'Recebi ✅' },
               { id: `nao recebi ${code}`, label: 'Não localizado' },
             ],
-            ...(channel.official && { template: { name: 'sinal_informado', params } }),
           },
         }
       })
@@ -669,11 +667,7 @@ export async function giftChecks(
         return {
           // A new report after "não localizei" warns again.
           key: `gift-reported:${row.id}:${new Date(String(row.reported_at)).getTime()}`,
-          message: {
-            ...message,
-            ...(channel.official && { template: { name: 'presente_informado', params } }),
-          },
-          ...(channel.official && { fallback: message }),
+          message,
         }
       })
     },

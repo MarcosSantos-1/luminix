@@ -163,7 +163,6 @@ Todos em Português (BR), categoria Utilidade, com amostras fictícias. Variáve
 | `confirme_presenca`             | espaço, serviço, horário, referência            | respostas "Sim" e "Remarcar"                                      |
 | `pedido_de_sinal`               | espaço, serviço, horário, valor                 | — (substituído por `pagamento_do_sinal`)                          |
 | `pagamento_do_sinal`            | espaço, serviço, horário, valor                 | link "Pagar sinal": `https://luminix.beauty/pagar/{{1}}`          |
-| `sinal_informado` (para a dona) | cliente, serviço, horário, valor, referência    | —                                                                 |
 | `sinal_recebido`                | espaço, valor, horário                          | — (a Meta reclassificou como Marketing: não usar)                 |
 | `sinal_confirmado`              | espaço, valor, horário                          | — (substitui `sinal_recebido`)                                    |
 | `horario_remarcado`             | espaço, serviço, novo horário, horário anterior | —                                                                 |
