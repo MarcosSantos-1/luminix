@@ -116,6 +116,15 @@ const staffCopy: Record<string, { title: string; subtitle: string }> = {
   goals: { title: 'Objetivos', subtitle: 'O que a cliente busca. Pode marcar mais de um.' },
 }
 
+/** Whether the team answered anything on this screen (an unanswered one can be skipped). */
+export function staffStepStarted(step: Step, answers: Answers) {
+  return step.questions.some((question) => 'key' in question && answered(answers[question.key]))
+}
+
+/** Answers that are health data (they need the client's confirmation), not registration data. */
+export const hasHealthAnswers = (answers: Answers) =>
+  Object.keys(answers).some((key) => !['sex', 'birthDate', 'cpf'].includes(key))
+
 export function staffStepComplete(step: Step, answers: Answers) {
   return step.required.every((key) => key === 'photo' || answered(answers[key]))
 }
@@ -299,7 +308,9 @@ function QuestionField({
               )
             })}
           </div>
-          <small>Nada se aplica? É só continuar: o que ficar sem marca conta como &ldquo;não&rdquo;.</small>
+          <small>
+            Nada se aplica? É só continuar: o que ficar sem marca conta como &ldquo;não&rdquo;.
+          </small>
         </fieldset>
       )
     case 'date':

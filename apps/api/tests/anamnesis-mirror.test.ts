@@ -111,12 +111,31 @@ describe('ficha espelhada entre a equipe e a cliente', () => {
       )
     const base = { name: 'Ana Espelho', phone: '+5511988887777', whatsappOptIn: true }
     const before = await count()
-    const incomplete = await staff('POST', 'clients', {
+    // Health answers need the client's confirmation: without it nothing is created.
+    const unconfirmed = await staff('POST', 'clients', {
       ...base,
-      anamnesis: { level: 1, consent: true, answers: { sex: 'female', birthDate: '1992-04-10' } },
+      anamnesis: { level: 1, answers: { allergies: 'yes' } },
     })
-    expect(incomplete.statusCode).toBe(400)
+    expect(unconfirmed.statusCode).toBe(400)
     expect(await count()).toBe(before)
+    // The record is optional and may be partial: what was answered is kept, the rest stays empty.
+    const partial = await staff('POST', 'clients', {
+      name: 'Bia Parcial',
+      phone: '+5511966554433',
+      anamnesis: { level: 1, consent: true, answers: { sex: 'female', allergies: 'no' } },
+    })
+    expect(partial.json()).toBeTruthy()
+    expect(partial.statusCode, partial.body).toBe(201)
+    const partialDetail = (await staff('GET', `clients/${partial.json().client.id}`)).json()
+    expect(partialDetail.anamnesis.record.answers).toEqual({ sex: 'female', allergies: 'no' })
+    expect(await count()).toBe(before + 1)
+    // Without any answer there is no record at all, and the client is still created.
+    const bare = await staff('POST', 'clients', {
+      name: 'Cris Sem Ficha',
+      anamnesis: { level: 1, answers: {} },
+    })
+    expect(bare.statusCode).toBe(201)
+    expect(bare.json().anamnesis).toBeNull()
 
     const created = await staff('POST', 'clients', {
       ...base,

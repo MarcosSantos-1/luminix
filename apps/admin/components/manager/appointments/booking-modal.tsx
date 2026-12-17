@@ -1467,6 +1467,7 @@ export function QuickClientModal({
       <QuickModal
         isOpen={isOpen}
         onOpenChange={onOpenChange}
+        locked
         title="Adicionar cliente"
         subtitle="Como você quer cadastrar?"
         footer={
@@ -1513,6 +1514,7 @@ export function QuickClientModal({
     <QuickModal
       isOpen={isOpen}
       onOpenChange={onOpenChange}
+      locked
       title={hasManual ? 'Enviar link de cadastro' : 'Adicionar cliente'}
       subtitle={
         hasManual

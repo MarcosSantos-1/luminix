@@ -81,3 +81,12 @@ remarcações, cancelamentos e sessões associadas. A venda é registrada em Ser
   não são perguntados de novo.
 - **Mensagem de boas-vindas:** o texto livre diz se a ficha já está completa ou o que falta; o modelo
   aprovado do número oficial não muda.
+
+## Revisão 2026-12-17 — ficha da equipe opcional e parcial (migration 0177)
+
+A ficha preenchida pela gestora deixa de exigir sexo, nascimento e todas as perguntas: tudo é
+opcional e o que foi respondido é mantido (`staff_save_client_anamnesis` só valida o que vier).
+Sexo, nascimento e CPF ficam no cadastro e chegam à área do cliente já preenchidos
+(`client_known_identity`); o espelhamento da 0176 faz a cliente responder apenas o que faltou. Respostas
+de saúde ainda exigem a confirmação da cliente (`consent`), dados de cadastro não. Os modais de
+"Adicionar cliente" só fecham pelo X ou por Cancelar (`QuickModal locked`).

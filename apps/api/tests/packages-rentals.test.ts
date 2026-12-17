@@ -110,8 +110,7 @@ describe('anamnese preenchida pela equipe', () => {
       (
         await call('pack-a', 'PUT', clinicA, `clients/${clientA}/anamnesis`, {
           level: 1,
-          answers: { sex: 'female', birthDate: '1990-05-10' },
-          consent: true,
+          answers: { sex: 'female', birthDate: '1990-05-10', allergies: false },
         })
       ).statusCode,
     ).toBe(400)

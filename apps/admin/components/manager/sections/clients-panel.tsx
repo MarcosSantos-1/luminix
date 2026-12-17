@@ -44,8 +44,9 @@ import {
   AnamnesisStep,
   AnamnesisView,
   anamnesisState,
+  hasHealthAnswers,
   levelNames,
-  staffStepComplete,
+  staffStepStarted,
   staffSteps,
   type AnamnesisDetail,
   type AnamnesisSummary,
@@ -430,23 +431,26 @@ export function ClientsPanel({
       let message = editing ? 'Cadastro atualizado.' : `${form.name.trim()} cadastrada.`
       if (editing) await api.put(`clients/${editing.id}`, payload)
       else {
-        // The client and her record go in one request: either both exist or neither does.
+        // The client and her record go in one request: either both exist or neither does. The
+        // record is optional: sex, birth date and CPF live on the registration, and only what the
+        // team answered (or the photo) is kept; the client completes the rest in her own area.
+        const keepRecord = intake.on && (hasHealthAnswers(intake.answers) || Boolean(intake.photo))
         const created = await api.post<{ client: { id: string } }>('clients', {
           ...payload,
-          ...(intake.on
+          ...(keepRecord
             ? {
                 anamnesis: {
                   level: requiredLevel,
                   answers: intake.answers,
-                  consent: true,
+                  consent: intake.consent,
                   ...(intake.photo ? { photo: intake.photo } : {}),
                 },
               }
             : {}),
         })
-        if (intake.on) {
+        if (keepRecord) {
           const first = form.name.trim().split(/\s+/)[0]
-          message = `${first} cadastrada com a ficha completa${form.whatsappOptIn ? ' e avisada pelo WhatsApp' : ''}.`
+          message = `${first} cadastrada com a ficha${form.whatsappOptIn ? ' e avisada pelo WhatsApp' : ''}.`
           if (intake.photo) {
             // The photo of the record also becomes her photo here, on the client card.
             try {
@@ -491,9 +495,11 @@ export function ClientsPanel({
         setError(
           body?.error === 'Invalid birth date'
             ? 'Confira a data de nascimento.'
-            : body?.error === 'Incomplete anamnesis'
-              ? 'Faltam respostas obrigatórias na ficha. Volte e confira as etapas.'
-              : fallback,
+            : body?.error === 'Consent required'
+              ? 'Marque "A cliente confirmou as respostas" para salvar a ficha.'
+              : body?.error === 'Invalid anamnesis'
+                ? 'Confira o sexo e a data de nascimento da ficha.'
+                : fallback,
         )
     } finally {
       setSaving(false)
@@ -900,7 +906,14 @@ export function ClientsPanel({
         }}
       />
 
-      <Modal.Backdrop isOpen={open} onOpenChange={setOpen} className="qm-back qm-back-glow">
+      <Modal.Backdrop
+        isOpen={open}
+        onOpenChange={setOpen}
+        // Adding a client is long: it only closes with the X or Cancel, never by a stray tap.
+        isDismissable={Boolean(editing)}
+        isKeyboardDismissDisabled={!editing}
+        className="qm-back qm-back-glow"
+      >
         <Modal.Container size="lg" scroll="inside" className="qm-container">
           <Modal.Dialog className="manager-dialog qm qm-lg qm-glow manager-client-dialog">
             <Modal.CloseTrigger aria-label="Fechar" />
@@ -976,11 +989,11 @@ export function ClientsPanel({
                     />
                   ) : (
                     <div className="anm-step">
-                      <h3>Ficha completa ✨</h3>
+                      <h3>Pronto para salvar ✨</h3>
                       <p>
-                        Anote o que mais importar e confirme com a cliente antes de salvar. Depois
-                        de salvar, ela recebe o link do cadastro pelo WhatsApp e encontra a ficha
-                        preenchida na área dela.
+                        {hasHealthAnswers(intake.answers) || intake.photo
+                          ? 'Anote o que mais importar e confirme com a cliente antes de salvar. Depois de salvar, ela recebe o link do cadastro pelo WhatsApp e encontra a ficha na área dela, completando só o que faltou.'
+                          : 'Nenhuma pergunta foi respondida: tudo bem. O cadastro é salvo e ela preenche a ficha sozinha pela área dela.'}
                       </p>
                       <div className="anm-card">
                         <TextAreaField
@@ -991,17 +1004,19 @@ export function ClientsPanel({
                           value={form.notes}
                           onChange={(notes) => setForm({ ...form, notes })}
                         />
-                        <div className="anm-confirm">
-                          <CheckboxField
-                            isSelected={intake.consent}
-                            onChange={(consent) => {
-                              setError('')
-                              setIntake({ ...intake, consent })
-                            }}
-                            label="A cliente confirmou as respostas"
-                            description="E autorizou o registro para cuidar do atendimento."
-                          />
-                        </div>
+                        {hasHealthAnswers(intake.answers) ? (
+                          <div className="anm-confirm">
+                            <CheckboxField
+                              isSelected={intake.consent}
+                              onChange={(consent) => {
+                                setError('')
+                                setIntake({ ...intake, consent })
+                              }}
+                              label="A cliente confirmou as respostas"
+                              description="E autorizou o registro para cuidar do atendimento."
+                            />
+                          </div>
+                        ) : null}
                       </div>
                     </div>
                   )}
@@ -1060,7 +1075,7 @@ export function ClientsPanel({
                     <Button
                       isDisabled={saving}
                       onPress={() => {
-                        if (!intake.consent) {
+                        if (hasHealthAnswers(intake.answers) && !intake.consent) {
                           setError('Marque "A cliente confirmou as respostas" para salvar.')
                           return
                         }
@@ -1068,17 +1083,17 @@ export function ClientsPanel({
                       }}
                     >
                       <ShieldCheck size={16} aria-hidden />{' '}
-                      {saving ? 'Salvando…' : 'Salvar cliente e ficha'}
+                      {saving ? 'Salvando…' : 'Salvar cliente'}
                     </Button>
                   ) : (
-                    <Button
-                      isDisabled={
-                        intake.index >= 1 &&
-                        (!intakeStep || !staffStepComplete(intakeStep, intake.answers))
-                      }
-                      onPress={() => setIntake({ ...intake, index: intake.index + 1 })}
-                    >
-                      {intake.index === 0 && !intake.photo ? 'Pular foto' : 'Continuar'}
+                    <Button onPress={() => setIntake({ ...intake, index: intake.index + 1 })}>
+                      {intake.index === 0
+                        ? intake.photo
+                          ? 'Continuar'
+                          : 'Pular foto'
+                        : intakeStep && !staffStepStarted(intakeStep, intake.answers)
+                          ? 'Pular'
+                          : 'Continuar'}
                     </Button>
                   )}
                 </>
@@ -1759,7 +1774,7 @@ function AnamnesisTab({
         await api.put(`clients/${client.id}/anamnesis`, {
           level,
           answers: filling!.answers,
-          consent: true,
+          consent: filling!.consent,
         })
         setFilling(null)
         onSaved(`Anamnese de ${client.display_name.split(' ')[0]} salva.`)
@@ -1785,7 +1800,7 @@ function AnamnesisTab({
             onChange={(answers) => setFilling({ ...filling, answers })}
           />
         ) : null}
-        {atEnd ? (
+        {atEnd && hasHealthAnswers(filling.answers) ? (
           <CheckboxField
             isSelected={filling.consent}
             onChange={(consent) => setFilling({ ...filling, consent })}
@@ -1810,15 +1825,15 @@ function AnamnesisTab({
             {filling.index === 0 ? 'Cancelar' : 'Voltar'}
           </Button>
           {atEnd ? (
-            <Button isDisabled={!filling.consent || saving} onPress={() => void save()}>
+            <Button
+              isDisabled={(hasHealthAnswers(filling.answers) && !filling.consent) || saving}
+              onPress={() => void save()}
+            >
               <ShieldCheck size={16} aria-hidden /> {saving ? 'Salvando…' : 'Salvar anamnese'}
             </Button>
           ) : (
-            <Button
-              isDisabled={!step || !staffStepComplete(step, filling.answers)}
-              onPress={() => setFilling({ ...filling, index: filling.index + 1 })}
-            >
-              Continuar
+            <Button onPress={() => setFilling({ ...filling, index: filling.index + 1 })}>
+              {step && !staffStepStarted(step, filling.answers) ? 'Pular' : 'Continuar'}
             </Button>
           )}
         </div>

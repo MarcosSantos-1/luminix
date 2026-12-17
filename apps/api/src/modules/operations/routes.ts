@@ -34,7 +34,6 @@ import { clientPhotoUrl, publicMediaUrl } from '../clinics/media-storage.js'
 import { isValidBrazilianTaxId } from '../clinics/tax-id.js'
 import { formatClinicGeocodeAddress } from '../auth/geocode.js'
 import { distanceMeters, geocodeAddress } from '../../shared/integrations/maps.js'
-import { missingKeys } from '../client/routes.js'
 import {
   confirmCancellationsSchema,
   dateLabel,
@@ -398,7 +397,7 @@ const confirmedWarningsSchema = {
 const staffAnamnesisSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['level', 'answers', 'consent'],
+  required: ['level', 'answers'],
   properties: {
     level: { type: 'integer', enum: [1, 2, 3] },
     answers: {
@@ -414,7 +413,7 @@ const staffAnamnesisSchema = {
         ],
       },
     },
-    consent: { type: 'boolean', const: true },
+    consent: { type: 'boolean' },
     photo: { type: 'string', maxLength: 400000, pattern: '^data:image/jpeg;base64,' },
   },
 } as const
@@ -422,28 +421,31 @@ const staffAnamnesisSchema = {
 type StaffAnamnesisBody = {
   level: 1 | 2 | 3
   answers: Record<string, string | boolean | number | string[]>
-  consent: true
+  consent?: boolean
   photo?: string
 }
 
-/** Sex, birth date and every question the script still demands for this level. */
-async function staffAnamnesisComplete(
-  connection: SqlConnection,
-  clinicId: string,
-  body: StaffAnamnesisBody,
-) {
-  const { level, answers } = body
-  const birth = typeof answers.birthDate === 'string' ? answers.birthDate : ''
-  const hidden = (
-    await connection.query('SELECT luminix.clinic_anamnesis_settings($1) AS settings', [clinicId])
-  ).rows[0]?.settings as { hidden?: string[] } | null
-  return !(
-    !['female', 'male'].includes(String(answers.sex)) ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(birth) ||
-    Date.parse(`${birth}T12:00:00Z`) >= Date.now() ||
-    missingKeys(level, answers, hidden?.hidden).length
-  )
+/**
+ * The team's record is optional and may be partial: whatever was answered is kept and the client
+ * only completes the rest. What is sent must still be valid, and health answers need the client's
+ * confirmation (sex, birth date and CPF alone are registration data and need none).
+ */
+function staffAnamnesisProblem(body: StaffAnamnesisBody) {
+  const { answers } = body
+  if (answers.sex !== undefined && !['female', 'male'].includes(String(answers.sex)))
+    return 'Invalid anamnesis'
+  if (answers.birthDate !== undefined && answers.birthDate !== '') {
+    const birth = String(answers.birthDate)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birth) || Date.parse(`${birth}T12:00:00Z`) >= Date.now())
+      return 'Invalid anamnesis'
+  }
+  const health = Object.keys(answers).some((key) => !['sex', 'birthDate', 'cpf'].includes(key))
+  return health && body.consent !== true ? 'Consent required' : null
 }
+
+/** True when the body brings something to keep (an answer or the photo). */
+const staffAnamnesisFilled = (body: StaffAnamnesisBody) =>
+  Object.keys(body.answers).length > 0 || Boolean(body.photo)
 
 /** Saves the team's record; the CPF the client gave is never dropped (the team never reads it). */
 async function saveStaffAnamnesis(
@@ -769,8 +771,8 @@ export async function operationRoutes(
             v.birthDate = v.birthDate || String(anamnesis.answers.birthDate ?? '') || null
             if (v.sex) anamnesis.answers.sex = v.sex
             if (v.birthDate) anamnesis.answers.birthDate = v.birthDate
-            if (!(await staffAnamnesisComplete(connection, tenant.clinicId, anamnesis)))
-              return reply.code(400).send({ error: 'Incomplete anamnesis' })
+            const problem = staffAnamnesisProblem(anamnesis)
+            if (problem) return reply.code(400).send({ error: problem })
           }
           const found = await conflicts(connection, tenant.clinicId, v, null)
           if (found.taxIdOwner)
@@ -798,14 +800,15 @@ export async function operationRoutes(
           )
           // In the same transaction: the client is never created with half a record, and the
           // welcome message (sent after it) already knows what is filled.
-          const saved = anamnesis
-            ? await saveStaffAnamnesis(
-                connection,
-                tenant.clinicId,
-                String(result.rows[0].id),
-                anamnesis,
-              )
-            : null
+          const saved =
+            anamnesis && staffAnamnesisFilled(anamnesis)
+              ? await saveStaffAnamnesis(
+                  connection,
+                  tenant.clinicId,
+                  String(result.rows[0].id),
+                  anamnesis,
+                )
+              : null
           await saveWhatsappConsent(
             connection,
             tenant.clinicId,
@@ -1209,8 +1212,8 @@ export async function operationRoutes(
     { bodyLimit: 600_000, schema: { params: clientParams, body: staffAnamnesisSchema } },
     async (request, reply) =>
       authorized(request, reply, 'client:manage', async (connection, tenant) => {
-        if (!(await staffAnamnesisComplete(connection, tenant.clinicId, request.body)))
-          return reply.code(400).send({ error: 'Incomplete anamnesis' })
+        const problem = staffAnamnesisProblem(request.body)
+        if (problem) return reply.code(400).send({ error: problem })
         return {
           anamnesis: await saveStaffAnamnesis(
             connection,

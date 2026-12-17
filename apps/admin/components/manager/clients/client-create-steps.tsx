@@ -381,9 +381,10 @@ export function ClientCreateSteps({
         <section className="cc-step">
           <h3>Ficha de anamnese</h3>
           <p className="cc-hint">
-            {anamnesisLabel} · {anamnesisSteps} etapas rápidas. O que você já informou (sexo,
-            nascimento, contato) não é perguntado de novo. Pode ficar para depois: ela também
-            preenche pelo app e o que ela responder aparece aqui.
+            {anamnesisLabel} · {anamnesisSteps} etapas rápidas, todas opcionais: responda o que a
+            cliente souber e pule o resto. O que você já informou (sexo, nascimento, CPF, contato)
+            não é perguntado de novo. Na área do cliente ela encontra tudo isso pronto e só completa
+            o que faltou; o que ela responder também aparece aqui.
           </p>
           <div className="cc-options">
             <button type="button" onClick={onStartAnamnesis}>

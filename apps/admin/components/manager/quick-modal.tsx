@@ -113,6 +113,7 @@ export function QuickModal({
   tone = 'glow',
   badge,
   hero,
+  locked = false,
   children,
 }: {
   isOpen: boolean
@@ -130,6 +131,8 @@ export function QuickModal({
   badge?: ReactNode
   /** Illustrated side panel: picture and a few facts about what is being edited. */
   hero?: ReactNode
+  /** Closes only with the X or the footer button, never by tapping outside or pressing Esc. */
+  locked?: boolean
   children: ReactNode
 }) {
   const animated = useRef<DOMRect | null>(null)
@@ -145,6 +148,8 @@ export function QuickModal({
     <Modal.Backdrop
       isOpen={isOpen}
       onOpenChange={onOpenChange}
+      isDismissable={!locked}
+      isKeyboardDismissDisabled={locked}
       variant="blur"
       className={`qm-back${tone === 'glow' ? ' qm-back-glow' : ''}`}
     >
