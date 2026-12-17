@@ -32,7 +32,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { discoverySources, type Answers, type Level } from '@luminix/contracts/anamnesis'
 import { formatBrPhone, toE164Phone } from '@/lib/phone'
 import { isValidBrazilianTaxId } from '@/lib/tax-id'
-import { CheckboxField, SearchInput } from '@/components/ui/fields'
+import { CheckboxField, SearchInput, TextAreaField } from '@/components/ui/fields'
 import { ClientAvatar } from '../appointments/appointment-sheet'
 import { AccountRecovery } from '../clients/account-recovery'
 import { BookingModal } from '../appointments/booking-modal'
@@ -40,6 +40,7 @@ import { InviteClientActions } from '../clients/invite-client'
 import { dateBr, money, whatsapp } from '../business/format'
 import {
   AnamnesisBadge,
+  AnamnesisPhotoStep,
   AnamnesisStep,
   AnamnesisView,
   anamnesisState,
@@ -234,12 +235,14 @@ export function ClientsPanel({
   const hiddenSteps = useClinicResource<{ hidden?: string[] }>(api, 'settings/anamnesis').data
     ?.hidden
   // Optional anamnese inside "Adicionar cliente": -1 = personal data, then one step per screen.
+  // Screens: 0 = photo (optional), 1..n = the script, n+1 = confirmation and notes.
   const [intake, setIntake] = useState<{
     on: boolean
     index: number
     answers: Answers
     consent: boolean
-  }>({ on: false, index: -1, answers: {}, consent: false })
+    photo: string | null
+  }>({ on: false, index: -1, answers: {}, consent: false, photo: null })
   const [booking, setBooking] = useState<string | null>(null)
   // "Adicionar cliente" goes one subject per screen; editing keeps the full form.
   const [createStep, setCreateStep] = useState<CreateStep>('who')
@@ -316,7 +319,7 @@ export function ClientsPanel({
     setDuplicates(null)
     setFieldErrors({})
     setError('')
-    setIntake({ on: false, index: -1, answers: {}, consent: false })
+    setIntake({ on: false, index: -1, answers: {}, consent: false, photo: null })
     setCreateStep('who')
     setOpen(true)
   }
@@ -371,7 +374,7 @@ export function ClientsPanel({
     setDuplicates(null)
     setFieldErrors({})
     setError('')
-    setIntake({ on: false, index: -1, answers: {}, consent: false })
+    setIntake({ on: false, index: -1, answers: {}, consent: false, photo: null })
     setCreateStep('who')
     setLoadingDetail(true)
     setOpen(true)
@@ -422,17 +425,35 @@ export function ClientsPanel({
       let message = editing ? 'Cadastro atualizado.' : `${form.name.trim()} cadastrada.`
       if (editing) await api.put(`clients/${editing.id}`, payload)
       else {
-        const created = await api.post<{ client: { id: string } }>('clients', payload)
+        // The client and her record go in one request: either both exist or neither does.
+        const created = await api.post<{ client: { id: string } }>('clients', {
+          ...payload,
+          ...(intake.on
+            ? {
+                anamnesis: {
+                  level: requiredLevel,
+                  answers: intake.answers,
+                  consent: true,
+                  ...(intake.photo ? { photo: intake.photo } : {}),
+                },
+              }
+            : {}),
+        })
         if (intake.on) {
-          try {
-            await api.put(`clients/${created.client.id}/anamnesis`, {
-              level: requiredLevel,
-              answers: intake.answers,
-              consent: true,
-            })
-            message = `${form.name.trim()} cadastrada com anamnese preenchida.`
-          } catch {
-            message = `${form.name.trim()} cadastrada. A anamnese não foi salva: preencha pela ficha.`
+          const first = form.name.trim().split(/\s+/)[0]
+          message = `${first} cadastrada com a ficha completa${form.whatsappOptIn ? ' e avisada pelo WhatsApp' : ''}.`
+          if (intake.photo) {
+            // The photo of the record also becomes her photo here, on the client card.
+            try {
+              const blob = await (await fetch(intake.photo)).blob()
+              await api.upload(
+                'client_photo',
+                new File([blob], 'foto.jpg', { type: 'image/jpeg' }),
+                created.client.id,
+              )
+            } catch {
+              message += ' A foto ficou só na ficha: adicione-a também no cartão da cliente.'
+            }
           }
         }
       }
@@ -462,7 +483,13 @@ export function ClientsPanel({
         setFieldErrors({ taxId: 'Confira o CPF informado.' })
         setCreateStep('about')
       } else
-        setError(body?.error === 'Invalid birth date' ? 'Confira a data de nascimento.' : fallback)
+        setError(
+          body?.error === 'Invalid birth date'
+            ? 'Confira a data de nascimento.'
+            : body?.error === 'Incomplete anamnesis'
+              ? 'Faltam respostas obrigatórias na ficha. Volte e confira as etapas.'
+              : fallback,
+        )
     } finally {
       setSaving(false)
     }
@@ -508,9 +535,10 @@ export function ClientsPanel({
       only: id === 'all' ? [] : current.only?.length === 1 && current.only[0] === id ? [] : [id],
     }))
   const selected = sheet ? clients.find((client) => client.id === sheet.id) : null
-  const intakeSteps = intake.on ? staffSteps(requiredLevel, intake.answers, hiddenSteps) : []
-  const intakeStep = intake.index >= 0 ? intakeSteps[intake.index] : undefined
-  const intakeAtEnd = intake.on && intake.index >= intakeSteps.length
+  const known = { sex: Boolean(form.sex), birthDate: Boolean(form.birthDate) }
+  const intakeSteps = intake.on ? staffSteps(requiredLevel, intake.answers, hiddenSteps, known) : []
+  const intakeStep = intake.index >= 1 ? intakeSteps[intake.index - 1] : undefined
+  const intakeAtEnd = intake.on && intake.index > intakeSteps.length
   function startIntake() {
     if (!form.name.trim()) {
       setError('Escreva o nome da cliente para continuar.')
@@ -571,7 +599,6 @@ export function ClientsPanel({
           },
         ]}
       />
-
 
       <div className="data-toolbar">
         <div className="data-searchbar">
@@ -907,33 +934,59 @@ export function ClientsPanel({
                 <div className="anm anm-intake">
                   <div
                     className="anm-progress"
-                    aria-label={`Anamnese: etapa ${intake.index + 1} de ${intakeSteps.length + 1}`}
+                    aria-label={`Ficha: tela ${intake.index + 1} de ${intakeSteps.length + 2}`}
                   >
                     <span
                       style={{
-                        transform: `scaleX(${(intake.index + 1) / (intakeSteps.length + 1)})`,
+                        transform: `scaleX(${(intake.index + 1) / (intakeSteps.length + 2)})`,
                       }}
                     />
                   </div>
                   <p className="anm-kicker">
                     {levelNames[requiredLevel]} · {form.name.trim()}
                   </p>
-                  {intakeStep ? (
+                  {intake.index === 0 ? (
+                    <AnamnesisPhotoStep
+                      name={form.name.trim().split(/\s+/)[0] ?? ''}
+                      photo={intake.photo}
+                      onChange={(photo) => setIntake({ ...intake, photo })}
+                    />
+                  ) : intakeStep ? (
                     <AnamnesisStep
                       step={intakeStep}
+                      position={{ index: intake.index, total: intakeSteps.length }}
                       answers={intake.answers}
                       onChange={(answers) => setIntake({ ...intake, answers })}
                     />
                   ) : (
                     <div className="anm-step">
-                      <h3>Tudo certo!</h3>
-                      <p>Confirme com a cliente antes de salvar.</p>
-                      <CheckboxField
-                        isSelected={intake.consent}
-                        onChange={(consent) => setIntake({ ...intake, consent })}
-                        label="A cliente confirmou as respostas"
-                        description="E autorizou o registro para cuidar do atendimento."
-                      />
+                      <h3>Ficha completa ✨</h3>
+                      <p>
+                        Anote o que mais importar e confirme com a cliente antes de salvar. Depois
+                        de salvar, ela recebe o link do cadastro pelo WhatsApp e encontra a ficha
+                        preenchida na área dela.
+                      </p>
+                      <div className="anm-card">
+                        <TextAreaField
+                          label="Observações da equipe"
+                          rows={3}
+                          maxLength={4000}
+                          placeholder="Ex.: prefere a Ana, chega sempre 10 min antes…"
+                          value={form.notes}
+                          onChange={(notes) => setForm({ ...form, notes })}
+                        />
+                        <div className="anm-confirm">
+                          <CheckboxField
+                            isSelected={intake.consent}
+                            onChange={(consent) => {
+                              setError('')
+                              setIntake({ ...intake, consent })
+                            }}
+                            label="A cliente confirmou as respostas"
+                            description="E autorizou o registro para cuidar do atendimento."
+                          />
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -957,7 +1010,9 @@ export function ClientsPanel({
                     taxIdError={fieldErrors.taxId}
                     emailError={fieldErrors.email}
                     anamnesisLabel={levelNames[requiredLevel]}
-                    anamnesisSteps={staffSteps(requiredLevel, intake.answers, hiddenSteps).length}
+                    anamnesisSteps={
+                      staffSteps(requiredLevel, intake.answers, hiddenSteps, known).length + 1
+                    }
                     onGoTo={setCreateStep}
                     onStartAnamnesis={() => {
                       setIntake((current) => ({ ...current, on: true }))
@@ -965,7 +1020,7 @@ export function ClientsPanel({
                     }}
                     onSkipAnamnesis={() => {
                       setIntake((current) => ({ ...current, on: false, index: -1 }))
-                      setCreateStep('review')
+                      setCreateStep('care')
                     }}
                     formatPhone={formatBrPhone}
                     formatTaxId={formatCpf}
@@ -986,16 +1041,28 @@ export function ClientsPanel({
                     Voltar
                   </Button>
                   {intakeAtEnd ? (
-                    <Button isDisabled={saving || !intake.consent} onPress={() => void submit()}>
+                    <Button
+                      isDisabled={saving}
+                      onPress={() => {
+                        if (!intake.consent) {
+                          setError('Marque "A cliente confirmou as respostas" para salvar.')
+                          return
+                        }
+                        void submit()
+                      }}
+                    >
                       <ShieldCheck size={16} aria-hidden />{' '}
-                      {saving ? 'Salvando…' : 'Salvar cliente e anamnese'}
+                      {saving ? 'Salvando…' : 'Salvar cliente e ficha'}
                     </Button>
                   ) : (
                     <Button
-                      isDisabled={!intakeStep || !staffStepComplete(intakeStep, intake.answers)}
+                      isDisabled={
+                        intake.index >= 1 &&
+                        (!intakeStep || !staffStepComplete(intakeStep, intake.answers))
+                      }
                       onPress={() => setIntake({ ...intake, index: intake.index + 1 })}
                     >
-                      Continuar
+                      {intake.index === 0 && !intake.photo ? 'Pular foto' : 'Continuar'}
                     </Button>
                   )}
                 </>
@@ -1663,7 +1730,10 @@ function AnamnesisTab({
   const state = anamnesisState(client.anamnesis ?? null, requiredLevel, detail)
 
   if (filling) {
-    const list = staffSteps(level, filling.answers, detail.hidden)
+    const list = staffSteps(level, filling.answers, detail.hidden, {
+      sex: Boolean(client.sex),
+      birthDate: Boolean(client.birth_date),
+    })
     const step = list[filling.index]
     const atEnd = filling.index >= list.length
     async function save() {
@@ -1694,6 +1764,7 @@ function AnamnesisTab({
         {step ? (
           <AnamnesisStep
             step={step}
+            position={{ index: filling.index + 1, total: list.length }}
             answers={filling.answers}
             onChange={(answers) => setFilling({ ...filling, answers })}
           />
@@ -1776,8 +1847,8 @@ function AnamnesisTab({
               consent: false,
               answers: {
                 ...(record?.answers ?? {}),
-                ...(client.sex && !record ? { sex: client.sex } : {}),
-                ...(client.birth_date && !record
+                ...(client.sex && !record?.answers.sex ? { sex: client.sex } : {}),
+                ...(client.birth_date && !record?.answers.birthDate
                   ? { birthDate: client.birth_date.slice(0, 10) }
                   : {}),
               },

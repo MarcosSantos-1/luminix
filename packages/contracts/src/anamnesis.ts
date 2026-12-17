@@ -645,9 +645,12 @@ export function recordState(
   return expiry && expiry.getTime() < now ? 'expired' : 'ok'
 }
 
-/** Records saved before version 2 (flat sex/birthDate/allergies/healthNotes). */
+/**
+ * Records saved before version 2 (flat sex/birthDate/allergies/healthNotes). A version 2 record may
+ * come without a photo (the team filled it): the photo is then the only step left to ask.
+ */
 export function normalizeRecord(raw: unknown, photo: string | null): AnamnesisRecord | null {
-  if (!raw || typeof raw !== 'object' || !photo) return null
+  if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
   if (value.version === 2 && value.answers && typeof value.answers === 'object')
     return {
@@ -655,8 +658,9 @@ export function normalizeRecord(raw: unknown, photo: string | null): AnamnesisRe
       level: ([1, 2, 3].includes(Number(value.level)) ? Number(value.level) : 1) as Level,
       answeredAt: String(value.answeredAt ?? new Date(0).toISOString()),
       answers: value.answers as Answers,
-      photo,
+      photo: photo ?? '',
     }
+  if (!photo) return null
   const allergies = String(value.allergies ?? '').trim()
   return {
     version: 2,

@@ -144,6 +144,17 @@ test('ficha: nível do espaço vem dos serviços e a ficha básica é reaproveit
     },
   }
   assert.equal(recordState(old, 2), 'expired')
+  // Ficha preenchida pela equipe, sem foto: as respostas valem e só a foto fica por pedir.
+  const staffRecord = normalizeRecord(
+    { version: 2, level: 1, answeredAt: basic.answeredAt, answers: basic.answers },
+    null,
+  )
+  assert.ok(staffRecord)
+  assert.equal(recordState(staffRecord, 1), 'incomplete')
+  assert.deepEqual(
+    missingSteps(1, staffRecord.answers, staffRecord.photo).map((step) => step.id),
+    ['photo'],
+  )
   // Version 1 records still open level I spaces.
   const legacy = normalizeRecord({ sex: 'female', birthDate: '1992-04-10', allergies: '' }, 'x')
   assert.equal(recordState(legacy, 1), 'ok')

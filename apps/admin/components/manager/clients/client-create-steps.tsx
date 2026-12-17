@@ -23,8 +23,8 @@ export const createSteps: { id: CreateStep; label: string; emoji: string; option
   { id: 'who', label: 'Quem é', emoji: '👤', optional: false },
   { id: 'about', label: 'Sobre ela', emoji: '🎂', optional: true },
   { id: 'contact', label: 'Contato', emoji: '💌', optional: true },
+  { id: 'anamnesis', label: 'Ficha', emoji: '📋', optional: true },
   { id: 'care', label: 'Cuidados', emoji: '🩺', optional: true },
-  { id: 'anamnesis', label: 'Anamnese', emoji: '📋', optional: true },
   { id: 'review', label: 'Revisar', emoji: '✅', optional: false },
 ]
 
@@ -280,7 +280,6 @@ export function ClientCreateSteps({
               [
                 ['female', '👩 Feminino'],
                 ['male', '👨 Masculino'],
-                ['', '🤐 Não informar'],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -380,10 +379,11 @@ export function ClientCreateSteps({
 
       {step === 'anamnesis' ? (
         <section className="cc-step">
-          <h3>Anamnese</h3>
+          <h3>Ficha de anamnese</h3>
           <p className="cc-hint">
-            {anamnesisLabel} · {anamnesisSteps} etapas rápidas. Pode ficar para depois: ela também
-            pode preencher pelo app.
+            {anamnesisLabel} · {anamnesisSteps} etapas rápidas. O que você já informou (sexo,
+            nascimento, contato) não é perguntado de novo. Pode ficar para depois: ela também
+            preenche pelo app e o que ela responder aparece aqui.
           </p>
           <div className="cc-options">
             <button type="button" onClick={onStartAnamnesis}>

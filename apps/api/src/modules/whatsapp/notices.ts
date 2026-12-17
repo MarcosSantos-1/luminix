@@ -4,6 +4,7 @@ import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { allows, phoneFilter, type Channel, type Message } from './provider.js'
 import { newLinkToken, visitLinkToken } from '../client/appointment-links.js'
 import { newGiftToken } from '../client/gifts.js'
+import { missingKeys } from '../client/routes.js'
 import { inviteLinkUrl } from '../client/invites.js'
 import { paymentLinkUrl } from '../client/payment-links.js'
 import {
@@ -873,13 +874,13 @@ export async function welcomeNotices(
             }),
           }
         }
-        const token = await withClinicTransaction(
+        const { token, record, level, hidden } = await withClinicTransaction(
           pool,
           identityId,
           clinicId,
           'client:manage',
-          async (conn, tenant) =>
-            String(
+          async (conn, tenant) => {
+            const invite = String(
               (
                 await conn.query('SELECT luminix.staff_invite_client($1, $2, $3) AS token', [
                   tenant.clinicId,
@@ -887,14 +888,41 @@ export async function welcomeNotices(
                   newGiftToken(),
                 ])
               ).rows[0]?.token,
-            ),
+            )
+            // What the team already recorded decides what the message promises.
+            const known = (
+              await conn.query(
+                `SELECT luminix.staff_client_anamnesis($1, $2) AS record,
+                        luminix.clinic_anamnesis_level($1) AS level,
+                        luminix.clinic_anamnesis_settings($1) AS settings`,
+                [tenant.clinicId, row.id],
+              )
+            ).rows[0] as {
+              record: { answers?: Record<string, unknown> } | null
+              level: number
+              settings: { hidden?: string[] } | null
+            }
+            return {
+              token: invite,
+              record: known.record,
+              level: Number(known.level ?? 1),
+              hidden: known.settings?.hidden ?? [],
+            }
+          },
         )
         const url = inviteLinkUrl(token)
         if (!url) throw new Error('Invite link unavailable')
         const space = String(row.space)
+        const missing = record ? missingKeys(level, record.answers ?? {}, hidden).length : null
+        const intro =
+          missing === null
+            ? 'Na sua área você acompanha seus horários e preenche sua ficha:'
+            : missing === 0
+              ? 'Sua ficha já foi preenchida com a nossa equipe ✅\n\nConfirme seu cadastro e acesse sua área, onde você acompanha seus horários (se faltar algo, como a foto, você completa por lá):'
+              : 'Sua ficha foi começada com a nossa equipe. Confirme seu cadastro e complete o que falta na sua área, onde você também acompanha seus horários:'
         return {
           number: String(row.contact_phone).slice(1),
-          text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\nNa sua área você acompanha seus horários e preenche sua ficha:\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
+          text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\n${intro}\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
           ...(channel.official && {
             template: { name: 'boas_vindas_espaco', params: [space], url: token },
           }),

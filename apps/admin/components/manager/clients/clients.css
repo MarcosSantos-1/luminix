@@ -1133,3 +1133,96 @@
   background: #16a34a;
   color: #fff;
 }
+
+/* ---------- Anamnese preenchida pela equipe: perguntas mais claras ---------- */
+.anm-count {
+  color: var(--space-highlight, #ffb5d3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.anm-card {
+  display: grid;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--manager-border);
+  border-radius: 20px;
+  background: #ffffff09;
+}
+/* The divider sits under the previous question: a top border would run through the legend. */
+.anm-card .anm-field:has(+ .anm-field) {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--manager-border);
+}
+.anm-options button,
+.anm-toggles button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.anm-toggles button {
+  justify-content: space-between;
+}
+.anm-options {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+}
+.anm-field legend,
+.anm-legend {
+  font-size: 15px;
+}
+.anm-photo {
+  justify-items: center;
+  text-align: center;
+}
+.anm-photo-frame {
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  overflow: hidden;
+  border: 2px dashed var(--manager-border);
+  border-radius: 50%;
+  color: var(--manager-muted);
+  background: #ffffff0d;
+}
+.anm-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.anm-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.anm-photo-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--space-highlight, #ffb5d3);
+  border-radius: 99px;
+  color: #fff;
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 55%, transparent);
+  font-size: 14.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.anm-photo-actions button.is-quiet {
+  border-color: var(--manager-border);
+  background: #ffffff0b;
+}
+.anm-notes {
+  display: grid;
+  gap: 8px;
+}
+.anm-confirm {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--space-accent, #ec287a) 45%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 8%, transparent);
+}

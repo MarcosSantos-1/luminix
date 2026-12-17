@@ -1,13 +1,17 @@
 'use client'
 
 import {
+  Camera,
   Check,
   ClipboardCheck,
+  ImagePlus,
   OctagonAlert,
   ShieldCheck,
   Target,
+  Trash2,
   TriangleAlert,
 } from 'lucide-react'
+import { useRef, useState } from 'react'
 import {
   anamnesisAlerts,
   anamnesisGoals,
@@ -44,11 +48,72 @@ export type AnamnesisDetail = SpaceRules & {
 const answered = (value: AnswerValue | undefined) =>
   value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
 
-/** The shared script without photo, contact and CPF: the team has them on the client record. */
-export function staffSteps(level: Level, answers: Answers, hidden?: string[]): Step[] {
-  return stepsFor(level, answers, hidden).filter(
-    (step) => step.id !== 'photo' && step.id !== 'contact' && step.id !== 'cpf',
-  )
+/** What the registration already has: the record never asks it a second time. */
+export type KnownBasics = { sex?: boolean; birthDate?: boolean }
+
+/**
+ * The shared script without photo, contact and CPF (the team has them on the client record), and
+ * without sex and birth date when the registration already has them.
+ */
+export function staffSteps(
+  level: Level,
+  answers: Answers,
+  hidden?: string[],
+  known: KnownBasics = {},
+): Step[] {
+  return stepsFor(level, answers, hidden)
+    .filter((step) => step.id !== 'photo' && step.id !== 'contact' && step.id !== 'cpf')
+    .map((step) => {
+      if (step.id !== 'about') return step
+      const skip = (key: string) =>
+        (key === 'sex' && known.sex) || (key === 'birthDate' && known.birthDate)
+      return {
+        ...step,
+        required: step.required.filter((key) => !skip(key)),
+        questions: step.questions.filter((question) => !('key' in question) || !skip(question.key)),
+      }
+    })
+    .filter((step) => step.questions.length > 0)
+}
+
+/** The same questions, worded for the person at the counter asking the client. */
+const staffCopy: Record<string, { title: string; subtitle: string }> = {
+  about: { title: 'Dados da ficha', subtitle: 'O básico para indicar os cuidados certos.' },
+  allergies: {
+    title: 'Alergias',
+    subtitle: 'Pergunte à cliente. Define os produtos e materiais que podem ser usados.',
+  },
+  health: {
+    title: 'Saúde',
+    subtitle: 'Doenças diagnosticadas e tratamento atual, para evitar o que não combina.',
+  },
+  medications: {
+    title: 'Medicamentos',
+    subtitle: 'Alguns remédios mudam cicatrização, sensibilidade e resultado.',
+  },
+  moment: {
+    title: 'Gestação e amamentação',
+    subtitle: 'Muda o que é seguro oferecer agora.',
+  },
+  attention: {
+    title: 'Condições de atenção',
+    subtitle: 'Marque só o que a cliente confirmar. O que ficar sem marca conta como "não".',
+  },
+  body: {
+    title: 'Corpo e histórico',
+    subtitle: 'Importante para aparelhos, correntes e protocolos específicos.',
+  },
+  habits: { title: 'Hábitos', subtitle: 'Fumo e álcool influenciam a pele e a recuperação.' },
+  activity: {
+    title: 'Atividade física e hidratação',
+    subtitle: 'Corpo ativo e hidratado responde melhor aos tratamentos.',
+  },
+  skin: { title: 'Pele', subtitle: 'A percepção da própria cliente já ajuda.' },
+  procedures: {
+    title: 'Procedimentos anteriores',
+    subtitle: 'O que ela já fez guia o próximo passo.',
+  },
+  goals: { title: 'Objetivos', subtitle: 'O que a cliente busca. Pode marcar mais de um.' },
 }
 
 export function staffStepComplete(step: Step, answers: Answers) {
@@ -125,6 +190,7 @@ function QuestionField({
                 aria-pressed={answers[question.key] === option.value}
                 onClick={() => set(question.key, option.value)}
               >
+                {option.emoji ? <span aria-hidden>{option.emoji}</span> : null}
                 {option.label}
               </button>
             ))}
@@ -138,17 +204,18 @@ function QuestionField({
           <div className="anm-options">
             {(
               [
-                ['no', 'Não'],
-                ['yes', 'Sim'],
+                ['no', question.answers?.no ?? { label: 'Não', emoji: '' }],
+                ['yes', question.answers?.yes ?? { label: 'Sim', emoji: '' }],
               ] as const
-            ).map(([value, label]) => (
+            ).map(([value, text]) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={answers[question.key] === value}
                 onClick={() => set(question.key, value)}
               >
-                {label}
+                {text.emoji ? <span aria-hidden>{text.emoji}</span> : null}
+                {text.label}
               </button>
             ))}
           </div>
@@ -185,7 +252,12 @@ function QuestionField({
                     )
                   }
                 >
-                  {on ? <Check size={13} aria-hidden /> : null} {option.label}
+                  {on ? (
+                    <Check size={13} aria-hidden />
+                  ) : option.emoji ? (
+                    <span aria-hidden>{option.emoji}</span>
+                  ) : null}{' '}
+                  {option.label}
                 </button>
               )
             })}
@@ -208,7 +280,10 @@ function QuestionField({
                     aria-checked={on}
                     onClick={() => set(item.key, !on)}
                   >
-                    <span>{item.label}</span>
+                    <span>
+                      {item.emoji ? <span aria-hidden>{item.emoji} </span> : null}
+                      {item.label}
+                    </span>
                     <i aria-hidden />
                   </button>
                   {item.details && on ? (
@@ -224,7 +299,7 @@ function QuestionField({
               )
             })}
           </div>
-          <small>Nada se aplica? É só continuar.</small>
+          <small>Nada se aplica? É só continuar: o que ficar sem marca conta como &ldquo;não&rdquo;.</small>
         </fieldset>
       )
     case 'date':
@@ -278,10 +353,13 @@ export function AnamnesisStep({
   step,
   answers,
   onChange,
+  position,
 }: {
   step: Step
   answers: Answers
   onChange: (answers: Answers) => void
+  /** "Etapa 2 de 9", above the title. */
+  position?: { index: number; total: number }
 }) {
   function set(key: string, value: AnswerValue | undefined) {
     const next = { ...answers }
@@ -291,11 +369,107 @@ export function AnamnesisStep({
   }
   return (
     <div className="anm-step">
-      <h3>{step.title}</h3>
-      <p>{step.subtitle}</p>
-      {step.questions.map((question, position) => (
-        <QuestionField key={position} question={question} answers={answers} set={set} />
-      ))}
+      {position ? (
+        <small className="anm-count">
+          Etapa {position.index} de {position.total}
+        </small>
+      ) : null}
+      <h3>{staffCopy[step.id]?.title ?? step.title}</h3>
+      <p>{staffCopy[step.id]?.subtitle ?? step.subtitle}</p>
+      <div className="anm-card">
+        {step.questions.map((question, index) => (
+          <QuestionField key={index} question={question} answers={answers} set={set} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** A JPEG data URL of at most ~640px, small enough for the record (the server caps it). */
+async function toJpeg(file: File) {
+  const url = URL.createObjectURL(file)
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image()
+      element.onload = () => resolve(element)
+      element.onerror = () => reject(new Error('image'))
+      element.src = url
+    })
+    const scale = Math.min(1, 640 / Math.max(image.width, image.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(image.width * scale)
+    canvas.height = Math.round(image.height * scale)
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height)
+    for (const quality of [0.82, 0.7, 0.55]) {
+      const data = canvas.toDataURL('image/jpeg', quality)
+      if (data.length <= 380_000) return data
+    }
+    throw new Error('size')
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** First screen of the complete record: the photo is optional here. */
+export function AnamnesisPhotoStep({
+  photo,
+  onChange,
+  name,
+}: {
+  photo: string | null
+  onChange: (photo: string | null) => void
+  name: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  const [problem, setProblem] = useState('')
+  return (
+    <div className="anm-step">
+      <h3>Foto da cliente</h3>
+      <p>
+        Opcional. Se tirar agora, a ficha já fica com o rosto de {name || 'a cliente'} e ela não
+        precisa enviar depois. Rosto visível, sem filtro.
+      </p>
+      <div className="anm-card anm-photo">
+        <span className="anm-photo-frame">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a local data URL, not a file
+            <img src={photo} alt={`Foto de ${name || 'a cliente'}`} />
+          ) : (
+            <Camera size={34} aria-hidden />
+          )}
+        </span>
+        <div className="anm-photo-actions">
+          <button type="button" onClick={() => input.current?.click()}>
+            <ImagePlus size={17} aria-hidden /> {photo ? 'Trocar a foto' : 'Tirar ou escolher foto'}
+          </button>
+          {photo ? (
+            <button type="button" className="is-quiet" onClick={() => onChange(null)}>
+              <Trash2 size={16} aria-hidden /> Remover
+            </button>
+          ) : null}
+        </div>
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (!file) return
+            setProblem('')
+            toJpeg(file).then(onChange, () =>
+              setProblem('Não foi possível usar esta foto. Tente outra.'),
+            )
+          }}
+        />
+        {problem ? (
+          <p className="apt-error" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        <small>Pode pular: a foto também pode ser adicionada depois, na ficha.</small>
+      </div>
     </div>
   )
 }

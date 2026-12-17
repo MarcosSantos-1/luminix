@@ -63,3 +63,21 @@ remarcações, cancelamentos e sessões associadas. A venda é registrada em Ser
   tratamentos), escolhido na etapa 3 do "Novo pacote".
 - **Voucher "Serviço grátis":** `discount_type = 'service'` com `service_id`; só serve para
   aquele serviço e zera o preço do atendimento.
+
+## Revisão 2026-12-17 — ficha espelhada entre a equipe e a cliente (migration 0176)
+
+- **Uma ficha, dois lados:** a ficha da equipe (`staff_anamneses`) e a da cliente (própria do espaço
+  ou da conta) se encontram. Ao vincular a conta (convite, link do horário, escolha de compartilhar)
+  e a cada salvamento da equipe, o que a equipe respondeu chega ao que a cliente lê
+  (`sync_staff_anamnesis_to_client`). Ficha própria do espaço: vale a resposta mais nova de cada
+  pergunta (`merge_anamnesis`). Ficha compartilhada (da conta): a equipe só preenche o que ainda
+  não foi respondido (`fill_anamnesis`), nunca muda uma resposta da cliente. A equipe também vê o
+  que a cliente respondeu depois (`clinic_client_anamnesis_record`).
+- **Foto opcional para a equipe:** vai em `staff_anamneses.photo_data` e acompanha a ficha quando
+  a cliente vincula a conta. Sem foto, a área do cliente pede só ela (`normalizeRecord` aceita
+  ficha versão 2 sem foto).
+- **Cadastro completo numa só chamada:** `POST /clinics/:id/clients` aceita `anamnesis`; ou o
+  cliente e a ficha existem, ou nenhum dos dois. Sexo e nascimento da ficha viram os do cadastro e
+  não são perguntados de novo.
+- **Mensagem de boas-vindas:** o texto livre diz se a ficha já está completa ou o que falta; o modelo
+  aprovado do número oficial não muda.

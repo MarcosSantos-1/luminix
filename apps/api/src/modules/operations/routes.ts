@@ -394,6 +394,82 @@ const confirmedWarningsSchema = {
   },
 } as const
 
+/** Anamnesis filled by the team: the answers, the confirmation and an optional photo (JPEG). */
+const staffAnamnesisSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['level', 'answers', 'consent'],
+  properties: {
+    level: { type: 'integer', enum: [1, 2, 3] },
+    answers: {
+      type: 'object',
+      maxProperties: 80,
+      propertyNames: { pattern: '^[a-zA-Z]{1,40}$' },
+      additionalProperties: {
+        anyOf: [
+          { type: 'string', maxLength: 500 },
+          { type: 'boolean' },
+          { type: 'integer', minimum: 0, maximum: 100 },
+          { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 40 } },
+        ],
+      },
+    },
+    consent: { type: 'boolean', const: true },
+    photo: { type: 'string', maxLength: 400000, pattern: '^data:image/jpeg;base64,' },
+  },
+} as const
+
+type StaffAnamnesisBody = {
+  level: 1 | 2 | 3
+  answers: Record<string, string | boolean | number | string[]>
+  consent: true
+  photo?: string
+}
+
+/** Sex, birth date and every question the script still demands for this level. */
+async function staffAnamnesisComplete(
+  connection: SqlConnection,
+  clinicId: string,
+  body: StaffAnamnesisBody,
+) {
+  const { level, answers } = body
+  const birth = typeof answers.birthDate === 'string' ? answers.birthDate : ''
+  const hidden = (
+    await connection.query('SELECT luminix.clinic_anamnesis_settings($1) AS settings', [clinicId])
+  ).rows[0]?.settings as { hidden?: string[] } | null
+  return !(
+    !['female', 'male'].includes(String(answers.sex)) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(birth) ||
+    Date.parse(`${birth}T12:00:00Z`) >= Date.now() ||
+    missingKeys(level, answers, hidden?.hidden).length
+  )
+}
+
+/** Saves the team's record; the CPF the client gave is never dropped (the team never reads it). */
+async function saveStaffAnamnesis(
+  connection: SqlConnection,
+  clinicId: string,
+  clientId: string,
+  body: StaffAnamnesisBody,
+) {
+  const { level, answers } = body
+  const current = (
+    await connection.query('SELECT luminix.staff_client_anamnesis($1, $2) AS record', [
+      clinicId,
+      clientId,
+    ])
+  ).rows[0]?.record as { answers?: { cpf?: string } } | null
+  if (!answers.cpf && current?.answers?.cpf) answers.cpf = current.answers.cpf
+  const record = { version: 2, level, answeredAt: new Date().toISOString(), answers }
+  await connection.query('SELECT luminix.staff_save_client_anamnesis($1, $2, $3::jsonb, $4)', [
+    clinicId,
+    clientId,
+    JSON.stringify(record),
+    body.photo ?? null,
+  ])
+  return { level, answeredAt: record.answeredAt, by: 'staff' as const }
+}
+
 const clientBodySchema = {
   type: 'object',
   additionalProperties: false,
@@ -662,9 +738,21 @@ export async function operationRoutes(
     return { taxIdOwner: null, duplicates }
   }
 
-  app.post<{ Params: { clinicId: string }; Body: ClientBody }>(
+  app.post<{
+    Params: { clinicId: string }
+    Body: ClientBody & { anamnesis?: StaffAnamnesisBody }
+  }>(
     '/clinics/:clinicId/clients',
-    { bodyLimit: 8192, schema: { params: clinicParams, body: clientBodySchema } },
+    {
+      bodyLimit: 600_000,
+      schema: {
+        params: clinicParams,
+        body: {
+          ...clientBodySchema,
+          properties: { ...clientBodySchema.properties, anamnesis: staffAnamnesisSchema },
+        },
+      },
+    },
     async (request, reply) => {
       const result = await authorized(
         request,
@@ -674,6 +762,16 @@ export async function operationRoutes(
           const parsed = normalizeClient(request.body)
           if ('error' in parsed) return reply.code(400).send({ error: parsed.error })
           const v = parsed.values
+          const anamnesis = request.body.anamnesis
+          if (anamnesis) {
+            // The record is the source of sex and birth date: the registration follows it.
+            v.sex = (v.sex ?? anamnesis.answers.sex) as ClientSex | null
+            v.birthDate = v.birthDate || String(anamnesis.answers.birthDate ?? '') || null
+            if (v.sex) anamnesis.answers.sex = v.sex
+            if (v.birthDate) anamnesis.answers.birthDate = v.birthDate
+            if (!(await staffAnamnesisComplete(connection, tenant.clinicId, anamnesis)))
+              return reply.code(400).send({ error: 'Incomplete anamnesis' })
+          }
           const found = await conflicts(connection, tenant.clinicId, v, null)
           if (found.taxIdOwner)
             return reply
@@ -698,6 +796,16 @@ export async function operationRoutes(
               v.marketingOptIn,
             ],
           )
+          // In the same transaction: the client is never created with half a record, and the
+          // welcome message (sent after it) already knows what is filled.
+          const saved = anamnesis
+            ? await saveStaffAnamnesis(
+                connection,
+                tenant.clinicId,
+                String(result.rows[0].id),
+                anamnesis,
+              )
+            : null
           await saveWhatsappConsent(
             connection,
             tenant.clinicId,
@@ -707,6 +815,7 @@ export async function operationRoutes(
           reply.code(201)
           return {
             client: result.rows[0],
+            anamnesis: saved,
             // Welcome e-mail after commit, only when the client has an e-mail.
             welcome: v.email ? await loadClinicContact(connection, tenant.clinicId) : null,
             email: v.email,
@@ -1092,76 +1201,24 @@ export async function operationRoutes(
       }),
   )
 
-  // Anamnese filled by the team (ADR-032): same script as the client area, without the photo
-  // (the client's photo lives in the record's media). Never overwrites a shared account record.
-  app.put<{
-    Params: { clinicId: string; clientId: string }
-    Body: {
-      level: 1 | 2 | 3
-      answers: Record<string, string | boolean | number | string[]>
-      consent: true
-    }
-  }>(
+  // Anamnese filled by the team (ADR-032): same script as the client area. The photo is optional
+  // here. What it answers reaches the client's own record when she has an account, and what she
+  // answered shows here (the newest answer of each question wins).
+  app.put<{ Params: { clinicId: string; clientId: string }; Body: StaffAnamnesisBody }>(
     '/clinics/:clinicId/clients/:clientId/anamnesis',
-    {
-      bodyLimit: 32_768,
-      schema: {
-        params: clientParams,
-        body: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['level', 'answers', 'consent'],
-          properties: {
-            level: { type: 'integer', enum: [1, 2, 3] },
-            answers: {
-              type: 'object',
-              maxProperties: 80,
-              propertyNames: { pattern: '^[a-zA-Z]{1,40}$' },
-              additionalProperties: {
-                anyOf: [
-                  { type: 'string', maxLength: 500 },
-                  { type: 'boolean' },
-                  { type: 'integer', minimum: 0, maximum: 100 },
-                  { type: 'array', maxItems: 20, items: { type: 'string', maxLength: 40 } },
-                ],
-              },
-            },
-            consent: { type: 'boolean', const: true },
-          },
-        },
-      },
-    },
+    { bodyLimit: 600_000, schema: { params: clientParams, body: staffAnamnesisSchema } },
     async (request, reply) =>
       authorized(request, reply, 'client:manage', async (connection, tenant) => {
-        const { level, answers } = request.body
-        const birth = typeof answers.birthDate === 'string' ? answers.birthDate : ''
-        const hidden = (
-          await connection.query('SELECT luminix.clinic_anamnesis_settings($1) AS settings', [
-            tenant.clinicId,
-          ])
-        ).rows[0]?.settings as { hidden?: string[] } | null
-        if (
-          !['female', 'male'].includes(String(answers.sex)) ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(birth) ||
-          Date.parse(`${birth}T12:00:00Z`) >= Date.now() ||
-          missingKeys(level, answers, hidden?.hidden).length
-        )
+        if (!(await staffAnamnesisComplete(connection, tenant.clinicId, request.body)))
           return reply.code(400).send({ error: 'Incomplete anamnesis' })
-        // The team never receives the CPF of the record, so saving must not drop it.
-        const current = (
-          await connection.query('SELECT luminix.staff_client_anamnesis($1, $2) AS record', [
+        return {
+          anamnesis: await saveStaffAnamnesis(
+            connection,
             tenant.clinicId,
             request.params.clientId,
-          ])
-        ).rows[0]?.record as { answers?: { cpf?: string } } | null
-        if (!answers.cpf && current?.answers?.cpf) answers.cpf = current.answers.cpf
-        const record = { version: 2, level, answeredAt: new Date().toISOString(), answers }
-        await connection.query('SELECT luminix.staff_save_client_anamnesis($1, $2, $3::jsonb)', [
-          tenant.clinicId,
-          request.params.clientId,
-          JSON.stringify(record),
-        ])
-        return { anamnesis: { level, answeredAt: record.answeredAt, by: 'staff' } }
+            request.body,
+          ),
+        }
       }),
   )
 
