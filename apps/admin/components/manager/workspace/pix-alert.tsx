@@ -1,15 +1,12 @@
 'use client'
 
-import { Button } from '@heroui/react'
 import { QrCode, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { DepositChecklist, type PendingDeposit } from '../business/deposit-checklist'
+import type { PendingDeposit } from '../business/deposit-checklist'
 import { money } from '../business/format'
-import { GiftChecklist, type PendingGift } from '../business/gift-checklist'
+import type { PendingGift } from '../business/gift-checklist'
 import type { ClinicApi } from '../settings/clinic-api'
-
-/** Tells the pages that a Pix was checked here, so they reload their own lists. */
-export const pixChecked = 'luminix:pix-checked'
+import { PixActions, pixChecked } from './pix-actions'
 
 type Pending = {
   gifts: (PendingGift & { reportedAt: string })[]
@@ -45,9 +42,6 @@ export function PixAlert({
   const [closed, setClosed] = useState<string[]>(() =>
     typeof window === 'undefined' ? [] : readClosed(clinicId),
   )
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [details, setDetails] = useState<'gifts' | 'deposits' | null>(null)
 
   const load = useCallback(() => {
     if (!api.ready || document.visibilityState !== 'visible') return
@@ -73,101 +67,55 @@ export function PixAlert({
   const items = [
     ...pending.gifts.map((gift) => ({
       key: `${gift.id}:${gift.reportedAt}`,
-      kind: 'gifts' as const,
       title: 'Pix de presente informado',
       name: gift.buyer,
       detail: `${gift.item} · para ${gift.recipient}`,
       cents: gift.cents,
-      path: `gifts/${gift.id}/pix/confirm`,
+      path: `gifts/${gift.id}/pix`,
     })),
     ...pending.deposits.map((deposit) => ({
       key: `${deposit.id}:${deposit.reportedAt}`,
-      kind: 'deposits' as const,
       title: 'Pix de sinal informado',
       name: deposit.client,
       detail: deposit.service,
       cents: deposit.cents,
-      path: `appointments/${deposit.id}/deposit/confirm`,
+      path: `appointments/${deposit.id}/deposit`,
     })),
   ].filter((item) => !closed.includes(item.key))
   const item = items[0]
 
-  const changed = () => {
-    load()
-    onChecked()
-    window.dispatchEvent(new Event(pixChecked))
-  }
+  // A Pix checked anywhere (here or on the home) leaves the notice at once.
+  useEffect(() => {
+    window.addEventListener(pixChecked, load)
+    return () => window.removeEventListener(pixChecked, load)
+  }, [load])
   function close(key: string) {
     const next = [...closed, key].slice(-100)
     setClosed(next)
-    setError('')
     try {
       sessionStorage.setItem(storageKey(clinicId), JSON.stringify(next))
     } catch {
       // Private mode: it comes back on the next visit.
     }
   }
-  async function confirm(path: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await api.post(path, {})
-      changed()
-    } catch {
-      setError('Não foi possível confirmar. Toque em "Ver detalhes".')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <>
-      {item && !details ? (
-        <aside className="pix-alert" role="alertdialog" aria-label={item.title}>
-          <header>
-            <span aria-hidden>
-              <QrCode size={18} />
-            </span>
-            <strong>{item.title}</strong>
-            {items.length > 1 ? <small>1 de {items.length}</small> : null}
-            <button type="button" aria-label="Fechar aviso" onClick={() => close(item.key)}>
-              <X size={16} aria-hidden />
-            </button>
-          </header>
-          <p>
-            <b>{item.name}</b> diz que pagou <b>{money(item.cents)}</b>
-            <small>{item.detail}</small>
-          </p>
-          <p className="pix-alert-hint">Confira no extrato do banco antes de confirmar.</p>
-          {error ? (
-            <p className="apt-error" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div>
-            <Button isDisabled={busy} onPress={() => void confirm(item.path)}>
-              {busy ? 'Confirmando…' : 'Confirmar recebido'}
-            </Button>
-            <Button variant="secondary" onPress={() => setDetails(item.kind)}>
-              Ver detalhes
-            </Button>
-          </div>
-        </aside>
-      ) : null}
-      <GiftChecklist
-        api={api}
-        isOpen={details === 'gifts'}
-        items={pending.gifts}
-        onOpenChange={(open) => setDetails(open ? 'gifts' : null)}
-        onDone={changed}
-      />
-      <DepositChecklist
-        api={api}
-        isOpen={details === 'deposits'}
-        items={pending.deposits}
-        onOpenChange={(open) => setDetails(open ? 'deposits' : null)}
-        onConfirmed={changed}
-      />
-    </>
-  )
+  return item ? (
+    <aside className="pix-alert" role="alertdialog" aria-label={item.title}>
+      <header>
+        <span aria-hidden>
+          <QrCode size={18} />
+        </span>
+        <strong>{item.title}</strong>
+        {items.length > 1 ? <small>1 de {items.length}</small> : null}
+        <button type="button" aria-label="Fechar aviso" onClick={() => close(item.key)}>
+          <X size={16} aria-hidden />
+        </button>
+      </header>
+      <p>
+        <b>{item.name}</b> diz que pagou <b>{money(item.cents)}</b>
+        <small>{item.detail}</small>
+      </p>
+      <p className="pix-alert-hint">Confira no extrato do banco antes de confirmar.</p>
+      <PixActions key={item.key} api={api} path={item.path} onDone={onChecked} />
+    </aside>
+  ) : null
 }

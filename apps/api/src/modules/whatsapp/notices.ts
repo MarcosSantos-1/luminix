@@ -525,6 +525,42 @@ export async function depositMissing(
   }))
 }
 
+// The same for a gift: the buyer hears that the Pix was not found.
+export async function giftMissing(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  const rows = await withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:read',
+    async (conn, tenant) =>
+      (
+        await conn.query(
+          `SELECT g.id, g.disputed_at, g.recipient_name, c.contact_phone
+             FROM luminix.package_gifts g
+             JOIN luminix.clinic_clients c ON c.clinic_id = g.clinic_id AND c.id = g.buyer_client_id
+            WHERE g.clinic_id = $1 AND c.status = 'active' AND c.contact_phone IS NOT NULL
+              AND ($2::text[] IS NULL OR c.contact_phone = ANY($2::text[]))
+              AND g.direct_pix AND g.status = 'awaiting'
+              AND g.disputed_at > now() - interval '24 hours'`,
+          [tenant.clinicId, phoneFilter(channel)],
+        )
+      ).rows,
+    { guardWrites: true },
+  )
+  return rows.map((row) => ({
+    key: `gift-missing:${row.id}:${new Date(String(row.disputed_at)).getTime()}`,
+    message: {
+      number: String(row.contact_phone).slice(1),
+      text: `🔎 Presente não confirmado: o espaço ainda não localizou o Pix do presente para ${String(row.recipient_name)}. Entre em contato com a clínica e envie o comprovante.`,
+    },
+  }))
+}
+
 // A manual Pix the client says she paid: the space checks the bank and answers here.
 export async function depositChecks(
   pool: TenantPool,

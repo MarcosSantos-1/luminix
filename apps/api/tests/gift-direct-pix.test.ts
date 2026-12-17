@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.js'
 import { parseAction, runAction } from '../src/modules/whatsapp/actions.js'
-import { giftChecks } from '../src/modules/whatsapp/notices.js'
+import { giftChecks, giftMissing } from '../src/modules/whatsapp/notices.js'
 import {
   PixUnavailableError,
   type ConnectPaymentEvent,
@@ -325,6 +325,14 @@ describe('presente por Pix direto', () => {
     await call('ana-online', 'POST', `/client/spaces/${slug}/gifts/${id}/report`)
     expect((await staff(id, 'dispute')).statusCode).toBe(200)
     expect((await list())[0].directPix.disputed).toBe(true)
+    // The buyer is told on WhatsApp too.
+    const pool = { connect: async () => ({ ...connection, release: () => {} }) }
+    const [{ identity_id: identity }] = await asOwner(() =>
+      sql("SELECT identity_id FROM luminix.resolve_staff_identity('dona-online')"),
+    )
+    const channel = { official: false, open: true, phones: [], send: async () => {} }
+    const missing = await giftMissing(pool, channel, clinic, String(identity))
+    expect((missing[0]?.message as { text: string }).text).toContain('Presente não confirmado')
     expect((await staff(id, 'confirm')).statusCode).toBe(200)
     expect((await list())[0].status).toBe('ready')
     const other = (await buy()).json().id

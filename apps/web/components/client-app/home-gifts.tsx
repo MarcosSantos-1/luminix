@@ -56,7 +56,7 @@ export function HomeGifts({
                   {gift.status === 'ready'
                     ? 'Disponível'
                     : gift.directPix?.disputed
-                      ? 'Pix não localizado'
+                      ? 'Presente não confirmado'
                       : gift.directPix?.reported
                         ? 'Aguardando o espaço'
                         : 'Aguardando pagamento'}

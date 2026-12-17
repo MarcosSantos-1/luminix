@@ -22,7 +22,7 @@ import { managerNavigation, type ManagerSectionId } from '../demo-data'
 import { money, shortName } from './format'
 import { activityDetail, activityKinds, activityTitle, timeAgo } from '../workspace/activity-copy'
 import { useDebugNews } from '@/lib/debug-news'
-import { pixChecked } from '../workspace/pix-alert'
+import { PixActions, pixChecked } from '../workspace/pix-actions'
 import { useWorkspaceSignals, type GoTarget } from '../workspace/workspace-signals'
 import { managerUpdates } from '../manager-updates'
 import { HomeBanner } from './home-banner'
@@ -489,6 +489,42 @@ export function HomeDashboard({
           </div>
           <Card className="manager-panel manager-agenda">
             <Card.Content className="apt-day">
+              {reported || paidGifts ? (
+                <section className="pix-rows" aria-label="Pix para conferir">
+                  {gifts
+                    .filter((item) => item.reported)
+                    .map((item) => (
+                      <article key={item.id} className="pix-row is-gift">
+                        <p>
+                          <span>Presente por Pix</span>
+                          <strong>
+                            {item.buyer} · {money(item.cents)}
+                          </strong>
+                          <small>
+                            {item.item} · para {item.recipient}
+                          </small>
+                        </p>
+                        <PixActions api={api} path={`gifts/${item.id}/pix`} />
+                      </article>
+                    ))}
+                  {deposits
+                    .filter((item) => item.status === 'reported')
+                    .map((item) => (
+                      <article key={item.id} className="pix-row is-deposit">
+                        <p>
+                          <span>Sinal por Pix</span>
+                          <strong>
+                            {item.client} · {money(item.cents)}
+                          </strong>
+                          <small>
+                            {item.service} · {dayLabel(item.startsAt)} às {clock(item.startsAt)}
+                          </small>
+                        </p>
+                        <PixActions api={api} path={`appointments/${item.id}/deposit`} />
+                      </article>
+                    ))}
+                </section>
+              ) : null}
               {dayRows.length ? (
                 <div className="apt-rows">
                   {dayRows.map((item) => (

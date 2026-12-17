@@ -1009,7 +1009,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
         const pix = await spacePix(connection, scope!.clinicId)
         const { rows } = await connection.query(
           `SELECT a.id, a.starts_at, a.ends_at, a.status, a.booking_source, a.price_cents,
-                  a.deposit_cents, a.deposit_status, a.deposit_due_at,
+                  a.deposit_cents, a.deposit_status, a.deposit_due_at, a.deposit_disputed_at,
                   a.list_price_cents, a.previous_starts_at, a.rescheduled_at, a.updated_at,
                   a.created_at, a.client_payment_method, ${appointmentRentalDates} AS rental_dates,
                   a.cancellation_origin, a.canceled_at, a.online_payment_status, a.online_payment_due_at,
@@ -1230,6 +1230,8 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
     return {
       cents,
       status,
+      /** The space looked for the Pix and did not find it. */
+      disputed: status === 'awaiting' && Boolean(row.deposit_disputed_at),
       dueAt: row.deposit_due_at,
       pix:
         owed && pix

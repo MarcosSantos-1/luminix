@@ -284,6 +284,7 @@ describe('versioned core migration', () => {
       { name: '0172_gifts_on_by_default.sql' },
       { name: '0173_gift_recipient_audience.sql' },
       { name: '0174_equipment_capacity.sql' },
+      { name: '0175_deposit_dispute_push.sql' },
     ])
   })
 

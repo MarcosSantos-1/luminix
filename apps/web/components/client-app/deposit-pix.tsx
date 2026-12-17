@@ -63,6 +63,11 @@ export function DepositPix({
           ? 'Avisamos o espaço. Assim que o Pix for conferido, você recebe a confirmação.'
           : 'Pague o sinal e toque em “Já paguei” para o espaço conferir.'}
       </p>
+      {deposit.disputed ? (
+        <p className="ca-error" role="alert">
+          Sinal não confirmado. Entre em contato com a clínica e envie o comprovante.
+        </p>
+      ) : null}
       {deposit.pix ? (
         <>
           <code className="ca-deposit-code">{deposit.pix.code}</code>

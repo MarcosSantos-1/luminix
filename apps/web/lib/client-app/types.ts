@@ -97,6 +97,8 @@ export type OnlinePayment = {
 export type Deposit = {
   cents: number
   status: 'awaiting' | 'reported' | 'confirmed' | 'expired'
+  /** The space looked for the Pix and did not find it. */
+  disputed?: boolean
   dueAt: string
   /** Only while it is still owed. */
   pix: { code: string; key: string; keyType: string; holder: string } | null

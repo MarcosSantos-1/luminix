@@ -663,13 +663,70 @@
   color: #745564;
   font-size: 12.5px;
 }
-.pix-alert > div {
+.pix-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
 }
-.pix-alert > div > :first-child {
+.pix-actions > span {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.pix-actions > p {
+  flex-basis: 100%;
+}
+.pix-actions .button {
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--pix-tone-ink, #a8105a);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pix-tone, #d6246e) 35%, transparent);
+}
+.pix-actions .button:first-of-type {
   flex: 1;
+  color: #fff;
+  background: var(--pix-tone, var(--space-accent, #d6246e));
+  box-shadow: none;
 }
+
+/* On the home, among the day's clients: a gift is purple, a deposit amber. */
+.pix-rows {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pix-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  color: #2a1520;
+  background: color-mix(in srgb, var(--pix-tone) 12%, #fff);
+  border-left: 5px solid var(--pix-tone);
+}
+.pix-row.is-gift {
+  --pix-tone: #7c3aed;
+  --pix-tone-ink: #5b21b6;
+}
+.pix-row.is-deposit {
+  --pix-tone: #b45309;
+  --pix-tone-ink: #8a4008;
+}
+.pix-row p {
+  display: grid;
+  margin: 0;
+}
+.pix-row p span {
+  color: var(--pix-tone-ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.pix-row p small {
+  color: #745564;
+}
+
 @media (max-width: 900px) {
   /* Above the bottom navigation. */
   .pix-alert {
@@ -678,15 +735,4 @@
     width: auto;
     bottom: calc(env(safe-area-inset-bottom) + 96px);
   }
-}
-.pix-alert > div .button {
-  min-height: 46px;
-  border-radius: 999px;
-  color: #a8105a;
-  background: #fbeef4;
-  font-weight: 700;
-}
-.pix-alert > div .button:first-child {
-  color: #fff;
-  background: var(--space-accent, #d6246e);
 }

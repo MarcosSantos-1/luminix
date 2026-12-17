@@ -49,7 +49,7 @@ export function GiftPix({
         <Clock3 size={15} aria-hidden />
         <span>
           {direct.disputed
-            ? 'O espaço não localizou o Pix. Envie o comprovante pelo WhatsApp.'
+            ? 'Presente não confirmado. Entre em contato com a clínica e envie o comprovante.'
             : waiting
               ? 'O espaço vai conferir o pagamento. Depois disso, o link para enviar aparece.'
               : `Pague ${formatMoney(gift.amountCents)} por Pix${pix ? ` para ${pix.holder}` : ''} e toque em “Já fiz o Pix”.`}

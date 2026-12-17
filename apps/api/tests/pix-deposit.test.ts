@@ -288,6 +288,12 @@ describe('devolução do sinal por Pix', () => {
     const id = await paidVisit(8)
     expect((await staff(id, 'dispute')).statusCode).toBe(200)
     expect(await row(id)).toMatchObject({ status: 'scheduled', deposit_status: 'awaiting' })
+    await db.exec('RESET ROLE')
+    const [push] = await sql(
+      "SELECT title FROM luminix.push_outbox WHERE audience = 'client' ORDER BY id DESC LIMIT 1",
+    )
+    await db.exec('SET ROLE luminix_api')
+    expect(push).toMatchObject({ title: 'Sinal não confirmado' })
     expect((await staff(id, 'confirm')).statusCode).toBe(200)
     expect(await row(id)).toMatchObject({ deposit_status: 'confirmed' })
   })

@@ -318,7 +318,11 @@ export default function AgendaPage() {
                     <strong>{item.serviceName}</strong>
                     <small>
                       {timeLabel(item.start)} · {visitLength(item)}
-                      {item.deposit?.status === 'awaiting' ? ' · falta o sinal' : ''}
+                      {item.deposit?.status === 'awaiting'
+                        ? item.deposit.disputed
+                          ? ' · sinal não confirmado'
+                          : ' · falta o sinal'
+                        : ''}
                       {item.deposit?.status === 'reported' ? ' · sinal em conferência' : ''}
                       {item.onlinePayment?.status === 'awaiting' && item.onlinePayment.dueAt
                         ? ` · pague até ${new Date(item.onlinePayment.dueAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`

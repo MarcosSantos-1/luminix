@@ -493,7 +493,7 @@ export default function GiftsPage() {
                   </span>
                   <b className="ca-gift-status">
                     {gift.directPix?.disputed
-                      ? 'Pix não localizado'
+                      ? 'Presente não confirmado'
                       : gift.directPix?.reported
                         ? 'Aguardando o espaço'
                         : statusLabel[gift.status]}

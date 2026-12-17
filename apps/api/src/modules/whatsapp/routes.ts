@@ -20,6 +20,7 @@ import {
   depositChecks,
   giftChecks,
   depositMissing,
+  giftMissing,
   depositReturns,
   reportNotices,
   welcomeNotices,
@@ -1010,6 +1011,7 @@ export function whatsappRoutes(
           depositChecks,
           giftChecks,
           depositMissing,
+          giftMissing,
           depositReturns,
           welcomeNotices,
           // A voucher issued by hand leaves right away (8h–20h).
@@ -1060,6 +1062,7 @@ export function whatsappRoutes(
           { via: channel, build: depositChecks },
           { via: channel, build: giftChecks },
           { via: channel, build: depositMissing },
+          { via: channel, build: giftMissing },
           { via: channel, build: depositReturns },
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
