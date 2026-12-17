@@ -206,7 +206,7 @@ export function ManagerAppearanceShell({
             <X size={18} />
           </button>
         </header>
-        <details className="manager-palette-picker">
+        <details className="manager-palette-picker" open>
           <summary>
             <Palette size={16} aria-hidden />
             Alterar tema do painel

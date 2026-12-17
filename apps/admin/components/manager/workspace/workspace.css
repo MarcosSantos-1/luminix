@@ -676,7 +676,8 @@
 .pix-actions > p {
   flex-basis: 100%;
 }
-.pix-actions .button {
+/* Doubled classes: the dark panel paints every button white, which hid "Não recebi". */
+.pix-actions.pix-actions .button.button {
   min-height: 44px;
   border-radius: 999px;
   font-weight: 700;
@@ -684,7 +685,7 @@
   background: #fff;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pix-tone, #d6246e) 35%, transparent);
 }
-.pix-actions .button:first-of-type {
+.pix-actions.pix-actions .button.button:first-of-type {
   flex: 1;
   color: #fff;
   background: var(--pix-tone, var(--space-accent, #d6246e));
