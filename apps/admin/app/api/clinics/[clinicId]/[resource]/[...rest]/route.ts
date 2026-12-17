@@ -61,7 +61,7 @@ const writes: Record<'PUT' | 'POST' | 'DELETE', RegExp[]> = {
     new RegExp(`^marketing/ai/campaigns/${id}/materials$`, 'i'),
     new RegExp(`^marketing/ai/generations/${id}/(feedback|redo)$`, 'i'),
     /^push\/unsubscribe$/,
-    new RegExp(`^catalog/services/${id}/status$`, 'i'),
+    new RegExp(`^catalog/services/${id}/(status|remove)$`, 'i'),
     /^finance\/(entries|team-payments)$/,
     /^activity\/state$/,
     new RegExp(`^finance/entries/${id}/void$`, 'i'),

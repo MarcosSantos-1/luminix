@@ -1844,6 +1844,34 @@
 .biz-tile-actions .button.svc-pause {
   background: linear-gradient(135deg, #b45309, #f59e0b);
 }
+/* Remover: botão discreto ao lado de Editar/Pausar; a confirmação troca a linha de ações. */
+.biz-tile-actions .button.svc-remove {
+  flex: 0 0 auto;
+  color: #ffb3c1;
+  border: 1px solid #ff7a9233;
+  background: transparent;
+}
+.biz-tile-actions .button.svc-remove:hover {
+  color: #fff;
+  border-color: #ff7a92;
+  background: #ff2d5526;
+}
+.biz-tile-actions.svc-remove-ask {
+  align-items: center;
+}
+.svc-remove-ask > span {
+  flex: 1 1 100%;
+  color: #ffd1da;
+  font-size: 13px;
+  line-height: 1.35;
+}
+/* Gerar texto com IA, logo abaixo da descrição do serviço. */
+.svc-ai-write {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
 .svc-preview {
   display: flex;
   flex-direction: column;

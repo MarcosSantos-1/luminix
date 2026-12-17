@@ -22,6 +22,7 @@ import {
   Play,
   Plus,
   ShoppingBag,
+  Sparkles,
   ShieldAlert,
   Trash2,
   TrendingUp,
@@ -323,6 +324,25 @@ export function ServicesPanel({
     }
   }
 
+  async function removeService(service: Service) {
+    setBusy(service.id)
+    setNotice('')
+    try {
+      await api.post(`catalog/services/${service.id}/remove`, {})
+      changed(`${service.name} foi removido do catálogo.`)
+    } catch (error) {
+      setNotice(
+        error instanceof ClinicApiError && error.status === 409
+          ? `${service.name} já tem agendamentos, pacotes ou promoções. Pause o serviço para tirar do site e manter o histórico.`
+          : error instanceof ClinicApiError && error.status === 400
+            ? 'O espaço precisa ter pelo menos um serviço ativo.'
+            : 'Não foi possível remover. Tente de novo.',
+      )
+    } finally {
+      setBusy('')
+    }
+  }
+
   function exportTable(kind: 'pdf' | 'xlsx' | 'whatsapp') {
     const accent =
       getComputedStyle(document.documentElement).getPropertyValue('--space-accent').trim() ||
@@ -617,6 +637,7 @@ export function ServicesPanel({
                       onToggle={() =>
                         void setStatus(service, service.status === 'active' ? 'archived' : 'active')
                       }
+                      onRemove={() => removeService(service)}
                       onOpenTeam={onOpenTeam}
                     />
                   ))}
@@ -654,6 +675,7 @@ function ServiceTile({
   busy,
   onEdit,
   onToggle,
+  onRemove,
   onOpenTeam,
 }: {
   service: Service
@@ -661,8 +683,10 @@ function ServiceTile({
   busy: boolean
   onEdit: () => void
   onToggle: () => void
+  onRemove: () => Promise<void>
   onOpenTeam: () => void
 }) {
+  const [confirming, setConfirming] = useState(false)
   const icon = createElement(serviceIcon(service.category, service.name), { size: 22 })
   const mode = bookingModes.find(({ id }) => id === service.bookingMode)
   const paused = service.status === 'archived'
@@ -736,7 +760,27 @@ function ServiceTile({
           </button>
         ) : null}
       </div>
-      {canManage ? (
+      {canManage && confirming ? (
+        <div className="biz-tile-actions svc-remove-ask" role="alert">
+          <span>Remover {service.name} do catálogo?</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled={busy}
+            onPress={() => setConfirming(false)}
+          >
+            Não
+          </Button>
+          <Button
+            size="sm"
+            variant="danger"
+            isDisabled={busy}
+            onPress={() => void onRemove().finally(() => setConfirming(false))}
+          >
+            <Trash2 size={14} aria-hidden /> {busy ? 'Removendo…' : 'Remover'}
+          </Button>
+        </div>
+      ) : canManage ? (
         <div className="biz-tile-actions">
           {paused ? (
             <Button size="sm" className="svc-resume" isDisabled={busy} onPress={onToggle}>
@@ -757,6 +801,17 @@ function ServiceTile({
               <Pause size={14} aria-hidden /> Pausar
             </Button>
           ) : null}
+          <Button
+            size="sm"
+            isIconOnly
+            className="svc-remove"
+            variant="secondary"
+            aria-label={`Remover ${service.name}`}
+            isDisabled={busy}
+            onPress={() => setConfirming(true)}
+          >
+            <Trash2 size={14} aria-hidden />
+          </Button>
         </div>
       ) : null}
     </li>
@@ -798,6 +853,8 @@ function ServiceEditor({
   // New service: the name box is also the search over the suggestion catalog.
   const [picked, setPicked] = useState<Suggestion | null>(null)
   const [manual, setManual] = useState(!isNew)
+  const [writing, setWriting] = useState(false)
+  const [aiError, setAiError] = useState('')
   const steps: { id: EditorStep; label: string; emoji: string }[] = [
     { id: 'what', label: 'O serviço', emoji: '🔎' },
     { id: 'price', label: 'Preço e tempo', emoji: '💰' },
@@ -883,6 +940,24 @@ function ServiceEditor({
       priceType: item.tipo_preco ?? 'fixed',
     })
     setPrice(moneyInput(Math.round(item.preco_sugerido_brl * 100)))
+  }
+
+  async function writeDescription() {
+    setWriting(true)
+    setAiError('')
+    try {
+      const answer = await api.post<{ descriptions: { id: string; description: string }[] }>(
+        'onboarding/descriptions-ai',
+        { services: [{ id: service.id, name: service.name.trim(), category: service.category }] },
+      )
+      const text = answer.descriptions[0]?.description?.trim()
+      if (text) set({ description: text.slice(0, 1200) })
+      else setAiError('A IA não devolveu um texto. Tente de novo.')
+    } catch {
+      setAiError('A IA não respondeu agora. Tente de novo ou escreva você mesma.')
+    } finally {
+      setWriting(false)
+    }
   }
 
   function next() {
@@ -1130,6 +1205,30 @@ function ServiceEditor({
                 placeholder="Conte em poucas palavras o que a cliente recebe."
                 onChange={(description) => set({ description })}
               />
+              <div className="svc-ai-write">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  isDisabled={writing || !service.name.trim()}
+                  onPress={() => void writeDescription()}
+                >
+                  <Sparkles size={15} aria-hidden />{' '}
+                  {writing
+                    ? 'Escrevendo…'
+                    : service.description.trim()
+                      ? 'Gerar outro texto com IA'
+                      : 'Gerar texto com IA'}
+                </Button>
+                {aiError ? (
+                  <small className="apt-error" role="alert">
+                    {aiError}
+                  </small>
+                ) : (
+                  <small className="settings-muted">
+                    Um texto novo para este serviço. Confira antes de salvar.
+                  </small>
+                )}
+              </div>
             </div>
           ) : null}
         </div>

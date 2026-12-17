@@ -189,6 +189,25 @@ describe('service catalog', () => {
       ).statusCode,
     ).toBe(200)
 
+    // A service nobody ever used can be removed for good; reception and other tenants cannot.
+    const unused = '7c1e5d20-3333-4a3b-8c9d-000000000001'
+    expect(
+      (
+        await call(
+          'owner-a',
+          'PUT',
+          `/clinics/${c('a').id}/catalog/services/${unused}`,
+          service({ name: 'Teste de remoção' }),
+        )
+      ).statusCode,
+    ).toBe(200)
+    const remove = (user: string) =>
+      call(user, 'POST', `/clinics/${c('a').id}/catalog/services/${unused}/remove`, {})
+    expect((await remove('reception-a')).statusCode).toBe(403)
+    expect((await remove('owner-b')).statusCode).toBe(403)
+    expect((await remove('owner-a')).statusCode).toBe(200)
+    expect((await remove('owner-a')).statusCode).toBe(400) // already gone
+
     const catalog = (await call('reception-a', 'GET', `/clinics/${c('a').id}/catalog`)).json()
     expect(catalog.canManage).toBe(false)
     expect(catalog.services.map((item: { name: string }) => item.name)).toEqual(['Corte', 'Escova'])

@@ -315,6 +315,27 @@ export async function catalogRoutes(
       ),
   )
 
+  // Removes a service that never made history; otherwise 409 and the panel offers to pause it.
+  app.post<{ Params: { clinicId: string; serviceId: string } }>(
+    '/clinics/:clinicId/catalog/services/:serviceId/remove',
+    { schema: { params: clinicItemParams('serviceId') } },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'service:manage',
+        async (connection, tenant) => {
+          await connection.query('SELECT luminix.delete_service($1::uuid, $2::uuid)', [
+            tenant.clinicId,
+            request.params.serviceId,
+          ])
+          return { deleted: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+
   app.put<{ Params: { clinicId: string; promotionId: string }; Body: Record<string, unknown> }>(
     '/clinics/:clinicId/catalog/promotions/:promotionId',
     {
