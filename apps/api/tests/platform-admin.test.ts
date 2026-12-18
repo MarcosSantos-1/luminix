@@ -37,7 +37,7 @@ afterAll(async () => {
   await db?.close()
 })
 
-const call = (method: 'GET' | 'PUT', url: string, token?: string, payload?: unknown) =>
+const call = (method: 'GET' | 'PUT' | 'POST', url: string, token?: string, payload?: unknown) =>
   app.inject({
     method,
     url,
@@ -352,5 +352,89 @@ describe('Kommite panel: access recovery', () => {
     } finally {
       await recovery.close()
     }
+  })
+})
+
+describe('Kommite panel: remove space', () => {
+  const target = '22222222-2222-4222-8222-222222222222'
+  beforeAll(async () => {
+    await db.query(
+      `INSERT INTO luminix.clinics (id, name, slug, status) VALUES ($1, 'Teste', 'teste', 'active')`,
+      [target],
+    )
+  })
+  it('needs admin, a configured PIN and the right PIN', async () => {
+    const url = `/platform/clinics/${target}/remove`
+    expect((await call('POST', url, 'staff', { pin: '2031' })).statusCode).toBe(403)
+    delete process.env.PLATFORM_REMOVE_PIN
+    expect((await call('POST', url, 'boss', { pin: '2031' })).statusCode).toBe(503)
+    process.env.PLATFORM_REMOVE_PIN = 'test-pin'
+    expect((await call('POST', url, 'boss', { pin: 'wrong' })).statusCode).toBe(403)
+    const list = await call('GET', '/platform/clinics', 'boss')
+    expect(list.json().clinics.map((c: { id: string }) => c.id)).toContain(target)
+  })
+  it('archives the space and hides it everywhere, keeping the data', async () => {
+    const url = `/platform/clinics/${target}/remove`
+    const done = await call('POST', url, 'boss', { pin: 'test-pin' })
+    expect(done.statusCode).toBe(200)
+    const list = await call('GET', '/platform/clinics', 'boss')
+    expect(list.json().clinics.map((c: { id: string }) => c.id)).not.toContain(target)
+    const row = await db.query('SELECT status FROM luminix.clinics WHERE id = $1', [target])
+    expect((row.rows[0] as { status: string }).status).toBe('archived')
+    expect((await call('POST', url, 'boss', { pin: 'test-pin' })).statusCode).toBe(404)
+  })
+})
+
+describe('Kommite panel: support access', () => {
+  const target = '33333333-3333-4333-8333-333333333333'
+  beforeAll(async () => {
+    await db.query(
+      `INSERT INTO luminix.clinics (id, name, slug, status, share_code) VALUES ($1, 'Suporte', 'suporte', 'draft', 'ZZ-0001')`,
+      [target],
+    )
+    const role = await db.query(
+      `INSERT INTO luminix.roles (clinic_id, name) VALUES ($1, 'owner') RETURNING id`,
+      [target],
+    )
+    await db.query(
+      `INSERT INTO luminix.role_permissions (clinic_id, role_id, permission_code) VALUES ($1, $2, 'onboarding:manage')`,
+      [target, (role.rows[0] as { id: string }).id],
+    )
+  })
+  const post = (token: string, enabled: boolean) =>
+    app.inject({
+      method: 'POST',
+      url: `/platform/clinics/${target}/support-access`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { enabled },
+    })
+  it('is admin only', async () => {
+    expect((await post('staff', true)).statusCode).toBe(403)
+  })
+  it('lets the admin in as a hidden owner and takes the access back', async () => {
+    const granted = await post('boss', true)
+    expect(granted.statusCode).toBe(200)
+    expect(granted.json().code).toBe('ZZ-0001')
+    const authorize = (permission: string) =>
+      db.query(
+        `SELECT * FROM luminix.authorize_staff_clinic(
+           (SELECT id FROM luminix.identities WHERE firebase_uid = 'boss'), $1::uuid, $2)`,
+        [target, permission],
+      )
+    expect((await authorize('onboarding:manage')).rows).toHaveLength(1)
+    const listed = await db.query(
+      `SELECT * FROM luminix.list_staff_clinics((SELECT id FROM luminix.identities WHERE firebase_uid = 'boss'))`,
+    )
+    expect(listed.rows.map((r) => (r as { clinic_id: string }).clinic_id)).toContain(target)
+    const clinics = (await call('GET', '/platform/clinics', 'boss')).json().clinics
+    expect(clinics.find((c: { id: string }) => c.id === target).members).toBe(0)
+    const members = await db.query(
+      `SELECT luminix.platform_clinic_members(
+         (SELECT id FROM luminix.identities WHERE firebase_uid = 'boss'), $1::uuid) AS v`,
+      [target],
+    )
+    expect((members.rows[0] as { v: unknown[] }).v).toHaveLength(0)
+    expect((await post('boss', false)).statusCode).toBe(200)
+    await expect(authorize('onboarding:manage')).rejects.toThrow()
   })
 })

@@ -1,13 +1,15 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
-import { accessRecoveryEmail } from '../../shared/integrations/email/access-email.js'
+import { accessRecoveryEmail, spaceCreatedEmail } from '../../shared/integrations/email/access-email.js'
 import type { Mailer } from '../../shared/integrations/email/mailer.js'
 import type {
   StaffAccountInfo,
   StaffDirectory,
 } from '../../shared/integrations/firebase/staff-directory.js'
 import { maskEmail } from '../auth/account-recovery.js'
+import { invalidatePublicClinic } from '../clinics/public-cache.js'
 
 type Admin = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>
 
@@ -30,6 +32,12 @@ function adminBase(raw: string | undefined) {
   }
 }
 
+/** Constant-time PIN check (both sides hashed, so the length does not leak either). */
+function samePin(given: string, expected: string) {
+  const digest = (value: string) => createHash('sha256').update(value).digest()
+  return timingSafeEqual(digest(given), digest(expected))
+}
+
 /**
  * Kommite panel: who signs in to a space (owner and team) and how, and the recovery of a lost
  * access. Recovery keeps the account (same UID, so every space and its data stay), puts the new
@@ -45,6 +53,7 @@ export function memberAccessRoutes(
 ) {
   const { staffDirectory } = dependencies
   const resets = new Map<string, number[]>()
+  const wrongPins = new Map<string, number[]>()
   const params = {
     type: 'object',
     properties: { clinicId: { type: 'string', pattern: uuid } },
@@ -226,6 +235,193 @@ export function memberAccessRoutes(
       }
       request.log.info({ event: 'platform_access_link_sent', memberId: request.params.memberId })
       return { ok: true, email: account.email }
+    },
+  )
+  // Removes a space (soft: status 'archived', data stays). Needs the PIN from PLATFORM_REMOVE_PIN,
+  // checked here so it never reaches the panel's code.
+  app.post<{ Params: { clinicId: string }; Body: { pin: string } }>(
+    '/platform/clinics/:clinicId/remove',
+    {
+      bodyLimit: 512,
+      schema: {
+        params,
+        body: {
+          type: 'object',
+          required: ['pin'],
+          additionalProperties: false,
+          properties: { pin: { type: 'string', minLength: 1, maxLength: 64 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      const expected = process.env.PLATFORM_REMOVE_PIN
+      if (!expected) return reply.code(503).send({ error: 'Remoção indisponível: PIN não configurado no servidor' })
+      const now = Date.now()
+      const wrong = (wrongPins.get(identity) ?? []).filter((at) => at > now - 900_000)
+      if (wrong.length >= 5)
+        return reply.code(429).send({ error: 'PIN errado várias vezes. Aguarde 15 minutos.' })
+      if (!samePin(request.body.pin, expected)) {
+        wrongPins.set(identity, [...wrong, now])
+        request.log.warn({ event: 'platform_clinic_remove_bad_pin', adminId: identity })
+        return reply.code(403).send({ error: 'PIN incorreto' })
+      }
+      wrongPins.delete(identity)
+      try {
+        const removed = await database.query(
+          'SELECT * FROM luminix.platform_remove_clinic($1::uuid, $2::uuid)',
+          [identity, request.params.clinicId],
+        )
+        const row = removed.rows[0]
+        request.log.info({
+          event: 'platform_clinic_removed',
+          adminId: identity,
+          clinicId: request.params.clinicId,
+        })
+        if (typeof row?.slug === 'string') await invalidatePublicClinic(row.slug, request.log)
+        return { ok: true, name: row?.name ?? null }
+      } catch (error) {
+        const code = (error as { code?: string }).code
+        if (code === 'P0002') return reply.code(404).send({ error: 'Espaço não encontrado' })
+        if (code === '55000') return reply.code(409).send({ error: (error as Error).message })
+        throw error
+      }
+    },
+  )
+  // Support access: the platform admin enters the space as a hidden owner, so the onboarding and
+  // the editors of the admin app run through the same routes (and rules) as the manager's.
+  app.post<{ Params: { clinicId: string }; Body: { enabled: boolean } }>(
+    '/platform/clinics/:clinicId/support-access',
+    {
+      bodyLimit: 256,
+      schema: {
+        params,
+        body: {
+          type: 'object',
+          required: ['enabled'],
+          additionalProperties: false,
+          properties: { enabled: { type: 'boolean' } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      try {
+        const result = await database.query(
+          'SELECT * FROM luminix.platform_support_access($1::uuid, $2::uuid, $3::boolean)',
+          [identity, request.params.clinicId, request.body.enabled],
+        )
+        const row = result.rows[0]
+        request.log.info({
+          event: 'platform_support_access',
+          adminId: identity,
+          clinicId: request.params.clinicId,
+          enabled: request.body.enabled,
+        })
+        return { ok: true, code: row?.code ?? null, status: row?.status ?? null }
+      } catch (error) {
+        if ((error as { code?: string }).code === 'P0002')
+          return reply.code(404).send({ error: 'Espaço não encontrado' })
+        throw error
+      }
+    },
+  )
+
+  // Creates an unfinished space for someone: account (no password), owner membership and the
+  // admin's support access, then mails the sign-in link. The same e-mail never gets two spaces.
+  app.post<{ Body: { email: string; name?: string; send?: boolean } }>(
+    '/platform/spaces',
+    {
+      bodyLimit: 1024,
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email'],
+          additionalProperties: false,
+          properties: {
+            email: { type: 'string', minLength: 5, maxLength: 254 },
+            name: { type: 'string', maxLength: 120 },
+            send: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const identity = await admin(request, reply)
+      if (!identity) return reply
+      const email = request.body.email.trim().toLowerCase()
+      if (!emailPattern.test(email)) return reply.code(400).send({ error: 'E-mail inválido' })
+      const base = adminBase(dependencies.adminOrigin)
+      if (!staffDirectory || !base)
+        return reply.code(503).send({ error: 'Criação indisponível neste servidor' })
+      const now = Date.now()
+      const recent = (resets.get(identity) ?? []).filter((at) => at > now - 3_600_000)
+      if (recent.length >= 10)
+        return reply.code(429).send({ error: 'Muitas ações seguidas. Aguarde um pouco.' })
+      resets.set(identity, [...recent, now])
+      const name = (request.body.name ?? '').trim()
+      let created
+      let ownerIdentity = ''
+      try {
+        const account = await staffDirectory.ensureAccount(email, name || email)
+        const who = await database.query('SELECT * FROM luminix.resolve_staff_identity($1::text)', [
+          account.uid,
+        ])
+        const owner = who.rows[0]
+        if (!owner?.identity_id || owner.identity_status !== 'active')
+          return reply.code(409).send({ error: 'Este e-mail está desativado.' })
+        ownerIdentity = String(owner.identity_id)
+        created = (
+          await database.query('SELECT * FROM luminix.bootstrap_owner_clinic($1::uuid, $2::text)', [
+            owner.identity_id,
+            'Minha clínica',
+          ])
+        ).rows[0]
+      } catch (error) {
+        request.log.warn({
+          event: 'platform_space_create_failed',
+          code: (error as { code?: string }).code,
+        })
+        return reply.code(502).send({ error: 'Não foi possível criar o espaço. Tente de novo.' })
+      }
+      if (!created?.clinic_id) return reply.code(502).send({ error: 'Não foi possível criar o espaço.' })
+      const clinicId = String(created.clinic_id)
+      await database.query(
+        'SELECT * FROM luminix.platform_support_access($1::uuid, $2::uuid, true)',
+        [identity, clinicId],
+      )
+      if (name)
+        await database
+          .query(
+            `UPDATE luminix.clinic_memberships SET display_name = left($3, 120), contact_email = $4
+              WHERE clinic_id = $1::uuid AND identity_id = $2::uuid AND NOT support`,
+            [clinicId, ownerIdentity, name, email],
+          )
+          .catch(() => undefined)
+      request.log.info({
+        event: 'platform_space_created',
+        adminId: identity,
+        clinicId,
+        to: maskEmail(email),
+      })
+      let sent = false
+      if (request.body.send !== false && mailer) {
+        try {
+          const continueUrl = `${base}/login?acesso=link&c=${encodeURIComponent(clinicId)}`
+          const link = await staffDirectory.signInLink(email, continueUrl)
+          if (link) {
+            await mailer.send(
+              spaceCreatedEmail({ to: email, name, clinicName: String(created.clinic_name), link }),
+            )
+            sent = true
+          }
+        } catch {
+          request.log.warn({ event: 'platform_space_create_mail_failed' })
+        }
+      }
+      return { ok: true, id: clinicId, code: created.clinic_code ?? null, created: created.created, sent }
     },
   )
 }

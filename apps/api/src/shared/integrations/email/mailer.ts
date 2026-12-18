@@ -7,6 +7,7 @@ export type EmailTag =
   | 'staff_invite'
   | 'password_reset'
   | 'access_recovery'
+  | 'space_created'
   | 'clinic_welcome'
   | 'client_welcome'
   | 'appointment_confirmed'

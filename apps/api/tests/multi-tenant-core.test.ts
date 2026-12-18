@@ -292,6 +292,8 @@ describe('versioned core migration', () => {
       { name: '0180_cancel_push_reported_and_client_note.sql' },
       { name: '0181_set_service_deposit.sql' },
       { name: '0182_personalized_day_follows_space.sql' },
+      { name: '0183_platform_remove_clinic.sql' },
+      { name: '0184_platform_support_access.sql' },
     ])
   })
 

@@ -144,3 +144,48 @@ export function passwordResetEmail(input: {
     ].join('\n'),
   }
 }
+
+/**
+ * Kommite support created and set up a space for someone. The button signs in once and opens the
+ * first access (create the password); nothing here talks about a lost password.
+ */
+export function spaceCreatedEmail(input: {
+  to: string
+  name: string
+  clinicName: string
+  link: string
+}): OutgoingEmail {
+  const first = firstName(input.name, '')
+  const clinic = escapeHtml(input.clinicName)
+  return {
+    to: input.to,
+    tag: 'space_created',
+    subject: 'Seu espaço no Luminix está pronto',
+    ...renderEmail({
+      preheader: 'Entre com um clique e crie a sua senha.',
+      eyebrow: 'Boas-vindas',
+      title: first ? `${escapeHtml(first)}, seu espaço está pronto` : 'Seu espaço está pronto',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          html: [
+            `O suporte do Luminix criou o espaço <strong>${clinic}</strong> para você.`,
+            'Toque no botão abaixo para entrar. No primeiro acesso você cria a sua senha; depois é só entrar com e-mail e senha.',
+          ],
+        },
+      ],
+      button: { label: 'Entrar e criar senha', href: input.link },
+      linkFallback: true,
+      footnote:
+        'O link vale por pouco tempo e só funciona uma vez. Se expirar, fale com o suporte do Luminix pelo WhatsApp. Se você não esperava este e-mail, ignore-o.',
+    }),
+    text: [
+      `${first ? `${first}, seu` : 'Seu'} espaço ${input.clinicName} no Luminix está pronto.`,
+      '',
+      'Entre pelo link abaixo e crie a sua senha no primeiro acesso:',
+      input.link,
+      '',
+      'O link vale por pouco tempo e só funciona uma vez. Se você não esperava este e-mail, ignore-o.',
+    ].join('\n'),
+  }
+}
