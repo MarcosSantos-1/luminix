@@ -170,8 +170,14 @@ Pendências conhecidas:
   pagamentos online estão como "em breve".
 - Retratos dos cartões "Para quem" vieram com moldura embutida; regenerar sem moldura.
 - Trocar o mockup ilustrado por capturas reais do painel; adicionar depoimentos quando houver.
-- `robots: noindex` continua global no layout: remover da home no lançamento, manter em `/para/*`.
-- Falta imagem Open Graph; `/acesso` e páginas legais ainda usam o cabeçalho antigo.
+- Indexação (2026-12-19): o layout continua `noindex` por padrão; home, `/funcionalidades` e
+  páginas legais ligam a indexação por `marketingMetadata` (`lib/site.ts`), que também põe a
+  prévia de link `public/og/luminix.jpg` (1200×630, JPEG pequeno para o WhatsApp). `/para/*` tem a
+  prévia, mas segue `noindex`. `robots.txt` e `sitemap.xml` saem de `app/robots.ts` e
+  `app/sitemap.ts` (lista em `INDEXED_PATHS`).
+- Sites dos espaços (`/c/*`) seguem `noindex`, com prévia própria (nome, frase e logo ou foto do
+  espaço), nunca a imagem do Luminix, que é anúncio para donas e não para as clientes.
+- `/acesso` e páginas legais ainda usam o cabeçalho antigo.
 - Planejado pelo usuário: seção por tipo de negócio na home e mais páginas de nicho (barbearia,
   depilação etc.).
 

@@ -2239,7 +2239,6 @@ button.clinic-button {
   margin-inline: auto;
 }
 .clinic-app-stores:not([data-device='other']) .clinic-app-store strong {
-  margin-top: 0;
   font-size: 15px;
 }
 

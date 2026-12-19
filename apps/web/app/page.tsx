@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
@@ -46,9 +47,20 @@ import {
   SUPPORT_WHATSAPP_URL,
   TRIAL_DAYS,
   formatBRL,
+  marketingMetadata,
 } from '../lib/site'
 import './landing.css'
 import './home.css'
+
+const homeTitle = 'Luminix — Sua clínica, mais simples'
+export const metadata: Metadata = {
+  ...marketingMetadata({
+    title: homeTitle,
+    description: `Suas clientes agendam e pagam o sinal sozinhas, pelo seu site e pelo WhatsApp. Agenda, caixa, estoque e marketing com IA em um só lugar. ${TRIAL_DAYS} dias grátis, sem cartão.`,
+    path: '/',
+  }),
+  title: { absolute: homeTitle },
+}
 
 const trialLabel = `Testar ${TRIAL_DAYS} dias grátis`
 const monthly = formatBRL(PLAN_MONTHLY_PRICE)

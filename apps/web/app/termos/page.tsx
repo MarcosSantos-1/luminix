@@ -1,16 +1,18 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { marketingMetadata } from '../../lib/site'
 import {
   LegalPage,
   ResponsibleParty,
   type LegalSection,
 } from '../../components/marketing/legal-page'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = marketingMetadata({
   title: 'Termos de uso',
   description:
-    'Condições de uso do Luminix e informações sobre a fase de preparação da plataforma.',
-}
+    'Condições de uso do Luminix: conta, uso responsável, assinatura, pagamentos, privacidade e encerramento.',
+  path: '/termos',
+})
 
 const sections: LegalSection[] = [
   { id: 'responsavel', title: '1. Quem oferece o Luminix', content: <ResponsibleParty /> },

@@ -67,8 +67,9 @@ const stores = {
 } as const
 
 /**
- * App store buttons. On a phone, only the store of that phone, without "Em breve"; on a
- * computer (or before the device is known, as on the server), both stores.
+ * App store buttons. On a phone, only the store of that phone; on a computer (or before the
+ * device is known, as on the server), both stores. The apps are not in the stores yet, so the
+ * buttons stay disabled and always say "Em breve" (without it, a phone showed a dead button).
  */
 export function ClinicAppStores() {
   const device = useSyncExternalStore(
@@ -80,10 +81,16 @@ export function ClinicAppStores() {
   return (
     <div className="clinic-app-stores" data-device={device} aria-label="Lojas de aplicativos">
       {shown.map((kind) => (
-        <button key={kind} className="clinic-app-store" type="button" disabled>
+        <button
+          key={kind}
+          className="clinic-app-store"
+          type="button"
+          disabled
+          aria-label={`${stores[kind].small} ${stores[kind].name}`}
+        >
           <Image src={stores[kind].image} alt="" width={24} height={24} unoptimized />
           <span>
-            {device === 'other' ? <small>{stores[kind].small}</small> : null}
+            <small>{stores[kind].small}</small>
             <strong>{stores[kind].name}</strong>
           </span>
         </button>

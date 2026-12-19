@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { marketingMetadata } from '../../lib/site'
 import { LegalPage, type LegalSection } from '../../components/marketing/legal-page'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = marketingMetadata({
   title: 'Política de cookies',
   description: 'Quais cookies e armazenamentos o Luminix usa no navegador e por quê.',
-}
+  path: '/cookies',
+})
 
 const rows: [string, string, string, string][] = [
   ['Login (Firebase)', 'Mantém você conectada com segurança', 'Essencial', 'Até sair da conta'],

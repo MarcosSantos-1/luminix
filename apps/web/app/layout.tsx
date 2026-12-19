@@ -4,12 +4,16 @@ import { Figtree, Outfit } from 'next/font/google'
 
 import { CookieNotice } from '../components/legal/cookie-notice'
 import { ConnectionWatcher } from '../components/status/connection-watcher'
+import { SITE_URL } from '../lib/site'
 import './globals.css'
 
 const display = Outfit({ subsets: ['latin'], variable: '--font-display', display: 'swap' })
 const body = Figtree({ subsets: ['latin'], variable: '--font-body', display: 'swap' })
 
 export const metadata: Metadata = {
+  // Resolves relative preview images and canonical links. Indexing stays off by default;
+  // the marketing pages turn it on (lib/site.ts → marketingMetadata).
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Luminix — Sua clínica, mais simples', template: '%s | Luminix' },
   description: 'Agende, organize, atenda e encante seus clientes em um só lugar.',
   robots: { index: false, follow: false },

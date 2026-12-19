@@ -11,14 +11,15 @@ import { FeaturesNav } from '../../components/landing/features-nav'
 import { FeatureMediaViewer } from '../../components/landing/feature-media'
 import { adminUrl } from '../../lib/admin-url'
 import { featureGroups, type Feature } from '../../lib/features'
-import { TRIAL_DAYS } from '../../lib/site'
+import { TRIAL_DAYS, marketingMetadata } from '../../lib/site'
 import '../landing.css'
 import './docs.css'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = marketingMetadata({
   title: 'Funcionalidades',
   description: 'Tudo o que o Luminix faz pelo seu espaço, explicado tópico por tópico.',
-}
+  path: '/funcionalidades',
+})
 
 function Media({ feature }: { feature: Feature }) {
   if (feature.id === 'imagens-ia')

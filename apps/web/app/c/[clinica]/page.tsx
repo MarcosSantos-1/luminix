@@ -12,12 +12,30 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { clinica } = await params
   const clinic = await loadPublicClinic(clinica)
+  if (!clinic) return { title: 'Espaço não encontrado', robots: { index: false, follow: false } }
+  const description =
+    clinic.subtitle?.trim() || `Conheça ${clinic.name}: serviços, horários e agendamento online.`
+  // Link preview for the space's own clients: its logo or one of its photos, never the
+  // Luminix ad (that one is only on the marketing pages).
+  const image = [
+    clinic.logoUrl,
+    clinic.featured?.find((item) => item.photoUrl)?.photoUrl,
+    clinic.gallery?.[0],
+  ].find((url): url is string => Boolean(url && /^https:\/\//i.test(url)))
   return {
-    title: clinic?.name ?? 'Espaço não encontrado',
-    description: clinic
-      ? `Conheça ${clinic.name}: serviços, informações e canais de contato do espaço.`
-      : undefined,
+    title: clinic.name,
+    description,
     robots: { index: false, follow: false },
+    openGraph: {
+      type: 'website',
+      locale: 'pt_BR',
+      siteName: clinic.name,
+      url: `/c/${clinic.slug}`,
+      title: clinic.name,
+      description,
+      images: image ? [{ url: image, alt: clinic.name }] : undefined,
+    },
+    twitter: { card: 'summary', title: clinic.name, description },
   }
 }
 

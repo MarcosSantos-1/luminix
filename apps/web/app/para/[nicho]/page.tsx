@@ -24,7 +24,13 @@ import { VideoButton } from '../../../components/landing/video-button'
 import { adPages, findAdPage, type AdPainIcon } from '../../../lib/ad-pages'
 import { adminUrl } from '../../../lib/admin-url'
 import { modules } from '../../../lib/modules'
-import { AI_FEATURES_LIVE, PLAN_MONTHLY_PRICE, TRIAL_DAYS, formatBRL } from '../../../lib/site'
+import {
+  AI_FEATURES_LIVE,
+  PLAN_MONTHLY_PRICE,
+  TRIAL_DAYS,
+  formatBRL,
+  marketingMetadata,
+} from '../../../lib/site'
 import '../../landing.css'
 import '../../home.css'
 import '../ads.css'
@@ -53,7 +59,12 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const page = findAdPage((await params).nicho)
   if (!page) return {}
-  return { title: page.metaTitle, description: page.metaDescription }
+  return marketingMetadata({
+    title: page.metaTitle,
+    description: page.metaDescription,
+    path: `/para/${page.slug}`,
+    index: false,
+  })
 }
 
 /**

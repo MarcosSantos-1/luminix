@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { marketingMetadata } from '../../lib/site'
 import {
   LegalPage,
   PRIVACY_CONTACT,
@@ -7,11 +8,12 @@ import {
   type LegalSection,
 } from '../../components/marketing/legal-page'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = marketingMetadata({
   title: 'Política de privacidade',
   description:
     'Como o Luminix trata dados pessoais, inclusive dados de saúde da ficha de anamnese, e como exercer seus direitos (LGPD).',
-}
+  path: '/privacidade',
+})
 
 const sections: LegalSection[] = [
   { id: 'responsavel', title: '1. Responsável e contato', content: <ResponsibleParty /> },
