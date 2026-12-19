@@ -26,13 +26,15 @@ está aprovada (`luminix.clinic_online_ready`), pacotes e sinal caem para o paga
      pagamento pelo app escolhido; as clientes só veem Pix/cartão depois da aprovação;
    - **ainda preenchendo, sem conta ou Stripe indisponível:** o espaço é criado **sem pagamentos
      pelo app** (`set_in_app_payments(false)` e pacotes `clinic_only`, na mesma transação da
-     conclusão). A resposta traz `inAppWaitingStripe: true` e o painel avisa a dona.
+     conclusão). A resposta traz `inAppWaitingStripe: true` e o painel mostra um aviso na conclusão.
 2. **Mesmo comportamento de Recebimentos.** Financeiro → Recebimentos já salvava assim quando a
    Stripe não tinha o cadastro (`waiting`). Depois de enviar o formulário, a dona liga
    "Pagamentos no app" lá. A regra do banco continua: só liga com cadastro enviado
    (`set_in_app_payments` exige `submitted_at`).
 3. **Lembrete no painel:** aviso `connect-filling` ("Falta terminar o cadastro na Stripe") quando
-   existe conta Stripe ainda em preenchimento. Os demais avisos da ADR-041 continuam (em análise,
+   existe conta Stripe ainda em preenchimento. Ele leva a Recebimentos, que abre com "Receber fora
+   do app" marcado; o texto do aviso pede para escolher "Pagamentos no app" e terminar o cadastro.
+   Quem escolheu pagar pelo app mas nunca abriu a Stripe (sem conta) só vê o aviso da conclusão. Os demais avisos da ADR-041 continuam (em análise,
    pediu informação, não aprovado, aprovado → "ligar o pagamento pelo app").
 4. **Sinal:** sem pagamento pelo app e sem chave Pix, o sinal não é cobrado (regra já existente de
    `service_requires_deposit`). O texto do cadastro avisa; a chave Pix pode ser informada em

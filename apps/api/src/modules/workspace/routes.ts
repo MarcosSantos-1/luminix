@@ -323,7 +323,7 @@ export async function workspaceRoutes(
               id: 'connect-filling',
               tone: 'info',
               title: 'Falta terminar o cadastro na Stripe',
-              text: 'Enquanto isso, as clientes pagam no espaço. Termine para receber pelo app.',
+              text: 'Enquanto isso, as clientes pagam no espaço. Em Recebimentos, escolha Pagamentos no app e termine o cadastro.',
               action: { label: 'Continuar', ...go },
             })
           else if (state === 'reviewing')
