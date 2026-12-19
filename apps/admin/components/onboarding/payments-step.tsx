@@ -239,9 +239,20 @@ export function PaymentsStep({
               onChooseOutside={selectOutside}
             />
           )}
-          {phase === 'blocked' ? (
+          {phase === 'blocked' && !editing ? (
+            // ADR-056: Stripe never holds the setup back.
+            <p className="ob2-copy" role="note">
+              Pode continuar o cadastro. Até a Stripe receber seus dados, o espaço funciona
+              normalmente e as clientes pagam no espaço; o sinal só é cobrado se você informar uma
+              chave Pix em Recebimentos. Depois, ligue o pagamento pelo app em Financeiro →
+              Recebimentos. Se preferir,{' '}
+              <Button className="ob2-quiet" variant="ghost" onPress={selectOutside}>
+                receber fora do app
+              </Button>
+            </p>
+          ) : phase === 'blocked' ? (
             <p className="ob2-copy">
-              Para concluir com pagamentos no app, a Stripe precisa liberar a conta. Se preferir,{' '}
+              Enquanto a Stripe não receber seus dados, as clientes pagam no espaço. Se preferir,{' '}
               <Button className="ob2-quiet" variant="ghost" onPress={selectOutside}>
                 receber fora do app
               </Button>

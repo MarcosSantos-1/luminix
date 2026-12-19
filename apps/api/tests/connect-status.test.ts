@@ -154,6 +154,8 @@ describe('situação da conta Stripe e avisos', () => {
   it('while the form has pending fields: not submitted, no e-mail, switch refused', async () => {
     const body = await status()
     expect(body).toMatchObject({ submitted: false, notice: 'filling', inApp: { enabled: false } })
+    // ADR-056: the space works outside the app meanwhile; the panel reminds her to finish.
+    expect(await notices()).toContain('connect-filling')
     const on = await call('dona-connect', 'PUT', `/clinics/${clinic}/payments/in-app`, {
       enabled: true,
     })
@@ -166,6 +168,7 @@ describe('situação da conta Stripe e avisos', () => {
     current = { ...current, requirementsDue: 0 }
     expect(await status()).toMatchObject({ submitted: true, ready: false, notice: 'reviewing' })
     expect(await notices()).toContain('connect-reviewing')
+    expect(await notices()).not.toContain('connect-filling')
     // The owner may already switch it on; clients do not see it until Stripe approves.
     const on = await call('dona-connect', 'PUT', `/clinics/${clinic}/payments/in-app`, {
       enabled: true,

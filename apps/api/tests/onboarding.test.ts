@@ -581,7 +581,7 @@ it('synchronizes settings with open drafts and rejects stale versions', async ()
   )
 })
 
-it('requires a Stripe account sent with nothing pending to advance and complete, with an outside-app alternative', async () => {
+it('never blocks the setup on Stripe: a pending sign-up opens the space without payments in the app (ADR-056)', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 122_000)
   const uniquePayload = JSON.parse(
     JSON.stringify(payload)
@@ -622,10 +622,11 @@ it('requires a Stripe account sent with nothing pending to advance and complete,
   expect(resumed.preferences.noShowRetentionPercent).toBe(50)
   expect(resumed.services[0].lateChangeRetentionPercent).toBe(0)
   expect(resumed.services[1].noShowRetentionPercent).toBe(25)
-  expect((await save('rules')).json().error).toBe('Stripe onboarding incomplete')
-  expect(
-    (await call('onboarding-b', 'POST', clinicB, 'onboarding/complete', { version })).json().error,
-  ).toBe('Stripe onboarding incomplete')
+  // Steps save without asking Stripe anything, whatever the sign-up state.
+  const beforeSteps = connectContext.mock.calls.length
+  expect((await save('rules')).statusCode).toBe(200)
+  version++
+  expect(connectContext.mock.calls.length).toBe(beforeSteps)
   const before = connectContext.mock.calls.length
   expect(
     (
@@ -636,6 +637,9 @@ it('requires a Stripe account sent with nothing pending to advance and complete,
       })
     ).statusCode,
   ).toBe(403)
+  expect(
+    (await call('onboarding-a', 'POST', clinicB, 'onboarding/complete', { version })).statusCode,
+  ).toBe(403)
   expect(connectContext.mock.calls.length).toBe(before)
   expect(
     (
@@ -644,60 +648,22 @@ it('requires a Stripe account sent with nothing pending to advance and complete,
       })
     ).statusCode,
   ).toBe(200)
-  // ADR-041: the setup goes on once the form was sent with nothing left to fill (Stripe may
-  // still be reviewing); it stops while fields are pending or the account is restricted.
-  for (const status of [
-    { ...readyStatus, requirementsDue: 1 },
-    { ...readyStatus, state: 'pending' as const, chargesEnabled: false, requirementsDue: 2 },
-    { ...readyStatus, state: 'restricted' as const, chargesEnabled: false, requirementsDue: 0 },
-    { ...readyStatus, state: 'not_started' as const, chargesEnabled: false, payoutsEnabled: false },
-  ]) {
-    connectStatus.mockResolvedValueOnce(status)
-    expect((await save('rules')).json().error).toBe('Stripe onboarding incomplete')
-  }
-  for (const status of [
-    { ...readyStatus, state: 'pending' as const, chargesEnabled: false, payoutsEnabled: false },
-    {
-      state: 'reviewing' as const,
-      chargesEnabled: false,
-      payoutsEnabled: false,
-      requirementsDue: 0,
-      testMode: false,
-    },
-  ]) {
-    connectStatus.mockResolvedValueOnce(status)
-    expect((await save('rules')).statusCode).toBe(200)
-    version++
-  }
-  connectStatus.mockRejectedValueOnce(new Error('private Stripe secret'))
-  const unavailable = await save('review')
-  expect(unavailable.statusCode).toBe(503)
-  expect(unavailable.json().error).toBe('Stripe verification unavailable')
-  connectStatus.mockResolvedValueOnce({
-    state: 'reviewing',
-    chargesEnabled: false,
-    payoutsEnabled: false,
-    requirementsDue: 0,
-    testMode: true,
-  })
-  expect((await save('rules')).statusCode).toBe(200)
-  version++
-  expect((await save('rules')).statusCode).toBe(200)
-  version++
-  connectStatus.mockResolvedValueOnce({ ...readyStatus, requirementsDue: 1 })
-  expect(
-    (await call('onboarding-b', 'POST', clinicB, 'onboarding/complete', { version })).statusCode,
-  ).toBe(409)
-  const calls = connectContext.mock.calls.length
   const outside = { ...inside, preferences: { ...inside.preferences, acceptInApp: false } }
   expect((await save('review', outside)).statusCode).toBe(200)
-  expect(connectContext.mock.calls.length).toBe(calls)
   version++
   expect((await save('review')).statusCode).toBe(200)
   version++
-  expect(
-    (await call('onboarding-b', 'POST', clinicB, 'onboarding/complete', { version })).statusCode,
-  ).toBe(200)
+  // Still filling the Stripe form: the space opens all the same, receiving outside the app.
+  connectStatus.mockResolvedValueOnce({ ...readyStatus, requirementsDue: 1 })
+  const completed = await call('onboarding-b', 'POST', clinicB, 'onboarding/complete', { version })
+  expect(completed.statusCode).toBe(200)
+  expect(completed.json().inAppWaitingStripe).toBe(true)
+  const receipts = (await call('onboarding-b', 'GET', clinicB, 'booking-rules')).json()
+  expect(receipts).toMatchObject({
+    acceptInApp: false,
+    onlineReady: false,
+    packagePaymentMode: 'clinic_only',
+  })
   const completedCalls = connectContext.mock.calls.length
   expect(
     (await call('onboarding-b', 'POST', clinicB, 'onboarding/complete', { version })).json()
@@ -730,4 +696,74 @@ it('requires a Stripe account sent with nothing pending to advance and complete,
     (await call('onboarding-a', 'GET', clinicA, 'settings')).json().bookingRules
       .serviceRetentionOverrides,
   ).toEqual([])
+})
+
+it('keeps payments in the app for a sign-up Stripe is reviewing, and opens without them when Stripe is unreachable (ADR-056)', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 244_000)
+  async function newClinic(uid: string, seed: string) {
+    await db.exec('RESET ROLE')
+    try {
+      const identity = (
+        await connection.query('SELECT * FROM luminix.resolve_staff_identity($1)', [uid])
+      ).rows[0].identity_id
+      return String(
+        (
+          await connection.query('SELECT * FROM luminix.bootstrap_owner_clinic($1, $2)', [
+            identity,
+            `Clínica ${seed}`,
+          ])
+        ).rows[0].clinic_id,
+      )
+    } finally {
+      await db.exec('SET ROLE luminix_api')
+    }
+  }
+  async function finish(uid: string, clinic: string, seed: string) {
+    const unique = JSON.parse(
+      JSON.stringify(payload)
+        .replaceAll(serviceA, `${seed}4444444-4444-4444-8444-444444444444`.slice(0, 36))
+        .replaceAll(serviceB, `${seed}5555555-5555-4555-8555-555555555555`.slice(0, 36))
+        .replaceAll(professionalA, `${seed}6666666-6666-4666-8666-666666666666`.slice(0, 36)),
+    ) as typeof payload
+    const value = { ...unique, preferences: { ...unique.preferences, acceptInApp: true } }
+    let version = (await call(uid, 'GET', clinic, 'onboarding')).json().draft.version
+    for (const step of ['payments', 'review']) {
+      const saved = await call(uid, 'PUT', clinic, 'onboarding', { version, step, payload: value })
+      expect(saved.statusCode).toBe(200)
+      version++
+    }
+    vi.spyOn(connectProvider, 'create').mockResolvedValueOnce(`acct_onboarding${seed}`)
+    expect(
+      (await call(uid, 'POST', clinic, 'payments/connect/session', { purpose: 'onboarding' }))
+        .statusCode,
+    ).toBe(200)
+    return call(uid, 'POST', clinic, 'onboarding/complete', { version })
+  }
+
+  const reviewing = await newClinic('onboarding-c', 'C')
+  connectStatus.mockResolvedValueOnce({
+    state: 'reviewing',
+    chargesEnabled: false,
+    payoutsEnabled: false,
+    requirementsDue: 0,
+    testMode: true,
+  })
+  const sent = await finish('onboarding-c', reviewing, 'c')
+  expect(sent.statusCode).toBe(200)
+  expect(sent.json().inAppWaitingStripe).toBe(false)
+  expect((await call('onboarding-c', 'GET', reviewing, 'booking-rules')).json()).toMatchObject({
+    acceptInApp: true,
+    onlineReady: false,
+  })
+
+  const offline = await newClinic('onboarding-d', 'D')
+  connectStatus.mockRejectedValueOnce(new Error('private Stripe secret'))
+  const opened = await finish('onboarding-d', offline, 'd')
+  expect(opened.statusCode).toBe(200)
+  expect(JSON.stringify(opened.json())).not.toContain('private Stripe secret')
+  expect(opened.json().inAppWaitingStripe).toBe(true)
+  expect((await call('onboarding-d', 'GET', offline, 'booking-rules')).json()).toMatchObject({
+    acceptInApp: false,
+    packagePaymentMode: 'clinic_only',
+  })
 })

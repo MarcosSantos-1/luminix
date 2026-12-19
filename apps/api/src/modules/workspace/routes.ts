@@ -316,6 +316,16 @@ export async function workspaceRoutes(
               text: 'O espaço continua recebendo no local. Veja o que a Stripe informou.',
               action: { label: 'Ver', ...go },
             })
+          else if (state === 'filling')
+            // Opened before the Stripe form was sent (ADR-056): the space receives outside the
+            // app meanwhile, and this is the reminder to finish it.
+            notices.push({
+              id: 'connect-filling',
+              tone: 'info',
+              title: 'Falta terminar o cadastro na Stripe',
+              text: 'Enquanto isso, as clientes pagam no espaço. Termine para receber pelo app.',
+              action: { label: 'Continuar', ...go },
+            })
           else if (state === 'reviewing')
             notices.push({
               id: 'connect-reviewing',

@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, Spinner, Tooltip, toast } from '@heroui/react'
+import { Button, Spinner, toast } from '@heroui/react'
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -59,6 +59,9 @@ import {
 } from '@/components/onboarding/model'
 import './onboarding.css'
 import './surface.css'
+
+/** Stable: the Stripe panel reports through effects that depend on it. */
+const ignoreStripeReady = () => {}
 
 const stripeRequiredMessage =
   'Conclua o cadastro Stripe e aguarde a liberação de pagamentos e repasses, ou escolha “Receber fora do app” para continuar.'
@@ -338,9 +341,7 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
 
   const [stepError, setStepError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
-  const [stripeReady, setStripeReady] = useState(false)
   const [stripeChecked, setStripeChecked] = useState(false)
-  const [stripeSettled, setStripeSettled] = useState(false)
   const [busy, setBusy] = useState(false)
   const [completed, setCompleted] = useState(false)
   const canPublish = permissions.includes('settings:manage')
@@ -504,14 +505,6 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
       if (hours) fields.hours = hours
     }
     if (
-      stepInfo[targetStep]?.key === 'payments' &&
-      payload.preferences.acceptInApp &&
-      stripeChecked &&
-      !stripeReady &&
-      !stripeSettled
-    )
-      fields.payments = stripeRequiredMessage
-    if (
       stepInfo[targetStep]?.key === 'rules' &&
       !payload.preferences.acceptInApp &&
       payload.preferences.packagePaymentMode !== 'clinic_only'
@@ -653,7 +646,6 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
             ? 'Este cadastro mudou em outra aba. Recarregue para continuar.'
             : detail || 'Não foi possível salvar esta etapa.'
         if (body?.error?.startsWith('Stripe ')) {
-          setStripeReady(false)
           setStep(7)
         }
         setFieldErrors({})
@@ -751,6 +743,16 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         notifyError(message)
         return
       }
+      const done = (await response.json().catch(() => null)) as {
+        inAppWaitingStripe?: boolean
+      } | null
+      // ADR-056: Stripe has not received the sign-up yet, so the space starts receiving outside
+      // the app; Recebimentos turns it on once the form is sent.
+      if (done?.inAppWaitingStripe)
+        toast.info(
+          'Seu espaço já está funcionando. Até terminar o cadastro na Stripe, as clientes pagam no espaço. Depois, ligue o pagamento pelo app em Financeiro → Recebimentos.',
+          { timeout: 10000 },
+        )
       // "Abre em feriados" (or not) becomes the default answer of each upcoming holiday in the
       // agenda; the agenda repeats this sync, so a failure here is not a blocker.
       if (payload) {
@@ -870,55 +872,43 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
   const last = step === stepInfo.length - 1
   const locked = busy || uploadingMedia
   const stripePending = !preview && step === 7 && ready.preferences.acceptInApp && !stripeChecked
-  const stripeBlocked =
-    !preview &&
-    step === 7 &&
-    ready.preferences.acceptInApp &&
-    stripeChecked &&
-    !stripeReady &&
-    !stripeSettled
+  // Stripe never holds the setup back (ADR-056): unfinished, the space opens receiving outside
+  // the app and turns payments in the app on later, in Recebimentos.
   const footer: ReactNode = (
-    <Tooltip isDisabled={!stripeBlocked}>
-      <Tooltip.Trigger
-        className="w-full"
-        tabIndex={stripeBlocked ? 0 : undefined}
-        aria-label={stripeBlocked ? stripeRequiredMessage : undefined}
+    <div className="w-full">
+      <Button
+        className="ob2-cta"
+        fullWidth
+        isDisabled={locked || stripePending}
+        onPress={() => {
+          if (last) return void complete()
+          // Leaving "Espaço" without a logo: offer the photo or the icon first.
+          if (step === 1 && !ready.clinic.logoUrl && !ready.clinic.logoAssetId) {
+            if (!validateStep(1).message) return setLogoMode('missing')
+          }
+          void save(editingFromReview ? stepInfo.length - 1 : step + 1)
+        }}
       >
-        <Button
-          className="ob2-cta"
-          fullWidth
-          isDisabled={locked || stripeBlocked || stripePending}
-          onPress={() => {
-            if (last) return void complete()
-            // Leaving "Espaço" without a logo: offer the photo or the icon first.
-            if (step === 1 && !ready.clinic.logoUrl && !ready.clinic.logoAssetId) {
-              if (!validateStep(1).message) return setLogoMode('missing')
-            }
-            void save(editingFromReview ? stepInfo.length - 1 : step + 1)
-          }}
-        >
-          {uploadingMedia
-            ? 'Enviando imagem…'
-            : busy
-              ? last
-                ? 'Criando sua clínica…'
-                : 'Salvando…'
-              : last
+        {uploadingMedia
+          ? 'Enviando imagem…'
+          : busy
+            ? last
+              ? 'Criando sua clínica…'
+              : 'Salvando…'
+            : last
+              ? preview
+                ? 'Simular conclusão'
+                : willPublish
+                  ? 'Concluir e publicar o site'
+                  : 'Concluir cadastro'
+              : editingFromReview
                 ? preview
-                  ? 'Simular conclusão'
-                  : willPublish
-                    ? 'Concluir e publicar o site'
-                    : 'Concluir cadastro'
-                : editingFromReview
-                  ? preview
-                    ? 'Voltar ao resumo'
-                    : 'Salvar e voltar ao resumo'
-                  : 'Continuar'}
-          {busy ? <Spinner size="sm" /> : <ArrowRight size={18} />}
-        </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content className="max-w-xs">{stripeRequiredMessage}</Tooltip.Content>
-    </Tooltip>
+                  ? 'Voltar ao resumo'
+                  : 'Salvar e voltar ao resumo'
+                : 'Continuar'}
+        {busy ? <Spinner size="sm" /> : <ArrowRight size={18} />}
+      </Button>
+    </div>
   )
   const updatePayload = (value: Payload) => {
     if (busy) return
@@ -972,10 +962,9 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
             <PaymentsStep
               clinicId={clinic.share_code || clinic.id}
               preview={preview}
-              onReadyChange={setStripeReady}
+              onReadyChange={ignoreStripeReady}
               onSettledChange={(settled) => {
                 setStripeChecked(true)
-                setStripeSettled(settled)
                 if (settled) {
                   setStepError((current) => (current === stripeRequiredMessage ? '' : current))
                   setFieldErrors((current) => {

@@ -25,7 +25,9 @@ O cadastro do espaço só avançava com a conta totalmente aprovada, embora a an
 - **E-mail uma vez por resposta** (`connectStatusEmail`): aprovado, pediu mais informação (só
   depois de o cadastro ter sido enviado) e não aprovado. "Em análise" não gera e-mail; aparece na
   tela e no aviso do painel. WhatsApp entra quando a conta da Meta for verificada.
-- **Cadastro do espaço segue com a Stripe em análise:** o avanço com "pagamentos no app" exige só
+- **Cadastro do espaço segue com a Stripe em análise** (ampliado pela
+  [ADR-056](ADR-056-ESPACO-FUNCIONA-SEM-STRIPE.md): sem o cadastro enviado, o espaço abre sem
+  pagamentos pelo app em vez de ficar bloqueado): o avanço com "pagamentos no app" exige só
   cadastro enviado sem pendências (`connectSubmitted`), não aprovação. As clientes só veem
   Pix/cartão com o interruptor ligado **e** a conta aprovada (`clinic_online_ready`); a reserva
   continua conferindo a Stripe na hora.

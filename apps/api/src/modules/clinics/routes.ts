@@ -362,18 +362,20 @@ export async function clinicRoutes(
   const authorized = createAuthorizedRoute(authenticate, pool)
   // Authenticate and read tenant-bound state before Stripe; the final write reauthorizes
   // and checks the draft version. No transaction is held open over network calls.
-  async function requireStripeReady(
+  /**
+   * Whether the space chose payments in the app but Stripe has not received its sign-up yet
+   * (still filling, not started, or Stripe unreachable). Never blocks the setup (ADR-056): the
+   * space starts without payments in the app and turns them on in Recebimentos afterwards.
+   */
+  async function stripeStillPending(
     identityId: string,
     clinicRef: string,
-    acceptInApp?: boolean,
-    expectedVersion?: number,
+    expectedVersion: number,
   ) {
-    if (!pool)
-      throw Object.assign(new Error('Stripe verification unavailable'), { statusCode: 503 })
+    if (!pool) return true
     const transaction = <T>(work: Parameters<typeof withClinicTransaction<T>>[4]) =>
       withClinicTransaction(pool, identityId, clinicRef, 'onboarding:manage', work)
     const needsStripe = await transaction(async (connection, tenant) => {
-      if (acceptInApp !== undefined) return acceptInApp
       const row = (
         await connection.query(
           'SELECT c.status, d.payload, d.version FROM luminix.clinics c LEFT JOIN luminix.onboarding_drafts d ON d.clinic_id = c.id WHERE c.id = $1',
@@ -388,7 +390,7 @@ export async function clinicRoutes(
         })
       return (row?.payload as OnboardingPayload | undefined)?.preferences?.acceptInApp === true
     })
-    if (!needsStripe) return
+    if (!needsStripe) return false
     try {
       connectProvider ??= createConnectProvider()
       const context = await connectProvider.context()
@@ -402,13 +404,12 @@ export async function clinicRoutes(
         return row?.account_id ? String(row.account_id) : null
       })
       const status = accountId ? await connectProvider.status(accountId) : null
-      // Sent to Stripe with nothing left to fill is enough to go on (ADR-041): clients only see
-      // Pix/card once Stripe approves the account.
-      if (!status || !connectSubmitted(status))
-        throw Object.assign(new Error('Stripe onboarding incomplete'), { statusCode: 409 })
+      // Sent to Stripe with nothing left to fill keeps payments in the app on (ADR-041): clients
+      // only see Pix/card once Stripe approves the account.
+      return !status || !connectSubmitted(status)
     } catch (error) {
-      if ([403, 409].includes((error as { statusCode?: number }).statusCode ?? 0)) throw error
-      throw Object.assign(new Error('Stripe verification unavailable'), { statusCode: 503 })
+      if ((error as { statusCode?: number }).statusCode === 403) throw error
+      return true
     }
   }
   clinicSettingsRoutes(app, authorized, params)
@@ -1563,38 +1564,24 @@ export async function clinicRoutes(
       // The draft keeps the key as the Pix directory stores it (digits, +55...).
       const pix = request.body.payload.preferences.pix
       if (pix?.key.trim() && pix.keyType) pix.key = normalizePixKey(pix.keyType, pix.key)
-      return authorized(
-        request,
-        reply,
-        'onboarding:manage',
-        async (connection, tenant) => {
-          const row = await saveOnboardingDraft(
-            connection,
-            tenant.clinicId,
-            request.body.version,
-            request.body.step,
-            request.body.payload,
-          )
-          return {
-            draft: {
-              version: Number(row.draft_version),
-              formatVersion: 3,
-              step: row.draft_step,
-              status: 'draft',
-              payload: row.draft_payload,
-            },
-          }
-        },
-        ['rules', 'review'].includes(request.body.step) ||
-          (request.body.step === 'preferences' && request.body.payload.uiFocus !== 'payments')
-          ? (identityId) =>
-              requireStripeReady(
-                identityId,
-                request.params.clinicId,
-                request.body.payload.preferences.acceptInApp,
-              )
-          : undefined,
-      )
+      return authorized(request, reply, 'onboarding:manage', async (connection, tenant) => {
+        const row = await saveOnboardingDraft(
+          connection,
+          tenant.clinicId,
+          request.body.version,
+          request.body.step,
+          request.body.payload,
+        )
+        return {
+          draft: {
+            version: Number(row.draft_version),
+            formatVersion: 3,
+            step: row.draft_step,
+            status: 'draft',
+            payload: row.draft_payload,
+          },
+        }
+      })
     },
   )
   app.post<{
@@ -1622,6 +1609,7 @@ export async function clinicRoutes(
       },
     },
     async (request, reply) => {
+      let stripePending = false
       const result = await authorized(
         request,
         reply,
@@ -1633,6 +1621,17 @@ export async function clinicRoutes(
               [tenant.clinicId, request.body.version],
             )
           ).rows[0]
+          // Stripe still without the sign-up (ADR-056): the space opens without payments in the
+          // app, exactly as Recebimentos saves it, and turns them on there once Stripe has it.
+          if (stripePending && !row.replayed) {
+            await connection.query('SELECT luminix.set_in_app_payments($1::uuid, false)', [
+              tenant.clinicId,
+            ])
+            await connection.query(
+              "SELECT luminix.set_package_payment_mode($1::uuid, 'clinic_only')",
+              [tenant.clinicId],
+            )
+          }
           // What the setup marked for home visits: services and who goes (0098).
           await connection.query('SELECT luminix.apply_onboarding_home($1::uuid)', [
             tenant.clinicId,
@@ -1662,12 +1661,18 @@ export async function clinicRoutes(
             },
             version: Number(row.draft_version),
             replayed: row.replayed,
+            inAppWaitingStripe: stripePending && !row.replayed,
             // First completion only: the welcome e-mail goes out after commit.
             welcome: row.replayed ? null : await loadClinicContact(connection, tenant.clinicId),
           }
         },
-        (identityId) =>
-          requireStripeReady(identityId, request.params.clinicId, undefined, request.body.version),
+        async (identityId) => {
+          stripePending = await stripeStillPending(
+            identityId,
+            request.params.clinicId,
+            request.body.version,
+          )
+        },
         true,
       )
       if (reply.sent || !result || typeof result !== 'object') return result

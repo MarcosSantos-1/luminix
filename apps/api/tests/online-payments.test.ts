@@ -622,12 +622,15 @@ describe('pagamento do atendimento pelo app', () => {
       'GET',
       `/client/spaces/${slug}/appointments/${id}/cancel`,
     )
+    // The deadline the cancel dialog shows (ecdaf29): when the full refund stops.
     expect(preview.json()).toEqual({
       late: false,
       paidCents: 14800,
       refundCents: 14800,
       package: false,
       closed: false,
+      deadlineAt: expect.any(String),
+      noticeMinutes: expect.any(Number),
     })
     const canceled = await call(
       'ana-online',
