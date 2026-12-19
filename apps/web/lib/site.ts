@@ -7,6 +7,12 @@ import type { Metadata } from 'next'
 /** Endereço público do site (links absolutos, prévia de link, sitemap). */
 export const SITE_URL = 'https://luminix.beauty'
 
+/**
+ * Páginas /para/<slug> com prévia própria em public/og/para-<slug>.jpg. As demais usam a da home.
+ * Para uma página nova de anúncio, gere a imagem 1200×630 e some o slug aqui.
+ */
+export const NICHE_PREVIEWS = ['tatuagem', 'estetica', 'cabeleireiras', 'manicures']
+
 /** Páginas institucionais que o Google pode indexar (sitemap e robots). */
 export const INDEXED_PATHS = ['/', '/funcionalidades', '/termos', '/privacidade', '/cookies']
 
@@ -20,18 +26,22 @@ export function marketingMetadata({
   description,
   path,
   index = true,
+  preview,
 }: {
   title: string
   description: string
   path: string
   /** Páginas de anúncio (/para/*) ficam fora do Google, mas com prévia. */
   index?: boolean
+  /** Prévia própria da página (1200×630 em public/og); sem ela, a da home. */
+  preview?: { src: string; alt: string }
 }): Metadata {
   const image = {
-    url: '/og/luminix.jpg',
+    url: preview?.src ?? '/og/luminix.jpg',
     width: 1200,
     height: 630,
-    alt: 'Luminix: agenda cheia, sem viver no WhatsApp. 12 dias grátis, sem cartão.',
+    alt:
+      preview?.alt ?? 'Luminix: agenda cheia, sem viver no WhatsApp. 12 dias grátis, sem cartão.',
   }
   const shareTitle = title.includes('Luminix') ? title : `${title} | Luminix`
   return {
@@ -65,7 +75,7 @@ export const DEMO_VIDEO_EMBED_URL: string = ''
 export const SUPPORT_WHATSAPP_URL =
   'https://wa.me/5511991703410?text=' + encodeURIComponent('Oi! Tenho uma dúvida sobre o Luminix.')
 
-/** PENDENTE: confirmar o e-mail de atendimento. */
+/** E-mail oficial de atendimento e de privacidade (confirmado pelo dono em 2026-12-19). */
 export const SUPPORT_EMAIL = 'contato@luminix.beauty'
 
 /** Planos anunciados no site. Valores em reais. */

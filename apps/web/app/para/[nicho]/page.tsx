@@ -29,6 +29,7 @@ import {
   PLAN_MONTHLY_PRICE,
   TRIAL_DAYS,
   formatBRL,
+  NICHE_PREVIEWS,
   marketingMetadata,
 } from '../../../lib/site'
 import '../../landing.css'
@@ -64,6 +65,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: page.metaDescription,
     path: `/para/${page.slug}`,
     index: false,
+    preview: NICHE_PREVIEWS.includes(page.slug)
+      ? { src: `/og/para-${page.slug}.jpg`, alt: `${page.kicker}. ${page.title} ${page.titleMark}` }
+      : undefined,
   })
 }
 
