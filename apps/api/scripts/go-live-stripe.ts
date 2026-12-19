@@ -3,7 +3,7 @@
  * destinations and the Fly secrets. Secrets are never printed or written to disk.
  *
  * Real run: STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY in the environment (see
- * ../../../ativar-stripe.ps1). `--rehearse` runs with test keys against a dummy address, never
+ * ../../../utilidades/stripe/ativar-stripe.ps1). `--rehearse` runs with test keys against a dummy address, never
  * touches Fly and removes the destinations it created.
  */
 import { spawnSync } from 'node:child_process'

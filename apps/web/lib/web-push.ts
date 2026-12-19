@@ -1,4 +1,4 @@
-/** Browser push (ADR-041): service worker + PushManager subscription, sent to the API. */
+/** Browser push (ADR-057): service worker + PushManager subscription, sent to the API. */
 export type PushState = 'unsupported' | 'denied' | 'off' | 'on'
 
 export function pushSupported() {

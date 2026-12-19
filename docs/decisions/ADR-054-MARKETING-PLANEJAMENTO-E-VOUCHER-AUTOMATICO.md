@@ -30,11 +30,11 @@
   `WHATSAPP_CLIENT_TEMPLATES=1` já está ligado (`fly.toml`): enquanto a Meta não aprova, a recusa do
   modelo libera a mensagem e ela é tentada de novo na próxima rodada, sem nada para fazer à mão.
 
-| Modelo            | Texto do corpo                                                                                                                                                              |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `parabens_cliente` | Oi, {{1}}! Hoje o dia é todo seu 🎂 A equipe {{2}} te deseja um feliz aniversário e um dia repleto de amor, carinho e boas surpresas. 💕                                    |
+| Modelo             | Texto do corpo                                                                                                                                              |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parabens_cliente` | Oi, {{1}}! Hoje o dia é todo seu 🎂 A equipe {{2}} te deseja um feliz aniversário e um dia repleto de amor, carinho e boas surpresas. 💕                    |
 | `saudade_cliente`  | Oi, {{1}}! Faz um tempinho que a gente não se vê aqui no espaço {{2}} e bateu saudade. 💕 Que tal reservar um momento só seu? É só responder esta mensagem. |
-| `voucher_cliente`  | Um presente para você, {{1}}! 🎁 O espaço {{2}} liberou um voucher de {{3}}. Recado: {{4}} Para usar, é só responder esta mensagem e agendar.                               |
+| `voucher_cliente`  | Um presente para você, {{1}}! 🎁 O espaço {{2}} liberou um voucher de {{3}}. Recado: {{4}} Para usar, é só responder esta mensagem e agendar.               |
 
 Variáveis: `parabens_cliente` e `saudade_cliente`: primeiro nome, espaço. `voucher_cliente`:
 primeiro nome, espaço, desconto com validade, observação.

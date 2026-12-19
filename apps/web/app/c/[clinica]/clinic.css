@@ -3519,6 +3519,12 @@ html:has(.clinic-site[data-theme='azul']) {
   .clinic-catalog-banner.is-portrait {
     min-height: 220px;
   }
-  .clinic-catalog-portrait-copy { max-width: 64%; padding: 20px 16px; gap: 8px; }
-  .clinic-catalog-portrait-copy p { font-size: 13px; }
+  .clinic-catalog-portrait-copy {
+    max-width: 64%;
+    padding: 20px 16px;
+    gap: 8px;
+  }
+  .clinic-catalog-portrait-copy p {
+    font-size: 13px;
+  }
 }

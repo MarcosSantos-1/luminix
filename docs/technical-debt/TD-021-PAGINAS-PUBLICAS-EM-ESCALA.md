@@ -1,4 +1,6 @@
-# TD-006 — Evolução das páginas públicas
+# TD-021 — Evolução das páginas públicas
+
+> Numerada como TD-006 até 2026-12-19 (duplicava a TD-006 de mídia).
 
 - Registrado: 2026-11-03
 - Estado: aberto; não bloqueia preparação sem clientes reais

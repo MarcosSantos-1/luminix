@@ -940,7 +940,9 @@ export function AnamnesisWizard({
                       )}
                     </Press>
                     {photo ? (
-                      <Text style={{ color: palette.muted, fontSize: 13 }}>Toque na foto para ver maior</Text>
+                      <Text style={{ color: palette.muted, fontSize: 13 }}>
+                        Toque na foto para ver maior
+                      </Text>
                     ) : null}
                     <Modal
                       visible={viewingPhoto && Boolean(photo)}

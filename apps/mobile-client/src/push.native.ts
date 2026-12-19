@@ -1,4 +1,4 @@
-// Expo push (ADR-041): ask once, send this device's token to the API, open the right tab on tap.
+// Expo push (ADR-057): ask once, send this device's token to the API, open the right tab on tap.
 import Constants from 'expo-constants'
 import * as Device from 'expo-device'
 import * as Notifications from 'expo-notifications'

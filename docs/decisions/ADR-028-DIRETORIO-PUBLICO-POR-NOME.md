@@ -48,7 +48,7 @@ por nome a uma decisão de produto e a um endpoint com limite de requisições.
   código volta a funcionar na busca; nada além do que a vitrine já publica é exposto.
 - Negativas e riscos: a lista de clínicas publicadas torna-se enumerável por nome (era por
   endereço). O limite por IP é em memória, por processo, e a API não usa `trustProxy`; atrás do
-  proxy do Fly e do servidor da Vercel os visitantes compartilham orçamento (ver TD-006). A busca
+  proxy do Fly e do servidor da Vercel os visitantes compartilham orçamento (ver TD-021). A busca
   faz varredura sequencial das clínicas publicadas; rever com índice de trigramas antes de volume
   comercial. Busca por localização/categoria continua fora do escopo.
 - Rollback: migration corretiva removendo as duas funções; a rota passa a responder 503 e o web

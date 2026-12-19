@@ -11,3 +11,4 @@ apps/mobile-client/legacy-source
 **/next-env.d.ts
 AGENTS.md
 pnpm-lock.yaml
+**/public/offline.html

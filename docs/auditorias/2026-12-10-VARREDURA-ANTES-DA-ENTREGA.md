@@ -37,7 +37,7 @@ sem login 0,39 s; a API direta 0,09 s.
 
 ## Aberto: segurança
 
-- Limite de requisições fica na memória de cada máquina (TD-006, TD-016). Com duas máquinas, o
+- Limite de requisições fica na memória de cada máquina (TD-021, TD-016). Com duas máquinas, o
   limite real é o dobro e zera a cada publicação.
 - O link de confirmação permite ligar a ficha sem conta à conta de quem o abrir (risco aceito).
 - Webhook da Zapster tem o segredo no endereço, e há scripts com chaves na pasta acima do

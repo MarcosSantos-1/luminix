@@ -340,7 +340,7 @@ export const removeCard = (slug: string, id: string) =>
   api(`${cardsPath(slug)}/${encodeURIComponent(id)}`, { method: 'DELETE' })
 
 let pushToken: string | null = null
-/** Sends this phone's Expo token to the API (ADR-041). `ask` shows the system prompt. */
+/** Sends this phone's Expo token to the API (ADR-057). `ask` shows the system prompt. */
 export async function registerPushDevice(ask: boolean) {
   try {
     const token = await devicePushToken(ask)

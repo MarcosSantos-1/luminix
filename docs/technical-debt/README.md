@@ -51,6 +51,11 @@ P2
 
 ---
 
+## Lista atual
+
+A lista com a situação de cada TD fica no [índice da documentação](../README.md#dívida-técnica-tds).
+Páginas públicas, antes numerada TD-006 junto com mídia, é a TD-021 desde 2026-12-19.
+
 ## Situação revisada em 2026-11-02
 
 - TD-004: resolvida (integração da principal).
@@ -68,3 +73,5 @@ frentes. A sequência de implementação e os caminhos de código estão em `../
 
 - [TD-012 — Área do cliente](TD-012-AREA-DO-CLIENTE.md)
 - [TD-020 — Revisão de entrega (segurança, performance e pendências)](TD-020-REVISAO-DE-ENTREGA.md)
+- [TD-021 — Evolução das páginas públicas](TD-021-PAGINAS-PUBLICAS-EM-ESCALA.md)
+- [TD-022 — Funções do banco que confiam no espaço recebido](TD-022-FUNCOES-DEFINER-CONFIAM-NO-ESPACO.md)

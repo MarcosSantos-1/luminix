@@ -117,6 +117,12 @@ pnpm --filter @luminix/api r2:check
 pnpm --filter @luminix/api stripe:check
 ```
 
+### Pastas fora do repositório
+
+A pasta acima do repositório tem `utilidades/` (scripts que gravam chaves no Fly, sem guardar
+chaves), `_privado/` (backups com dados de clientes; nunca publicar nem ler para enviar a
+serviços externos) e `referencias/` (modelos visuais e notas antigas). Mapa em `../LEIA-ME.md`.
+
 ### Limpeza para transferência de máquina
 
 Pare os servidores antes de limpar. Execute da raiz:

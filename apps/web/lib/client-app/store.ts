@@ -1537,7 +1537,7 @@ export function peekPendingSpace() {
   }
 }
 
-/** Browser push for the client account (ADR-041). */
+/** Browser push for the client account (ADR-057). */
 export async function pushPublicKey() {
   return (await api<{ publicKey: string | null }>('/client/push/config')).publicKey
 }

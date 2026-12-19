@@ -158,7 +158,7 @@ Organização: componentes em `components/landing`, estilos em `app/landing.css`
 tokens em variáveis; `data-theme="graphite"` troca a paleta), anúncios em `app/para/ads.css`,
 docs em `app/funcionalidades/docs.css`. Constantes comerciais (dias de teste, preços, WhatsApp,
 e-mail, URL do vídeo) em `lib/site.ts`; etiquetas de módulos em `lib/modules.ts`. Imagens em
-`public/landing/*.webp`, geradas a partir de `Luminix-Page/assets` (fora do repositório; 48 MB em
+`public/landing/*.webp`, geradas a partir de `referencias/Luminix-Page/assets` (fora do repositório; 48 MB em
 PNG viraram 1,2 MB). `/acesso`, `/termos` e `/privacidade` seguem com `components/marketing`.
 
 Pendências conhecidas:

@@ -48,7 +48,7 @@ As páginas permanecem `noindex` durante a preparação. Horários são de funci
 livres. Nenhum botão simula reserva. A área privada segue pendente.
 
 O limite de API é local por processo/IP; chamadas server-side da web compartilham IP de saída.
-Antes de tráfego comercial, medir o cache e rever limite distribuído e observabilidade. Ver TD-006.
+Antes de tráfego comercial, medir o cache e rever limite distribuído e observabilidade. Ver TD-021.
 
 ## Migration e recuperação
 

@@ -156,20 +156,20 @@ pacotes, escolha de profissional (fica a primeira agenda livre) e mais de 10 ser
 
 Todos em Português (BR), categoria Utilidade, com amostras fictícias. Variáveis na ordem abaixo.
 
-| Modelo                          | Variáveis                                       | Botão                                                             |
-| ------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
-| `agendamento_marcado`           | espaço, serviço, horário                        | —                                                                 |
-| `lembrete_atendimento`          | espaço, serviço, horário                        | —                                                                 |
-| `confirme_presenca`             | espaço, serviço, horário, referência            | respostas "Sim" e "Remarcar"                                      |
-| `pedido_de_sinal`               | espaço, serviço, horário, valor                 | — (substituído por `pagamento_do_sinal`)                          |
-| `pagamento_do_sinal`            | espaço, serviço, horário, valor                 | link "Pagar sinal": `https://luminix.beauty/pagar/{{1}}`          |
-| `sinal_recebido`                | espaço, valor, horário                          | — (a Meta reclassificou como Marketing: não usar)                 |
-| `sinal_confirmado`              | espaço, valor, horário                          | — (substitui `sinal_recebido`)                                    |
-| `horario_remarcado`             | espaço, serviço, novo horário, horário anterior | —                                                                 |
-| `horario_cancelado`             | espaço, serviço, horário                        | —                                                                 |
-| `domicilio_aprovado`            | espaço, serviço, horário                        | —                                                                 |
-| `proposta_de_horario`           | espaço, serviço, horário proposto               | link fixo "Ver proposta": `/cliente/agenda`                       |
-| `boas_vindas_espaco`            | espaço                                          | link "Acessar minha área": `https://luminix.beauty/convite/{{1}}` |
+| Modelo                 | Variáveis                                       | Botão                                                             |
+| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
+| `agendamento_marcado`  | espaço, serviço, horário                        | —                                                                 |
+| `lembrete_atendimento` | espaço, serviço, horário                        | —                                                                 |
+| `confirme_presenca`    | espaço, serviço, horário, referência            | respostas "Sim" e "Remarcar"                                      |
+| `pedido_de_sinal`      | espaço, serviço, horário, valor                 | — (substituído por `pagamento_do_sinal`)                          |
+| `pagamento_do_sinal`   | espaço, serviço, horário, valor                 | link "Pagar sinal": `https://luminix.beauty/pagar/{{1}}`          |
+| `sinal_recebido`       | espaço, valor, horário                          | — (a Meta reclassificou como Marketing: não usar)                 |
+| `sinal_confirmado`     | espaço, valor, horário                          | — (substitui `sinal_recebido`)                                    |
+| `horario_remarcado`    | espaço, serviço, novo horário, horário anterior | —                                                                 |
+| `horario_cancelado`    | espaço, serviço, horário                        | —                                                                 |
+| `domicilio_aprovado`   | espaço, serviço, horário                        | —                                                                 |
+| `proposta_de_horario`  | espaço, serviço, horário proposto               | link fixo "Ver proposta": `/cliente/agenda`                       |
+| `boas_vindas_espaco`   | espaço                                          | link "Acessar minha área": `https://luminix.beauty/convite/{{1}}` |
 
 Em 2026-12-10 entrou no código `atendimento_concluido` (enviado à Meta no mesmo dia, categoria
 Utilidade), enviado até 24 h depois de concluir o atendimento. Variáveis: espaço, serviço,

@@ -3695,14 +3695,47 @@ html:has(body .ca) body {
 }
 
 /* Foto da ficha: toque para ver maior, com remover. */
-.aw-photo-zoom { border: 0; padding: 0; cursor: zoom-in; }
-.aw-photo-tip { color: var(--muted); font-size: 13px; }
-.aw-photo-viewer {
-  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px;
-  background: rgba(10, 4, 8, 0.9); backdrop-filter: blur(6px);
+.aw-photo-zoom {
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
 }
-.aw-photo-viewer > div { display: grid; gap: 18px; justify-items: center; width: min(420px, 100%); }
-.aw-photo-viewer img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 28px; }
-.aw-photo-viewer-actions { display: flex; gap: 10px; }
-.aw-photo-viewer .aw-photo-button { background: #fff; color: #17171c; border: 0; }
-.aw-photo-viewer .aw-photo-button.is-danger { background: #b3261e; color: #fff; }
+.aw-photo-tip {
+  color: var(--muted);
+  font-size: 13px;
+}
+.aw-photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 4, 8, 0.9);
+  backdrop-filter: blur(6px);
+}
+.aw-photo-viewer > div {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  width: min(420px, 100%);
+}
+.aw-photo-viewer img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 28px;
+}
+.aw-photo-viewer-actions {
+  display: flex;
+  gap: 10px;
+}
+.aw-photo-viewer .aw-photo-button {
+  background: #fff;
+  color: #17171c;
+  border: 0;
+}
+.aw-photo-viewer .aw-photo-button.is-danger {
+  background: #b3261e;
+  color: #fff;
+}

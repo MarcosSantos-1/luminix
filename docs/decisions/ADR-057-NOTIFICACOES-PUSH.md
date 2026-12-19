@@ -1,4 +1,7 @@
-# ADR-041 — Notificações push (navegador e app)
+# ADR-057 — Notificações push (navegador e app)
+
+> Numerada como ADR-041 até 2026-12-19 (duplicava a ADR-041 da Stripe). A migration `0080` e
+> commits antigos ainda citam "ADR-041" para push.
 
 Status: Accepted (migration 0080, `apps/api/src/modules/push`, admin, site e app)
 

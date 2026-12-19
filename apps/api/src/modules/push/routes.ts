@@ -33,7 +33,7 @@ const subscriptionBody = {
   },
 } as const
 
-/** Devices that receive push notifications (ADR-041): staff per clinic, clients per account. */
+/** Devices that receive push notifications (ADR-057): staff per clinic, clients per account. */
 export async function pushRoutes(
   app: FastifyInstance,
   authenticate: Authenticate,
