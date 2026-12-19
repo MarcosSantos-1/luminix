@@ -241,6 +241,26 @@ input:focus-visible {
 .cookie-notice a {
   color: #ffb5d3;
 }
+.cookie-notice-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.cookie-notice button.ghost {
+  color: #fff;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%);
+}
+@media (max-width: 480px) {
+  .cookie-notice {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+  .cookie-notice-actions button {
+    flex: 1;
+  }
+}
 .cookie-notice button {
   flex: none;
   min-height: 40px;
@@ -276,4 +296,17 @@ textarea:-webkit-autofill {
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* "Mudar minha escolha" na página de cookies */
+.cookie-choice button {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }

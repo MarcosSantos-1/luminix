@@ -9,10 +9,13 @@ export function LegalPage({
   title,
   intro,
   sections,
+  updatedAt = '10 de dezembro de 2026',
 }: {
   title: string
   intro: string
   sections: LegalSection[]
+  /** Data por extenso de quando ESTA página mudou pela última vez. */
+  updatedAt?: string
 }) {
   return (
     <div className="marketing" id="topo">
@@ -23,7 +26,7 @@ export function LegalPage({
           <h1>{title}</h1>
           <p>{intro}</p>
           <span className="legal-meta">
-            Versão {LEGAL_VERSION} · Atualizada em 10 de dezembro de 2026
+            Versão {LEGAL_VERSION} · Atualizada em {updatedAt}
           </span>
         </div>
 

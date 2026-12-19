@@ -1,35 +1,49 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import { saveCookieChoice, useCookieState } from '../../lib/cookie-consent'
+import { GA_MEASUREMENT_ID, isAnalyticsPath } from '../../lib/site'
 
-const key = 'luminix:cookie-notice'
-const year = 365 * 86_400_000
-
-/** Essential-only notice: informs, links the policy and remembers for a year. */
+/**
+ * Cookie notice. On the presentation pages (where Google Analytics can run) it asks, with the
+ * two answers side by side; everywhere else it only informs about the essentials.
+ */
 export function CookieNotice() {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    const seen = Number(localStorage.getItem(key) ?? 0)
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the device once
-    if (!seen || Date.now() - seen > year) setOpen(true)
-  }, [])
-  if (!open) return null
+  const state = useCookieState()
+  const pathname = usePathname()
+  if (state !== 'none') return null
+  const asks = Boolean(GA_MEASUREMENT_ID) && isAnalyticsPath(pathname)
   return (
     <aside className="cookie-notice" aria-label="Aviso de cookies">
       <p>
-        Usamos só cookies essenciais para você entrar e o site funcionar. Nada de publicidade.{' '}
+        {asks ? (
+          <>
+            Usamos cookies essenciais para o site funcionar. Se você permitir, também usamos o
+            Google Analytics para entender como o site é usado. Nada de publicidade.{' '}
+          </>
+        ) : (
+          <>
+            Usamos só cookies essenciais para você entrar e o site funcionar. Nada de
+            publicidade.{' '}
+          </>
+        )}
         <Link href="/cookies">Saiba mais</Link>
       </p>
-      <button
-        type="button"
-        onClick={() => {
-          localStorage.setItem(key, String(Date.now()))
-          setOpen(false)
-        }}
-      >
-        Entendi
-      </button>
+      {asks ? (
+        <div className="cookie-notice-actions">
+          <button type="button" className="ghost" onClick={() => saveCookieChoice('essential')}>
+            Só essenciais
+          </button>
+          <button type="button" onClick={() => saveCookieChoice('all')}>
+            Permitir
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => saveCookieChoice('essential')}>
+          Entendi
+        </button>
+      )}
     </aside>
   )
 }

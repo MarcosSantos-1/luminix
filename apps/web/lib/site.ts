@@ -13,6 +13,22 @@ export const SITE_URL = 'https://luminix.beauty'
  */
 export const NICHE_PREVIEWS = ['tatuagem', 'estetica', 'cabeleireiras', 'manicures']
 
+/**
+ * ID de métricas do Google Analytics 4 (G-XXXXXXXXXX), público por natureza. Vazio = Analytics
+ * desligado e o aviso de cookies só informa os essenciais.
+ */
+export const GA_MEASUREMENT_ID = 'G-40F1VNXZKB'
+
+/**
+ * Onde o Analytics pode medir: só as páginas de apresentação do Luminix. Nunca a área da cliente
+ * (/cliente), os sites dos espaços (/c), confirmação, pagamento, convite ou presente.
+ */
+const ANALYTICS_PREFIXES = ['/funcionalidades', '/para/', '/termos', '/privacidade', '/cookies']
+export function isAnalyticsPath(pathname: string | null): boolean {
+  if (!pathname) return false
+  return pathname === '/' || ANALYTICS_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
 /** Páginas institucionais que o Google pode indexar (sitemap e robots). */
 export const INDEXED_PATHS = ['/', '/funcionalidades', '/termos', '/privacidade', '/cookies']
 

@@ -3,6 +3,9 @@ import type { ReactNode } from 'react'
 import { Figtree, Outfit } from 'next/font/google'
 
 import { CookieNotice } from '../components/legal/cookie-notice'
+import { Analytics } from '@vercel/analytics/next'
+import { SpeedInsights } from '@vercel/speed-insights/next'
+import { GoogleAnalytics } from '../components/analytics/google-analytics'
 import { ConnectionWatcher } from '../components/status/connection-watcher'
 import { SITE_URL } from '../lib/site'
 import './globals.css'
@@ -37,6 +40,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <ConnectionWatcher />
         <CookieNotice />
+        <GoogleAnalytics />
+        {/* Vercel: visitas e velocidade, sem cookies e sem identificar a pessoa. */}
+        {process.env.NODE_ENV === 'production' && (
+          <>
+            <Analytics />
+            <SpeedInsights />
+          </>
+        )}
       </body>
     </html>
   )
