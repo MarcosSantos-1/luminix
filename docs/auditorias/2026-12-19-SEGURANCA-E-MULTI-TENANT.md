@@ -41,9 +41,10 @@ ver dados de outra cliente. A proteção tem três camadas, e as três foram con
    passa o espaço autorizado. Defesa extra (conferir `current_clinic_id()` também no banco) fica
    na [TD-022](../technical-debt/TD-022-FUNCOES-DEFINER-CONFIAM-NO-ESPACO.md): mexe em funções
    usadas por workers sem contexto de espaço, então não entra às vésperas da entrega.
-2. **Webhook da Zapster com o segredo no endereço**, e o endereço real gravado em
-   `zapster-webhook.sh` (fora do repositório). **Ação do dono:** gerar um endereço novo
-   (`openssl rand -hex 24`), regravar `ZAPSTER_CHANNELS` no Fly e cadastrar na Zapster.
+2. **Webhook da Zapster com o segredo no endereço** — **resolvido no mesmo dia:** endereço
+   trocado (o antigo, que estava escrito em `zapster-webhook.sh`, agora recebe 401) e o registro
+   antigo apagado da Zapster. O script virou a ferramenta de troca e não guarda segredo. Continua
+   o desenho de segredo no caminho (ADR-052 prevê a API oficial com assinatura).
 3. **Um banco só para testes e produção** (TD-003) — continua o principal risco antes de
    clientes reais. A clínica da mãe do dono é o primeiro uso real: a partir dela, scripts de
    teste não devem rodar no banco principal.
