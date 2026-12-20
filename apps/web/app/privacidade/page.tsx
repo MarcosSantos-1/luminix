@@ -162,8 +162,9 @@ const sections: LegalSection[] = [
           Usamos Google Firebase (autenticação), Neon (banco de dados, em São Paulo), Fly.io e
           Vercel (hospedagem e métricas de visitas e velocidade, sem cookies), Cloudflare R2
           (arquivos), Stripe (pagamentos), Resend (e-mails), Meta (WhatsApp e Instagram), OpenAI (IA
-          de marketing), Google Maps (endereços) e Google Analytics (estatísticas das páginas de
-          apresentação, só se você permitir). Cada um recebe só o necessário para sua função.
+          de marketing), Google Maps (endereços), Google Analytics (estatísticas das páginas de
+          apresentação, só se você permitir) e Pixel da Meta (medição dos anúncios do Luminix, só se
+          você permitir). Cada um recebe só o necessário para sua função.
         </p>
         <p>
           Alguns desses fornecedores tratam dados fora do Brasil. Essas transferências se apoiam nas
@@ -181,8 +182,10 @@ const sections: LegalSection[] = [
         Usamos cookies e armazenamento local essenciais: manter você conectada, lembrar preferências
         e guardar etapas em andamento. Nas páginas de apresentação do Luminix, e só se você permitir
         no aviso, usamos também o Google Analytics para contar visitas e cliques, sem personalização
-        de anúncios; ele não roda na área da cliente nem nos sites dos espaços. Não usamos cookies
-        de publicidade. Você pode mudar a escolha quando quiser. Veja a lista completa em{' '}
+        de anúncios, e o Pixel da Meta para medir quantas pessoas que viram um anúncio do Luminix
+        chegaram ao site e clicaram em criar conta. Nenhum dos dois roda na área da cliente, no
+        painel nem nos sites dos espaços, e dados de clientes dos espaços não são enviados a eles.
+        Você pode mudar a escolha quando quiser. Veja a lista completa em{' '}
         <Link href="/cookies">Política de cookies</Link>.
       </p>
     ),
@@ -267,7 +270,7 @@ export default function PrivacyPage() {
       title="Política de privacidade"
       intro="Quais dados passam pelo Luminix, por que são necessários e como você cuida deles."
       sections={sections}
-      updatedAt="19 de dezembro de 2026"
+      updatedAt="20 de dezembro de 2026"
     />
   )
 }

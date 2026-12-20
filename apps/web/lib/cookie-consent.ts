@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * Escolha de cookies da pessoa (LGPD): 'all' liga as estatísticas (Google Analytics),
+ * Escolha de cookies da pessoa (LGPD): 'all' liga as estatísticas (Google Analytics e Pixel da Meta),
  * 'essential' deixa só o necessário. Fica no aparelho por 12 meses e pode ser trocada a qualquer
  * momento em /cookies. Sem escolha ('none'), nada de estatística roda.
  */
@@ -40,7 +40,7 @@ export function useCookieState(): CookieState {
   return useSyncExternalStore(subscribe, read, () => 'pending' as const)
 }
 
-/** Apaga os cookies do Google Analytics deste endereço (nome começa com _ga). */
+/** Apaga os cookies do Google Analytics (_ga*) e do Pixel da Meta (_fbp, _fbc) deste endereço. */
 function clearAnalyticsCookies() {
   const host = window.location.hostname
   const parts = host.split('.')
@@ -48,7 +48,7 @@ function clearAnalyticsCookies() {
   for (let i = 1; i < parts.length - 1; i++) domains.push(`.${parts.slice(i).join('.')}`)
   for (const entry of document.cookie.split(';')) {
     const name = entry.split('=')[0]?.trim()
-    if (!name?.startsWith('_ga')) continue
+    if (!name || !(name.startsWith('_ga') || name === '_fbp' || name === '_fbc')) continue
     for (const domain of domains)
       document.cookie = `${name}=; Max-Age=0; path=/${domain ? `; domain=${domain}` : ''}`
   }
@@ -59,7 +59,7 @@ function change(next: CookieChoice | null) {
   if (next) localStorage.setItem(KEY, JSON.stringify({ choice: next, at: Date.now() }))
   else localStorage.removeItem(KEY)
   window.dispatchEvent(new Event(EVENT))
-  // The Google script cannot be unloaded: when the person takes the permission back, clean up
+  // The Google and Meta scripts cannot be unloaded: when the person takes the permission back, clean up
   // and reload the page without it.
   if (before === 'all' && next !== 'all') {
     clearAnalyticsCookies()

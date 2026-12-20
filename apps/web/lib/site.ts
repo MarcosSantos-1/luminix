@@ -20,6 +20,13 @@ export const NICHE_PREVIEWS = ['tatuagem', 'estetica', 'cabeleireiras', 'manicur
 export const GA_MEASUREMENT_ID = 'G-40F1VNXZKB'
 
 /**
+ * ID do Pixel da Meta (conjunto de dados "Luminix site", Gerenciador de Eventos). Público por
+ * natureza. Vazio = Pixel desligado. Roda sob a mesma regra do Analytics (consentimento e só nas
+ * páginas de apresentação), para medir os anúncios do próprio Luminix no Instagram e Facebook.
+ */
+export const META_PIXEL_ID = '1701658998413167'
+
+/**
  * Onde o Analytics pode medir: só as páginas de apresentação do Luminix. Nunca a área da cliente
  * (/cliente), os sites dos espaços (/c), confirmação, pagamento, convite ou presente.
  */

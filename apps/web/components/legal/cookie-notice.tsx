@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { saveCookieChoice, useCookieState } from '../../lib/cookie-consent'
-import { GA_MEASUREMENT_ID, isAnalyticsPath } from '../../lib/site'
+import { GA_MEASUREMENT_ID, META_PIXEL_ID, isAnalyticsPath } from '../../lib/site'
 
 /**
  * Cookie notice. On the presentation pages (where Google Analytics can run) it asks, with the
@@ -13,14 +13,15 @@ export function CookieNotice() {
   const state = useCookieState()
   const pathname = usePathname()
   if (state !== 'none') return null
-  const asks = Boolean(GA_MEASUREMENT_ID) && isAnalyticsPath(pathname)
+  const asks = Boolean(GA_MEASUREMENT_ID || META_PIXEL_ID) && isAnalyticsPath(pathname)
   return (
     <aside className="cookie-notice" aria-label="Aviso de cookies">
       <p>
         {asks ? (
           <>
             Usamos cookies essenciais para o site funcionar. Se você permitir, também usamos o
-            Google Analytics para entender como o site é usado. Nada de publicidade.{' '}
+            Google Analytics e o Pixel da Meta para entender como o site é usado e medir os anúncios
+            do Luminix.{' '}
           </>
         ) : (
           <>

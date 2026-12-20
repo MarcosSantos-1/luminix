@@ -37,6 +37,12 @@ const rows: [string, string, string, string][] = [
     'Estatística (opcional)',
     'Até 13 meses',
   ],
+  [
+    'Pixel da Meta (_fbp, _fbc)',
+    'Mede quantas pessoas que viram um anúncio do Luminix no Instagram ou no Facebook chegaram ao site e clicaram em criar conta. Só liga se você permitir, nas mesmas páginas de apresentação',
+    'Publicidade (opcional)',
+    'Até 3 meses',
+  ],
 ]
 
 const sections: LegalSection[] = [
@@ -73,10 +79,11 @@ const sections: LegalSection[] = [
           ))}
         </div>
         <p>
-          Não usamos cookies de publicidade nem rastreamos você em outros sites. O Google Analytics
-          fica sem sinais do Google e sem personalização de anúncios, e não roda na área da cliente,
-          no painel nem nos sites dos espaços. Vídeos incorporados usam o modo sem cookies do
-          YouTube.
+          O Pixel da Meta serve só para medir os anúncios do próprio Luminix; não o usamos para
+          mostrar anúncios a você em outros lugares. O Google Analytics fica sem sinais do Google e
+          sem personalização de anúncios. Nenhum dos dois roda na área da cliente, no painel nem nos
+          sites dos espaços, e nenhum dado de clientes dos espaços é enviado a eles. Vídeos
+          incorporados usam o modo sem cookies do YouTube.
         </p>
       </>
     ),
@@ -92,9 +99,9 @@ const sections: LegalSection[] = [
           do navegador; nesse caso, será preciso entrar de novo.
         </p>
         <p>
-          As estatísticas do Google Analytics são opcionais e só ligam depois que você permite no
-          aviso. Você pode mudar de ideia quando quiser: ao tirar a permissão, apagamos os cookies
-          do Analytics deste aparelho.
+          As estatísticas do Google Analytics e a medição de anúncios do Pixel da Meta são opcionais
+          e só ligam depois que você permite no aviso. Você pode mudar de ideia quando quiser: ao
+          tirar a permissão, apagamos os cookies dos dois deste aparelho.
         </p>
         <CookieChoiceButton />
         <p>
@@ -109,9 +116,9 @@ export default function CookiesPage() {
   return (
     <LegalPage
       title="Política de cookies"
-      intro="Usamos o necessário para você entrar e o site funcionar e, só se você permitir, estatísticas para melhorar o site. Nada de publicidade."
+      intro="Usamos o necessário para você entrar e o site funcionar e, só se você permitir, estatísticas e medição dos anúncios do Luminix."
       sections={sections}
-      updatedAt="19 de dezembro de 2026"
+      updatedAt="20 de dezembro de 2026"
     />
   )
 }
