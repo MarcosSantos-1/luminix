@@ -12,7 +12,7 @@ import {
 import Image from 'next/image'
 import { useRef, useState, type ReactNode } from 'react'
 import type { Payload, Service } from './model'
-import { formatMoney, formatMoneyAmount } from './model'
+import { catalogNameIsEvaluation, formatMoney, formatMoneyAmount } from './model'
 import {
   BlurDialog,
   ChoiceCard,
@@ -615,6 +615,13 @@ export function DepositSettings({
   const regularIds = regular.map((service) => service.id)
   const regularCharged = regular.filter((service) => service.depositRequired)
   const free = payload.services.filter((service) => !serviceNeedsDeposit(service, preferences))
+  // The first-visit evaluation is how new clients arrive from the site: a deposit there scares
+  // many of them off, so it is pointed out with a one-tap way back.
+  const chargedEvaluations = payload.services.filter(
+    (service) =>
+      (service.evaluation === true || catalogNameIsEvaluation(service.name)) &&
+      serviceNeedsDeposit(service, preferences),
+  )
   // Kept here so "Escolher quais" with nothing marked yet, or a fixed amount before any service
   // is marked, does not jump back.
   const [choice, setChoice] = useState<RegularChoice>(() =>
@@ -738,6 +745,29 @@ export function DepositSettings({
                     />
                   ) : null}
                 </div>
+                {chargedEvaluations.length ? (
+                  <div className="ob2-deposit-warning" role="note">
+                    <p>
+                      <strong>Não recomendamos sinal na avaliação.</strong> Ela é a porta de entrada
+                      de clientes novas que chegam pelo site: pedir pagamento antes de conhecer o
+                      espaço faz muitas desistirem de agendar.
+                    </p>
+                    <QuietButton
+                      onPress={() => {
+                        if (choice === 'all') setChoice('pick')
+                        setPayload(
+                          setServicesDeposit(
+                            payload,
+                            chargedEvaluations.map((service) => service.id),
+                            false,
+                          ),
+                        )
+                      }}
+                    >
+                      Tirar o sinal da avaliação
+                    </QuietButton>
+                  </div>
+                ) : null}
                 {choice === 'pick' ? (
                   <ServicePicker
                     payload={payload}
