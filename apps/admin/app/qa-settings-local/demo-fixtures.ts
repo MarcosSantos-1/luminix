@@ -56,6 +56,7 @@ const people: [string, string, number, number, number | null, number | null, num
   ['Sabrina Cardoso', '+5511981230022', 9, 149000, 16, null, 260, null],
 ]
 
+// A foto 21 é de um homem: o cadastro dele sai da demonstração (as fotos seguem pelo número original).
 export const demoClients = people.map(([name, phone, done, spent, last, next, since, notes], index) => ({
   id: `demo-client-${index}`,
   display_name: name,
@@ -78,7 +79,7 @@ export const demoClients = people.map(([name, phone, done, spent, last, next, si
   last_visit_at: last == null ? null : ago(last),
   next_visit_at: next == null ? null : ago(next),
   anamnesis: index % 4 === 0 ? { level: 2, answeredAt: ago(40), by: 'client' } : null,
-}))
+})).filter((client) => client.display_name !== 'Natália Brandão')
 
 const team = ['Dra. Aurora Lume', 'Bianca Reis', 'Tiago Moreira']
 const svc: [string, number][] = [
@@ -187,7 +188,7 @@ export function demoDashboard(base: Record<string, unknown>) {
     appointments,
     upcoming: [],
     activity: [
-      { entity: 'appointments', action: 'INSERT', label: 'Natália Brandão', detail: 'Microagulhamento · hoje 14:30', createdAt: new Date(Date.now() - 4 * 60000).toISOString() },
+      { entity: 'appointments', action: 'INSERT', label: 'Larissa Monteiro', detail: 'Microagulhamento · hoje 14:30', createdAt: new Date(Date.now() - 4 * 60000).toISOString() },
       { entity: 'finance_entries', action: 'INSERT', label: 'Hidratação facial · Juliana Prado', detail: '120,00', createdAt: new Date(Date.now() - 35 * 60000).toISOString() },
       { entity: 'clinic_clients', action: 'INSERT', label: 'Débora Santana', detail: null, createdAt: new Date(Date.now() - 3 * 3600000).toISOString() },
       { entity: 'inventory_movements', action: 'INSERT', label: 'Ácido hialurônico', detail: 'Saída · saldo 2', createdAt: new Date(Date.now() - 20 * 3600000).toISOString() },
