@@ -2,7 +2,9 @@
 
 import { useRef, useState, type ReactNode } from 'react'
 import { Play, X } from 'lucide-react'
-import { DEMO_VIDEO_EMBED_URL } from '../../lib/site'
+import { DEMO_VIDEO } from '../../lib/site'
+
+type Variant = keyof typeof DEMO_VIDEO
 
 export function VideoButton({
   children,
@@ -12,14 +14,16 @@ export function VideoButton({
   className?: string
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const [open, setOpen] = useState(false)
-  // No video yet: no button that opens an empty window.
-  if (!DEMO_VIDEO_EMBED_URL) return null
+  const [variant, setVariant] = useState<Variant | null>(null)
 
   function show() {
-    setOpen(true)
+    // Celular em pé recebe o vídeo vertical; o resto, o horizontal.
+    const portrait = window.matchMedia('(max-width: 767px), (orientation: portrait) and (max-width: 1024px)').matches
+    setVariant(portrait ? 'mobile' : 'desktop')
     dialogRef.current?.showModal()
   }
+
+  const video = variant ? DEMO_VIDEO[variant] : null
 
   return (
     <>
@@ -31,9 +35,9 @@ export function VideoButton({
       </button>
       <dialog
         ref={dialogRef}
-        className="lp-video-dialog"
+        className={`lp-video-dialog${variant === 'mobile' ? ' is-vertical' : ''}`}
         aria-label="Vídeo de apresentação do Luminix"
-        onClose={() => setOpen(false)}
+        onClose={() => setVariant(null)}
         onClick={(event) => {
           if (event.target === dialogRef.current) dialogRef.current?.close()
         }}
@@ -47,22 +51,18 @@ export function VideoButton({
           >
             <X size={20} aria-hidden />
           </button>
-          {open && DEMO_VIDEO_EMBED_URL ? (
-            <iframe
-              src={`${DEMO_VIDEO_EMBED_URL}${DEMO_VIDEO_EMBED_URL.includes('?') ? '&' : '?'}autoplay=1`}
+          {video ? (
+            <video
+              key={video.src}
+              src={video.src}
+              poster={video.poster}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
               title="Conheça o Luminix"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
             />
-          ) : (
-            <div className="lp-video-empty">
-              <span className="lp-play-icon" aria-hidden>
-                <Play size={22} fill="currentColor" />
-              </span>
-              <strong>Vídeo em produção</strong>
-              <p>Em breve, um tour de 2 minutos pelo Luminix aparece aqui.</p>
-            </div>
-          )}
+          ) : null}
         </div>
       </dialog>
     </>

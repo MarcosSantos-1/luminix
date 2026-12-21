@@ -218,7 +218,7 @@ export default function HomePage() {
               <a className="lp-btn lp-btn-primary" href={adminUrl('/cadastro')}>
                 {trialLabel} <ArrowRight size={18} aria-hidden />
               </a>
-              <VideoButton>Ver em 2 minutos</VideoButton>
+              <VideoButton>Ver em 1 minuto</VideoButton>
             </div>
             <ul className="lp-hero-notes">
               <li>

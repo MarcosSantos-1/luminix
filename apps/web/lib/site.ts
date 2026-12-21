@@ -88,11 +88,11 @@ export function marketingMetadata({
 /** Dias de teste gratuito anunciados nos botões e textos. */
 export const TRIAL_DAYS = 12
 
-/**
- * URL de incorporação do vídeo de apresentação (ex.: https://www.youtube-nocookie.com/embed/ID).
- * Vazio = o modal mostra um aviso de "vídeo em produção".
- */
-export const DEMO_VIDEO_EMBED_URL: string = ''
+/** Vídeo de apresentação: horizontal no computador, vertical no celular (arquivos em public/video). */
+export const DEMO_VIDEO = {
+  desktop: { src: '/video/luminix-desktop.mp4', poster: '/video/poster-desktop.jpg' },
+  mobile: { src: '/video/luminix-mobile.mp4', poster: '/video/poster-mobile.jpg' },
+} as const
 
 /** Número de suporte e relacionamento (formato wa.me/55DDDNUMERO). */
 export const SUPPORT_WHATSAPP_URL =
