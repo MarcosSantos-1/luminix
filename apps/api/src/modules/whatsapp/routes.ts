@@ -27,6 +27,7 @@ import {
   birthdayNotices,
   voucherNotices,
   winbackNotices,
+  maintenanceNotices,
   markVisitMessage,
   visitMessage,
   issueConfirmToken,
@@ -1069,6 +1070,7 @@ export function whatsappRoutes(
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
           { via: channel, build: winbackNotices },
+          { via: channel, build: maintenanceNotices },
           // After the greetings: the voucher goes in its own message.
           { via: channel, build: voucherNotices },
         ]

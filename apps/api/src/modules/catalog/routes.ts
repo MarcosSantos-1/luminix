@@ -39,6 +39,7 @@ export async function catalogRoutes(
                     s.is_sensitive, s.is_evaluation, s.home_available, s.status, promo.promotion_id, promo.percent, promo.ends_on,
                     promo.price_cents AS promo_price_cents,
                     s.deposit_required, s.deposit_percent_override, s.deposit_fixed_cents,
+                    s.maintenance_days, luminix.default_maintenance_days(s.name) AS suggested_maintenance,
                     luminix.service_requires_deposit(s.clinic_id, s.id) AS deposit_active
                FROM luminix.services s
                LEFT JOIN LATERAL luminix.service_promotion(s.clinic_id, s.id, luminix.clinic_today())
@@ -154,6 +155,10 @@ export async function catalogRoutes(
                   []) as unknown[]
               ).map(String),
               bookings90d: count(usage.rows, id, 'bookings'),
+              // Days until the "hora da manutenção" WhatsApp; null = off.
+              maintenanceDays: row.maintenance_days == null ? null : Number(row.maintenance_days),
+              suggestedMaintenanceDays:
+                row.suggested_maintenance == null ? null : Number(row.suggested_maintenance),
               deposit: {
                 required: row.deposit_required === true,
                 mode:
@@ -400,6 +405,40 @@ export async function catalogRoutes(
               mode === 'fixed' ? (cents ?? null) : null,
             ],
           )
+          return { saved: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+
+  // The maintenance reminder of one service: days after the visit, or null to switch it off.
+  app.put<{ Params: { clinicId: string; serviceId: string }; Body: { days: number | null } }>(
+    '/clinics/:clinicId/catalog/services/:serviceId/maintenance',
+    {
+      schema: {
+        params: clinicItemParams('serviceId'),
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['days'],
+          properties: {
+            days: { anyOf: [{ type: 'integer', minimum: 7, maximum: 365 }, { type: 'null' }] },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'service:manage',
+        async (connection, tenant) => {
+          await connection.query('SELECT luminix.set_service_maintenance($1::uuid, $2::uuid, $3)', [
+            tenant.clinicId,
+            request.params.serviceId,
+            request.body.days,
+          ])
           return { saved: true }
         },
         undefined,

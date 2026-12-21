@@ -44,6 +44,10 @@ export type Service = {
   /** Who does it (active professionals). */
   professionalIds?: string[]
   bookings90d: number
+  /** Days until the "hora da manutenção" WhatsApp to the client; null = off. */
+  maintenanceDays?: number | null
+  /** What the name suggests (unhas 21, depilação 30...). */
+  suggestedMaintenanceDays?: number | null
   promotion: {
     id: string
     percent: number
@@ -216,4 +220,49 @@ export function priceLabel(
 /** Whether the service attends this person; an unknown sex hides nothing. */
 export function fitsAudience(audience?: string | null, sex?: string | null) {
   return !sex || !audience || audience === 'all' || (audience === 'women') === (sex === 'female')
+}
+
+/** Same groups as luminix.default_maintenance_days: the reminder a new service starts with. */
+export function suggestedMaintenance(name: string): number | null {
+  const n = name.toLowerCase()
+  if (/lifting|permanente de c[ií]lio/.test(n)) return 45
+  if (/unha|manicure|pedicure|esmalta|alongamento|fibra de vidro|blindagem|nail|gel/.test(n))
+    return 21
+  if (/c[ií]lio|lash|fio a fio|volume russo/.test(n)) return 21
+  if (/sobrancelha|brow|henna/.test(n)) return 21
+  if (/laser/.test(n)) return 30
+  if (/depila|cera|virilha|bu[çc]o|axila|perna/.test(n)) return 30
+  if (/barba/.test(n)) return 15
+  if (/progressiva|alisamento|selagem|botox capilar|relaxamento/.test(n)) return 90
+  if (/mecha|luzes|balayage|iluminad|platinad/.test(n)) return 90
+  if (/colora[çc][ãa]o|tintura|raiz|retoque|tonaliza/.test(n)) return 30
+  if (/corte|degrad|fade/.test(n)) return 45
+  if (/limpeza de pele/.test(n)) return 30
+  return null
+}
+
+/** The opening line of the reminder (copy of the API one, for the example on screen). */
+export function maintenanceLine(service: string): string {
+  const n = service.toLowerCase()
+  if (/lifting|permanente de c[ií]lio/.test(n))
+    return 'Seu lash lifting já está pedindo renovação. 👁️'
+  if (/unha|manicure|pedicure|esmalta|alongamento|fibra de vidro|blindagem|nail|gel/.test(n))
+    return 'Suas unhas já estão pedindo manutenção. 💅'
+  if (/c[ií]lio|lash|fio a fio|volume russo/.test(n))
+    return 'Seus cílios já estão prontos para a manutenção. 👁️'
+  if (/sobrancelha|brow|henna/.test(n))
+    return 'Suas sobrancelhas já estão pedindo um novo design. ✨'
+  if (/laser/.test(n)) return 'Chegou a hora da próxima sessão de laser. ✨'
+  if (/depila|cera|virilha|bu[çc]o|axila|perna/.test(n))
+    return 'Chegou a hora de renovar a depilação. ✨'
+  if (/barba/.test(n)) return 'Sua barba já está pedindo um trato. 💈'
+  if (/progressiva|alisamento|selagem|botox capilar|relaxamento/.test(n))
+    return 'Seu cabelo já está pedindo um novo tratamento. 💆‍♀️'
+  if (/mecha|luzes|balayage|iluminad|platinad/.test(n))
+    return 'Suas mechas já estão pedindo um retoque. 💇‍♀️'
+  if (/colora[çc][ãa]o|tintura|raiz|retoque|tonaliza/.test(n))
+    return 'Sua raiz já está pedindo retoque. 💇‍♀️'
+  if (/corte|degrad|fade/.test(n)) return 'Seu corte já está pedindo manutenção. ✂️'
+  if (/limpeza de pele/.test(n)) return 'Sua pele já está pronta para uma nova limpeza. 🧖‍♀️'
+  return 'Chegou a hora da sua manutenção. ✨'
 }

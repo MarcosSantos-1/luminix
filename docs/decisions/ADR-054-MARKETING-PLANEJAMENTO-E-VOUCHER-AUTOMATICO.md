@@ -45,3 +45,17 @@ Os três modelos foram enviados para análise da Meta em 2026-12-09 (conta "Lumi
 ## Pendências conhecidas
 
 - Upload de vídeo abandonado no meio deixa os pedaços no bucket (sem faxina automática).
+
+## Lembrete de manutenção (migration `0185`, 2026-12-21)
+
+- Cada serviço tem `maintenance_days` (Serviços → Editar → Lembrete). Serviço novo nasce com o
+  prazo sugerido pelo nome (`default_maintenance_days`: unhas, cílios e sobrancelha 21, depilação e
+  laser 30, corte 45, mechas e progressiva 90...); os existentes foram preenchidos do mesmo jeito.
+- Passado o prazo do último atendimento concluído daquele serviço (janela de 30 dias), sem horário
+  futuro marcado, a cliente com aceite de WhatsApp recebe `lembrete_manutencao` (Marketing, pt_BR,
+  botão URL "Agendar" → `/c/{{1}}`, `_area` sem site). Corpo: primeiro nome, frase por tipo de
+  serviço (`maintenanceLine`), dias, serviço, espaço. Enviado à Meta em 2026-12-21 (id
+  1240714024953399).
+- Limites, pelo número oficial compartilhado: 3 por rodada, 10 por espaço e
+  `WHATSAPP_MAINTENANCE_DAILY_LIMIT` (padrão 40) somando todos os espaços em 24 h; um lembrete por
+  cliente a cada 7 dias; só das 9h às 19h.

@@ -1102,3 +1102,90 @@ export async function voucherNotices(
       }
     })
 }
+
+/**
+ * The opening line of the maintenance reminder, by kind of service (same groups as
+ * luminix.default_maintenance_days). It is a variable of the `lembrete_manutencao` template.
+ */
+export function maintenanceLine(service: string): string {
+  const n = service.toLowerCase()
+  if (/lifting|permanente de c[ií]lio/.test(n))
+    return 'Seu lash lifting já está pedindo renovação. 👁️'
+  if (/unha|manicure|pedicure|esmalta|alongamento|fibra de vidro|blindagem|nail|gel/.test(n))
+    return 'Suas unhas já estão pedindo manutenção. 💅'
+  if (/c[ií]lio|lash|fio a fio|volume russo/.test(n))
+    return 'Seus cílios já estão prontos para a manutenção. 👁️'
+  if (/sobrancelha|brow|henna/.test(n))
+    return 'Suas sobrancelhas já estão pedindo um novo design. ✨'
+  if (/laser/.test(n)) return 'Chegou a hora da próxima sessão de laser. ✨'
+  if (/depila|cera|virilha|bu[çc]o|axila|perna/.test(n))
+    return 'Chegou a hora de renovar a depilação. ✨'
+  if (/barba/.test(n)) return 'Sua barba já está pedindo um trato. 💈'
+  if (/progressiva|alisamento|selagem|botox capilar|relaxamento/.test(n))
+    return 'Seu cabelo já está pedindo um novo tratamento. 💆‍♀️'
+  if (/mecha|luzes|balayage|iluminad|platinad/.test(n))
+    return 'Suas mechas já estão pedindo um retoque. 💇‍♀️'
+  if (/colora[çc][ãa]o|tintura|raiz|retoque|tonaliza/.test(n))
+    return 'Sua raiz já está pedindo retoque. 💇‍♀️'
+  if (/corte|degrad|fade/.test(n)) return 'Seu corte já está pedindo manutenção. ✂️'
+  if (/limpeza de pele/.test(n)) return 'Sua pele já está pronta para uma nova limpeza. 🧖‍♀️'
+  return 'Chegou a hora da sua manutenção. ✨'
+}
+
+// The official number is shared by every space and has a low daily limit: a ceiling for all of
+// them together, on top of the 10 per space in luminix.maintenance_due.
+const maintenanceDailyLimit = () =>
+  Math.max(0, Number(process.env.WHATSAPP_MAINTENANCE_DAILY_LIMIT ?? 40) || 0)
+
+/** "Hora da manutenção": X days after the last visit of a service, with no booking ahead. */
+export async function maintenanceNotices(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+): Promise<Notice[]> {
+  const limit = maintenanceDailyLimit()
+  if (!limit) return []
+  const rows = await query(pool, 'SELECT * FROM luminix.maintenance_due($1, $2)', [clinicId, limit])
+  return rows
+    .filter((row) => allows(channel, String(row.phone).slice(1)))
+    .slice(0, perPass)
+    .map((row) => {
+      const space = String(row.clinic_name)
+      const first = String(row.client_name).trim().split(/\s+/)[0]!
+      const service = String(row.service_name)
+      const days = String(row.days)
+      const line = maintenanceLine(service)
+      // The button opens the space's site; without one, the client area.
+      const slug = row.public_enabled && row.slug ? String(row.slug) : undefined
+      const site = slug
+        ? `https://luminix.beauty/c/${encodeURIComponent(slug)}`
+        : 'https://luminix.beauty/cliente'
+      return {
+        key: `maintenance:${row.appointment_id}`,
+        message: {
+          number: String(row.phone).slice(1),
+          text: [
+            `✨ *${space}*`,
+            `Oi, ${first}! ${line}`,
+            `Já faz ${days} dias desde o seu atendimento de ${service}. Que tal garantir o próximo horário?`,
+            `📅 Agende aqui: ${site}`,
+          ].join('\n\n'),
+          ...(channel.official && {
+            template: {
+              name: 'lembrete_manutencao',
+              params: [first, line, days, service, space],
+              url: slug ?? '_area',
+            },
+          }),
+        },
+        sent: async () => {
+          await query(pool, 'SELECT luminix.claim_maintenance_message($1, $2, $3, $4)', [
+            clinicId,
+            row.client_id,
+            row.appointment_id,
+            'whatsapp',
+          ])
+        },
+      }
+    })
+}

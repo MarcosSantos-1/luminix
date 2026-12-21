@@ -69,6 +69,8 @@ import {
   priceLabel,
   priceListText,
   priceTypes,
+  maintenanceLine,
+  suggestedMaintenance,
   type Catalog,
   type CatalogDeposit,
   type PriceType,
@@ -842,7 +844,8 @@ function ServiceTile({
   )
 }
 
-type EditorStep = 'what' | 'price' | 'deposit' | 'booking' | 'team' | 'supplies' | 'review'
+type EditorStep =
+  'what' | 'price' | 'deposit' | 'booking' | 'reminder' | 'team' | 'supplies' | 'review'
 
 /**
  * "Novo serviço" in steps: what it is (from a suggestion or typed), price and duration, how the
@@ -892,11 +895,20 @@ function ServiceEditor({
   const [depositPrice, setDepositPrice] = useState(moneyInput(initial.deposit?.cents ?? 0))
   const depositCents = dep.mode === 'fixed' ? parseMoney(depositPrice) : null
   const [aiError, setAiError] = useState('')
+  // "Hora da manutenção": a new service follows its name (unhas 21...) until she picks a value.
+  const [maintTouched, setMaintTouched] = useState(!isNew)
+  const [maintChosen, setMaintChosen] = useState<number | null>(initial.maintenanceDays ?? null)
+  const maintDays = maintTouched ? maintChosen : suggestedMaintenance(service.name)
+  const pickMaint = (days: number | null) => {
+    setMaintTouched(true)
+    setMaintChosen(days)
+  }
   const steps: { id: EditorStep; label: string; emoji: string }[] = [
     { id: 'what', label: 'O serviço', emoji: '🔎' },
     { id: 'price', label: 'Preço e tempo', emoji: '💰' },
     { id: 'deposit', label: 'Sinal', emoji: '💵' },
     { id: 'booking', label: 'Agendamento', emoji: '📅' },
+    { id: 'reminder', label: 'Lembrete', emoji: '🔔' },
     ...(team.length > 1 ? [{ id: 'team' as const, label: 'Quem faz', emoji: '👥' }] : []),
     ...(isNew ? [] : [{ id: 'supplies' as const, label: 'Produtos', emoji: '🧴' }]),
     { id: 'review', label: 'Revisar', emoji: '✅' },
@@ -925,6 +937,7 @@ function ServiceEditor({
     price: [errors.price].filter(Boolean),
     deposit: [errors.deposit].filter(Boolean),
     booking: [],
+    reminder: [],
     team: [],
     supplies: [],
     review: [],
@@ -1052,6 +1065,12 @@ function ServiceEditor({
           percent: dep.mode === 'percent' ? dep.percent : null,
           cents: dep.mode === 'fixed' ? depositCents : null,
         })
+      // A new service already got the default from its name on the server.
+      const maintBefore = isNew
+        ? suggestedMaintenance(service.name.trim())
+        : (initial.maintenanceDays ?? null)
+      if (maintDays !== maintBefore)
+        await api.put(`catalog/services/${service.id}/maintenance`, { days: maintDays })
       if (supplies.dirty) await supplies.save()
       onClose(
         isNew
@@ -1512,6 +1531,47 @@ function ServiceEditor({
               isSelected={service.homeAvailable === true}
               onChange={(homeAvailable) => set({ homeAvailable })}
             />
+          ) : null}
+        </div>
+      ) : null}
+
+      {step === 'reminder' ? (
+        <div className="svc-step">
+          <ToggleRow
+            title="Lembrar a cliente de voltar"
+            description="Depois de alguns dias do atendimento, a cliente recebe no WhatsApp um lembrete de manutenção com o botão Agendar. Não vai para quem já tem horário marcado."
+            isSelected={maintDays != null}
+            onChange={(on) =>
+              pickMaint(on ? (maintDays ?? suggestedMaintenance(service.name) ?? 30) : null)
+            }
+          />
+          {maintDays != null ? (
+            <>
+              <div className="svc-durations" role="radiogroup" aria-label="Dias até o lembrete">
+                <span>Depois de</span>
+                <div>
+                  {[...new Set([15, 21, 30, 45, 60, 90, maintDays])]
+                    .sort((a, b) => a - b)
+                    .map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={maintDays === value}
+                        onClick={() => pickMaint(value)}
+                      >
+                        {value} dias
+                      </button>
+                    ))}
+                </div>
+              </div>
+              <p className="settings-footnote">
+                Exemplo da mensagem: “Oi, Ana! {maintenanceLine(service.name)} Já faz {maintDays}{' '}
+                dias desde o seu atendimento de {service.name.trim() || 'este serviço'}. Que tal
+                garantir o próximo horário?” com o botão <strong>Agendar</strong>, que abre o seu
+                site.
+              </p>
+            </>
           ) : null}
         </div>
       ) : null}
