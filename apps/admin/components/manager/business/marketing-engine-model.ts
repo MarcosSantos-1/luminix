@@ -117,7 +117,8 @@ export const statusText: Record<string, string> = {
 
 export const errorText: Record<string, string> = {
   invalid: 'A IA não conseguiu cumprir as regras do pedido. Tente descrever de outro jeito.',
-  moderation: 'O pedido foi recusado pela política de uso da IA. Mude a descrição.',
+  moderation:
+    'A IA não aceitou desenhar essa cena (ela recusa imagens com corpo à mostra). Descreva a pessoa vestida ou coberta, ou peça só o ambiente e os produtos.',
   quota: 'Os créditos de IA acabaram.',
   auth: 'A chave de IA não é mais válida.',
   not_configured: 'A IA não está ligada neste ambiente.',

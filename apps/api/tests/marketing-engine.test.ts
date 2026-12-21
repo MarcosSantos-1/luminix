@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../src/app.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 import { marketingConfig } from '../src/modules/marketing/engine/config.js'
-import type { AiClient } from '../src/modules/marketing/engine/openai.js'
+import { AiError, type AiClient } from '../src/modules/marketing/engine/openai.js'
 import { costUsd } from '../src/modules/marketing/engine/pricing.js'
 import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
 import { processNext } from '../src/modules/marketing/engine/worker.js'
@@ -20,6 +20,8 @@ const services = new Map<string, string>()
 const files = new Map<string, Buffer>()
 const calls: string[] = []
 const prompts: string[] = []
+/** How many next image calls the fake model refuses for safety. */
+let refusals = 0
 let headline = 'Pele que respira'
 
 const storage: MarketingStorage = {
@@ -145,6 +147,10 @@ const ai: AiClient = {
   async image(request) {
     calls.push(`image ${request.size} ${request.inputs?.length ?? 0}`)
     prompts.push(request.prompt)
+    if (refusals > 0) {
+      refusals -= 1
+      throw new AiError('moderation', '400 moderation_blocked')
+    }
     const [width, height] = request.size.split('x').map(Number)
     const data = await sharp({
       create: { width: width!, height: height!, channels: 3, background: '#7a5560' },
@@ -364,6 +370,21 @@ describe('marketing engine', () => {
     // Another space's service is not a valid source of facts.
     expect((await post('owner-b', 'b', '/campaigns', request())).statusCode).toBe(400)
     await expect(connection.query('SELECT * FROM luminix.marketing_ai_usage')).rejects.toThrow()
+  })
+
+  it('retries a piece the image model refuses for safety, with stricter wardrobe and framing', async () => {
+    refusals = 2
+    const start = prompts.length
+    const created = await post('owner-a', 'a', '/campaigns', request({ formats: ['square'] }))
+    await drain()
+    const campaign = (await campaigns('a')).campaigns.find((c) => c.id === created.json().id)!
+    expect(campaign.pieces[0]).toMatchObject({ status: 'ready', errorCode: null })
+    const sent = prompts.slice(start)
+    expect(sent).toHaveLength(3)
+    expect(sent[0]).toContain('Everyone in the scene is dressed or covered')
+    expect(sent[0]).not.toContain('strictly family-friendly')
+    expect(sent[1]).toContain('strictly family-friendly')
+    expect(sent[2]).toContain('no people at all')
   })
 
   it('refuses invented offers without paying for an image', async () => {

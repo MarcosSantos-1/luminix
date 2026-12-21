@@ -263,23 +263,40 @@ async function generate(
       bytes: await deps.storage.get(job.sibling),
     })
   }
-  const prompt = imagePrompt({
-    brief: job.brief,
-    direction,
-    piece,
-    references,
-    hasSibling: Boolean(job.sibling),
-    fix,
-  })
-  const result = await paid(deps, job, 'image', () =>
-    deps.ai.image({
-      model: deps.config.imageModel,
-      prompt,
-      size: formats[job.format].generate,
-      quality: deps.config.imageQuality,
-      inputs,
-    }),
-  )
+  // The image model refuses scenes that suggest a bare body. Retry with stricter wardrobe and
+  // framing, then with no people, before failing the piece (each refused call is free).
+  let prompt = ''
+  let result: Awaited<ReturnType<EngineDeps['ai']['image']>> | null = null
+  for (const caution of [0, 1, 2] as const) {
+    prompt = imagePrompt({
+      brief: job.brief,
+      direction,
+      piece,
+      references,
+      hasSibling: Boolean(job.sibling),
+      fix,
+      caution,
+    })
+    try {
+      result = await paid(deps, job, 'image', () =>
+        deps.ai.image({
+          model: deps.config.imageModel,
+          prompt,
+          size: formats[job.format].generate,
+          quality: deps.config.imageQuality,
+          inputs,
+        }),
+      )
+      break
+    } catch (error) {
+      if (!(error instanceof AiError && error.code === 'moderation' && caution < 2)) throw error
+      deps.log.warn(
+        { event: 'marketing_image_refused', generationId: job.id, caution },
+        'Image refused by safety, retrying with more caution',
+      )
+    }
+  }
+  if (!result) throw new AiError('moderation')
   return { bytes: result.data, prompt }
 }
 

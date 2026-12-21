@@ -5,6 +5,19 @@ import { paletteOf } from './identity.js'
 import type { Reference } from './reference-schema.js'
 import { formats, type Direction, type Piece } from './types.js'
 
+/**
+ * The image model refuses scenes that suggest a bare body (massage, drainage, hair removal...) and the
+ * piece fails. Everyone is dressed or covered; if it is refused anyway the worker retries with a
+ * stricter caution level (see `generate`).
+ */
+export const safeWardrobe =
+  'Everyone in the scene is dressed or covered (robe, towel up to the shoulders, top, shirt, shorts, apron or lab coat). Never show a bare torso, back, abdomen, breasts or intimate areas, nor a person lying down without clothes or covering.'
+const cautionClauses = [
+  '',
+  'IMPORTANT: keep the scene strictly family-friendly. Show fully clothed people (white robe or high-neck top), focus on the face, smiling, or on professional gloved hands working on a covered forearm or shoulder, plus products and the clinic ambience. No exposed skin beyond face, hands and forearms.',
+  'IMPORTANT: no people at all. Show only the clinic ambience, treatment room, products, towels, flowers and equipment, beautifully lit.',
+]
+
 const avoid = [
   'neon glow or luminous borders',
   'floating light particles, sparkles or bokeh decoration',
@@ -47,6 +60,8 @@ export function imagePrompt(options: {
   /** A sibling image of the same campaign is attached as input. */
   hasSibling?: boolean
   fix?: string
+  /** 0 normal; 1 stricter wardrobe and framing; 2 no people (after a safety refusal). */
+  caution?: 0 | 1 | 2
 }) {
   const { brief, direction, piece, references } = options
   const { facts } = brief
@@ -89,6 +104,8 @@ export function imagePrompt(options: {
       `Photography and light: ${art.photography} ${art.lighting} Textures: ${art.textures} Color use: ${art.colorUse}`,
       `Style family: ${family.label}. Brand colors: main ${palette.primary}, secondary ${palette.secondary}, accent ${palette.accent}.`,
       looks ? `Design language to draw from (never copy a layout, brand or text):\n- ${looks}` : '',
+      safeWardrobe,
+      cautionClauses[options.caution ?? 0],
       'Make it vivid and designed: expressive styled lettering with hierarchy, strong contrast, depth, light, shadows and layered elements that integrate type and photography. Not a plain photo with captions.',
       `Write EXACTLY these texts, each once, with these accents, spelling and digits: ${pieceTexts(
         brief,
@@ -152,6 +169,8 @@ export function imagePrompt(options: {
     'Realistic photography, natural skin texture with pores, correct anatomy, believable lens and light.',
     'ABSOLUTELY NO text, letters, numbers, logos, frames, graphic elements or watermarks: typography is added later.',
     `Scene: ${piece.imageBrief}`,
+    safeWardrobe,
+    cautionClauses[options.caution ?? 0],
     piece.layout.photo.treatment === 'full'
       ? `Keep these regions calm, simple and even in tone, without faces or important objects: ${zones(piece)}.`
       : 'The subject is large, centered and fills most of the frame (close or medium-close). Do NOT leave empty space for text, even if the scene description asks: the text goes outside this photograph.',
