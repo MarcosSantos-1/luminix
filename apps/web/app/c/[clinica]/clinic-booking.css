@@ -1034,3 +1034,252 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Home visit (0095/0186): where the visit happens, then the client's address. */
+.cb-where {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.cb-where button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--cb-line);
+  border-radius: 16px;
+  color: var(--cb-ink);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.cb-where button[aria-checked='true'] {
+  border-color: var(--clinic-accent);
+  background: var(--cb-tint);
+}
+.cb-where svg {
+  flex: none;
+  color: var(--clinic-accent);
+}
+.cb-where span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cb-where strong {
+  font-size: 14px;
+}
+.cb-where small {
+  overflow: hidden;
+  color: var(--cb-soft);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cb-home-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--clinic-accent);
+  font-weight: 700;
+}
+.cb-home .ca-home-place {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 10px;
+  padding: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--clinic-accent) 40%, transparent);
+  border-radius: 20px;
+  background: var(--cb-tint);
+}
+.cb-home .ca-home-place[data-error] {
+  border-color: #d14343;
+  background: #fff4f4;
+}
+.cb-home .ca-home-place > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cb-home .ca-home-place > header > div {
+  display: grid;
+  gap: 2px;
+}
+.cb-home .ca-home-place > header strong {
+  font-size: 15px;
+}
+.cb-home .ca-home-place > header small {
+  color: var(--cb-soft);
+  font-size: 12.5px;
+}
+.cb-home .ca-home-place-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: #fff;
+  background: var(--clinic-accent);
+}
+.cb-home .ca-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.cb-home .ca-field > svg:first-child {
+  position: absolute;
+  left: 14px;
+  color: var(--cb-soft);
+  pointer-events: none;
+}
+.cb-home .ca-field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 40px 0 42px;
+  border: 1.5px solid var(--cb-line);
+  border-radius: 14px;
+  color: var(--cb-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+}
+.cb-home .ca-field input:focus {
+  outline: none;
+  border-color: var(--clinic-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--clinic-accent) 14%, transparent);
+}
+.cb-home .ca-home-search .ca-spin {
+  position: absolute;
+  right: 14px;
+  color: var(--clinic-accent);
+  animation: cb-spin 0.8s linear infinite;
+}
+.cb-home .ca-home-results {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--cb-line);
+}
+.cb-home .ca-home-results button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--cb-ink);
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+.cb-home .ca-home-results button:hover,
+.cb-home .ca-home-results button:focus-visible {
+  background: var(--cb-tint);
+}
+.cb-home .ca-home-results svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--clinic-accent);
+}
+.cb-home .ca-home-picked {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cb-home .ca-home-picked svg {
+  flex: none;
+  margin-top: 2px;
+  color: #1d8a4c;
+}
+.cb-home .ca-home-map {
+  width: 100%;
+  height: 160px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cb-line);
+}
+.cb-home .ca-home-hint,
+.cb-home .ca-home-error {
+  margin: 0;
+  color: var(--cb-soft);
+  font-size: 13px;
+}
+.cb-home .ca-home-error {
+  color: #b42318;
+  font-weight: 600;
+}
+
+/* Deposit (ADR-042): told before booking, the Pix code right after. */
+.cb-deposit-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fff7e0;
+  box-shadow: inset 0 0 0 1px #f2d28b;
+}
+.cb-deposit-info svg {
+  flex: none;
+  margin-top: 2px;
+  color: #a66a00;
+}
+.cb-deposit-info p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--cb-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.cb-deposit-info strong {
+  color: var(--cb-ink);
+  font-size: 14px;
+}
+.cb-pix {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 12px;
+  padding: 14px;
+  border-radius: 18px;
+  text-align: left;
+  background: var(--cb-tint);
+}
+.cb-pix-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 800;
+}
+.cb-pix-title svg {
+  color: var(--clinic-accent);
+}
+.cb-pix-code {
+  display: block;
+  max-height: 84px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12px;
+  word-break: break-all;
+  user-select: all;
+}
+.cb-pix-key {
+  color: var(--cb-soft);
+  font-size: 12px;
+}

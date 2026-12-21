@@ -1568,9 +1568,9 @@ export function visitorOpenDays(slug: string, serviceId: string) {
     `/client/public/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId })}`,
   )
 }
-export function visitorAvailability(slug: string, serviceId: string, date: string) {
+export function visitorAvailability(slug: string, serviceId: string, date: string, home = false) {
   return visitorGet<Availability>(
-    `/client/public/${encodeURIComponent(slug)}/availability?${new URLSearchParams({ serviceId, date })}`,
+    `/client/public/${encodeURIComponent(slug)}/availability?${new URLSearchParams({ serviceId, date, ...(home ? { home: '1' } : {}) })}`,
   )
 }
 

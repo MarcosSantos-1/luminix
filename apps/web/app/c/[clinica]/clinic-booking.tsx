@@ -21,10 +21,14 @@ import {
   Check,
   ClipboardPen,
   Clock3,
+  Copy,
+  House,
   Lock,
   Mail,
   Moon,
   Phone,
+  QrCode,
+  Store,
   Sun,
   Sunrise,
   UserRound,
@@ -44,7 +48,14 @@ import {
   visitorAvailability,
   visitorOpenDays,
   refreshSpace,
+  reportDeposit,
 } from '../../../lib/client-app/store'
+import {
+  AddressSearch,
+  placeText,
+  type HomePlace,
+} from '../../../components/client-app/address-search'
+import { depositOf } from '../../../components/client-app/ui'
 import {
   clearBookingDraft,
   readBookingDraft,
@@ -54,10 +65,16 @@ import {
 import { IdentityChoice } from '../../../components/client-app/identity-choice'
 import { voucherFor } from '../../../lib/client-app/voucher'
 import { VoucherToggle } from '../../../components/client-app/voucher-toggle'
-import type { Availability } from '../../../lib/client-app/types'
+import type { Availability, Deposit } from '../../../lib/client-app/types'
 import { fetchSpace } from '../../../components/client-app/use-clinic'
 import { serviceCategoryArt } from '../../../lib/clinic-categories'
-import { isEvaluation, type PublicService } from '../../../lib/public-clinic'
+import { isEvaluation, type PublicClinic, type PublicService } from '../../../lib/public-clinic'
+
+type HomeOffer = NonNullable<PublicClinic['homeService']>
+const money = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+// Paying only the deposit online needs at least R$ 0,50; below that it is the full price.
+const MIN_ONLINE = 50
 
 type Step = 'service' | 'day' | 'professional' | 'time' | 'confirm' | 'done'
 const ANY = '*'
@@ -89,8 +106,11 @@ export function ClinicBookingButton({
   className = 'clinic-button',
   label = 'Agendar avaliação',
   style,
+  homeService = null,
 }: {
   style?: CSSProperties
+  /** Home visits (0095): which services go to the client, the fee and, with no studio, homeOnly. */
+  homeService?: PublicClinic['homeService']
   slug: string
   name: string
   services: PublicService[]
@@ -100,7 +120,12 @@ export function ClinicBookingButton({
   className?: string
   label?: string
 }) {
-  const bookable = services.filter((service) => service.bookingMode !== 'manual_release')
+  // No studio (0186): only what is done at the client's home can be booked.
+  const bookable = services.filter(
+    (service) =>
+      service.bookingMode !== 'manual_release' &&
+      (!homeService?.homeOnly || homeService.serviceIds.includes(service.id)),
+  )
   const [open, setOpen] = useState(false)
   const [resume, setResume] = useState<BookingDraft | null>(null)
   const self = useRef({})
@@ -148,6 +173,7 @@ export function ClinicBookingButton({
           logoUrl={logoUrl}
           services={bookable}
           resume={resume}
+          homeService={homeService}
           onClose={close}
         />
       )}
@@ -161,6 +187,7 @@ function BookingDialog({
   logoUrl,
   services: offered,
   resume,
+  homeService,
   onClose,
 }: {
   slug: string
@@ -168,6 +195,7 @@ function BookingDialog({
   logoUrl: string | null
   services: PublicService[]
   resume: BookingDraft | null
+  homeService: PublicClinic['homeService']
   onClose: () => void
 }) {
   const { ready, account } = useClient()
@@ -199,6 +227,16 @@ function BookingDialog({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<'confirmed' | 'scheduled' | null>(null)
   const [showOthers, setShowOthers] = useState(evaluations.length === 0)
+  // Home visit (0095/0186): "Na minha casa" for the services the space does there; always so
+  // when there is no studio. The address is asked on the confirmation, after the sign-in.
+  const [homeChoice, setHomeChoice] = useState(false)
+  const [place, setPlace] = useState<HomePlace | null>(null)
+  const [placeError, setPlaceError] = useState('')
+  const [booked, setBooked] = useState<{ id: string; deposit: Deposit } | null>(null)
+  const homeOffer: HomeOffer | null =
+    service && homeService?.serviceIds.includes(service.id) ? homeService : null
+  const homeOnly = homeOffer?.homeOnly === true
+  const atHome = Boolean(homeOffer && (homeOnly || homeChoice))
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
@@ -225,15 +263,22 @@ function BookingDialog({
   useEffect(() => {
     if (!service || !day) return
     let alive = true
-    void visitorAvailability(slug, service.id, day).then((found) => {
-      if (alive) setSlots({ key: `${service.id}|${day}`, slots: found })
+    void visitorAvailability(slug, service.id, day, atHome).then((found) => {
+      if (alive) setSlots({ key: `${service.id}|${day}|${atHome}`, slots: found })
     })
     return () => {
       alive = false
     }
-  }, [slug, service, day])
-  const days = service && loadedDays?.key === service.id ? loadedDays.days : null
-  const slotsReady = Boolean(service && day && loadedSlots?.key === `${service.id}|${day}`)
+  }, [slug, service, day, atHome])
+  const openDays = service && loadedDays?.key === service.id ? loadedDays.days : null
+  // At home only the weekdays the space goes out.
+  const days =
+    openDays && atHome && homeOffer
+      ? openDays.filter((item) => homeOffer.days.includes(utc(item).getUTCDay()))
+      : openDays
+  const slotsReady = Boolean(
+    service && day && loadedSlots?.key === `${service.id}|${day}|${atHome}`,
+  )
   const slots = slotsReady ? (loadedSlots?.slots ?? null) : null
 
   // Professionals with at least one free time that day; one or none skips the step.
@@ -259,6 +304,14 @@ function BookingDialog({
     : null
   const who =
     professional && professional !== ANY ? team.find((item) => item.id === professional) : null
+  // Deposit (ADR-042): at the space only; a home visit is approved first and paid on the day.
+  const depositRule = !atHome && slots?.deposit ? slots.deposit : null
+  const depositCents =
+    service && depositRule
+      ? depositOf(service, null, { percent: depositRule.percent, cents: depositRule.cents })
+      : null
+  const depositOnline = Boolean(depositRule?.online && depositCents)
+  const depositPix = Boolean(depositRule && !depositRule.online && depositRule.pix && depositCents)
 
   const flow: Exclude<Step, 'done'>[] = [
     ...(services.length > 1 ? (['service'] as const) : []),
@@ -303,6 +356,7 @@ function BookingDialog({
 
   async function confirm() {
     if (!service || !day || !time) return
+    if (atHome && !place) return setPlaceError('Busque e escolha o seu endereço na lista.')
     setBusy(true)
     setError('')
     if (account && !account.spaces[slug]) {
@@ -313,21 +367,30 @@ function BookingDialog({
         return setError(failure)
       }
     }
-    const booked = await book(
+    const result = await book(
       slug,
       { serviceId: service.id, professionalId: who ? who.id : null, start: `${day}T${time}` },
-      'local',
-      'full',
+      // A deposit in the app goes to the Stripe page; the space's Pix comes back as a code.
+      depositOnline ? 'pix' : 'local',
+      depositOnline && (depositCents ?? 0) >= MIN_ONLINE ? 'deposit' : 'full',
       null,
-      null,
-      null,
+      atHome && place ? placeText(place) : null,
+      atHome && place ? { lat: place.match.lat, lng: place.match.lng } : null,
       null,
       useVoucher ? (voucher?.id ?? null) : null,
     )
-    setBusy(false)
-    if (booked.error) return setError(booked.error)
+    if (result.error) {
+      setBusy(false)
+      return setError(result.error)
+    }
     clearBookingDraft()
-    setResult(booked.status ?? 'scheduled')
+    if (result.paymentUrl) {
+      window.location.assign(result.paymentUrl)
+      return
+    }
+    setBusy(false)
+    setBooked(result.id && result.deposit ? { id: result.id, deposit: result.deposit } : null)
+    setResult(result.status ?? 'scheduled')
     setStep('done')
   }
 
@@ -443,6 +506,41 @@ function BookingDialog({
 
             {step === 'day' && (
               <>
+                {homeOffer && !homeOnly ? (
+                  <div className="cb-where" role="radiogroup" aria-label="Onde será o atendimento">
+                    {[false, true].map((home) => (
+                      <button
+                        key={String(home)}
+                        type="button"
+                        role="radio"
+                        aria-checked={homeChoice === home}
+                        onClick={() => {
+                          setHomeChoice(home)
+                          setDay(null)
+                          setTime(null)
+                          setProfessional(null)
+                        }}
+                      >
+                        {home ? <House size={18} aria-hidden /> : <Store size={18} aria-hidden />}
+                        <span>
+                          <strong>{home ? 'Na minha casa' : 'No espaço'}</strong>
+                          <small>
+                            {!home
+                              ? name
+                              : homeOffer.feeCents
+                                ? `Deslocamento ${money(homeOffer.feeCents)}`
+                                : 'Sem taxa de deslocamento'}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : homeOnly ? (
+                  <p className="cb-note cb-home-note">
+                    <House size={15} aria-hidden /> Atendimento na sua casa
+                    {homeOffer?.feeCents ? ` · deslocamento ${money(homeOffer.feeCents)}` : ''}
+                  </p>
+                ) : null}
                 <p className="cb-lead">
                   <CalendarDays size={17} aria-hidden /> Escolha o dia
                   {service && <span className="cb-chip">{service.name}</span>}
@@ -608,6 +706,36 @@ function BookingDialog({
                       Você recebe a confirmação e os lembretes na sua conta Luminix (e no app, se
                       estiver instalado).
                     </p>
+                    {atHome ? (
+                      <div className="cb-home">
+                        <AddressSearch
+                          value={place}
+                          error={placeError}
+                          onChange={(value) => {
+                            setPlace(value)
+                            if (value) setPlaceError('')
+                          }}
+                        />
+                        <p className="cb-note">
+                          {homeOffer?.feeCents
+                            ? `Taxa de deslocamento: ${money(homeOffer.feeCents)}, somada ao valor. `
+                            : ''}
+                          O espaço confirma o horário e o endereço antes. O pagamento é feito no
+                          dia.
+                        </p>
+                      </div>
+                    ) : null}
+                    {depositCents && (depositOnline || depositPix) ? (
+                      <div className="cb-deposit-info">
+                        <QrCode size={18} aria-hidden />
+                        <p>
+                          <strong>Sinal de {money(depositCents)} para reservar</strong>
+                          {depositOnline
+                            ? 'Pago agora pelo app, no Pix ou cartão. O valor é descontado do total.'
+                            : 'Pago por Pix logo depois de agendar. O valor é descontado do total.'}
+                        </p>
+                      </div>
+                    ) : null}
                     {voucher && (
                       <VoucherToggle
                         voucher={voucher}
@@ -655,7 +783,11 @@ function BookingDialog({
                           ) : (
                             <CalendarCheck size={18} aria-hidden />
                           )}
-                          {busy ? 'Agendando…' : 'Confirmar agendamento'}
+                          {busy
+                            ? 'Agendando…'
+                            : depositOnline
+                              ? 'Agendar e pagar o sinal'
+                              : 'Confirmar agendamento'}
                         </button>
                       </>
                     )}
@@ -681,10 +813,17 @@ function BookingDialog({
                   {who ? `, com ${who.name}` : ''}
                 </p>
                 <p className="cb-note">
-                  {result === 'confirmed'
-                    ? 'Te esperamos! Você recebe um lembrete antes do horário.'
-                    : 'O espaço vai confirmar e você recebe o aviso na sua conta.'}
+                  {booked
+                    ? 'Falta só o sinal: pague pelo Pix abaixo para garantir o horário.'
+                    : atHome
+                      ? 'O espaço vai confirmar o horário e o endereço. Você recebe o aviso na sua conta.'
+                      : result === 'confirmed'
+                        ? 'Te esperamos! Você recebe um lembrete antes do horário.'
+                        : 'O espaço vai confirmar e você recebe o aviso na sua conta.'}
                 </p>
+                {booked ? (
+                  <DepositPixCard slug={slug} appointmentId={booked.id} deposit={booked.deposit} />
+                ) : null}
                 <Link className="cb-primary" href="/cliente/agenda">
                   <CalendarCheck size={18} aria-hidden /> Ver minha agenda
                 </Link>
@@ -697,6 +836,85 @@ function BookingDialog({
         </div>
       </div>
     </ClinicPortal>
+  )
+}
+
+const pixKeyLabels: Record<string, string> = {
+  cpf: 'CPF',
+  cnpj: 'CNPJ',
+  email: 'E-mail',
+  phone: 'Celular',
+  random: 'Chave aleatória',
+}
+
+/** The deposit by the space's Pix, inside the dialog: copy the code, then "Já paguei". */
+function DepositPixCard({
+  slug,
+  appointmentId,
+  deposit,
+}: {
+  slug: string
+  appointmentId: string
+  deposit: Deposit
+}) {
+  const [copied, setCopied] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [reported, setReported] = useState(deposit.status === 'reported')
+  const [problem, setProblem] = useState('')
+  return (
+    <div className="cb-pix">
+      <p className="cb-pix-title">
+        <QrCode size={18} aria-hidden /> Sinal de {money(deposit.cents)} por Pix
+      </p>
+      {deposit.pix ? (
+        <>
+          <code className="cb-pix-code">{deposit.pix.code}</code>
+          <button
+            type="button"
+            className="cb-primary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(deposit.pix!.code)
+                setCopied(true)
+                setTimeout(() => setCopied(false), 2500)
+              } catch {
+                setProblem('Não deu para copiar. Selecione o código e copie manualmente.')
+              }
+            }}
+          >
+            <Copy size={18} aria-hidden /> {copied ? 'Código copiado!' : 'Copiar Pix copia e cola'}
+          </button>
+          <small className="cb-pix-key">
+            {pixKeyLabels[deposit.pix.keyType] ?? 'Chave'}: {deposit.pix.key} · {deposit.pix.holder}
+          </small>
+        </>
+      ) : null}
+      {reported ? (
+        <p className="cb-note">
+          Avisamos o espaço. Assim que o Pix for conferido, você recebe a confirmação.
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="cb-link"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            const failure = await reportDeposit(slug, appointmentId)
+            setBusy(false)
+            setProblem(failure ?? '')
+            if (!failure) setReported(true)
+          }}
+        >
+          {busy ? 'Enviando…' : 'Já paguei'}
+        </button>
+      )}
+      {problem ? (
+        <p className="cb-error" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </div>
   )
 }
 

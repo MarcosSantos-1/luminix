@@ -278,6 +278,7 @@ export function ClinicLinksView({
                   services={clinic.services}
                   fallbackUrl={evaluationUrl}
                   logoUrl={clinic.logoUrl}
+                  homeService={clinic.homeService ?? null}
                   className={className}
                   style={style}
                   label={item.label}

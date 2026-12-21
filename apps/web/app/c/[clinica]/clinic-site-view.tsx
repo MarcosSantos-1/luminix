@@ -248,6 +248,7 @@ export function ClinicSiteView({
                     services={clinic.services}
                     fallbackUrl={evaluationUrl}
                     logoUrl={clinic.logoUrl}
+                    homeService={clinic.homeService ?? null}
                   />
                 )}
                 <ClinicSpaceLink
