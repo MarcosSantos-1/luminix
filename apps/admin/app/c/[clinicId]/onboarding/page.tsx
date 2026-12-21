@@ -192,6 +192,8 @@ function normalizePayload(value: Partial<Payload>, fallback: Payload): Payload {
       ...(value.clinic ?? {}),
       defaultAudience: isAudience(clinicAudience) ? clinicAudience : 'all',
       homeService: value.clinic?.homeService === true,
+      noPhysicalAddress:
+        value.clinic?.homeService === true && value.clinic?.noPhysicalAddress === true,
       defaultBreak:
         value.clinic?.defaultBreak &&
         /^\d{2}:\d{2}$/.test(value.clinic.defaultBreak.start) &&
@@ -491,11 +493,15 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         fields.team = 'Informe nome, função e sexo de cada profissional para continuar.'
     }
     if (stepInfo[targetStep]?.key === 'schedule') {
+      const studio = !(payload.clinic.homeService && payload.clinic.noPhysicalAddress)
       const postal = payload.clinic.postalCode.replace(/\D/g, '')
-      if (postal.length !== 8) fields.postalCode = 'Informe o CEP completo, com 8 números.'
-      if (!payload.clinic.addressLine.trim()) fields.addressLine = 'Informe a rua ou avenida.'
-      if (!payload.clinic.addressNumber.trim()) fields.addressNumber = 'Informe o número.'
-      if (!payload.clinic.addressDistrict.trim()) fields.addressDistrict = 'Informe o bairro.'
+      if (studio && postal.length !== 8)
+        fields.postalCode = 'Informe o CEP completo, com 8 números.'
+      if (studio && !payload.clinic.addressLine.trim())
+        fields.addressLine = 'Informe a rua ou avenida.'
+      if (studio && !payload.clinic.addressNumber.trim()) fields.addressNumber = 'Informe o número.'
+      if (studio && !payload.clinic.addressDistrict.trim())
+        fields.addressDistrict = 'Informe o bairro.'
       if (!payload.clinic.city.trim()) fields.city = 'Informe a cidade.'
       if (!/^[A-Z]{2}$/.test(payload.clinic.state.trim()))
         fields.state = 'Use a sigla do estado com duas letras (ex.: SP).'
@@ -936,6 +942,13 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         busy={locked}
         onBack={() => navigateTo(step - 1)}
         onSelectStep={navigateTo}
+        heading={
+          stepInfo[step]?.key === 'schedule' &&
+          payload.clinic.homeService &&
+          payload.clinic.noPhysicalAddress
+            ? { title: 'Onde você atende?', text: 'Só a cidade basta.' }
+            : undefined
+        }
       >
         {step === 1 && (
           <ClinicStep

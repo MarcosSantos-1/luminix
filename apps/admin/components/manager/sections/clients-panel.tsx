@@ -20,6 +20,7 @@ import {
   Phone,
   Plus,
   ShieldCheck,
+  Smartphone,
   FileText,
   Mail,
   TicketPercent,
@@ -1619,9 +1620,14 @@ function ClientProfile({
             </Button>
           </div>
           {!client.linked && client.status === 'active' ? (
-            <div className="invite-box">
-              <strong>Convidar para o app</strong>
-              <small>Ela cria a conta pelo link e já entra neste cadastro, sem duplicar.</small>
+            <div className="cli-invite">
+              <span className="cli-invite-mark" aria-hidden>
+                <Smartphone size={20} />
+              </span>
+              <div className="cli-invite-copy">
+                <strong>Convidar para o app</strong>
+                <small>Ela cria a conta pelo link e já entra neste cadastro, sem duplicar.</small>
+              </div>
               <InviteClientActions
                 api={api}
                 clientId={client.id}

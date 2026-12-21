@@ -3026,16 +3026,69 @@
   color: var(--muted, #6d6d78);
   font-weight: 600;
 }
-.invite-box {
+/* Card da ficha: ícone, texto e as duas ações numa linha só quando cabe. */
+.cli-invite {
   display: grid;
-  gap: 6px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
   margin-top: 14px;
-  padding: 14px 16px;
-  border: 1.5px solid color-mix(in srgb, #25d366 35%, transparent);
-  border-radius: 18px;
+  padding: 16px 18px;
+  border: 1px solid #ffffff1f;
+  border-radius: 16px;
+  background: #ffffff08;
 }
-.invite-box > small {
-  color: var(--muted, #6d6d78);
+.cli-invite-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: #25d366;
+  background: #25d3661f;
+}
+.cli-invite-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cli-invite-copy strong {
+  color: var(--manager-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.cli-invite-copy small {
+  color: var(--manager-muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.cli-invite .invite-actions {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}
+.cli-invite .invite-actions > .button {
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.cli-invite .invite-actions > .button:first-child {
+  color: #fff;
+  background: linear-gradient(140deg, #25d366, #128c4a);
+  box-shadow: none;
+}
+.cli-invite .invite-actions > .button + .button {
+  border: 1px solid #ffffff2e;
+  color: var(--manager-text);
+  background: transparent;
+}
+.cli-invite .invite-status {
+  color: var(--manager-muted);
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .cli-invite .invite-actions > .button {
+    flex: 1 1 100%;
+  }
 }
 
 /* Valores em reais nunca quebram nem escapam do cartão. */

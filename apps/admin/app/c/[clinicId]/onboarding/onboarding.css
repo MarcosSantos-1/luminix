@@ -2480,6 +2480,21 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   align-items: end;
 }
 
+/* Home-visit only: the space question sits above the address, the region takes two columns. */
+.ob2-space-choice {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.ob2-region-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 148px);
+}
+
+.ob2-space-region-copy {
+  margin: 0;
+  max-width: none;
+}
+
 .ob2-address-number,
 .ob2-address-state {
   min-width: 0;

@@ -402,6 +402,16 @@
     background: hsl(329 76% 94%);
   }
 }
+:root[data-manager-mode='light'] .cli-invite {
+  border: 1px solid var(--ml-line);
+  background: #fff;
+}
+:root[data-manager-mode='light'] .cli-invite-mark {
+  color: hsl(142 70% 27%);
+}
+:root[data-manager-mode='light'] .cli-invite .invite-actions > .button + .button {
+  border: 1px solid var(--ml-line);
+}
 
 /* components/payments/connect-panel.css */
 :root[data-manager-mode='light'] .connect-step,

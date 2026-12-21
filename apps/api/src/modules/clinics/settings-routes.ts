@@ -38,7 +38,7 @@ export function clinicSettingsRoutes(
                     p.public_showcase->>'spaceCategory' AS space_category, p.instagram, p.facebook, p.website, p.tax_id, p.tax_id_kind,
                     p.logo_asset_id, logo.large_object_key AS logo_key,
                     l.address_line, l.address_number, l.district, l.address_note, l.city,
-                    l.state, l.postal_code
+                    l.state, l.postal_code, p.home_service
                FROM luminix.clinics c
                JOIN luminix.clinic_settings s ON s.clinic_id = c.id
                LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
@@ -59,6 +59,7 @@ export function clinicSettingsRoutes(
             shareCode: row.share_code ? String(row.share_code) : null,
           },
           region: { locale: row.locale, timezone: row.timezone, currency: row.currency },
+          homeService: row.home_service === true,
           profile: row.owner_name
             ? {
                 name: text(row.name),

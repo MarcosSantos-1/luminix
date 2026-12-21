@@ -92,6 +92,7 @@ type OnboardingPayload = {
     taxIdKind?: 'cpf' | 'cnpj'
     defaultAudience?: 'all' | 'women' | 'men'
     homeService?: boolean
+    noPhysicalAddress?: boolean
     defaultBreak?: { start: string; end: string }
     city: string
     state: string
@@ -1171,6 +1172,7 @@ export async function clinicRoutes(
           taxIdKind: { type: 'string', enum: ['cpf', 'cnpj'] },
           defaultAudience: { type: 'string', enum: ['all', 'women', 'men'] },
           homeService: { type: 'boolean' },
+          noPhysicalAddress: { type: 'boolean' },
           defaultBreak: {
             type: 'object',
             additionalProperties: false,

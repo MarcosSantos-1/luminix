@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Copy,
   Globe,
+  House,
   ImagePlus,
   Share2,
   KeyRound,
@@ -37,6 +38,7 @@ import {
   Hint,
   LoadError,
   SaveBar,
+  ToggleRow,
   SettingsCard,
   SettingsSkeleton,
   StatusPill,
@@ -72,6 +74,8 @@ export type ProfileForm = {
 export type ProfileResponse = {
   clinic: { name: string; slug: string; status: string; shareCode: string | null }
   region: { locale: string; timezone: string; currency: string }
+  /** The space visits clients at home; it may then have no studio address at all. */
+  homeService?: boolean
   profile: ProfileForm | null
 }
 
@@ -158,11 +162,40 @@ function ProfileEditor({
   const lastCep = useRef('')
 
   const errors = showErrors ? validate(form) : {}
-  const hasAddress = Boolean(form.addressLine.trim() && form.city.trim())
+  const homeService = data.homeService === true
+  // Home-visit only spaces keep no street: only the city/state where they work.
+  const [homeOnly, setHomeOnly] = useState(
+    () => homeService && !initial.addressLine.trim() && !initial.postalCode.trim(),
+  )
+  const [savedHomeOnly, setSavedHomeOnly] = useState(homeOnly)
+  const keptAddress = useRef<Partial<ProfileForm>>({})
+  const hasAddress = homeOnly
+    ? Boolean(form.city.trim())
+    : Boolean(form.addressLine.trim() && form.city.trim())
   // Starts open only when there is no address yet; typing never folds it.
   const [addressOpen, setAddressOpen] = useState(
-    () => !(initial.addressLine.trim() && initial.city.trim()),
+    () => !homeOnly && !(initial.addressLine.trim() && initial.city.trim()),
   )
+  function changeHomeOnly(value: boolean) {
+    setHomeOnly(value)
+    setAddressOpen(true)
+    if (value) {
+      keptAddress.current = {
+        postalCode: form.postalCode,
+        addressLine: form.addressLine,
+        addressNumber: form.addressNumber,
+        addressDistrict: form.addressDistrict,
+        addressNote: form.addressNote,
+      }
+      set({
+        postalCode: '',
+        addressLine: '',
+        addressNumber: '',
+        addressDistrict: '',
+        addressNote: '',
+      })
+    } else set(keptAddress.current)
+  }
   const addressSummary = [
     [form.addressLine.trim(), form.addressNumber.trim()].filter(Boolean).join(', '),
     form.addressDistrict.trim(),
@@ -170,7 +203,7 @@ function ProfileEditor({
   ]
     .filter(Boolean)
     .join(' · ')
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved) || homeOnly !== savedHomeOnly
   const set = (patch: Partial<ProfileForm>) => {
     setForm({ ...form, ...patch })
     if (state.status !== 'saving') setState({ status: 'idle' })
@@ -222,6 +255,7 @@ function ProfileEditor({
         postalCode: form.postalCode,
       })
       setSaved(form)
+      setSavedHomeOnly(homeOnly)
       setShowErrors(false)
       setState({ status: 'saved', message: 'Pronto! As alterações foram salvas.' })
       if (form.name !== saved?.name) staff.refresh()
@@ -295,6 +329,7 @@ function ProfileEditor({
       onSave={() => void save()}
       onDiscard={() => {
         setForm(saved)
+        setHomeOnly(savedHomeOnly)
         setShowErrors(false)
         setState({ status: 'idle' })
       }}
@@ -595,87 +630,122 @@ function ProfileEditor({
             <MapPin size={20} />
           </span>
           <span className="fold-copy">
-            <strong>Endereço</strong>
+            <strong>{homeOnly ? 'Região de atendimento' : 'Endereço'}</strong>
             <small>
-              {hasAddress ? addressSummary : 'Digite o CEP e preenchemos o resto para você.'}
+              {homeOnly
+                ? hasAddress
+                  ? `Só a domicílio · ${addressSummary}`
+                  : 'Só a domicílio. Informe a cidade onde você atende.'
+                : hasAddress
+                  ? addressSummary
+                  : 'Digite o CEP e preenchemos o resto para você.'}
             </small>
           </span>
           <span className="settings-address-edit">Editar</span>
           <ChevronDown className="fold-chevron" size={20} aria-hidden />
         </summary>
         <div className="fold-body settings-address-body">
-          <AddressMap
-            line={form.addressLine}
-            number={form.addressNumber}
-            district={form.addressDistrict}
-            city={form.city}
-            state={form.state}
-            postalCode={form.postalCode}
-            logoUrl={form.logoUrl}
-            clinicName={form.name}
-          />
-          <div className="settings-grid">
-            <TextInput
-              label="CEP"
-              icon={<MapPinned size={17} />}
-              inputMode="numeric"
-              value={form.postalCode}
-              placeholder="00000-000"
-              error={errors.postalCode}
-              hint={
-                lookup === 'loading'
-                  ? 'Procurando o endereço…'
-                  : lookup === 'missing'
-                    ? 'Não achamos este CEP. Preencha os campos abaixo.'
-                    : undefined
-              }
-              suffix={lookup === 'loading' ? <Spinner size="sm" aria-hidden /> : null}
-              onChange={(value) => void changeCep(value)}
+          {homeService ? (
+            <ToggleRow
+              icon={<House size={18} />}
+              title="Não tenho espaço físico"
+              description="Atendo só a domicílio. O endereço sai do site e do app; fica só a cidade."
+              isSelected={homeOnly}
+              onChange={changeHomeOnly}
             />
-            <TextInput
-              label="Rua / avenida"
-              value={form.addressLine}
-              maxLength={240}
-              wide
-              onChange={(addressLine) => set({ addressLine })}
-            />
-            <TextInput
-              label="Número"
-              value={form.addressNumber}
-              maxLength={20}
-              onChange={(addressNumber) => set({ addressNumber })}
-            />
-            <TextInput
-              label="Bairro"
-              value={form.addressDistrict}
-              maxLength={120}
-              onChange={(addressDistrict) => set({ addressDistrict })}
-            />
-            <TextInput
-              label="Cidade"
-              value={form.city}
-              maxLength={120}
-              onChange={(city) => set({ city })}
-            />
-            <SelectField
-              label="Estado"
-              value={form.state}
-              placeholder="Escolha"
-              options={states.map((uf) => ({ id: uf, label: uf }))}
-              onChange={(state) => set({ state })}
-            />
-            <TextInput
-              label="Complemento ou referência"
-              value={form.addressNote}
-              maxLength={240}
-              placeholder="Ex.: Sala 3, em frente à padaria"
-              wide
-              onChange={(addressNote) => set({ addressNote })}
-            />
-          </div>
-          <p className="settings-muted settings-address-note">
-            Aparece para as clientes só se você ligar “Mostrar endereço e mapa” em Site.
-          </p>
+          ) : null}
+          {homeOnly ? (
+            <div className="settings-grid">
+              <TextInput
+                label="Cidade onde você atende"
+                value={form.city}
+                maxLength={120}
+                onChange={(city) => set({ city })}
+              />
+              <SelectField
+                label="Estado"
+                value={form.state}
+                placeholder="Escolha"
+                options={states.map((uf) => ({ id: uf, label: uf }))}
+                onChange={(state) => set({ state })}
+              />
+            </div>
+          ) : (
+            <>
+              <AddressMap
+                line={form.addressLine}
+                number={form.addressNumber}
+                district={form.addressDistrict}
+                city={form.city}
+                state={form.state}
+                postalCode={form.postalCode}
+                logoUrl={form.logoUrl}
+                clinicName={form.name}
+              />
+              <div className="settings-grid">
+                <TextInput
+                  label="CEP"
+                  icon={<MapPinned size={17} />}
+                  inputMode="numeric"
+                  value={form.postalCode}
+                  placeholder="00000-000"
+                  error={errors.postalCode}
+                  hint={
+                    lookup === 'loading'
+                      ? 'Procurando o endereço…'
+                      : lookup === 'missing'
+                        ? 'Não achamos este CEP. Preencha os campos abaixo.'
+                        : undefined
+                  }
+                  suffix={lookup === 'loading' ? <Spinner size="sm" aria-hidden /> : null}
+                  onChange={(value) => void changeCep(value)}
+                />
+                <TextInput
+                  label="Rua / avenida"
+                  value={form.addressLine}
+                  maxLength={240}
+                  wide
+                  onChange={(addressLine) => set({ addressLine })}
+                />
+                <TextInput
+                  label="Número"
+                  value={form.addressNumber}
+                  maxLength={20}
+                  onChange={(addressNumber) => set({ addressNumber })}
+                />
+                <TextInput
+                  label="Bairro"
+                  value={form.addressDistrict}
+                  maxLength={120}
+                  onChange={(addressDistrict) => set({ addressDistrict })}
+                />
+                <TextInput
+                  label="Cidade"
+                  value={form.city}
+                  maxLength={120}
+                  onChange={(city) => set({ city })}
+                />
+                <SelectField
+                  label="Estado"
+                  value={form.state}
+                  placeholder="Escolha"
+                  options={states.map((uf) => ({ id: uf, label: uf }))}
+                  onChange={(state) => set({ state })}
+                />
+                <TextInput
+                  label="Complemento ou referência"
+                  value={form.addressNote}
+                  maxLength={240}
+                  placeholder="Ex.: Sala 3, em frente à padaria"
+                  wide
+                  onChange={(addressNote) => set({ addressNote })}
+                />
+              </div>
+              <p className="settings-muted settings-address-note">
+                Aparece para as clientes só se você ligar “Mostrar endereço e mapa” em Site.
+              </p>
+            </>
+          )}
         </div>
       </details>
       {saveBar}

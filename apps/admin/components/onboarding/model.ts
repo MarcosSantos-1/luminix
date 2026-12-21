@@ -125,6 +125,8 @@ export type Payload = {
     taxIdKind?: 'cpf' | 'cnpj'
     defaultAudience: Audience
     homeService?: boolean
+    /** Home-visit only: no studio to show; only city/state are asked. */
+    noPhysicalAddress?: boolean
     defaultBreak?: { start: string; end: string }
     addressLine: string
     addressNumber: string

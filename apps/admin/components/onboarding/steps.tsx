@@ -316,7 +316,11 @@ export function ClinicStep({
       homeService ? day : { ...day, homeVisit: false }
     setPayload({
       ...payload,
-      clinic: { ...payload.clinic, homeService },
+      clinic: {
+        ...payload.clinic,
+        homeService,
+        noPhysicalAddress: homeService ? payload.clinic.noPhysicalAddress : false,
+      },
       businessHours: payload.businessHours.map(clearDay),
       professionalSchedules: payload.professionalSchedules.map((person) => ({
         ...person,
@@ -1860,10 +1864,115 @@ export function ScheduleStep({
       setClosing(false)
     }, 220)
   }
+  const homeService = payload.clinic.homeService === true
+  const homeOnly = homeService && payload.clinic.noPhysicalAddress === true
+  // Home-visit only: the studio address is dropped so no street reaches the site or the app.
+  function setPhysicalSpace(has: boolean) {
+    if (has === !homeOnly) return
+    lookupRequest.current++
+    lookedUpCep.current = ''
+    setCepBusy(false)
+    setCepError('')
+    setOpen(true)
+    setPayload({
+      ...payload,
+      clinic: {
+        ...payload.clinic,
+        noPhysicalAddress: !has,
+        ...(has
+          ? {}
+          : {
+              postalCode: '',
+              addressLine: '',
+              addressNumber: '',
+              addressDistrict: '',
+              addressNote: '',
+            }),
+      },
+    })
+  }
+  const spaceChoice = homeService ? (
+    <div className="ob2-clinic-home ob2-space-choice">
+      <p className="ob2-dialog-section">Você tem um espaço físico?</p>
+      <p className="ob2-copy">Se você só atende na casa da cliente, não precisa de endereço.</p>
+      <div className="ob2-clinic-home-choices">
+        <Checkbox
+          className="ob2-audience-option is-all"
+          isSelected={!homeOnly}
+          onChange={() => setPhysicalSpace(true)}
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <span className="ob2-audience-icon" aria-hidden>
+              <Store size={18} />
+            </span>
+            <Label>Sim, tenho um espaço</Label>
+          </Checkbox.Content>
+        </Checkbox>
+        <Checkbox
+          className="ob2-audience-option is-women"
+          isSelected={homeOnly}
+          onChange={() => setPhysicalSpace(false)}
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <span className="ob2-audience-icon" aria-hidden>
+              <House size={18} />
+            </span>
+            <Label>Não, só atendo a domicílio</Label>
+          </Checkbox.Content>
+        </Checkbox>
+      </div>
+    </div>
+  ) : null
+  if (homeOnly)
+    return (
+      <div className="ob2-stack">
+        <Card className="ob2-panel">
+          <Card.Content className="ob2-form">
+            {spaceChoice}
+            <div className="ob2-address-fields">
+              <p className="ob2-copy ob2-space-region-copy">
+                Informe a cidade onde você atende. As clientes passam o endereço delas ao agendar.
+              </p>
+              <div className="ob2-city-state ob2-region-fields">
+                <GlassField
+                  label="Cidade"
+                  icon={<Building2 size={18} />}
+                  value={payload.clinic.city}
+                  placeholder="Cidade"
+                  required
+                  field="city"
+                  error={fieldErrors.city}
+                  onChange={(value) => changeClinic('city', value)}
+                />
+                <GlassField
+                  className="ob2-address-state"
+                  label="Estado"
+                  value={payload.clinic.state}
+                  maxLength={2}
+                  placeholder="SP"
+                  required
+                  field="state"
+                  error={fieldErrors.state}
+                  onChange={(value) => changeClinic('state', value.toUpperCase())}
+                />
+              </div>
+            </div>
+          </Card.Content>
+        </Card>
+        <StepEnd error={error} footer={footer} />
+      </div>
+    )
   return (
     <div className="ob2-stack">
       <Card className="ob2-panel">
         <Card.Content className="ob2-form">
+          {spaceChoice}
           {revealed ? (
             <div className={closing ? 'ob2-address-fields is-closing' : 'ob2-address-fields'}>
               <GlassField

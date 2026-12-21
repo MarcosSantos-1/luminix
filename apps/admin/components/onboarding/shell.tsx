@@ -14,6 +14,7 @@ export function OnboardingShell({
   banner,
   onBack,
   onSelectStep,
+  heading,
   children,
 }: {
   step: number
@@ -23,9 +24,11 @@ export function OnboardingShell({
   banner?: ReactNode
   onBack: () => void
   onSelectStep: (index: number) => void
+  /** Replaces the step's own title and line when the answers change the question. */
+  heading?: { title: string; text: string }
   children: ReactNode
 }) {
-  const current = stepInfo[step]
+  const current = heading ? { ...stepInfo[step]!, ...heading } : stepInfo[step]
   const progress = Math.round(((availableThrough + 1) / stepInfo.length) * 100)
   const minimumStep = 0
   const lastAvailable = preview ? stepInfo.length - 1 : availableThrough
