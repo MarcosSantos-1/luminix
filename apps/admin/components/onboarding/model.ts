@@ -127,6 +127,8 @@ export type Payload = {
     homeService?: boolean
     /** Home-visit only: no studio to show; only city/state are asked. */
     noPhysicalAddress?: boolean
+    /** Travel fee for a home visit, in cents; 0 is no fee. */
+    homeFeeCents?: number
     defaultBreak?: { start: string; end: string }
     addressLine: string
     addressNumber: string

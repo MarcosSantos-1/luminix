@@ -4,7 +4,7 @@ import type { Message } from './provider.js'
 // What a WhatsApp reply may do (ADR-051). The sender's phone must match the record it acts on:
 // the space's own phone for deposits, the client's record for presence.
 export type Action = {
-  kind: 'received' | 'missing' | 'release' | 'yes' | 'reschedule'
+  kind: 'received' | 'missing' | 'release' | 'yes' | 'reschedule' | 'homeAccept' | 'homeDecline'
   code?: string
 }
 
@@ -17,6 +17,10 @@ export function parseAction(text: string): Action | null {
     .trim()
     .replace(/^vou sim$/, 'sim')
     .replace(/^quero remarcar$/, 'remarcar')
+  // A home visit request (0096): the owner approves or declines it from the notice.
+  const home = /^(aceito|aceitar|recuso|recusar) ([a-f0-9]{8})$/.exec(clean)
+  if (home)
+    return { kind: home[1]!.startsWith('aceit') ? 'homeAccept' : 'homeDecline', code: home[2] }
   const deposit = /^(nao recebi|recebi|cancelar) ([a-f0-9]{8})$/.exec(clean)
   if (deposit) {
     const kind = { recebi: 'received', 'nao recebi': 'missing', cancelar: 'release' } as const
@@ -51,6 +55,51 @@ export async function runAction(
           [tenant.clinicId],
         )
       ).rows[0]?.phone
+      if (action.kind === 'homeAccept' || action.kind === 'homeDecline') {
+        if (owner !== phone || !action.code) return null
+        const visit = (
+          await conn.query(
+            `SELECT a.id, a.status, c.display_name AS client, s.name AS service,
+                    to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'DD/MM "às" HH24:MI') AS start
+               FROM luminix.appointments a
+               JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+               JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+              WHERE a.clinic_id = $1 AND a.at_home AND left(a.id::text, 8) = $2
+                AND a.starts_at > now()
+              LIMIT 2`,
+            [tenant.clinicId, action.code],
+          )
+        ).rows
+        if (visit.length !== 1) return null
+        const row = visit[0]!
+        const label = `${row.service} · ${row.start}`
+        // Answered twice, or already decided in the panel: say so instead of changing it.
+        if (row.status !== 'scheduled')
+          return {
+            reply:
+              row.status === 'confirmed'
+                ? `ℹ️ O atendimento de ${row.client} já está aprovado.\n${label}`
+                : `ℹ️ O pedido de ${row.client} já foi encerrado.\n${label}`,
+          }
+        if (action.kind === 'homeAccept') {
+          await conn.query('SELECT luminix.set_appointment_status($1::uuid, $2::uuid, $3::text)', [
+            tenant.clinicId,
+            row.id,
+            'confirmed',
+          ])
+          return {
+            reply: `✅ Atendimento em casa de ${row.client} aprovado. A cliente vai ser avisada.\n🏠 ${label}`,
+          }
+        }
+        await conn.query('SELECT luminix.cancel_appointment($1::uuid, $2::uuid, $3::text)', [
+          tenant.clinicId,
+          row.id,
+          'Pedido em domicílio recusado pelo espaço',
+        ])
+        return {
+          reply: `❌ Pedido de ${row.client} recusado. A cliente vai ser avisada.\n🏠 ${label}`,
+        }
+      }
       const deposit = ['received', 'missing', 'release'].includes(action.kind)
       if (deposit && owner !== phone) return null
       const rows = (

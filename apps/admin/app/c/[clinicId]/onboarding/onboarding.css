@@ -6258,3 +6258,14 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   grid-template-columns: minmax(0, 760px);
   justify-content: center;
 }
+
+/* Travel fee for home visits, under the home questions of the first step. */
+.ob2-home-fee {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+}
+.ob2-home-fee .ob2-copy {
+  margin: 0;
+  font-size: 13px;
+}

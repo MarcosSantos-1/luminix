@@ -298,6 +298,7 @@ describe('versioned core migration', () => {
       { name: '0186_home_only.sql' },
       { name: '0187_bootstrap_after_archived.sql' },
       { name: '0188_owner_whatsapp_preferences.sql' },
+      { name: '0189_onboarding_home_fee.sql' },
     ])
   })
 

@@ -93,6 +93,7 @@ type OnboardingPayload = {
     defaultAudience?: 'all' | 'women' | 'men'
     homeService?: boolean
     noPhysicalAddress?: boolean
+    homeFeeCents?: number
     defaultBreak?: { start: string; end: string }
     city: string
     state: string
@@ -1173,6 +1174,7 @@ export async function clinicRoutes(
           defaultAudience: { type: 'string', enum: ['all', 'women', 'men'] },
           homeService: { type: 'boolean' },
           noPhysicalAddress: { type: 'boolean' },
+          homeFeeCents: { type: 'integer', minimum: 0, maximum: 1000000 },
           defaultBreak: {
             type: 'object',
             additionalProperties: false,

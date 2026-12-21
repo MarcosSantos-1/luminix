@@ -531,11 +531,38 @@ export function ClinicStep({
                 </Checkbox>
               </div>
               {payload.clinic.homeService ? (
-                <PhysicalSpaceChoice
-                  className="ob2-space-choice-nested"
-                  homeOnly={payload.clinic.noPhysicalAddress === true}
-                  onChange={(has) => setPayload(withPhysicalSpace(payload, has))}
-                />
+                <>
+                  <PhysicalSpaceChoice
+                    className="ob2-space-choice-nested"
+                    homeOnly={payload.clinic.noPhysicalAddress === true}
+                    onChange={(has) => setPayload(withPhysicalSpace(payload, has))}
+                  />
+                  <div className="ob2-home-fee">
+                    <GlassField
+                      label="Taxa de deslocamento (opcional)"
+                      icon={<Banknote size={18} />}
+                      inputMode="numeric"
+                      placeholder="0,00"
+                      value={
+                        payload.clinic.homeFeeCents
+                          ? formatMoneyAmount(payload.clinic.homeFeeCents)
+                          : ''
+                      }
+                      onChange={(value) => {
+                        // Cash-register typing: only digits count, as cents (1-5-0-0 → 15,00).
+                        const cents = Math.min(1000000, Number(value.replace(/\D/g, '')))
+                        setPayload({
+                          ...payload,
+                          clinic: { ...payload.clinic, homeFeeCents: cents || 0 },
+                        })
+                      }}
+                    />
+                    <p className="ob2-copy">
+                      Somada ao valor de cada atendimento em casa. Deixe vazio para não cobrar; dá
+                      para mudar depois em Serviços.
+                    </p>
+                  </div>
+                </>
               ) : null}
             </div>
           </Card.Content>

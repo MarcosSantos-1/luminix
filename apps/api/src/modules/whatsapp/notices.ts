@@ -7,6 +7,8 @@ import { newGiftToken } from '../client/gifts.js'
 import { missingKeys } from '../client/routes.js'
 import { inviteLinkUrl } from '../client/invites.js'
 import { paymentLinkUrl } from '../client/payment-links.js'
+import { formatClinicGeocodeAddress } from '../auth/geocode.js'
+import { distanceMeters, geocodeAddress } from '../../shared/integrations/maps.js'
 import {
   automaticVoucher,
   clientTemplatesReady,
@@ -615,6 +617,128 @@ export async function depositChecks(
           },
         }
       })
+    },
+  )
+}
+
+/** "+5511987654321" → "(11) 98765-4321". */
+function brPhone(phone: unknown) {
+  const digits = /^\+55(\d{2})(\d{4,5})(\d{4})$/.exec(String(phone ?? ''))
+  return digits ? `(${digits[1]}) ${digits[2]}-${digits[3]}` : String(phone ?? '')
+}
+
+function distanceText(meters: number) {
+  return meters < 1000
+    ? `${Math.round(meters / 10) * 10} m`
+    : `${(meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`
+}
+
+// A home visit the client asked for (0096): the owner gets everything to decide on WhatsApp and
+// answers ACEITO / RECUSO, or opens the panel. Built only when it goes out (one geocode then).
+export async function homeRequests(
+  pool: TenantPool,
+  channel: Channel,
+  clinicId: string,
+  identityId: string,
+): Promise<Notice[]> {
+  return withClinicTransaction(
+    pool,
+    identityId,
+    clinicId,
+    'agenda:manage',
+    async (conn, tenant) => {
+      const number = await ownerPhone(
+        conn,
+        tenant.clinicId,
+        channel.open ? undefined : channel.phones,
+      )
+      if (!number) return []
+      const rows = (
+        await conn.query(
+          `SELECT a.id, a.starts_at, a.ends_at, a.price_cents, a.home_fee_cents, a.home_address,
+                  a.home_lat, a.home_lng, s.name AS service, s.price_type,
+                  c.display_name AS client, c.contact_phone, p.display_name AS professional,
+                  k.share_code, l.address_line, l.address_number, l.district, l.city, l.state,
+                  l.postal_code
+             FROM luminix.appointments a
+             JOIN luminix.services s ON s.clinic_id = a.clinic_id AND s.id = a.service_id
+             JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
+             JOIN luminix.clinics k ON k.id = a.clinic_id
+             LEFT JOIN luminix.professionals p ON p.clinic_id = a.clinic_id AND p.id = a.professional_id
+             LEFT JOIN luminix.locations l ON l.clinic_id = a.clinic_id AND l.is_primary
+            WHERE a.clinic_id = $1 AND a.at_home AND a.status = 'scheduled'
+              AND a.booking_source = 'client' AND a.starts_at > now()
+              AND a.created_at > now() - interval '2 days'`,
+          [tenant.clinicId],
+        )
+      ).rows
+      return rows.map((row) => ({
+        key: `home-request:${row.id}`,
+        message: async () => {
+          const code = String(row.id).slice(0, 8)
+          const address = String(row.home_address ?? '')
+          const point =
+            row.home_lat != null && row.home_lng != null
+              ? { lat: Number(row.home_lat), lng: Number(row.home_lng) }
+              : null
+          // Straight line from the studio, when the space has one (none when home-only).
+          let distance: number | null = null
+          if (point && row.address_line) {
+            const origin = await geocodeAddress(
+              formatClinicGeocodeAddress({
+                line: String(row.address_line),
+                number: row.address_number ? String(row.address_number) : undefined,
+                district: row.district ? String(row.district) : undefined,
+                city: row.city ? String(row.city) : undefined,
+                state: row.state ? String(row.state) : undefined,
+                postalCode: row.postal_code ? String(row.postal_code) : undefined,
+              }),
+            ).catch(() => null)
+            if (origin) distance = distanceMeters(origin, point)
+          }
+          const map = point
+            ? `https://maps.google.com/?q=${point.lat},${point.lng}`
+            : `https://maps.google.com/?q=${encodeURIComponent(address)}`
+          const fee = Number(row.home_fee_cents ?? 0)
+          const price =
+            row.price_type === 'quote'
+              ? `A combinar${fee ? ` + deslocamento ${money(fee)}` : ''}`
+              : `${money(row.price_cents)}${fee ? ` (já com ${money(fee)} de deslocamento)` : ''}`
+          const panel = row.share_code
+            ? `https://app.luminix.beauty/c/${encodeURIComponent(String(row.share_code))}`
+            : 'https://app.luminix.beauty'
+          const lines = [
+            `🏠 *Novo pedido de atendimento em domicílio*`,
+            '',
+            `👤 *Cliente:* ${row.client}`,
+            ...(row.contact_phone ? [`📞 *WhatsApp:* ${brPhone(row.contact_phone)}`] : []),
+            `💆 *Serviço:* ${row.service}`,
+            `📅 *Quando:* ${when(row.starts_at)}`,
+            ...(row.professional ? [`👩‍⚕️ *Com:* ${row.professional}`] : []),
+            `💰 *Valor:* ${price}`,
+            '',
+            `📍 *Endereço:* ${address}`,
+            ...(distance != null
+              ? [`🧭 *Distância:* ${distanceText(distance)} do espaço (em linha reta)`]
+              : []),
+            `🗺️ *Mapa:* ${map}`,
+            '',
+            'Responda aqui:',
+            `✅ *ACEITO ${code}* para aprovar (a cliente é avisada)`,
+            `❌ *RECUSO ${code}* para recusar`,
+            '',
+            `Ou abra o painel: ${panel}`,
+          ]
+          return {
+            number,
+            text: lines.join('\n'),
+            buttons: [
+              { id: `aceito ${code}`, label: 'Aceitar ✅' },
+              { id: `recuso ${code}`, label: 'Recusar ❌' },
+            ],
+          }
+        },
+      }))
     },
   )
 }

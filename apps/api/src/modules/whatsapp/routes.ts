@@ -22,6 +22,7 @@ import {
   depositMissing,
   giftMissing,
   depositReturns,
+  homeRequests,
   reportNotices,
   welcomeNotices,
   birthdayNotices,
@@ -1003,7 +1004,12 @@ export function whatsappRoutes(
   // What the space's owner has to act on (a Pix to check or to send back) leaves from the
   // support number, the Luminix contact with the space. The official number only talks to
   // clients, so without a support number these go out only from the space's own unofficial one.
-  const ownerNotices = new Set<typeof clientNotices>([depositChecks, giftChecks, depositReturns])
+  const ownerNotices = new Set<typeof clientNotices>([
+    depositChecks,
+    giftChecks,
+    depositReturns,
+    homeRequests,
+  ])
   const senderOf = (build: typeof clientNotices, channel: Channel) =>
     ownerNotices.has(build)
       ? (configured.find((c) => !c.clinicId && !c.official) ??
@@ -1035,6 +1041,7 @@ export function whatsappRoutes(
           depositMissing,
           giftMissing,
           depositReturns,
+          homeRequests,
           welcomeNotices,
           // A voucher issued by hand leaves right away (8h–20h).
           voucherNotices,
@@ -1088,6 +1095,7 @@ export function whatsappRoutes(
           { via: channel, build: depositMissing },
           { via: channel, build: giftMissing },
           { via: channel, build: depositReturns },
+          { via: channel, build: homeRequests },
           { via: channel, build: welcomeNotices },
           { via: channel, build: birthdayNotices },
           { via: channel, build: winbackNotices },

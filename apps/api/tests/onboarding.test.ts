@@ -767,3 +767,76 @@ it('keeps payments in the app for a sign-up Stripe is reviewing, and opens witho
     packagePaymentMode: 'clinic_only',
   })
 })
+
+it('saves the travel fee and the home-only choice of the onboarding (0186, 0189)', async () => {
+  await db.exec('RESET ROLE')
+  let clinic: string
+  try {
+    const identity = (
+      await connection.query('SELECT * FROM luminix.resolve_staff_identity($1)', ['onboarding-e'])
+    ).rows[0].identity_id
+    clinic = String(
+      (
+        await connection.query('SELECT * FROM luminix.bootstrap_owner_clinic($1, $2)', [
+          identity,
+          'Clínica E',
+        ])
+      ).rows[0].clinic_id,
+    )
+  } finally {
+    await db.exec('SET ROLE luminix_api')
+  }
+  const unique = JSON.parse(
+    JSON.stringify(payload)
+      .replaceAll(serviceA, 'e4444444-4444-4444-8444-444444444444')
+      .replaceAll(serviceB, 'e5555555-5555-4555-8555-555555555555')
+      .replaceAll(professionalA, 'e6666666-6666-4666-8666-666666666666'),
+  ) as typeof payload
+  const value = {
+    ...unique,
+    clinic: {
+      ...unique.clinic,
+      homeService: true,
+      noPhysicalAddress: true,
+      homeFeeCents: 1500,
+      postalCode: '',
+      addressLine: '',
+      addressNumber: '',
+      addressDistrict: '',
+      addressNote: '',
+    },
+  }
+  let version = (await call('onboarding-e', 'GET', clinic, 'onboarding')).json().draft.version
+  for (const step of ['payments', 'review']) {
+    const saved = await call('onboarding-e', 'PUT', clinic, 'onboarding', {
+      version,
+      step,
+      payload: value,
+    })
+    expect(saved.statusCode).toBe(200)
+    version++
+  }
+  expect(
+    (await call('onboarding-e', 'POST', clinic, 'onboarding/complete', { version })).statusCode,
+  ).toBe(200)
+  await db.exec('RESET ROLE')
+  try {
+    const profile = (
+      await connection.query(
+        'SELECT home_service, home_only, home_fee_cents, home_days FROM luminix.clinic_profiles WHERE clinic_id = $1',
+        [clinic],
+      )
+    ).rows[0]
+    expect(profile).toMatchObject({ home_only: true, home_fee_cents: 1500 })
+    expect(profile.home_days).toEqual([0, 1, 2, 3, 4, 5, 6])
+    const services = (
+      await connection.query('SELECT home_available FROM luminix.services WHERE clinic_id = $1', [
+        clinic,
+      ])
+    ).rows
+    expect(services.length).toBeGreaterThan(0)
+    expect(services.every((row) => row.home_available === true)).toBe(true)
+  } finally {
+    await db.exec('SET ROLE luminix_api')
+  }
+})
