@@ -581,3 +581,59 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Sinal em passos: 1. em quais serviços, 2. quanto cobrar, depois os especiais. */
+.ob2-deposit-block {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ff8dba) 45%, transparent);
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--space-accent, #ff2d79) 16%, transparent),
+      rgba(255, 255, 255, 0.04)
+    ),
+    rgba(255, 255, 255, 0.03);
+}
+.ob2-deposit-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+}
+.ob2-deposit-step > span {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--space-accent, #ff2d79);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.ob2-booking-type .ob2-deposit-step {
+  margin-top: 6px;
+  font-size: 15px;
+}
+.ob2-deposit-rule {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 720px) {
+  .ob2-deposit-rule .ob2-grid-payments,
+  .ob2-deposit-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ob2-deposit-choices.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.ob2[data-surface='solid'] .ob2-deposit-block {
+  background: color-mix(in srgb, var(--space-accent, #e72875) 5%, #fff);
+  border-color: color-mix(in srgb, var(--space-accent, #e72875) 22%, #fff);
+}

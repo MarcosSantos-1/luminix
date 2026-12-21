@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  applyDepositRule,
   depositProblem,
+  groupDepositRule,
   depositSummary,
   normalizeLegacyDepositScope,
   serviceNeedsDeposit,
@@ -87,7 +89,8 @@ test('turning the deposit on pre-marks specials only when nothing was chosen', (
     on.services.map((item) => item.depositRequired),
     [true, false],
   )
-  assert.equal(on.preferences.depositPercent, undefined)
+  // Starts at 30% (shown selected): the base the panel needs even when the space picks a fixed amount.
+  assert.equal(on.preferences.depositPercent, 30)
   const edited = setServicesDeposit(on, ['laser'], false)
   const off = withDepositEnabled(edited, false)
   assert.equal(off.preferences.depositScope, 'none')
@@ -129,4 +132,32 @@ test('review counts deposits, specials and free bookings', () => {
     }),
     /em 1 serviço especial,/,
   )
+})
+
+test('a fixed amount applies to the group and needs a value; a general percent follows the space', () => {
+  const base = {
+    preferences: { depositScope: 'selected', depositPercent: 30 },
+    services: [
+      { ...service, id: 'a' },
+      { ...service, id: 'b', depositRequired: false },
+    ],
+  }
+  const empty = applyDepositRule(base, ['a', 'b'], { kind: 'fixed', percent: null, cents: null })
+  assert.equal(depositProblem(empty)?.field, 'depositFixed')
+  const fixed = applyDepositRule(base, ['a', 'b'], { kind: 'fixed', percent: null, cents: 5000 })
+  assert.equal(depositProblem(fixed), null)
+  assert.deepEqual(groupDepositRule(fixed.services, 30), {
+    kind: 'fixed',
+    percent: null,
+    cents: 5000,
+  })
+  const general = applyDepositRule(fixed, ['a'], { kind: 'percent', percent: 30, cents: null })
+  assert.equal(general.services[0].depositMode, 'inherit')
+  const own = applyDepositRule(fixed, ['a'], { kind: 'percent', percent: 50, cents: null })
+  assert.equal(own.services[0].depositMode, 'percent')
+  assert.equal(own.services[0].depositPercent, 50)
+})
+test('turning the deposit on starts from 30% when no percent was chosen', () => {
+  const on = withDepositEnabled({ preferences: {}, services: [{ ...service, id: 'a' }] }, true)
+  assert.equal(on.preferences.depositPercent, 30)
 })

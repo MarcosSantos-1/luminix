@@ -56,11 +56,59 @@ export function normalizeLegacyDepositScope(payload: Payload): Payload {
   }
 }
 
+/**
+ * How a group of services charges the deposit: a share of the price or the same amount for all.
+ * "percent" with no own value follows the space's general percent.
+ */
+export type DepositRule = {
+  kind: 'percent' | 'fixed'
+  percent: number | null
+  cents: number | null
+}
+
+/** The rule the charged services of a group already follow (percent when they differ). */
+export function groupDepositRule(
+  services: Service[],
+  clinicPercent: number | undefined,
+): DepositRule {
+  const charged = services.filter((service) => service.depositRequired)
+  const fixed = charged.length > 0 && charged.every((service) => service.depositMode === 'fixed')
+  if (fixed) return { kind: 'fixed', percent: null, cents: charged[0]?.depositCents ?? null }
+  const own = charged.every((service) => service.depositMode === 'percent')
+    ? (charged[0]?.depositPercent ?? null)
+    : null
+  return { kind: 'percent', percent: own ?? clinicPercent ?? null, cents: null }
+}
+
+/**
+ * Applies one rule to the given services. A percent equal to the space's general one follows it
+ * (so changing the general percent later moves them too).
+ */
+export function applyDepositRule(payload: Payload, ids: string[], rule: DepositRule): Payload {
+  const selected = new Set(ids)
+  const general = payload.preferences.depositPercent
+  const patch: Partial<Service> =
+    rule.kind === 'fixed'
+      ? { depositMode: 'fixed', depositCents: rule.cents, depositPercent: null }
+      : rule.percent == null || rule.percent === general
+        ? { depositMode: 'inherit', depositCents: null, depositPercent: null }
+        : { depositMode: 'percent', depositPercent: rule.percent, depositCents: null }
+  return {
+    ...payload,
+    services: payload.services.map((service) =>
+      selected.has(service.id) ? { ...service, ...patch } : service,
+    ),
+  }
+}
+
 /** Turning the deposit on for the first time pre-marks special treatments, as recommended. */
 export function withDepositEnabled(payload: Payload, enabled: boolean): Payload {
   const preferences = {
     ...payload.preferences,
     depositScope: enabled ? ('selected' as const) : ('none' as const),
+    // The base for services that follow the general percent, also when the space picks a fixed
+    // amount (new services in the panel start from it). Adjustable on the same screen.
+    ...(enabled && payload.preferences.depositPercent == null ? { depositPercent: 30 } : {}),
   }
   if (!enabled) return { ...payload, preferences }
   const next = normalizeLegacyDepositScope({ ...payload, preferences })
@@ -91,11 +139,19 @@ export function depositProblem(payload: Payload): { field: string; message: stri
   if ((preferences.depositScope ?? 'none') === 'none') return null
   if (preferences.depositPercent == null)
     return { field: 'depositPercent', message: 'Escolha quanto do preço será pago como sinal.' }
-  if (!payload.services.some((service) => serviceNeedsDeposit(service, preferences)))
+  const charged = payload.services.filter((service) => serviceNeedsDeposit(service, preferences))
+  if (!charged.length)
     return {
       field: 'depositServices',
       message: 'Escolha ao menos um serviço com sinal, ou marque “Não, por enquanto”.',
     }
+  if (
+    charged.some(
+      (service) =>
+        service.depositMode === 'fixed' && !(service.depositCents && service.depositCents > 0),
+    )
+  )
+    return { field: 'depositFixed', message: 'Informe o valor do sinal em reais.' }
   return null
 }
 

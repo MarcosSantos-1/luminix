@@ -1,5 +1,14 @@
 import { Button, Card, Checkbox, Label, Switch } from '@heroui/react'
-import { Banknote, CalendarCheck, Check, ChevronDown, Percent, Search, Star } from 'lucide-react'
+import {
+  Banknote,
+  CalendarCheck,
+  Check,
+  ChevronDown,
+  ListChecks,
+  Percent,
+  Search,
+  Star,
+} from 'lucide-react'
 import Image from 'next/image'
 import { useRef, useState, type ReactNode } from 'react'
 import type { Payload, Service } from './model'
@@ -15,7 +24,10 @@ import {
 import { DepositPixExplainer } from './deposit-pix-explainer'
 import { detectPixKeyType, formatPixKey, pixKeyLabels, type PixKeyType } from '@/lib/pix-key'
 import {
+  applyDepositRule,
   depositAmountCents,
+  groupDepositRule,
+  type DepositRule,
   isSpecialService,
   serviceNeedsDeposit,
   setServicesDeposit,
@@ -75,10 +87,18 @@ function TypeHeader({
   )
 }
 
-function DepositExample({ percent, services }: { percent?: number; services: Service[] }) {
+function DepositExample({ rule, services }: { rule: DepositRule; services: Service[] }) {
   const sample = services.find((service) => service.priceType === 'fixed' && service.priceCents > 0)
   const price = sample?.priceCents ?? 20000
-  const deposit = percent == null ? null : Math.round((price * percent) / 100)
+  const deposit =
+    rule.kind === 'fixed'
+      ? rule.cents
+        ? Math.min(price, rule.cents)
+        : null
+      : rule.percent == null
+        ? null
+        : Math.round((price * rule.percent) / 100)
+  const share = deposit == null ? 0 : Math.round((deposit / price) * 100)
   return (
     <div className="ob2-deposit-example" aria-live="polite">
       <p className="ob2-deposit-example-title">
@@ -88,7 +108,7 @@ function DepositExample({ percent, services }: { percent?: number; services: Ser
         </span>
       </p>
       <div className="ob2-deposit-example-bar" aria-hidden>
-        <b style={{ width: `${percent ?? 0}%` }} />
+        <b style={{ width: `${share}%` }} />
       </div>
       <div className="ob2-deposit-example-split">
         <div className="is-deposit">
@@ -102,7 +122,9 @@ function DepositExample({ percent, services }: { percent?: number; services: Ser
       </div>
       <p className="ob2-deposit-example-foot">
         {deposit == null
-          ? 'Escolha a porcentagem acima para ver a conta.'
+          ? rule.kind === 'fixed'
+            ? 'Digite o valor do sinal para ver a conta.'
+            : 'Escolha a porcentagem para ver a conta.'
           : `O total continua ${formatMoney(price)}. O sinal não é taxa extra.`}
       </p>
     </div>
@@ -129,17 +151,92 @@ function DepositValue({ service, percent }: { service: Service; percent?: number
   )
 }
 
+const percentChoices = (current: number | null) =>
+  [...new Set([10, 20, 25, 30, 50, ...(current == null ? [] : [current])])]
+    .sort((a, b) => a - b)
+    .map((value) => ({ id: String(value), label: `${value}% do preço do atendimento` }))
+
+/** Percent or fixed amount for a group of services: two cards, then the one field it needs. */
+function RuleFields({
+  rule,
+  onChange,
+  field,
+  error,
+  percentLabel,
+}: {
+  rule: DepositRule
+  onChange: (rule: DepositRule) => void
+  field: string
+  error?: string
+  percentLabel: string
+}) {
+  return (
+    <div className="ob2-deposit-rule">
+      <div className="ob2-grid ob2-grid-payments">
+        <ChoiceCard
+          title="Porcentagem do preço"
+          detail="Ex.: 30% de um serviço de R$ 200 = R$ 60"
+          icon={<Percent size={22} />}
+          selected={rule.kind === 'percent'}
+          selection="single"
+          onPress={() => onChange({ kind: 'percent', percent: rule.percent ?? 30, cents: null })}
+        />
+        <ChoiceCard
+          title="Valor fixo"
+          detail="O mesmo valor em reais, em todos"
+          icon={<Banknote size={22} />}
+          selected={rule.kind === 'fixed'}
+          selection="single"
+          onPress={() => onChange({ kind: 'fixed', percent: null, cents: rule.cents })}
+        />
+      </div>
+      {rule.kind === 'percent' ? (
+        <GlassSelect
+          label={percentLabel}
+          required
+          field={field}
+          icon={<Percent size={18} />}
+          placeholder="Escolha uma porcentagem"
+          value={rule.percent == null ? '' : String(rule.percent)}
+          options={percentChoices(rule.percent)}
+          error={error}
+          onChange={(value) => onChange({ kind: 'percent', percent: Number(value), cents: null })}
+        />
+      ) : (
+        <GlassField
+          label="Valor do sinal"
+          required
+          field={field}
+          icon={<Banknote size={18} />}
+          inputMode="numeric"
+          placeholder="0,00"
+          value={rule.cents ? formatMoneyAmount(rule.cents) : ''}
+          error={error}
+          onChange={(value) => {
+            // Cash-register typing: only digits count, as cents (3-0-0-0 → 30,00).
+            const cents = Math.min(99999999, Number(value.replace(/\D/g, '')))
+            onChange({ kind: 'fixed', percent: null, cents: cents || null })
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
 function SpecialEquipment({
   payload,
   setPayload,
+  fieldErrors,
 }: {
   payload: Payload
   setPayload: (payload: Payload) => void
+  fieldErrors: FieldErrors
 }) {
   const special = payload.services.filter(isSpecialService)
   const groups = depositEquipment(payload.services)
   const byId = new Map(payload.services.map((service) => [service.id, service]))
   const charged = special.filter((service) => service.depositRequired).length
+  const rule = groupDepositRule(special, payload.preferences.depositPercent)
   return (
     <section className="ob2-booking-type is-special" aria-label="Reserva especial">
       <TypeHeader
@@ -179,9 +276,11 @@ function SpecialEquipment({
                 <SwitchControl
                   isSelected={on}
                   label={on ? 'Cobrar sinal' : 'Não cobrar'}
-                  onChange={(selected) =>
-                    setPayload(setServicesDeposit(payload, group.serviceIds, selected))
-                  }
+                  onChange={(selected) => {
+                    const next = setServicesDeposit(payload, group.serviceIds, selected)
+                    // Newly charged treatments take the rule the others already follow.
+                    setPayload(selected ? applyDepositRule(next, group.serviceIds, rule) : next)
+                  }}
                 />
               </div>
               <details className="ob2-deposit-machine-services" open={items.length <= 6}>
@@ -204,21 +303,46 @@ function SpecialEquipment({
           )
         })}
       </ul>
+      {charged > 0 ? (
+        <>
+          <p className="ob2-deposit-step">Quanto cobrar nos especiais?</p>
+          <RuleFields
+            rule={rule}
+            field="depositSpecial"
+            percentLabel="Porcentagem dos especiais"
+            error={
+              fieldErrors.depositFixed && rule.kind === 'fixed' && !rule.cents
+                ? fieldErrors.depositFixed
+                : undefined
+            }
+            onChange={(next) =>
+              setPayload(
+                applyDepositRule(
+                  payload,
+                  special.map((service) => service.id),
+                  next,
+                ),
+              )
+            }
+          />
+        </>
+      ) : null}
     </section>
   )
 }
 
-function RegularServices({
+/** The checklist of regular services when the space picks which ones ask for a deposit. */
+function ServicePicker({
   payload,
   setPayload,
   regular,
+  rule,
 }: {
   payload: Payload
   setPayload: (payload: Payload) => void
   regular: Service[]
+  rule: DepositRule
 }) {
-  const picked = regular.filter((service) => service.depositRequired).length
-  const [open, setOpen] = useState(picked > 0)
   const [search, setSearch] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const needle = search.trim().toLocaleLowerCase('pt-BR')
@@ -231,77 +355,45 @@ function RegularServices({
         a.index - b.index,
     )
   return (
-    <section className="ob2-booking-type" aria-label="Outros serviços com sinal">
-      <TypeHeader
-        icon={<Banknote size={20} />}
-        title="Outros serviços com sinal"
-        badge={open && picked ? `${picked} ${picked === 1 ? 'marcado' : 'marcados'}` : undefined}
-        detail="Opcional. Para atendimentos longos, com preparo ou muita procura."
-        action={
-          <SwitchControl
-            isSelected={open}
-            label={open ? 'Escolher' : 'Não'}
-            onChange={(selected) => {
-              setOpen(selected)
-              if (!selected && picked)
-                setPayload(
-                  setServicesDeposit(
-                    payload,
-                    regular.map((service) => service.id),
-                    false,
-                  ),
-                )
-            }}
-          />
-        }
+    <div className="ob2-deposit-picker" role="group" aria-label="Serviços com sinal">
+      <GlassField
+        label="Buscar serviço"
+        icon={<Search size={16} />}
+        value={search}
+        placeholder="Nome do serviço"
+        onChange={setSearch}
       />
-      {open ? (
-        <div className="ob2-deposit-picker" role="group" aria-label="Serviços com sinal">
-          <GlassField
-            label="Buscar serviço"
-            icon={<Search size={16} />}
-            value={search}
-            placeholder="Nome do serviço"
-            onChange={setSearch}
-          />
-          {visible.length === 0 ? (
-            <p className="ob2-copy">
-              {regular.length === 0
-                ? 'Nenhum outro serviço cadastrado.'
-                : 'Nenhum serviço com esse nome.'}
-            </p>
-          ) : (
-            <div className="ob2-deposit-list" ref={listRef}>
-              {visible.map(({ service }) => (
-                <Checkbox
-                  key={service.id}
-                  className={
-                    service.depositRequired
-                      ? 'ob2-deposit-service is-picked'
-                      : 'ob2-deposit-service'
-                  }
-                  isSelected={service.depositRequired === true}
-                  onChange={(selected) => {
-                    setPayload(setServicesDeposit(payload, [service.id], selected))
-                    if (selected) listRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
-                  }}
-                >
-                  <Checkbox.Content>
-                    <Checkbox.Control>
-                      <Checkbox.Indicator />
-                    </Checkbox.Control>
-                    <Label>
-                      <span className="ob2-deposit-service-name">{service.name}</span>
-                    </Label>
-                    <DepositValue service={service} percent={payload.preferences.depositPercent} />
-                  </Checkbox.Content>
-                </Checkbox>
-              ))}
-            </div>
-          )}
+      {visible.length === 0 ? (
+        <p className="ob2-copy">Nenhum serviço com esse nome.</p>
+      ) : (
+        <div className="ob2-deposit-list" ref={listRef}>
+          {visible.map(({ service }) => (
+            <Checkbox
+              key={service.id}
+              className={
+                service.depositRequired ? 'ob2-deposit-service is-picked' : 'ob2-deposit-service'
+              }
+              isSelected={service.depositRequired === true}
+              onChange={(selected) => {
+                const next = setServicesDeposit(payload, [service.id], selected)
+                setPayload(selected ? applyDepositRule(next, [service.id], rule) : next)
+                if (selected) listRef.current?.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>
+                  <span className="ob2-deposit-service-name">{service.name}</span>
+                </Label>
+                <DepositValue service={service} percent={payload.preferences.depositPercent} />
+              </Checkbox.Content>
+            </Checkbox>
+          ))}
         </div>
-      ) : null}
-    </section>
+      )}
+    </div>
   )
 }
 
@@ -415,8 +507,8 @@ export function PixFields({
   )
 }
 
-const amountModes = [
-  { id: 'inherit', label: 'A porcentagem geral' },
+const amountModes = (general: number | undefined) => [
+  { id: 'inherit', label: general ? `A porcentagem geral (${general}%)` : 'A porcentagem geral' },
   { id: 'percent', label: 'Outra porcentagem' },
   { id: 'fixed', label: 'Valor fixo' },
 ]
@@ -443,7 +535,7 @@ export function DepositAmounts({
       <Card.Content className="ob2-form">
         <details className="ob2-deposit-amounts">
           <summary>
-            Mudar o valor do sinal de um serviço específico
+            Algum serviço com sinal diferente? Ajuste aqui
             <ChevronDown size={16} aria-hidden />
           </summary>
           <ul>
@@ -460,7 +552,7 @@ export function DepositAmounts({
                   <GlassSelect
                     label="Sinal deste serviço"
                     value={mode}
-                    options={amountModes}
+                    options={amountModes(payload.preferences.depositPercent)}
                     onChange={(value) =>
                       update(service.id, {
                         depositMode: value as Service['depositMode'],
@@ -505,6 +597,8 @@ export function DepositAmounts({
   )
 }
 
+type RegularChoice = 'all' | 'pick' | 'special'
+
 export function DepositSettings({
   payload,
   setPayload,
@@ -516,11 +610,49 @@ export function DepositSettings({
 }) {
   const preferences = payload.preferences
   const enabled = (preferences.depositScope ?? 'none') !== 'none'
-  const percent = preferences.depositPercent
   const special = payload.services.filter(isSpecialService)
   const regular = payload.services.filter((service) => !isSpecialService(service))
-  const charged = payload.services.filter((service) => serviceNeedsDeposit(service, preferences))
+  const regularIds = regular.map((service) => service.id)
+  const regularCharged = regular.filter((service) => service.depositRequired)
   const free = payload.services.filter((service) => !serviceNeedsDeposit(service, preferences))
+  // Kept here so "Escolher quais" with nothing marked yet, or a fixed amount before any service
+  // is marked, does not jump back.
+  const [choice, setChoice] = useState<RegularChoice>(() =>
+    regular.length > 0 && regularCharged.length === regular.length
+      ? 'all'
+      : regularCharged.length === 0 && special.length > 0
+        ? 'special'
+        : 'pick',
+  )
+  const [rule, setRule] = useState<DepositRule>(() =>
+    groupDepositRule(regular, preferences.depositPercent),
+  )
+  const showRegular = regular.length > 0 && (special.length === 0 || choice !== 'special')
+
+  function changeChoice(next: RegularChoice) {
+    setChoice(next)
+    if (next === 'all')
+      setPayload(applyDepositRule(setServicesDeposit(payload, regularIds, true), regularIds, rule))
+    if (next === 'special') setPayload(setServicesDeposit(payload, regularIds, false))
+  }
+
+  function changeRule(next: DepositRule) {
+    setRule(next)
+    // A percent here is the space's general percent; a fixed amount goes to every regular service.
+    const base =
+      next.kind === 'percent' && next.percent != null
+        ? { ...payload, preferences: { ...preferences, depositPercent: next.percent } }
+        : payload
+    setPayload(applyDepositRule(base, regularIds, next))
+  }
+
+  const ruleError =
+    rule.kind === 'percent'
+      ? fieldErrors.depositPercent
+      : !rule.cents
+        ? fieldErrors.depositFixed
+        : undefined
+
   return (
     <Card className="ob2-panel">
       <Card.Content className="ob2-form">
@@ -543,12 +675,14 @@ export function DepositSettings({
           />
           <ChoiceCard
             title="Sim, quero sinal"
-            detail="Você escolhe quanto e em quais serviços"
+            detail="Você escolhe em quais serviços e quanto"
             icon={<Banknote size={22} />}
             selected={enabled}
             selection="single"
             onPress={() => {
-              setPayload(withDepositEnabled(payload, true))
+              const next = withDepositEnabled(payload, true)
+              setRule(groupDepositRule(regular, next.preferences.depositPercent))
+              setPayload(next)
             }}
           />
         </div>
@@ -561,40 +695,89 @@ export function DepositSettings({
         ) : null}
         {enabled ? (
           <>
-            <div className="ob2-deposit-percent">
-              <GlassSelect
-                label="Quanto do preço será pago como sinal?"
-                required
-                field="depositPercent"
-                icon={<Percent size={18} />}
-                placeholder="Escolha uma porcentagem"
-                value={percent == null ? '' : String(percent)}
-                options={[...new Set([10, 20, 25, 30, 50, ...(percent == null ? [] : [percent])])]
-                  .sort((a, b) => a - b)
-                  .map((value) => ({
-                    id: String(value),
-                    label: `${value}% do preço do atendimento`,
-                  }))}
-                error={fieldErrors.depositPercent}
-                onChange={(value) =>
-                  setPayload({
-                    ...payload,
-                    preferences: { ...preferences, depositPercent: Number(value) },
-                  })
-                }
-              />
-              <DepositExample percent={percent} services={charged} />
-            </div>
-            <div className="ob2-booking-types" data-field="depositServices">
-              {special.length > 0 ? (
-                <SpecialEquipment payload={payload} setPayload={setPayload} />
-              ) : null}
-              <RegularServices payload={payload} setPayload={setPayload} regular={regular} />
-              {fieldErrors.depositServices ? (
-                <p className="ob2-field-error" role="alert">
-                  {fieldErrors.depositServices}
+            {regular.length > 0 ? (
+              <div className="ob2-deposit-block" data-field="depositServices">
+                <p className="ob2-deposit-step">
+                  <span aria-hidden>1</span> Em quais serviços?
                 </p>
-              ) : null}
+                <div
+                  className={
+                    special.length > 0
+                      ? 'ob2-grid ob2-grid-payments ob2-deposit-choices is-three'
+                      : 'ob2-grid ob2-grid-payments ob2-deposit-choices'
+                  }
+                >
+                  <ChoiceCard
+                    title="Todos os serviços"
+                    detail={`${regular.length} ${regular.length === 1 ? 'serviço' : 'serviços'}${special.length ? ' (fora os especiais)' : ''}`}
+                    icon={<Check size={22} />}
+                    selected={choice === 'all'}
+                    selection="single"
+                    onPress={() => changeChoice('all')}
+                  />
+                  <ChoiceCard
+                    title="Escolher quais"
+                    detail={
+                      choice === 'pick' && regularCharged.length
+                        ? `${regularCharged.length} ${regularCharged.length === 1 ? 'marcado' : 'marcados'}`
+                        : 'Marque na lista'
+                    }
+                    icon={<ListChecks size={22} />}
+                    selected={choice === 'pick'}
+                    selection="single"
+                    onPress={() => changeChoice('pick')}
+                  />
+                  {special.length > 0 ? (
+                    <ChoiceCard
+                      title="Só os especiais"
+                      detail="Aparelho alugado ou material preparado"
+                      icon={<Star size={22} />}
+                      selected={choice === 'special'}
+                      selection="single"
+                      onPress={() => changeChoice('special')}
+                    />
+                  ) : null}
+                </div>
+                {choice === 'pick' ? (
+                  <ServicePicker
+                    payload={payload}
+                    setPayload={setPayload}
+                    regular={regular}
+                    rule={rule}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {showRegular ? (
+              <div className="ob2-deposit-block">
+                <p className="ob2-deposit-step">
+                  <span aria-hidden>2</span> Quanto cobrar?
+                </p>
+                <RuleFields
+                  rule={rule}
+                  field={rule.kind === 'percent' ? 'depositPercent' : 'depositFixed'}
+                  percentLabel="Quanto do preço será pago como sinal?"
+                  error={ruleError}
+                  onChange={changeRule}
+                />
+                <DepositExample rule={rule} services={regularCharged} />
+              </div>
+            ) : null}
+            {special.length > 0 ? (
+              <div className="ob2-booking-types">
+                <SpecialEquipment
+                  payload={payload}
+                  setPayload={setPayload}
+                  fieldErrors={fieldErrors}
+                />
+              </div>
+            ) : null}
+            {fieldErrors.depositServices ? (
+              <p className="ob2-field-error" role="alert">
+                {fieldErrors.depositServices}
+              </p>
+            ) : null}
+            <div className="ob2-booking-types">
               <FreeServices services={free} />
             </div>
             <p className="ob2-copy">
