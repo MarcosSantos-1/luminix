@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getPreviewClinic, previewThemeOverride } from '../../../lib/preview-clinic'
+import { getPreviewClinic, isShowcase, previewThemeOverride } from '../../../lib/preview-clinic'
 import { loadPublicClinic } from '../../../lib/load-public-clinic'
 import { bookableServices } from '../../../lib/public-clinic'
 import { ClinicSiteView } from './clinic-site-view'
@@ -49,7 +49,7 @@ export default async function ClinicPage({
   const { clinica } = await params
   const clinic = await loadPublicClinic(clinica)
   if (!clinic) notFound()
-  const demo = Boolean(getPreviewClinic(clinica))
+  const demo = Boolean(getPreviewClinic(clinica)) && !isShowcase(clinica)
   const { tema } = await searchParams
   return (
     <ClinicSiteView

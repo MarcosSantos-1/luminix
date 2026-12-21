@@ -1,7 +1,7 @@
 import { siteLayout } from '@luminix/contracts/site-layout'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getPreviewClinic, previewThemeOverride } from '../../../../lib/preview-clinic'
+import { getPreviewClinic, isShowcase, previewThemeOverride } from '../../../../lib/preview-clinic'
 import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
 import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
 import { ClinicPackages } from '../clinic-packages'
@@ -128,7 +128,7 @@ export default async function ServiceCatalog({
           Confirme valores e disponibilidade com o estabelecimento.
         </p>
       </div>
-      {whatsappLink(clinic.whatsapp) && !getPreviewClinic(clinica) ? (
+      {whatsappLink(clinic.whatsapp) && (!getPreviewClinic(clinica) || isShowcase(clinica)) ? (
         <ClinicWhatsAppButton href={whatsappLink(clinic.whatsapp)!} />
       ) : null}
     </main>

@@ -297,7 +297,94 @@ const demoVariants = Object.entries(examples).map(([key, entry]): PublicClinic =
   ),
 }))
 
-const demos = [demoClinic, ...demoVariants]
+// Vitrine de divulgação: "Aurora Lume Estética", só para prints e vídeos. É uma página de
+// exibição (sem agendar de verdade) e não leva a faixa de demonstração.
+const auroraServices: DemoService[] = [
+  ['Limpeza de pele profunda', 'Higienização, extração e máscara calmante.', 16000, 60],
+  ['Peeling de diamante', 'Renovação suave da pele, com brilho imediato.', 22000, 50],
+  ['Hidratação facial', 'Hidratação profunda para uma pele macia e luminosa.', 12000, 45],
+  ['Drenagem linfática', 'Massagem suave que reduz o inchaço e traz leveza.', 14000, 60],
+  ['Depilação a laser', 'Resultado duradouro, com conforto a cada sessão.', 19000, 40, 'from'],
+  ['Massagem relaxante', 'Uma pausa para desacelerar e cuidar de você.', 18000, 60],
+]
+const aurora: PublicClinic = {
+  ...demoClinic,
+  slug: 'demo-aurora',
+  code: 'AL-2026',
+  name: 'Aurora Lume Estética',
+  theme: 'esmeralda',
+  style: 'links',
+  hero: null,
+  subtitle: 'Estética facial e corporal com cuidado de verdade. Jardins, São Paulo.',
+  logoUrl: '/clinic/demo-aurora/logo.webp',
+  linksAvatarUrl: '/clinic/demo-aurora/logo.webp',
+  linksBgUrl: '/clinic/demo-aurora/fundo-links.webp',
+  gallery: [1, 2, 3, 4].map((n) => `/clinic/demo-aurora/galeria-${n}.webp`),
+  featured: [],
+  foundedYear: 2018,
+  whatsapp: '+5511999990000',
+  instagram: '@auroralume',
+  facebook: 'https://www.facebook.com/auroralume',
+  website: 'https://luminix.beauty/c/demo-aurora',
+  location: {
+    line: 'Rua Oscar Freire',
+    number: '1200',
+    district: 'Jardins',
+    city: 'São Paulo',
+    state: 'SP',
+    postalCode: '01426-001',
+  },
+  hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    available: weekday !== 0,
+    periods: weekday === 6 ? [{ start: '09:00', end: '14:00' }] : weekday === 0 ? [] : [{ start: '09:00', end: '19:00' }],
+  })),
+  links: [
+    { kind: 'booking', label: 'Agendar meu horário', effect: 'gradient', color: '#0f6b4f' },
+    { kind: 'client', label: 'Minha área', effect: 'glass' },
+    {
+      kind: 'custom',
+      label: 'Ano novo, pele nova · 20% off',
+      url: 'https://luminix.beauty/c/demo-aurora/servicos',
+      effect: 'neon',
+      color: '#d4af37',
+    },
+    { kind: 'services', label: 'Serviços e valores', effect: 'glass' },
+    { kind: 'gallery', label: 'Galeria de fotos', effect: 'outline' },
+    { kind: 'whatsapp', label: 'Falar no WhatsApp', effect: 'solid', color: '#1f9d55' },
+    { kind: 'location', label: 'Como chegar', effect: 'outline' },
+    { kind: 'instagram', label: 'Instagram', compact: true },
+    { kind: 'facebook', label: 'Facebook', compact: true },
+    { kind: 'website', label: 'Site', compact: true },
+  ],
+  services: auroraServices.map(
+    ([name, description, priceCents, durationMinutes, priceType = 'fixed'], index) => ({
+      id: `demo-aurora-${index + 1}`,
+      category: index < 3 ? 'Estética facial' : index === 4 ? 'Depilação' : 'Estética corporal',
+      name,
+      description,
+      priceCents,
+      durationMinutes,
+      priceType,
+      bookingMode: 'instant',
+    }),
+  ),
+}
+const auroraSite: PublicClinic = {
+  ...aurora,
+  slug: 'demo-aurora-site',
+  style: null,
+  links: undefined,
+  hero: heroPairs['estetica-facial'] ?? null,
+  featured: [
+    { serviceId: 'demo-aurora-1', photoUrl: '/clinic/demo-aurora/galeria-2.webp' },
+    { serviceId: 'demo-aurora-2', photoUrl: '/clinic/demo-aurora/galeria-3.webp' },
+  ],
+}
+
+const demos = [demoClinic, ...demoVariants, aurora, auroraSite]
+/** Vitrines de divulgação: páginas de demonstração sem a faixa e o seletor de teste. */
+export const isShowcase = (slug: string) => slug === aurora.slug || slug === auroraSite.slug
 export const demoOptions = [
   { slug: demoClinic.slug, label: clinicCategories.cabelo.label },
   ...Object.keys(examples).map((key) => ({
