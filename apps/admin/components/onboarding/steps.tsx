@@ -69,8 +69,10 @@ import {
   isAudience,
   professionalAvatarSrc,
   serviceFromCatalog,
+  serviceAtHome,
   syncIntimateServiceAudiences,
   evaluationItem,
+  withPhysicalSpace,
   type Audience,
   type Payload,
   type Professional,
@@ -529,6 +531,13 @@ export function ClinicStep({
                   </Checkbox.Content>
                 </Checkbox>
               </div>
+              {payload.clinic.homeService ? (
+                <PhysicalSpaceChoice
+                  className="ob2-space-choice-nested"
+                  homeOnly={payload.clinic.noPhysicalAddress === true}
+                  onChange={(has) => setPayload(withPhysicalSpace(payload, has))}
+                />
+              ) : null}
             </div>
           </Card.Content>
         </Card>
@@ -989,7 +998,10 @@ export function ServicesStep({
         <SpecialTreatments payload={payload} setPayload={setPayload} />
         {payload.clinic.homeService && payload.services.length ? (
           <p className="ob2-home-hint">
-            <House size={16} aria-hidden /> Marque os serviços que você também faz em domicílio.
+            <House size={16} aria-hidden />{' '}
+            {payload.clinic.noPhysicalAddress
+              ? 'Você atende só a domicílio: todos os serviços vão até a cliente. Desmarque o que não fizer em casa.'
+              : 'Marque os serviços que você também faz em domicílio.'}
           </p>
         ) : null}
         {payload.services.length === 0 ? (
@@ -1048,15 +1060,19 @@ export function ServicesStep({
                             <button
                               type="button"
                               className="ob2-home-toggle"
-                              aria-pressed={item.homeAvailable === true}
+                              aria-pressed={serviceAtHome(payload, item)}
                               onClick={() =>
-                                updateAt(position, { homeAvailable: item.homeAvailable !== true })
+                                updateAt(position, { homeAvailable: !serviceAtHome(payload, item) })
                               }
                             >
                               <House size={15} aria-hidden />
-                              {item.homeAvailable
-                                ? 'Também em domicílio'
-                                : 'Fazer também em domicílio?'}
+                              {payload.clinic.noPhysicalAddress
+                                ? serviceAtHome(payload, item)
+                                  ? 'Em domicílio'
+                                  : 'Fazer em domicílio?'
+                                : item.homeAvailable
+                                  ? 'Também em domicílio'
+                                  : 'Fazer também em domicílio?'}
                             </button>
                           ) : null}
                           <Button
@@ -1606,7 +1622,7 @@ export function TeamStep({
         {payload.clinic.homeService ? (
           <div className="ob2-pro-section">
             <Checkbox
-              isSelected={draft.homeVisit === true}
+              isSelected={draft.homeVisit ?? payload.clinic.noPhysicalAddress === true}
               onChange={(homeVisit) => patchDraft({ homeVisit })}
             >
               <Checkbox.Content>
@@ -1761,6 +1777,56 @@ function addressSummary(clinic: Payload['clinic']) {
   return district ? `${place} - ${district}` : place
 }
 
+/** Home visits only: asked with the home-service answer and again at the address step. */
+function PhysicalSpaceChoice({
+  homeOnly,
+  onChange,
+  className = '',
+}: {
+  homeOnly: boolean
+  onChange: (has: boolean) => void
+  className?: string
+}) {
+  return (
+    <div className={`ob2-clinic-home ob2-space-choice ${className}`.trim()}>
+      <p className="ob2-dialog-section">Você tem um espaço físico?</p>
+      <p className="ob2-copy">Se você só atende na casa da cliente, não precisa de endereço.</p>
+      <div className="ob2-clinic-home-choices">
+        <Checkbox
+          className="ob2-audience-option is-all"
+          isSelected={!homeOnly}
+          onChange={() => onChange(true)}
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <span className="ob2-audience-icon" aria-hidden>
+              <Store size={18} />
+            </span>
+            <Label>Sim, tenho um espaço</Label>
+          </Checkbox.Content>
+        </Checkbox>
+        <Checkbox
+          className="ob2-audience-option is-women"
+          isSelected={homeOnly}
+          onChange={() => onChange(false)}
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <span className="ob2-audience-icon" aria-hidden>
+              <House size={18} />
+            </span>
+            <Label>Não, só atendo a domicílio</Label>
+          </Checkbox.Content>
+        </Checkbox>
+      </div>
+    </div>
+  )
+}
+
 export function ScheduleStep({
   payload,
   setPayload,
@@ -1874,60 +1940,10 @@ export function ScheduleStep({
     setCepBusy(false)
     setCepError('')
     setOpen(true)
-    setPayload({
-      ...payload,
-      clinic: {
-        ...payload.clinic,
-        noPhysicalAddress: !has,
-        ...(has
-          ? {}
-          : {
-              postalCode: '',
-              addressLine: '',
-              addressNumber: '',
-              addressDistrict: '',
-              addressNote: '',
-            }),
-      },
-    })
+    setPayload(withPhysicalSpace(payload, has))
   }
   const spaceChoice = homeService ? (
-    <div className="ob2-clinic-home ob2-space-choice">
-      <p className="ob2-dialog-section">Você tem um espaço físico?</p>
-      <p className="ob2-copy">Se você só atende na casa da cliente, não precisa de endereço.</p>
-      <div className="ob2-clinic-home-choices">
-        <Checkbox
-          className="ob2-audience-option is-all"
-          isSelected={!homeOnly}
-          onChange={() => setPhysicalSpace(true)}
-        >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <span className="ob2-audience-icon" aria-hidden>
-              <Store size={18} />
-            </span>
-            <Label>Sim, tenho um espaço</Label>
-          </Checkbox.Content>
-        </Checkbox>
-        <Checkbox
-          className="ob2-audience-option is-women"
-          isSelected={homeOnly}
-          onChange={() => setPhysicalSpace(false)}
-        >
-          <Checkbox.Content>
-            <Checkbox.Control>
-              <Checkbox.Indicator />
-            </Checkbox.Control>
-            <span className="ob2-audience-icon" aria-hidden>
-              <House size={18} />
-            </span>
-            <Label>Não, só atendo a domicílio</Label>
-          </Checkbox.Content>
-        </Checkbox>
-      </div>
-    </div>
+    <PhysicalSpaceChoice homeOnly={homeOnly} onChange={setPhysicalSpace} />
   ) : null
   if (homeOnly)
     return (

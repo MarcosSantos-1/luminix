@@ -38,7 +38,7 @@ export function authMessage(code: string): string {
   if (code === 'auth/unauthorized-domain')
     return 'Este domínio ainda não está autorizado no Firebase.'
   if (code === 'auth/email-already-in-use')
-    return 'Este e-mail já tem conta. Entre ou use o Google.'
+    return 'Este e-mail já tem conta no Luminix. Se você entrou antes pelo Google, use “Continuar com Google”. Se prefere senha, toque em “Esqueci a senha” para criar uma.'
   if (code === 'auth/weak-password') return 'Use uma senha com pelo menos 6 caracteres.'
   if (code === 'auth/invalid-email')
     return 'Confira o e-mail. No convite, use exatamente o e-mail que recebeu a mensagem.'
@@ -54,7 +54,7 @@ export function authMessage(code: string): string {
     code === 'auth/wrong-password' ||
     code === 'auth/user-not-found'
   )
-    return 'Não foi possível entrar. Confira o e-mail e a senha.'
+    return 'Não foi possível entrar com essa senha. Se você criou a conta pelo Google, use “Continuar com Google”. Se esqueceu a senha, toque em “Esqueci a senha”.'
   // The code helps support find the cause without exposing anything sensitive.
   return `Não foi possível concluir. Confira os dados e tente novamente.${code ? ` (${code})` : ''}`
 }

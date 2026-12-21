@@ -1,7 +1,7 @@
 'use client'
 
 import { Button, Card, Label, Switch } from '@heroui/react'
-import { Building2, Check, Info, Star, UserRound } from 'lucide-react'
+import { Building2, Check, House, Info, Star, UserRound } from 'lucide-react'
 import Image from 'next/image'
 import { useState, type ReactNode } from 'react'
 import {
@@ -508,7 +508,9 @@ export function HoursStep({
   const activeDays = editingClinic
     ? ready.businessHours
     : (activePerson?.days ?? ready.businessHours)
-  const showHome = ready.clinic.homeService === true
+  // No studio: every open day is a home day, so there is nothing to mark per day.
+  const homeOnly = ready.clinic.homeService === true && ready.clinic.noPhysicalAddress === true
+  const showHome = ready.clinic.homeService === true && !homeOnly
   const clinicHoliday = ready.clinic.holidayHours ?? emptyHoliday()
   const activeHoliday = editingClinic
     ? clinicHoliday
@@ -704,6 +706,12 @@ export function HoursStep({
             </div>
             <DayDots days={activeDays} holidayOpen={activeHoliday.enabled} />
           </div>
+          {homeOnly ? (
+            <p className="ob2-home-hint">
+              <House size={16} aria-hidden /> Você atende só a domicílio: todo dia aberto é na casa
+              da cliente.
+            </p>
+          ) : null}
           <DayCards
             days={activeDays}
             locked={follows}

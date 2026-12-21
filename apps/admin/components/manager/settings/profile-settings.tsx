@@ -76,6 +76,8 @@ export type ProfileResponse = {
   region: { locale: string; timezone: string; currency: string }
   /** The space visits clients at home; it may then have no studio address at all. */
   homeService?: boolean
+  /** No studio (0186): only the city where the space works. */
+  homeOnly?: boolean
   profile: ProfileForm | null
 }
 
@@ -164,9 +166,7 @@ function ProfileEditor({
   const errors = showErrors ? validate(form) : {}
   const homeService = data.homeService === true
   // Home-visit only spaces keep no street: only the city/state where they work.
-  const [homeOnly, setHomeOnly] = useState(
-    () => homeService && !initial.addressLine.trim() && !initial.postalCode.trim(),
-  )
+  const [homeOnly, setHomeOnly] = useState(() => homeService && data.homeOnly === true)
   const [savedHomeOnly, setSavedHomeOnly] = useState(homeOnly)
   const keptAddress = useRef<Partial<ProfileForm>>({})
   const hasAddress = homeOnly
@@ -253,6 +253,7 @@ function ProfileEditor({
         city: form.city.trim(),
         state: form.state,
         postalCode: form.postalCode,
+        ...(homeService && homeOnly !== savedHomeOnly ? { homeOnly } : {}),
       })
       setSaved(form)
       setSavedHomeOnly(homeOnly)
@@ -649,7 +650,7 @@ function ProfileEditor({
             <ToggleRow
               icon={<House size={18} />}
               title="Não tenho espaço físico"
-              description="Atendo só a domicílio. O endereço sai do site e do app; fica só a cidade."
+              description="Atendo só a domicílio. O endereço sai do site e do app, e todos os serviços e a equipe passam a ir até a cliente."
               isSelected={homeOnly}
               onChange={changeHomeOnly}
             />

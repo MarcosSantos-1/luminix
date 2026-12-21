@@ -152,7 +152,8 @@ export function emailSamples(): Sample[] {
       email: clientBirthdayEmail({
         to: 'ana@example.com',
         clientName: 'Ana Paula',
-        offer: '15% em qualquer serviço este mês',
+        gift: null,
+        voucher: { type: 'percent', value: 15, expiresOn: '2027-01-31' },
         ...contact,
       }),
     },
@@ -164,7 +165,7 @@ export function emailSamples(): Sample[] {
       email: clientWinbackEmail({
         to: 'ana@example.com',
         clientName: 'Ana Paula',
-        offer: '10% no próximo horário',
+        voucher: { type: 'fixed', value: 2000, expiresOn: '2027-01-31' },
         ...contact,
       }),
     },

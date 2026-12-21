@@ -5,7 +5,7 @@ import {
 } from '../../shared/integrations/email/client-emails.js'
 import type { Mailer } from '../../shared/integrations/email/mailer.js'
 import type { TenantPool } from '../../shared/tenant/clinic-transaction.js'
-import { automaticVoucher, voucherLine } from './vouchers.js'
+import { automaticVoucher } from './vouchers.js'
 
 /**
  * Birthday e-mails, once a day per client. `birthday_due` lists who is due today (spaces that
@@ -57,10 +57,13 @@ export function startBirthdayMailer(
             String(row.client_id),
             'birthday',
           )
-          const offer = [String(row.gift ?? '').trim(), voucher ? voucherLine(voucher) : '']
-            .filter(Boolean)
-            .join(' ')
-          await mailer!.send(clientBirthdayEmail({ ...contact(row), offer: offer || null }))
+          await mailer!.send(
+            clientBirthdayEmail({
+              ...contact(row),
+              gift: String(row.gift ?? '').trim() || null,
+              voucher,
+            }),
+          )
         } catch (error) {
           log.warn({ event: 'birthday_email_failed', error: String(error) })
         }
@@ -83,9 +86,7 @@ export function startBirthdayMailer(
             String(row.client_id),
             'winback',
           )
-          await mailer!.send(
-            clientWinbackEmail({ ...contact(row), offer: voucher ? voucherLine(voucher) : null }),
-          )
+          await mailer!.send(clientWinbackEmail({ ...contact(row), voucher }))
         } catch (error) {
           log.warn({ event: 'winback_email_failed', error: String(error) })
         }

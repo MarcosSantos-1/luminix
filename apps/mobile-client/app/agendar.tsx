@@ -225,7 +225,9 @@ export default function Book() {
     !pack && !ownPack && !moving && chosen && homeService?.serviceIds.includes(chosen)
       ? homeService
       : null
-  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
+  // No studio (0186): the visit is always at home, so there is no place to choose.
+  const homeOnly = homeOffer?.homeOnly === true
+  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && (homeChoice || homeOnly))
   const [calendar, setCalendar] = useState<{
     slug: string
     serviceId: string
@@ -877,8 +879,8 @@ export default function Book() {
             {homeOffer && (
               <View style={{ gap: 10 }}>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                  {[false, true].map((home) => {
-                    const active = homeChoice === home
+                  {(homeOnly ? [true] : [false, true]).map((home) => {
+                    const active = homeOnly || homeChoice === home
                     return (
                       <Press
                         key={String(home)}
@@ -911,7 +913,7 @@ export default function Book() {
                     )
                   })}
                 </View>
-                {homeChoice && (
+                {(homeChoice || homeOnly) && (
                   <AddressSearch
                     ref={placeInput}
                     value={place}

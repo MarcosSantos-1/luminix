@@ -38,7 +38,7 @@ export function clinicSettingsRoutes(
                     p.public_showcase->>'spaceCategory' AS space_category, p.instagram, p.facebook, p.website, p.tax_id, p.tax_id_kind,
                     p.logo_asset_id, logo.large_object_key AS logo_key,
                     l.address_line, l.address_number, l.district, l.address_note, l.city,
-                    l.state, l.postal_code, p.home_service
+                    l.state, l.postal_code, p.home_service, p.home_only
                FROM luminix.clinics c
                JOIN luminix.clinic_settings s ON s.clinic_id = c.id
                LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = c.id
@@ -60,6 +60,7 @@ export function clinicSettingsRoutes(
           },
           region: { locale: row.locale, timezone: row.timezone, currency: row.currency },
           homeService: row.home_service === true,
+          homeOnly: row.home_service === true && row.home_only === true,
           profile: row.owner_name
             ? {
                 name: text(row.name),
@@ -90,7 +91,10 @@ export function clinicSettingsRoutes(
       }),
   )
 
-  app.put<{ Params: { clinicId: string }; Body: Record<string, string> }>(
+  app.put<{
+    Params: { clinicId: string }
+    Body: Record<string, string> & { homeOnly?: boolean }
+  }>(
     '/clinics/:clinicId/profile',
     {
       schema: {
@@ -119,6 +123,7 @@ export function clinicSettingsRoutes(
             city: { type: 'string', maxLength: 120 },
             state: { type: 'string', maxLength: 2, pattern: '^$|^[A-Za-z]{2}$' },
             postalCode: { type: 'string', maxLength: 9, pattern: '^$|^[0-9-]{1,9}$' },
+            homeOnly: { type: 'boolean' },
           },
         },
       },
@@ -132,11 +137,21 @@ export function clinicSettingsRoutes(
         reply,
         'settings:manage',
         async (connection, tenant) => {
+          const { homeOnly, ...profile } = request.body
+          // Turned off first, so the street saved below is never hidden by "só a domicílio".
+          if (homeOnly === false)
+            await connection.query('SELECT luminix.set_home_only($1::uuid, false)', [
+              tenant.clinicId,
+            ])
           await connection.query('SELECT luminix.update_clinic_profile($1::uuid, $2::jsonb)', [
             tenant.clinicId,
-            JSON.stringify(request.body),
+            JSON.stringify(profile),
           ])
-          const { category, defaultAudience } = request.body
+          if (homeOnly === true)
+            await connection.query('SELECT luminix.set_home_only($1::uuid, true)', [
+              tenant.clinicId,
+            ])
+          const { category, defaultAudience } = profile
           if (category !== undefined || defaultAudience !== undefined)
             await connection.query('SELECT luminix.save_space_identity($1::uuid, $2, $3)', [
               tenant.clinicId,

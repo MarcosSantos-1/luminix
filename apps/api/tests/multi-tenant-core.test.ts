@@ -294,6 +294,9 @@ describe('versioned core migration', () => {
       { name: '0182_personalized_day_follows_space.sql' },
       { name: '0183_platform_remove_clinic.sql' },
       { name: '0184_platform_support_access.sql' },
+      { name: '0185_maintenance_reminders.sql' },
+      { name: '0186_home_only.sql' },
+      { name: '0187_bootstrap_after_archived.sql' },
     ])
   })
 

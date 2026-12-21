@@ -227,6 +227,33 @@ export function applyClinicAudience(payload: Payload, next: Audience): Payload {
   }
 }
 
+/**
+ * No studio (0186): the address goes away and, unless unmarked later, every service and person
+ * counts as a home visit (an unset mark follows this choice).
+ */
+export function withPhysicalSpace(payload: Payload, has: boolean): Payload {
+  if (has) return { ...payload, clinic: { ...payload.clinic, noPhysicalAddress: false } }
+  return {
+    ...payload,
+    clinic: {
+      ...payload.clinic,
+      noPhysicalAddress: true,
+      postalCode: '',
+      addressLine: '',
+      addressNumber: '',
+      addressDistrict: '',
+      addressNote: '',
+    },
+    services: payload.services.map((service) => ({ ...service, homeAvailable: true })),
+    professionals: payload.professionals.map((person) => ({ ...person, homeVisit: true })),
+  }
+}
+
+/** Whether the service is also done at home, counting an unset mark when there is no studio. */
+export function serviceAtHome(payload: Payload, service: Service) {
+  return service.homeAvailable ?? payload.clinic.noPhysicalAddress === true
+}
+
 export function serviceFromCatalog(item: CatalogItem, audience: Audience): Service {
   return {
     id: crypto.randomUUID(),

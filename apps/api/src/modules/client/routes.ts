@@ -2238,6 +2238,14 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           if (request.body.paymentMethod !== 'local' && service.price_type !== 'fixed')
             return reply.code(400).send({ error: 'Pay at the clinic' })
           const homeAddress = request.body.homeAddress?.trim()
+          // No studio (0186): a single visit only happens at the client's home.
+          if (homeAddress === undefined && !packageId && !ownedPackageId) {
+            const studioless = await connection.query(
+              'SELECT 1 FROM luminix.clinic_profiles WHERE clinic_id = $1 AND home_service AND home_only',
+              [scope!.clinicId],
+            )
+            if (studioless.rows.length) return reply.code(409).send({ error: 'Home only' })
+          }
           if (homeAddress !== undefined) {
             // Packages are sold and done at the space.
             const home = packageId

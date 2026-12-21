@@ -232,6 +232,8 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 const messages: Record<string, string> = {
   'Service unavailable':
     'Este serviço está sem disponibilidade nessa data. Consulte os dias de locação.',
+  'Home only':
+    'Este espaço atende só a domicílio. Escolha um serviço feito em casa e informe o seu endereço.',
   'Home service unavailable':
     'O atendimento em casa não está disponível nesse dia. Escolha outro ou marque no espaço.',
   'Slot taken': 'Esse horário acabou de ser ocupado. Escolha outro.',

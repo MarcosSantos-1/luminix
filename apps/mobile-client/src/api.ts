@@ -18,7 +18,13 @@ export type SpaceSummary = {
 }
 
 /** Home visits (0095): travel fee, weekdays and which services go. */
-export type HomeService = { feeCents: number; days: number[]; serviceIds: string[] }
+/** homeOnly (0186): no studio, the visit is always at the client's home. */
+export type HomeService = {
+  feeCents: number
+  days: number[]
+  serviceIds: string[]
+  homeOnly?: boolean
+}
 
 export type Service = {
   id: string

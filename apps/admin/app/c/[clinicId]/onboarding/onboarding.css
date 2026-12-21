@@ -2486,6 +2486,12 @@ html:has(.ob2)::-webkit-scrollbar-thumb:hover,
   margin-bottom: 8px;
 }
 
+.ob2-space-choice-nested {
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff1f;
+}
+
 .ob2-region-fields {
   grid-template-columns: minmax(0, 1fr) minmax(120px, 148px);
 }

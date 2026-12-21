@@ -10,7 +10,9 @@ import {
   appointmentConfirmedEmail,
   appointmentReminderEmail,
   clientBirthdayEmail,
+  clientVoucherEmail,
   clientWelcomeEmail,
+  clientWinbackEmail,
 } from '../src/shared/integrations/email/client-emails.js'
 import { clinicWelcomeEmail } from '../src/shared/integrations/email/clinic-emails.js'
 import type { OutgoingEmail } from '../src/shared/integrations/email/mailer.js'
@@ -71,7 +73,50 @@ const emails: [string, string, OutgoingEmail][] = [
     clientBirthdayEmail({
       to: 'ana@example.com',
       clientName: 'Ana Paula',
-      offer: '15% em qualquer serviço este mês',
+      gift: null,
+      voucher: {
+        type: 'percent',
+        value: 15,
+        expiresOn: '2027-01-08',
+        note: 'Aproveite para se cuidar!',
+      },
+      ...contact,
+    }),
+  ],
+  [
+    'saudade',
+    'Saudade (cliente sumida)',
+    clientWinbackEmail({
+      to: 'ana@example.com',
+      clientName: 'Ana Paula',
+      voucher: { type: 'fixed', value: 2000, expiresOn: '2027-01-08' },
+      ...contact,
+    }),
+  ],
+  [
+    'voucher-desconto',
+    'Voucher de desconto',
+    clientVoucherEmail({
+      to: 'ana@example.com',
+      clientName: 'Ana Paula',
+      type: 'percent',
+      value: 15,
+      expiresOn: '2027-01-08',
+      note: 'Um carinho pelo seu primeiro mês com a gente.',
+      ...contact,
+    }),
+  ],
+  [
+    'voucher-servico',
+    'Voucher de serviço grátis',
+    clientVoucherEmail({
+      to: 'ana@example.com',
+      clientName: 'Ana Paula',
+      type: 'service',
+      value: 0,
+      expiresOn: '2027-01-08',
+      serviceName: 'Hidratação capilar',
+      note: null,
       ...contact,
     }),
   ],

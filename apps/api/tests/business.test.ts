@@ -1249,9 +1249,36 @@ describe('home visits', () => {
     ).toBe(400)
     expect((await call('owner-a', 'PUT', `${base}/home-service`, settings)).statusCode).toBe(200)
     const catalog = (await call('owner-a', 'GET', `${base}/catalog`)).json()
-    expect(catalog.homeService).toEqual({ ...settings, canManage: true })
+    expect(catalog.homeService).toEqual({ ...settings, canManage: true, homeOnly: false })
     expect(
       (await call('owner-b', 'GET', `/clinics/${c('b').id}/catalog`)).json().homeService,
     ).toEqual(expect.objectContaining({ enabled: false }))
+    // No studio (0186): saved with the profile; turning it on sends every service home.
+    const profileOf = async () => (await call('owner-a', 'GET', `${base}/profile`)).json()
+    const before = await profileOf()
+    expect(before.homeOnly).toBe(false)
+    // Only what the form sends: the document and the logo address are read-only.
+    const editable = Object.fromEntries(
+      Object.entries(before.profile).filter(
+        ([key]) => !['taxId', 'taxIdKind', 'logoUrl'].includes(key),
+      ),
+    )
+    const saveProfile = (homeOnly: boolean) =>
+      call('owner-a', 'PUT', `${base}/profile`, { ...editable, homeOnly })
+    expect(
+      (await call('reception-a', 'PUT', `${base}/profile`, { ...editable, homeOnly: true }))
+        .statusCode,
+    ).toBe(403)
+    expect((await saveProfile(true)).statusCode).toBe(200)
+    expect((await profileOf()).homeOnly).toBe(true)
+    const home = (await call('owner-a', 'GET', `${base}/catalog`)).json()
+    expect(home.homeService).toMatchObject({ homeOnly: true, days: [0, 1, 2, 3, 4, 5, 6] })
+    expect(
+      home.services
+        .filter((service: { status: string }) => service.status === 'active')
+        .every((service: { homeAvailable: boolean }) => service.homeAvailable),
+    ).toBe(true)
+    expect((await saveProfile(false)).statusCode).toBe(200)
+    expect((await profileOf()).homeOnly).toBe(false)
   })
 })

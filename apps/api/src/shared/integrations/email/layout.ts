@@ -80,6 +80,19 @@ export type EmailBlock =
   | { kind: 'details'; rows: { label: string; value: string }[] }
   | { kind: 'whatsapp'; label: string; href: string; note?: string }
   | { kind: 'support' }
+  | {
+      /** A gift voucher drawn as a coupon: what it is in big letters, then until when. */
+      kind: 'voucher'
+      label: string
+      /** "15% OFF", "R$ 20,00 OFF" or the service's name (plain text). */
+      headline: string
+      /** "de desconto em um atendimento" (plain text). */
+      detail: string
+      /** "Válido até 08/01/2027" (plain text). */
+      expires: string
+      /** The space's own words (plain text). */
+      note?: string | null
+    }
 
 export type EmailContent = {
   preheader: string
@@ -92,6 +105,10 @@ export type EmailContent = {
   footnote: string
   /** Last line; defaults to Luminix's. */
   signature?: string
+  /** Shown under the button (secondary details such as contacts). */
+  afterButton?: EmailBlock[]
+  /** A colored band at the top of the card with a big emoji (celebrations, gifts). */
+  hero?: { emoji: string; caption: string }
 }
 
 function icon(name: EmailIcon, size = 40) {
@@ -169,6 +186,24 @@ ${block.rows
     </a>
   </td>
 </tr></table>${block.note ? `<p style="margin:-8px 0 20px;font-size:13px;line-height:19px;color:${brand.muted};">${block.note}</p>` : ''}`
+    case 'voucher':
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;">
+<tr><td bgcolor="${brand.pink}" style="background:${brand.pink};background-image:linear-gradient(135deg,#ff4f8b 0%,${brand.pink} 55%,#b80d4d 100%);border-radius:20px;padding:6px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #ffffff99;border-radius:16px;">
+    <tr><td align="center" style="padding:22px 18px 6px;">
+      <p style="margin:0 0 8px;font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:#ffe5ef;">${escapeHtml(block.label)}</p>
+      <p style="margin:0;font-size:40px;line-height:44px;font-weight:900;letter-spacing:-1px;color:#ffffff;overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(block.headline)}</p>
+      <p style="margin:6px 0 0;font-size:16px;line-height:22px;font-weight:600;color:#ffffff;">${escapeHtml(block.detail)}</p>
+    </td></tr>
+    <tr><td align="center" style="padding:14px 18px 20px;">
+      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+        <td style="background:#ffffff;border-radius:999px;padding:8px 16px;font-size:13px;font-weight:800;color:${brand.pink};">${escapeHtml(block.expires)}</td>
+      </tr></table>
+      ${block.note ? `<p style="margin:14px 0 0;font-size:14px;line-height:21px;font-style:italic;color:#ffffff;">“${escapeHtml(block.note)}”</p>` : ''}
+    </td></tr>
+  </table>
+</td></tr>
+</table>`
     case 'support':
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 4px;background:${brand.blush};border-radius:16px;">
 <tr><td style="padding:18px 18px 4px;">
@@ -216,6 +251,16 @@ export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html'> 
           <td width="20%" style="height:8px;background:${brand.blush};font-size:0;line-height:0;">&nbsp;</td>
         </tr>
       </table>
+      ${
+        content.hero
+          ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr><td align="center" bgcolor="${brand.blush}" style="background:${brand.blush};background-image:linear-gradient(180deg,${brand.blush} 0%,#fff7fa 100%);padding:30px 24px 18px;${font}">
+          <p style="margin:0;font-size:56px;line-height:64px;">${content.hero.emoji}</p>
+          <p style="margin:6px 0 0;font-size:13px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:${brand.pink};">${escapeHtml(content.hero.caption)}</p>
+        </td></tr>
+      </table>`
+          : ''
+      }
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr><td style="padding:28px 24px 8px;${font}">
           <p style="margin:0 0 10px;font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:700;color:${brand.pink};">${content.eyebrow}</p>
@@ -232,6 +277,11 @@ export function renderEmail(content: EmailContent): Pick<OutgoingEmail, 'html'> 
           </tr></table>
         </td></tr>`
             : '<tr><td style="padding:0 0 16px;"></td></tr>'
+        }
+        ${
+          content.afterButton?.length
+            ? `<tr><td style="padding:0 24px 16px;${font}">${content.afterButton.map(renderBlock).join('\n')}</td></tr>`
+            : ''
         }
         ${
           button && content.linkFallback

@@ -203,7 +203,9 @@ export default function BookingPage() {
     !pack && !ownPack && !moving && chosenId && clinic?.homeService?.serviceIds.includes(chosenId)
       ? clinic.homeService
       : null
-  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && homeChoice)
+  // No studio (0186): the visit is always at home, so there is no place to choose.
+  const homeOnly = homeOffer?.homeOnly === true
+  const atHome = moving ? moving.atHome === true : Boolean(homeOffer && (homeChoice || homeOnly))
   const homeDays = atHome ? (clinic?.homeService?.days ?? null) : null
   // Days the calendar offers: the service's own dates (rental agenda) or the days the space
   // opens inside its booking window.
@@ -663,12 +665,12 @@ export default function BookingPage() {
           {homeOffer && (
             <>
               <div className="ca-amounts" role="radiogroup" aria-label="Onde será o atendimento">
-                {[false, true].map((home) => (
+                {(homeOnly ? [true] : [false, true]).map((home) => (
                   <button
                     key={String(home)}
                     type="button"
                     role="radio"
-                    aria-checked={homeChoice === home}
+                    aria-checked={homeOnly || homeChoice === home}
                     onClick={() => {
                       setHomeChoice(home)
                       setDay(null)
@@ -691,7 +693,7 @@ export default function BookingPage() {
                   </button>
                 ))}
               </div>
-              {homeChoice && (
+              {(homeChoice || homeOnly) && (
                 <AddressSearch
                   ref={placeInput}
                   value={place}

@@ -88,7 +88,7 @@ export async function catalogRoutes(
               [tenant.clinicId],
             ),
             connection.query(
-              'SELECT home_service, home_fee_cents, home_days FROM luminix.clinic_profiles WHERE clinic_id = $1',
+              'SELECT home_service, home_only, home_fee_cents, home_days FROM luminix.clinic_profiles WHERE clinic_id = $1',
               [tenant.clinicId],
             ),
             connection.query(
@@ -107,6 +107,8 @@ export async function catalogRoutes(
           // Home visits (0095): on/off, travel fee and weekdays.
           homeService: {
             enabled: home.rows[0]?.home_service === true,
+            // No studio: new services start as home visits (0186).
+            homeOnly: home.rows[0]?.home_service === true && home.rows[0]?.home_only === true,
             feeCents: Number(home.rows[0]?.home_fee_cents ?? 0),
             days: ((home.rows[0]?.home_days ?? []) as unknown[]).map(Number),
             canManage: permissions.has('settings:manage'),

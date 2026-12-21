@@ -203,6 +203,7 @@ export function ServicesPanel({
     bookingMode: 'instant',
     audience: 'all',
     sensitive: false,
+    ...(data?.homeService?.homeOnly ? { homeAvailable: true } : {}),
     status: 'active',
     professionals: 0,
     professionalIds: [],

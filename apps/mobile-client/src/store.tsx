@@ -463,6 +463,8 @@ const messages: Record<string, string> = {
   'Account deletion unavailable': 'A exclusão está indisponível agora. Tente mais tarde.',
   'Service unavailable':
     'Este serviço está sem disponibilidade nessa data. Consulte os dias de locação.',
+  'Home only':
+    'Este espaço atende só a domicílio. Escolha um serviço feito em casa e informe o seu endereço.',
   'Home service unavailable':
     'O atendimento em casa não está disponível nesse dia. Escolha outro ou marque no espaço.',
   'Slot taken': 'Esse horário acabou de ser ocupado. Escolha outro.',
@@ -887,38 +889,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () =>
-      (DEMO ? (demoListen as unknown as typeof onAuthStateChanged) : onAuthStateChanged)(clientAuth(), (current) => {
-        setAccountError(null)
-        if (!current) {
-          setUser(null)
-          setMe(null)
-          setData({})
-          setAuthReady(true)
-          return
-        }
-        const email = current.email ?? ''
-        // Not ready until the account is loaded, so the gate never routes on half the data.
-        setAuthReady(false)
-        setUser({ uid: current.uid, email })
-        void (async () => {
-          try {
-            const loaded = await loadMe()
-            if (!loaded.profile && !signingUp.current) {
-              await api('/client/me', {
-                method: 'PUT',
-                body: { name: current.displayName || email.split('@')[0] || 'Cliente', email },
-              })
-              await loadMe()
-            }
-          } catch (error) {
-            if (clientAuth().currentUser?.uid === current.uid) setAccountError(friendly(error))
-          }
-          if (clientAuth().currentUser?.uid === current.uid) {
+      (DEMO ? (demoListen as unknown as typeof onAuthStateChanged) : onAuthStateChanged)(
+        clientAuth(),
+        (current) => {
+          setAccountError(null)
+          if (!current) {
+            setUser(null)
+            setMe(null)
+            setData({})
             setAuthReady(true)
-            void registerPushDevice(false)
+            return
           }
-        })()
-      }),
+          const email = current.email ?? ''
+          // Not ready until the account is loaded, so the gate never routes on half the data.
+          setAuthReady(false)
+          setUser({ uid: current.uid, email })
+          void (async () => {
+            try {
+              const loaded = await loadMe()
+              if (!loaded.profile && !signingUp.current) {
+                await api('/client/me', {
+                  method: 'PUT',
+                  body: { name: current.displayName || email.split('@')[0] || 'Cliente', email },
+                })
+                await loadMe()
+              }
+            } catch (error) {
+              if (clientAuth().currentUser?.uid === current.uid) setAccountError(friendly(error))
+            }
+            if (clientAuth().currentUser?.uid === current.uid) {
+              setAuthReady(true)
+              void registerPushDevice(false)
+            }
+          })()
+        },
+      ),
     [loadMe, attempt],
   )
 

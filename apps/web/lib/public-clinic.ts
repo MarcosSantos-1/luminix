@@ -94,7 +94,13 @@ export type PublicClinic = {
   hours: { weekday: number; available: boolean; periods: { start: string; end: string }[] }[]
   services: PublicService[]
   /** Home visits (0095): travel fee, weekdays and which services go; null when not offered. */
-  homeService?: { feeCents: number; days: number[]; serviceIds: string[] } | null
+  /** homeOnly (0186): no studio, the visit is always at the client's home. */
+  homeService?: {
+    feeCents: number
+    days: number[]
+    serviceIds: string[]
+    homeOnly?: boolean
+  } | null
 }
 
 // External links are never rendered verbatim from onboarding strings.

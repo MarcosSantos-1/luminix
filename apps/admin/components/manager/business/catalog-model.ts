@@ -10,6 +10,8 @@ export type HomeService = {
   /** Weekdays (0 = Sunday) the space goes out. */
   days: number[]
   canManage: boolean
+  /** No studio (0186): new services start as home visits. */
+  homeOnly?: boolean
 }
 export type ServiceDeposit = {
   /** The service asks for a deposit to book. */

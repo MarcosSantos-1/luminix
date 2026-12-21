@@ -279,102 +279,194 @@ export function appointmentReminderEmail(input: Appointment) {
   } satisfies OutgoingEmail
 }
 
-/** Birthday greeting for clients who accepted messages. Needs a daily job; template ready. */
+/** A voucher as the e-mails draw it (same shape the automatic vouchers and the panel give). */
+export type EmailVoucher = {
+  type: 'percent' | 'fixed' | 'service'
+  value: number
+  /** YYYY-MM-DD. */
+  expiresOn: string
+  serviceName?: string | null
+  /** The space's own words. */
+  note?: string | null
+}
+
+const brl = (cents: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
+
+/** "08/01/2027". */
+function dayLabel(date: string) {
+  return date.slice(0, 10).split('-').reverse().join('/')
+}
+
+/** The coupon block and the same words for the plain-text version. */
+function voucherParts(voucher: EmailVoucher, label: string) {
+  const service = voucher.type === 'service'
+  const headline = service
+    ? voucher.serviceName?.trim() || 'Um serviço'
+    : voucher.type === 'percent'
+      ? `${voucher.value}% OFF`
+      : `${brl(voucher.value)} OFF`
+  const detail = service ? 'grátis para você' : 'em um atendimento'
+  const expires = `Válido até ${dayLabel(voucher.expiresOn)}`
+  const note = voucher.note?.trim() || null
+  const block: EmailBlock = { kind: 'voucher', label, headline, detail, expires, note }
+  const text = [`${label}: ${headline} ${detail}. ${expires}.`, ...(note ? [note] : [])]
+  return { block, text, headline, detail }
+}
+
+/** How to use a voucher: booking online picks it at the end; anywhere else, just mention it. */
+function voucherSteps(contact: ClinicContact): EmailBlock {
+  const online = Boolean(contact.siteUrl || contact.appCode)
+  return {
+    kind: 'steps',
+    heading: 'Como usar',
+    steps: [
+      online
+        ? {
+            title: 'Agende pelo site ou pelo app Luminix',
+            text: 'Na hora de confirmar o horário, escolha o voucher. O desconto entra sozinho.',
+          }
+        : {
+            title: 'Agende com o espaço',
+            text: 'Pelo WhatsApp ou como você já costuma marcar.',
+          },
+      {
+        title: 'Marcando de outro jeito?',
+        text: 'É só avisar que você tem um voucher. Ele já está no seu cadastro.',
+      },
+    ],
+  }
+}
+
 /** "Sentimos sua falta", with the voucher when the space gives one. */
 export function clientWinbackEmail(
-  input: { to: string; clientName: string; offer: string | null } & ClinicContact,
+  input: { to: string; clientName: string; voucher: EmailVoucher | null } & ClinicContact,
 ) {
   const first = firstName(input.clientName)
   const clinic = escapeHtml(input.clinicName)
+  const gift = input.voucher ? voucherParts(input.voucher, 'Presente para a sua volta') : null
+  const items = contactItems(input, `Olá! Sou ${first}, quero marcar um horário.`)
   return {
     to: input.to,
     tag: 'client_winback' as const,
-    subject: `Saudade de você, ${first}`,
+    subject: gift
+      ? `${first}, um presente para você voltar ao ${input.clinicName} 💗`
+      : `Saudade de você, ${first} 💗`,
     ...fromClinic(input),
     ...renderEmail({
-      preheader: `Faz um tempo que o ${input.clinicName} não vê você.`,
-      eyebrow: escapeHtml(input.clinicName),
-      title: `Que saudade, ${escapeHtml(first)}!`,
+      preheader: gift
+        ? `${gift.headline} ${gift.detail}. Faz tempo que a gente não se vê!`
+        : `Faz um tempo que o ${input.clinicName} não vê você.`,
+      hero: { emoji: '💗', caption: 'Que saudade' },
+      eyebrow: clinic,
+      title: `Faz tempo, ${escapeHtml(first)}!`,
       blocks: [
         {
           kind: 'paragraphs',
           html: [
-            `Faz um tempo que você não aparece no <strong>${clinic}</strong>. Que tal reservar um momento para você?`,
+            `Sentimos sua falta aqui no <strong>${clinic}</strong>. Que tal reservar um tempinho só para você?`,
           ],
         },
-        ...(input.offer
-          ? [
-              {
-                kind: 'highlight' as const,
-                icon: 'sparkles' as const,
-                label: 'Um presente para a sua volta',
-                value: input.offer,
-                note: 'É só mencionar ao agendar.',
-              },
-            ]
-          : []),
+        ...(gift ? [gift.block, voucherSteps(input)] : []),
       ],
-      ...(input.siteUrl ? { button: { label: 'Agendar meu momento', href: input.siteUrl } } : {}),
+      afterButton: items.length
+        ? [{ kind: 'items' as const, heading: 'Fale com a gente', items }]
+        : [],
+      ...(input.siteUrl
+        ? {
+            button: {
+              label: gift ? 'Agendar e usar meu presente' : 'Agendar meu horário',
+              href: input.siteUrl,
+            },
+          }
+        : {}),
       footnote: `Você recebeu este e-mail porque aceitou receber novidades do ${clinic}.`,
       signature: footer,
     }),
     text: [
-      `Que saudade, ${first}!`,
+      `Faz tempo, ${first}!`,
       '',
-      `Faz um tempo que você não aparece no ${input.clinicName}. Que tal marcar um horário?`,
-      ...(input.offer ? ['', input.offer] : []),
-      ...(input.siteUrl ? ['', input.siteUrl] : []),
+      `Sentimos sua falta aqui no ${input.clinicName}. Que tal marcar um horário?`,
+      ...(gift ? ['', ...gift.text] : []),
+      ...(input.siteUrl ? ['', `Agende: ${input.siteUrl}`] : []),
+      ...contactText(input),
     ].join('\n'),
-  }
+  } satisfies OutgoingEmail
 }
 
+/** Birthday greeting for clients who accepted messages, with the space's gift and voucher. */
 export function clientBirthdayEmail(
-  input: { to: string; clientName: string; offer: string | null } & ClinicContact,
+  input: {
+    to: string
+    clientName: string
+    /** What the space wrote as its birthday gift, if anything. */
+    gift: string | null
+    voucher: EmailVoucher | null
+  } & ClinicContact,
 ) {
   const first = firstName(input.clientName)
   const clinic = escapeHtml(input.clinicName)
+  const coupon = input.voucher ? voucherParts(input.voucher, 'Presente de aniversário') : null
+  const gift = input.gift?.trim() || null
+  const items = contactItems(input, `Olá! Sou ${first}, quero marcar um horário.`)
   return {
     to: input.to,
     tag: 'client_birthday',
     subject: `Feliz aniversário, ${first}! 🎉`,
     ...fromClinic(input),
     ...renderEmail({
-      preheader: `O ${input.clinicName} preparou um carinho para o seu dia.`,
-      eyebrow: escapeHtml(input.clinicName),
+      preheader: coupon
+        ? `O ${input.clinicName} tem um presente para você: ${coupon.headline} ${coupon.detail}.`
+        : `O ${input.clinicName} preparou um carinho para o seu dia.`,
+      hero: { emoji: '🎂', caption: 'Hoje é o seu dia' },
+      eyebrow: clinic,
       title: `Feliz aniversário, ${escapeHtml(first)}!`,
       blocks: [
         {
           kind: 'paragraphs',
           html: [
-            `Hoje o dia é seu, e todo mundo aqui no <strong>${clinic}</strong> deseja um ano cheio de saúde, alegria e autocuidado.`,
+            `Todo mundo aqui no <strong>${clinic}</strong> deseja um novo ano cheio de saúde, alegria e muitos momentos de autocuidado.`,
           ],
         },
-        ...(input.offer
+        ...(gift
           ? [
               {
                 kind: 'highlight' as const,
-                icon: 'sparkles' as const,
-                label: 'Presente de aniversário',
-                value: input.offer,
-                note: 'Mostre este e-mail no atendimento ou mencione ao agendar.',
+                icon: 'heart' as const,
+                label: 'Um carinho do espaço',
+                value: gift,
               },
             ]
           : []),
+        ...(coupon ? [coupon.block, voucherSteps(input)] : []),
       ],
-      ...(input.siteUrl ? { button: { label: 'Agendar meu momento', href: input.siteUrl } } : {}),
+      afterButton: items.length
+        ? [{ kind: 'items' as const, heading: 'Fale com a gente', items }]
+        : [],
+      ...(input.siteUrl
+        ? {
+            button: {
+              label: coupon ? 'Agendar e usar meu presente' : 'Agendar meu momento',
+              href: input.siteUrl,
+            },
+          }
+        : {}),
       footnote: `Você recebeu este e-mail porque aceitou receber novidades do ${clinic}.`,
       signature: footer,
     }),
     text: [
       `Feliz aniversário, ${first}!`,
       '',
-      `Todo mundo aqui no ${input.clinicName} deseja um ano cheio de saúde e autocuidado.`,
-      ...(input.offer ? [`Presente: ${input.offer}`] : []),
-      ...(input.siteUrl ? [`Agende: ${input.siteUrl}`] : []),
+      `Todo mundo aqui no ${input.clinicName} deseja um ano cheio de saúde, alegria e autocuidado.`,
+      ...(gift ? ['', gift] : []),
+      ...(coupon ? ['', ...coupon.text] : []),
+      ...(input.siteUrl ? ['', `Agende: ${input.siteUrl}`] : []),
+      ...contactText(input),
     ].join('\n'),
   } satisfies OutgoingEmail
 }
 
+/** A voucher the space gave by hand, in the panel. */
 export function clientVoucherEmail(
   input: ClinicContact & {
     to: string
@@ -388,33 +480,51 @@ export function clientVoucherEmail(
     note?: string | null
   },
 ): OutgoingEmail {
-  const extra = input.note ? ` ${input.note}` : ''
-  const date = input.expiresOn.split('-').reverse().join('/')
-  if (input.type === 'service') {
-    const text = `Olá, ${firstName(input.clientName)}! Você ganhou um voucher de ${input.serviceName ?? 'um serviço'} grátis em ${input.clinicName}. Válido até ${date}. Fale com o espaço para agendar.${extra}`
-    return {
-      to: input.to,
-      subject: 'Você ganhou um serviço grátis',
-      text,
-      html: `<p>${escapeHtml(text)}</p>`,
-      tag: 'client_voucher',
-      ...fromClinic(input),
-    }
-  }
-  const discount =
-    input.type === 'percent'
-      ? `${input.value}%`
-      : new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(
-          input.value / 100,
-        )
-  const text = `Olá, ${firstName(input.clientName)}! Você recebeu um voucher de ${discount} de desconto em ${input.clinicName}. Válido para um atendimento até ${date}. Fale com o espaço para usar.${extra}`
+  const first = firstName(input.clientName)
+  const clinic = escapeHtml(input.clinicName)
+  const coupon = voucherParts(input, 'Seu voucher')
+  const items = contactItems(input, `Olá! Sou ${first}, quero usar meu voucher.`)
   return {
     to: input.to,
-    subject: 'Você recebeu um voucher',
-    text,
-    html: `<p>${escapeHtml(text)}</p>`,
     tag: 'client_voucher',
+    subject:
+      input.type === 'service'
+        ? `${first}, você ganhou ${coupon.headline} grátis 🎁`
+        : `${first}, você ganhou ${coupon.headline} no ${input.clinicName} 🎁`,
     ...fromClinic(input),
+    ...renderEmail({
+      preheader: `${coupon.headline} ${coupon.detail}. Válido até ${dayLabel(input.expiresOn)}.`,
+      hero: { emoji: '🎁', caption: 'Um presente para você' },
+      eyebrow: clinic,
+      title: `${escapeHtml(first)}, você ganhou um voucher!`,
+      blocks: [
+        {
+          kind: 'paragraphs',
+          html: [
+            `O <strong>${clinic}</strong> preparou um mimo especial para o seu próximo horário.`,
+          ],
+        },
+        coupon.block,
+        voucherSteps(input),
+      ],
+      afterButton: items.length
+        ? [{ kind: 'items' as const, heading: 'Fale com a gente', items }]
+        : [],
+      ...(input.siteUrl
+        ? { button: { label: 'Agendar e usar meu voucher', href: input.siteUrl } }
+        : {}),
+      footnote: `Você recebeu este e-mail porque é cliente do ${clinic}.`,
+      signature: footer,
+    }),
+    text: [
+      `${first}, você ganhou um voucher!`,
+      '',
+      `O ${input.clinicName} preparou um mimo especial para o seu próximo horário.`,
+      '',
+      ...coupon.text,
+      ...(input.siteUrl ? ['', `Agende: ${input.siteUrl}`] : []),
+      ...contactText(input),
+    ].join('\n'),
   }
 }
 

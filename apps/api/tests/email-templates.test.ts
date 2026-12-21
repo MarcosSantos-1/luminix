@@ -60,7 +60,13 @@ const all: [string, OutgoingEmail][] = [
   ['reminder', appointmentReminderEmail(appointment)],
   [
     'birthday',
-    clientBirthdayEmail({ to: 'ana@example.com', clientName: 'Ana', offer: '15% off', ...contact }),
+    clientBirthdayEmail({
+      to: 'ana@example.com',
+      clientName: 'Ana',
+      gift: null,
+      voucher: { type: 'percent', value: 15, expiresOn: '2027-01-08' },
+      ...contact,
+    }),
   ],
   [
     'password reset',

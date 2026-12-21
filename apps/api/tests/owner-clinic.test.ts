@@ -246,4 +246,21 @@ describe('first owner clinic', () => {
     expect((await create('b', { name: 'Clínica B' })).statusCode).toBe(403)
     expect((await database.query('SELECT id FROM luminix.clinics')).rows).toHaveLength(2)
   })
+  it('opens a new draft when the first space was archived, keeping the archived one', async () => {
+    const first = (await create('c', { name: 'Clínica C' })).json().clinic.id
+    // Removed by the platform (0183): the account was stuck with 403 until 0187.
+    await database.query("UPDATE luminix.clinics SET status = 'archived' WHERE id = $1", [first])
+    const again = await create('c', { name: 'Clínica C nova' })
+    expect(again.statusCode).toBe(201)
+    const second = again.json().clinic.id
+    expect(second).not.toBe(first)
+    expect(again.json().clinic.status).toBe('draft')
+    // A retry returns the same new draft; the archived space keeps its status.
+    const retry = await create('c', { name: 'Clínica C nova' })
+    expect(retry.statusCode).toBe(200)
+    expect(retry.json().clinic.id).toBe(second)
+    expect(
+      (await database.query('SELECT status FROM luminix.clinics WHERE id = $1', [first])).rows[0],
+    ).toEqual({ status: 'archived' })
+  })
 })

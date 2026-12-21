@@ -1181,7 +1181,39 @@ describe('área do cliente', () => {
       ana,
     ])
     await db.exec('SET ROLE luminix_api')
-    expect(await homeOffer()).toEqual({ feeCents: 2500, days: [weekday], serviceIds: [solo] })
+    expect(await homeOffer()).toEqual({
+      feeCents: 2500,
+      days: [weekday],
+      serviceIds: [solo],
+      homeOnly: false,
+    })
+    // No studio (0186): a visit "no espaço" is refused and the page says so.
+    await db.exec('RESET ROLE')
+    await connection.query(
+      'UPDATE luminix.clinic_profiles SET home_only = true WHERE clinic_id = $1',
+      [clinicA],
+    )
+    await db.exec('SET ROLE luminix_api')
+    expect(await homeOffer()).toMatchObject({ homeOnly: true })
+    const atStudio = {
+      serviceId: body.serviceId,
+      localStartsAt: body.localStartsAt,
+      paymentMethod: 'local',
+    }
+    const refused = await call(
+      'cliente-4',
+      'POST',
+      `/client/spaces/${slugA}/appointments`,
+      atStudio,
+    )
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json().error).toBe('Home only')
+    await db.exec('RESET ROLE')
+    await connection.query(
+      'UPDATE luminix.clinic_profiles SET home_only = false WHERE clinic_id = $1',
+      [clinicA],
+    )
+    await db.exec('SET ROLE luminix_api')
     // Another weekday has no home times.
     const other = new Date(start.getTime() + 7 * 86_400_000 + (weekday === 5 ? -1 : 1) * 86_400_000)
       .toISOString()
