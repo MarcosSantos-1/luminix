@@ -7,10 +7,12 @@ import { initializeAuth, type Auth } from 'firebase/auth'
 // @ts-expect-error see above
 import { getReactNativePersistence } from 'firebase/auth'
 import { firebaseConfig } from './firebase-config'
+import { DEMO, demoAuth } from './demo'
 
 let auth: Auth | null = null
 
 export function clientAuth(): Auth {
+  if (DEMO) return demoAuth as unknown as Auth
   if (auth) return auth
   const app = getApps().length ? getApp() : initializeApp(firebaseConfig())
   auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) })

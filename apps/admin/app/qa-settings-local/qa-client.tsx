@@ -32,6 +32,15 @@ import { SiteEditor } from '@/components/site-editor/site-editor'
 import { SiteEditorTour } from '@/components/site-editor/site-editor-tour'
 import { SpaceThemeProvider } from '@/components/space-theme'
 import '@/app/dashboard/manager.css'
+import {
+  demoAccess,
+  demoAgenda,
+  demoClients,
+  demoCreatives,
+  demoDashboard,
+  demoInventory,
+  demoProfile,
+} from './demo-fixtures'
 
 const web = 'http://localhost:3001'
 const services = [
@@ -1292,12 +1301,14 @@ export default function QASettings({
   view,
   tab,
   section,
+  demo = false,
 }: {
   view: 'settings' | 'editor'
   tab?: string
   section?: string
+  demo?: boolean
 }) {
-  const api = useMemo<ClinicApi>(() => {
+  const baseApi = useMemo<ClinicApi>(() => {
     const planned = new Map<string, PlanPiece>()
     const savedPosts = new Map<string, Record<string, unknown>>()
     const removedPosts = new Set<string>()
@@ -1327,7 +1338,7 @@ export default function QASettings({
     return {
       ready: true,
       async get<T>(path: string, query?: Record<string, string>) {
-        await wait(700)
+        await wait(demo ? 120 : 700)
         if (path === 'slug' && query?.check) {
           const taken = ['lumiere', 'studio'].includes(query.check)
           return {
@@ -1895,10 +1906,40 @@ export default function QASettings({
       },
     }
   }, [])
+  if (demo && typeof window !== 'undefined' && !(window as { __demoIntro?: boolean }).__demoIntro) {
+    // Prints sem as introduções de cada seção: tudo já "visto".
+    ;(window as { __demoIntro?: boolean }).__demoIntro = true
+    const original = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key: string) {
+      return key.startsWith('luminix:intro:') ? '1' : original.call(this, key)
+    }
+  }
+  const qaAccessNow = demo ? demoAccess : qaAccess
+  const api = useMemo<ClinicApi>(() => {
+    if (!demo) return baseApi
+    return {
+      ...baseApi,
+      async get<T>(path: string, query?: Record<string, string>) {
+        if (path === 'notices') return { notices: [] } as T
+        if (path === 'first-steps')
+          return { services: 8, hours: true, published: true, clients: 140, appointments: 60, completed: true } as T
+        if (path === 'clients')
+          return { canSeeMoney: true, canIssueVouchers: true, clients: demoClients } as T
+        const result = (await baseApi.get<T>(path, query)) as Record<string, unknown>
+        if (path === 'agenda') return { ...result, appointments: demoAgenda() } as T
+        if (path === 'dashboard') return demoDashboard(result) as T
+        if (path === 'profile') return demoProfile(result) as T
+        if (path === 'billing') return { ...result, access: demoAccess } as T
+        if (path === 'inventory') return demoInventory(result) as T
+        if (path.startsWith('marketing')) return demoCreatives(result) as T
+        return result as T
+      },
+    }
+  }, [baseApi, demo])
   const clinic = {
     id: '00000000-0000-4000-8000-000000000000',
-    name: 'Studio Lumière',
-    slug: 'studio-lumiere',
+    name: demo ? 'Aurora Lume Estética' : 'Studio Lumière',
+    slug: demo ? 'aurora-lume' : 'studio-lumiere',
     status: 'active',
   }
   return (
@@ -1913,7 +1954,7 @@ export default function QASettings({
           <ManagerHome
             clinicName={clinic.name}
             trialEndsAt={qaAgo(-8)}
-            access={qaAccess}
+            access={qaAccessNow}
             canPay
             userName="Maria"
             canManageSettings

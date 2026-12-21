@@ -1,4 +1,5 @@
 import { devicePushToken } from './push'
+import { DEMO, demoListen } from './demo'
 import { openPayment } from './payment-browser'
 import { AppState, Linking } from 'react-native'
 // Client state backed by Firebase Authentication and the Luminix API (`/client/*`, ADR-029).
@@ -886,7 +887,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(
     () =>
-      onAuthStateChanged(clientAuth(), (current) => {
+      (DEMO ? (demoListen as unknown as typeof onAuthStateChanged) : onAuthStateChanged)(clientAuth(), (current) => {
         setAccountError(null)
         if (!current) {
           setUser(null)
