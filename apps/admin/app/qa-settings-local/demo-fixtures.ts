@@ -134,6 +134,7 @@ export function demoAgenda() {
         client_id: client.id,
         client_name: client.display_name,
         client_phone: client.contact_phone,
+        client_photo_url: client.photo_url,
         client_notes: client.notes,
         service_name: service,
         professional_name: team[n % team.length],
@@ -158,6 +159,7 @@ export function demoDashboard(base: Record<string, unknown>) {
     clientId: row.client_id,
     client: row.client_name,
     phone: row.client_phone,
+    photoUrl: row.client_photo_url,
     clientNotes: row.client_notes,
     notes: null,
     warnings: [],
@@ -184,6 +186,12 @@ export function demoDashboard(base: Record<string, unknown>) {
     ],
     appointments,
     upcoming: [],
+    activity: [
+      { entity: 'appointments', action: 'INSERT', label: 'Natália Brandão', detail: 'Microagulhamento · hoje 14:30', createdAt: new Date(Date.now() - 4 * 60000).toISOString() },
+      { entity: 'finance_entries', action: 'INSERT', label: 'Hidratação facial · Juliana Prado', detail: '120,00', createdAt: new Date(Date.now() - 35 * 60000).toISOString() },
+      { entity: 'clinic_clients', action: 'INSERT', label: 'Débora Santana', detail: null, createdAt: new Date(Date.now() - 3 * 3600000).toISOString() },
+      { entity: 'inventory_movements', action: 'INSERT', label: 'Ácido hialurônico', detail: 'Saída · saldo 2', createdAt: new Date(Date.now() - 20 * 3600000).toISOString() },
+    ],
   }
 }
 
@@ -257,4 +265,80 @@ export function demoCreatives<T>(value: T, counter = { n: 0 }): T {
       Object.entries(value).map(([key, item]) => [key, demoCreatives(item, counter)]),
     ) as T
   return value
+}
+
+type Piece = Record<string, unknown>
+const feedArts: [string, string, string, string, string][] = [
+  // arquivo, título da campanha, manchete, subtítulo, legenda
+  ['feed-limpeza-de-pele', 'Limpeza de pele', 'Pele em pausa', 'Limpeza de pele profunda', 'Um momento só seu. Agende sua limpeza de pele profunda e saia com a pele leve e luminosa.'],
+  ['feed-ano-novo', 'Ano novo, pele nova', 'Ano novo, pele nova', '20% off em todos os faciais', 'Comece o ano cuidando de você: 20% off em todos os faciais até 31/01. Garanta o seu horário.'],
+  ['feed-peeling', 'Peeling de diamante', 'Brilho renovado', 'Peeling de diamante com 15% off', 'Pele renovada, brilho imediato. Peeling de diamante com 15% off este mês.'],
+  ['feed-depilacao-laser', 'Depilação a laser', 'Pele lisa o ano todo', 'Depilação a laser', 'Diga adeus à lâmina. Pacotes de depilação a laser com desconto.'],
+  ['feed-dia-de-spa', 'Dia de spa', 'Seu dia de spa', 'Massagem relaxante · 60 min', 'Desacelere. Reserve sua massagem relaxante de 60 minutos.'],
+]
+const bannerArts: [string, string, number][] = [
+  ['banner-ano-novo', 'Ano novo, pele nova', 9],
+  ['banner-limpeza-de-pele', 'Limpeza de pele', 14],
+  ['banner-depilacao', 'Depilação a laser', 20],
+]
+
+export function demoCampaigns(base: { campaigns: Record<string, unknown>[] } & Record<string, unknown>) {
+  const pieces = base.campaigns[0].pieces as Piece[]
+  const feed = pieces[0]
+  const banner = pieces[3]
+  const withImage = (piece: Piece, id: string, file: string, extra: Piece = {}) => ({
+    ...piece,
+    ...extra,
+    id,
+    creativeId: id,
+    status: 'ready',
+    issues: [],
+    approval: 'approved',
+    thumbUrl: `/demo-dev/${file}.webp`,
+    imageUrl: `/demo-dev/${file}.webp`,
+    downloadUrl: `/demo-dev/${file}.webp`,
+  })
+  const campaigns = feedArts.map(([file, title, headline, subtitle, caption], index) => {
+    const related = bannerArts.find(([bannerFile]) => bannerFile.endsWith(file.replace('feed-', '').replace('depilacao-laser', 'depilacao')))
+    return {
+      ...base.campaigns[0],
+      id: `demo-c${index}`,
+      title,
+      idea: '',
+      caption,
+      createdAt: new Date(Date.now() - index * 2 * DAY).toISOString(),
+      pieces: [
+        withImage(feed, `demo-p${index}`, file, {
+          format: 'portrait',
+          caption,
+          content: { headline, subtitle, cta: 'Agende' },
+        }),
+        ...(related
+          ? [
+              withImage(banner, `demo-b${index}`, related[0], {
+                format: 'banner',
+                appBanner: 'approved',
+                bannerUntil: iso(new Date(Date.now() + related[2] * DAY)),
+                activeDays: 3,
+                archived: false,
+              }),
+            ]
+          : []),
+      ],
+    }
+  })
+  return { ...base, campaigns }
+}
+
+export function demoBanners(base: Record<string, unknown>) {
+  return {
+    ...base,
+    banners: bannerArts.map(([file, title, days], index) => ({
+      id: `demo-b${index}`,
+      title,
+      status: 'approved',
+      endsOn: iso(new Date(Date.now() + days * DAY)),
+      thumbUrl: `/demo-dev/${file}.webp`,
+    })),
+  }
 }

@@ -36,6 +36,8 @@ import {
   demoAccess,
   demoAgenda,
   demoClients,
+  demoBanners,
+  demoCampaigns,
   demoCreatives,
   demoDashboard,
   demoInventory,
@@ -1926,11 +1928,24 @@ export default function QASettings({
         if (path === 'clients')
           return { canSeeMoney: true, canIssueVouchers: true, clients: demoClients } as T
         const result = (await baseApi.get<T>(path, query)) as Record<string, unknown>
-        if (path === 'agenda') return { ...result, appointments: demoAgenda() } as T
+        if (path === 'agenda')
+          return {
+            ...result,
+            appointments: demoAgenda(),
+            clients: demoClients.map((client) => ({
+              id: client.id,
+              display_name: client.display_name,
+              contact_phone: client.contact_phone,
+              photo_url: client.photo_url,
+            })),
+          } as T
         if (path === 'dashboard') return demoDashboard(result) as T
         if (path === 'profile') return demoProfile(result) as T
         if (path === 'billing') return { ...result, access: demoAccess } as T
         if (path === 'inventory') return demoInventory(result) as T
+        if (path === 'marketing/ai/campaigns')
+          return demoCampaigns(result as Parameters<typeof demoCampaigns>[0]) as T
+        if (path === 'marketing/ai/app-banners') return demoBanners(result) as T
         if (path.startsWith('marketing')) return demoCreatives(result) as T
         return result as T
       },
