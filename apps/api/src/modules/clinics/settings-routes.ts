@@ -196,6 +196,64 @@ export function clinicSettingsRoutes(
       ),
   )
 
+  // Which Luminix messages reach the owner's WhatsApp (0188); all on until switched off.
+  const ownerWhatsappKinds = ['agenda', 'report', 'payments', 'art'] as const
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/settings/owner-whatsapp',
+    { schema: { params } },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      return authorized(request, reply, 'settings:manage', async (connection, tenant) => {
+        const row = (
+          await connection.query(
+            `SELECT coalesce(whatsapp_phone, contact_phone) AS phone, owner_whatsapp_muted AS muted
+               FROM luminix.clinic_profiles WHERE clinic_id = $1`,
+            [tenant.clinicId],
+          )
+        ).rows[0]
+        const muted = new Set((row?.muted ?? []) as string[])
+        return {
+          phone: row?.phone ? String(row.phone) : null,
+          kinds: Object.fromEntries(ownerWhatsappKinds.map((kind) => [kind, !muted.has(kind)])),
+        }
+      })
+    },
+  )
+
+  app.put<{ Params: { clinicId: string }; Body: { kind: string; enabled: boolean } }>(
+    '/clinics/:clinicId/settings/owner-whatsapp',
+    {
+      schema: {
+        params,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'enabled'],
+          properties: {
+            kind: { type: 'string', enum: [...ownerWhatsappKinds] },
+            enabled: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(
+        request,
+        reply,
+        'settings:manage',
+        async (connection, tenant) => {
+          await connection.query('SELECT luminix.staff_set_owner_whatsapp($1::uuid, $2, $3)', [
+            tenant.clinicId,
+            request.body.kind,
+            request.body.enabled,
+          ])
+          return { saved: true }
+        },
+        undefined,
+        true,
+      ),
+  )
+
   app.get<{ Params: { clinicId: string } }>(
     '/clinics/:clinicId/payments/in-app',
     { schema: { params } },

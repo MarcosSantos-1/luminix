@@ -26,6 +26,7 @@ const trustedClinicArgument: Record<string, string> = {
   gifts_enabled: 'read: configuration',
   home_service_ids: 'read: configuration',
   marketing_check_budget: 'read: monthly budget',
+  owner_whatsapp_muted: 'read: configuration (yes or no for the notice sender)',
   package_payment_options: 'read: configuration',
   service_requires_deposit: 'read: configuration',
   clinic_client_anamnesis_summary: 'read: called with the client scope or staff tenant only',

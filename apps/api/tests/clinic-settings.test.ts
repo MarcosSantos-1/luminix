@@ -249,6 +249,33 @@ describe('profile editing', () => {
   })
 })
 
+describe('owner WhatsApp messages', () => {
+  it('starts all on, switches one off for the own clinic only and tells the sender', async () => {
+    const url = (label: string) => `/clinics/${id(label)}/settings/owner-whatsapp`
+    const read = async () =>
+      (await app.inject({ method: 'GET', url: url('a'), headers: as('a') })).json()
+    expect((await read()).kinds).toEqual({ agenda: true, report: true, payments: true, art: true })
+    const put = (label: string, target: string, payload: object) =>
+      app.inject({ method: 'PUT', url: url(target), headers: as(label), payload })
+    expect((await put('a', 'a', { kind: 'agenda', enabled: false })).statusCode).toBe(200)
+    expect((await put('a', 'a', { kind: 'agenda', enabled: false })).statusCode).toBe(200)
+    expect((await put('a', 'a', { kind: 'news', enabled: false })).statusCode).toBe(400)
+    expect((await put('b', 'a', { kind: 'report', enabled: false })).statusCode).toBe(403)
+    expect((await read()).kinds).toMatchObject({ agenda: false, report: true })
+    const muted = async (kind: string) =>
+      (
+        await connection.query('SELECT luminix.owner_whatsapp_muted($1::uuid, $2) AS m', [
+          id('a'),
+          kind,
+        ])
+      ).rows[0].m
+    expect(await muted('agenda')).toBe(true)
+    expect(await muted('report')).toBe(false)
+    expect((await put('a', 'a', { kind: 'agenda', enabled: true })).statusCode).toBe(200)
+    expect(await muted('agenda')).toBe(false)
+  })
+})
+
 describe('booking rules editing', () => {
   it('saves rules and per-service deposits of the same clinic only', async () => {
     const service = { id: clinics.get('a')!.service }

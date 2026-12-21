@@ -598,6 +598,8 @@ export function HoursStep({
               fill
               sizes="72px"
             />
+          ) : homeOnly ? (
+            <House size={26} />
           ) : (
             <Building2 size={26} />
           )}
@@ -606,7 +608,15 @@ export function HoursStep({
           <small className="ob2-hours-person-kicker">
             {unified ? 'Um horário só' : 'Comece por aqui'}
           </small>
-          <strong>{unified ? `Espaço & ${unifiedName}` : 'Clínica'}</strong>
+          <strong>
+            {unified
+              ? homeOnly
+                ? solo
+                  ? 'Seu horário'
+                  : `Horário de ${unifiedName}`
+                : `Espaço & ${unifiedName}`
+              : 'Clínica'}
+          </strong>
           <small>{scheduleSummary(ready.businessHours)}</small>
         </span>
         <span className="ob2-choice-mark is-single" aria-hidden />
@@ -649,7 +659,12 @@ export function HoursStep({
 
   return (
     <div className="ob2-stack ob2-hours-step">
-      {unified ? (
+      {unified && homeOnly ? (
+        <p className="ob2-hours-lead">
+          Como o atendimento é só a domicílio, é um horário só: os dias e horários em que{' '}
+          {solo ? 'você vai' : `${unifiedName} vai`} até as clientes.
+        </p>
+      ) : unified ? (
         <p className="ob2-hours-lead">
           Como só {solo ? 'você atende' : `${unifiedName} atende`}, é um horário só: os dias, os
           horários e os intervalos valem para o espaço e para {solo ? 'você' : unifiedName}.
@@ -674,11 +689,15 @@ export function HoursStep({
           <div className="ob2-hours-head" data-field="hours">
             <div className="ob2-hours-block">
               <h2 className="ob2-hours-editor-title">
-                {editingClinic
-                  ? 'Dias em que a clínica abre'
-                  : solo
-                    ? 'Dias em que você trabalha'
-                    : `Dias em que ${personName ?? 'esta pessoa'} trabalha`}
+                {editingClinic && homeOnly
+                  ? solo
+                    ? 'Dias em que você atende'
+                    : 'Dias de atendimento'
+                  : editingClinic
+                    ? 'Dias em que a clínica abre'
+                    : solo
+                      ? 'Dias em que você trabalha'
+                      : `Dias em que ${personName ?? 'esta pessoa'} trabalha`}
               </h2>
               <p className="ob2-hours-hint">Ligue o dia e escolha o horário.</p>
               {editingClinic ? null : (

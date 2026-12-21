@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { ArrowRight, Rocket, Wallet } from 'lucide-react'
 import { ReceiptsLink } from '@/components/payments/receipts-link'
 import { DepositTab } from '../settings/deposit-tab'
+import { OwnerWhatsappSettings } from '../settings/owner-whatsapp-settings'
 import { EvaluationSettings } from '../settings/evaluation-settings'
 import { PersonalizationSettings } from '../settings/personalization-settings'
 import { ProfileSettings } from '../settings/profile-settings'
@@ -58,6 +59,7 @@ export function ClinicSettings({
       {(tab === 'espaco' || tab === 'contato') && (
         <ProfileSettings clinicId={clinic.id} tab={tab} />
       )}
+      {tab === 'contato' && <OwnerWhatsappSettings clinicId={clinic.id} />}
       {tab === 'vitrine' && (
         <SiteSettings
           clinicId={clinic.id}

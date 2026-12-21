@@ -954,6 +954,16 @@ export function whatsappRoutes(
     },
   )
   // Returns how many messages the provider accepted. Safe to run twice: each notice is claimed.
+  // Messages to the owner she can switch off in Configurações → Contato (0188). Art she asks
+  // for on WhatsApp is an answer, not a notice, so it always goes.
+  const ownerKind = new Map<typeof clientNotices, string>([
+    [agendaNotices, 'agenda'],
+    [reportNotices, 'report'],
+    [depositChecks, 'payments'],
+    [giftChecks, 'payments'],
+    [depositReturns, 'payments'],
+    [artNotices, 'art'],
+  ])
   async function sendNotices(
     via: Channel,
     build: typeof clientNotices,
@@ -963,6 +973,17 @@ export function whatsappRoutes(
     let accepted = 0
     if (!pool || (!via.open && !via.phones.length)) return accepted
     try {
+      const kind = ownerKind.get(build)
+      if (
+        kind &&
+        (
+          await db.query('SELECT luminix.owner_whatsapp_muted($1::uuid, $2) AS muted', [
+            clinicId,
+            kind,
+          ])
+        ).rows[0]?.muted === true
+      )
+        return accepted
       for (const notice of await build(pool, via, clinicId, identityId)) {
         const status = await dispatch(db, via, notice.key, notice.message)
         if (status !== 'accepted') continue

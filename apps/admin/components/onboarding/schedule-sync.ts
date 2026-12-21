@@ -121,7 +121,11 @@ export function clampToClinic(day: DaySchedule, clinic: DaySchedule | undefined)
 
 /** Only one person attends and nobody goes to clients' homes: she and the space are one thing. */
 export function isOneAttendant(payload: Payload) {
-  return payload.professionals.length === 1 && payload.clinic.homeService !== true
+  // Home visits mark days per person, except with no studio: then every open day is a home day.
+  return (
+    payload.professionals.length === 1 &&
+    (payload.clinic.homeService !== true || payload.clinic.noPhysicalAddress === true)
+  )
 }
 
 /** Same days and opening hours as `source`, keeping `own` breaks that still fit. */

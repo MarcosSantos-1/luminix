@@ -943,10 +943,12 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
         onBack={() => navigateTo(step - 1)}
         onSelectStep={navigateTo}
         heading={
-          stepInfo[step]?.key === 'schedule' &&
-          payload.clinic.homeService &&
-          payload.clinic.noPhysicalAddress
-            ? { title: 'Onde você atende?', text: 'Só a cidade basta.' }
+          payload.clinic.homeService && payload.clinic.noPhysicalAddress
+            ? stepInfo[step]?.key === 'schedule'
+              ? { title: 'Onde você atende?', text: 'Só a cidade basta.' }
+              : stepInfo[step]?.key === 'hours'
+                ? { title: 'Quando você atende?', text: '' }
+                : undefined
             : undefined
         }
       >

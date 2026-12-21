@@ -64,7 +64,6 @@ import {
   formatDuration,
   formatMoney,
   formatMoneyAmount,
-  parseMoneyInput,
   intimateAudiencesFor,
   isAudience,
   professionalAvatarSrc,
@@ -1134,11 +1133,19 @@ export function ServicesStep({
             <GlassField
               label={service.priceType === 'from' ? 'Valor inicial' : 'Valor'}
               icon={<Banknote size={18} />}
-              inputMode="decimal"
+              inputMode="numeric"
               isDisabled={service.priceType === 'quote'}
-              value={service.priceType === 'quote' ? '' : formatMoneyAmount(service.priceCents)}
+              value={
+                service.priceType === 'quote' || !service.priceCents
+                  ? ''
+                  : formatMoneyAmount(service.priceCents)
+              }
               placeholder="0,00"
-              onChange={(value) => update({ priceCents: parseMoneyInput(value) })}
+              onChange={(value) => {
+                // Cash-register typing: only digits count, as cents (1-2-0 → 1,20).
+                const cents = Math.min(99999999, Number(value.replace(/\D/g, '')))
+                update({ priceCents: cents || 0 })
+              }}
             />
             <GlassSelect
               label="Quanto tempo dura"
@@ -1164,6 +1171,18 @@ export function ServicesStep({
               }
               onChange={(audience) => update({ audience, audienceChosen: true })}
             />
+            <Button
+              className="ob2-cta ob2-save-service"
+              fullWidth
+              onPress={() => {
+                // Every change is already kept in the draft; this only confirms and closes.
+                setIndex(null)
+                editor.close()
+                toast.success('Serviço salvo')
+              }}
+            >
+              <Check size={18} aria-hidden /> Salvar serviço
+            </Button>
             <Button
               className="ob2-remove-service"
               onPress={() => {
