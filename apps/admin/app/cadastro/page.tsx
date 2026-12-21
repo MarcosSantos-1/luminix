@@ -122,7 +122,10 @@ export default function CadastroPage() {
         signal: AbortSignal.timeout(20_000),
       })
       if (!response.ok) throw new Error('Unavailable')
-      if (!user.displayName?.trim()) await updateProfile(user, { displayName: contact.name })
+      // The name she types wins over the one Google or Apple brought (shown in "Olá, ...").
+      const name = contact.name.trim()
+      if (name && name !== user.displayName?.trim())
+        await updateProfile(user, { displayName: name }).catch(() => undefined)
       router.replace(`/c/${clinicRef(asking.clinic)}/onboarding`)
     } catch {
       setSaving(false)

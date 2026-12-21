@@ -1,5 +1,6 @@
 'use client'
 
+import { updateProfile } from 'firebase/auth'
 import { Button, Spinner, toast } from '@heroui/react'
 import { ArrowRight } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -752,6 +753,10 @@ function OnboardingFlow({ preview }: { preview: boolean }) {
       const done = (await response.json().catch(() => null)) as {
         inAppWaitingStripe?: boolean
       } | null
+      // Her name in the onboarding is the one the panel greets, not the Google account's.
+      const ownerName = payload?.ownerName.trim()
+      if (ownerName && ownerName !== user.displayName?.trim())
+        await updateProfile(user, { displayName: ownerName }).catch(() => undefined)
       // ADR-056: Stripe has not received the sign-up yet, so the space starts receiving outside
       // the app; Recebimentos turns it on once the form is sent.
       if (done?.inAppWaitingStripe)
