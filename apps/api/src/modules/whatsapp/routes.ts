@@ -9,7 +9,14 @@ import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clin
 import { uuidSchema } from '../../shared/tenant/route-helpers.js'
 import { r2MarketingStorage } from '../marketing/engine/storage.js'
 import { cloud, cloudWebhook, phoneKey } from './cloud.js'
-import { fromZapster, mediaFromZapster, shapeOf, zapster, type ZapsterEvent } from './zapster.js'
+import {
+  clientChip,
+  fromZapster,
+  mediaFromZapster,
+  shapeOf,
+  zapster,
+  type ZapsterEvent,
+} from './zapster.js'
 import { ownerPhoto, type Photo } from './before-after.js'
 import { parseAction, runAction } from './actions.js'
 import { agendaNotices, ownerAgenda } from './agenda.js'
@@ -157,22 +164,33 @@ export function whatsappRoutes(
     )
   )
     throw new Error('Clinic configured on two WhatsApp providers')
-  if (!pool || (!official && !configured.length)) return
+  const chip = clientChip()
+  if (chip && zap.some((c) => c.hook === chip.hook))
+    throw new Error('WhatsApp client chip reuses a Zapster webhook')
+  if (!pool || (!official && !chip && !configured.length)) return
+  // With the second chip, no other number talks to clients: only the support one stays.
+  if (chip) {
+    for (let i = configured.length - 1; i >= 0; i--)
+      if (configured[i]!.clinicId) configured.splice(i, 1)
+    official?.channels.splice(0)
+  }
+  const sharedNumber = chip ?? official
+  const chipSpaces: Channel[] = []
   // Spaces on the shared number come from the database (on by default, the manager switches it
   // off in the panel): no secret and no restart per space. Entries of the secret and spaces on
   // another provider keep precedence.
   const fixed = new Set(configured.flatMap((c) => (c.clinicId ? [c.clinicId] : [])))
   const dynamic = new Set<Channel>()
   async function syncOfficial() {
-    if (!official) return
+    if (!sharedNumber) return
     try {
       const rows = (
         await db.query('SELECT clinic_id, identity_id FROM luminix.whatsapp_enabled_clinics()')
       ).rows as { clinic_id: string; identity_id: string | null }[]
       const next = rows
         .filter((row) => row.identity_id && !fixed.has(row.clinic_id))
-        .map((row) => official.channelFor(row.clinic_id, row.identity_id!))
-      for (const list of [configured, official.channels]) {
+        .map((row) => sharedNumber.channelFor(row.clinic_id, row.identity_id!))
+      for (const list of [configured, chip ? chipSpaces : official!.channels]) {
         for (let i = list.length - 1; i >= 0; i--) if (dynamic.has(list[i]!)) list.splice(i, 1)
         list.push(...next)
       }
@@ -514,6 +532,65 @@ export function whatsappRoutes(
     await dispatch(db, channel, 'in:' + m.id, { number: m.number, text })
     return reply.code(204).send()
   }
+  /** A client wrote to the number shared by every space (official or the second chip). */
+  async function answerShared(
+    m: { id: string; number: string; text: string; raw: string },
+    spaces: Channel[],
+    send: (message: Message) => Promise<unknown>,
+  ) {
+    const allowed = spaces.filter(
+      (c) => c.open || c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
+    )
+    if (!allowed.length) return
+    const answerOnce = async (message: Message) => {
+      const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
+      const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [ref])
+      if (!claimed.rows[0]?.claimed) return
+      await send(message)
+      await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
+    }
+    // Replies to notices (SIM, REMARCAR, RECEBI): before anything that would start a menu.
+    const action = parseAction(m.text)
+    if (action) {
+      for (const space of allowed) {
+        if (!space.clinicId || !space.identityId) continue
+        const outcome = await runAction(pool!, space.clinicId, space.identityId, m.number, action)
+        if (!outcome) continue
+        await answerOnce({ number: m.number, text: outcome.reply })
+        const also = outcome.also
+        if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
+        // What the answer changed (a Pix not found) reaches the client right away.
+        if (space.clinicId) void noticesNow(space.clinicId)
+        return
+      }
+    }
+    const art = await ownerArt(artDeps, {
+      spaces: spacesFor(m.number, spaces),
+      number: m.number,
+      text: m.raw,
+      messageId: m.id,
+    })
+    if (art) return answerOnce(art)
+    // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
+    const chat = await bookingChat(chatDeps, {
+      clinics: spaces.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
+      shared: true,
+      number: m.number,
+      text: m.text,
+      messageId: m.id,
+    })
+    if (chat) return answerOnce(chat)
+    // The shared number never picks a space from the sender's phone: the message must name it.
+    let text =
+      'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
+    const slug = /luminix\.beauty\/c\/([a-z0-9-]+)/.exec(m.text)?.[1]
+    if (slug) {
+      const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + slug })
+      if (catalog.statusCode === 200)
+        text = `Veja os serviços e horários e conclua sua reserva: https://luminix.beauty/c/${slug}/servicos`
+    }
+    await answerOnce({ number: m.number, text })
+  }
   app.post<{ Body: Event }>('/webhooks/uazapi', { bodyLimit: 256000 }, async (req, reply) => {
     const channel = unofficial.find((c) => matches(c.token!, req.body?.token))
     return channel ? handle(channel, req.body, reply) : reply.code(401).send()
@@ -523,6 +600,18 @@ export function whatsappRoutes(
     // The path is the credential: keep it out of the request log.
     { bodyLimit: 256000, logLevel: 'silent' },
     async (req, reply) => {
+      if (chip && matches(chip.hook!, req.params.hook)) {
+        const event = fromZapster(req.body ?? {}, [])
+        const m = event && incoming(event)
+        if (m)
+          try {
+            await answerShared(m, chipSpaces, (message) => chip.send(message, 'in:' + m.id))
+          } catch (error) {
+            app.log.warn({ event: 'whatsapp_reply_failed', error: (error as Error).message })
+            throw error
+          }
+        return reply.code(204).send()
+      }
       const channel = zap.find((c) => matches(c.hook!, req.params.hook))
       if (!channel) return reply.code(401).send()
       const media = mediaFromZapster(req.body ?? {}, channel.phones)
@@ -549,74 +638,7 @@ export function whatsappRoutes(
     cloudWebhook(
       app,
       official,
-      async (m) => {
-        const allowed = official.channels.filter(
-          (c) => c.open || c.phones.some((p) => phoneKey(p) === phoneKey(m.number)),
-        )
-        if (!allowed.length) return
-        const answerOnce = async (message: Message) => {
-          const ref = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
-          const claimed = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
-            ref,
-          ])
-          if (!claimed.rows[0]?.claimed) return
-          await official.reply(message)
-          await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [ref])
-        }
-        // Replies to notices (SIM, REMARCAR, RECEBI): before anything that would start a menu.
-        const action = parseAction(m.text)
-        if (action) {
-          for (const space of allowed) {
-            if (!space.clinicId || !space.identityId) continue
-            const outcome = await runAction(
-              pool,
-              space.clinicId,
-              space.identityId,
-              m.number,
-              action,
-            )
-            if (!outcome) continue
-            await answerOnce({ number: m.number, text: outcome.reply })
-            const also = outcome.also
-            if (also && allows(space, also.number)) await dispatch(db, space, 'also:' + m.id, also)
-            // What the answer changed (a Pix not found) reaches the client right away.
-            if (space.clinicId) void noticesNow(space.clinicId)
-            return
-          }
-        }
-        const art = await ownerArt(artDeps, {
-          spaces: spacesFor(m.number, official.channels),
-          number: m.number,
-          text: m.raw,
-          messageId: m.id,
-        })
-        if (art) return answerOnce(art)
-        // Booking by chat: the spaces where this phone has a record with WhatsApp consent.
-        const chat = await bookingChat(chatDeps, {
-          clinics: official.channels.flatMap((c) => (c.clinicId ? [c.clinicId] : [])),
-          shared: true,
-          number: m.number,
-          text: m.text,
-          messageId: m.id,
-        })
-        if (chat) return answerOnce(chat)
-        // The shared number never picks a space from the sender's phone: the message must name it.
-        let text =
-          'Olá! Este é o número de agendamentos do Luminix. Envie o link da página do espaço onde você quer ser atendida.'
-        const slug = /luminix\.beauty\/c\/([a-z0-9-]+)/.exec(m.text)?.[1]
-        if (slug) {
-          const catalog = await app.inject({ method: 'GET', url: '/public/clinics/' + slug })
-          if (catalog.statusCode === 200)
-            text = `Veja os serviços e horários e conclua sua reserva: https://luminix.beauty/c/${slug}/servicos`
-        }
-        const reference = digest(JSON.stringify(['agenda', 'in:' + m.id])).toString('hex')
-        const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
-          reference,
-        ])
-        if (!claim.rows[0]?.claimed) return
-        await official.reply({ number: m.number, text })
-        await db.query('SELECT luminix.accept_whatsapp_dispatch($1)', [reference])
-      },
+      (m) => answerShared(m, official.channels, (message) => official.reply(message)),
       async ({ id, status, code }) => {
         if (id)
           await db.query('SELECT luminix.note_whatsapp_status($1, $2, $3)', [id, status, code])
@@ -734,7 +756,7 @@ export function whatsappRoutes(
             ])
           ).rows[0]?.enabled,
         ),
-        shared: Boolean(official),
+        shared: Boolean(sharedNumber),
       })),
   )
   app.put<{ Params: { clinicId: string }; Body: { enabled: boolean } }>(
@@ -792,7 +814,8 @@ export function whatsappRoutes(
         ).rows[0]
         const number = String(row?.contact_phone ?? '').replace(/^\+/, '')
         const key = String(row?.final_key ?? '')
-        if (!channel?.phones.includes(number) || !key.startsWith(tenant.clinicId + '/marketing/'))
+        const reachable = channel?.shared || channel?.phones.includes(number)
+        if (!channel || !reachable || !key.startsWith(tenant.clinicId + '/marketing/'))
           throw Object.assign(new Error('Cliente ou criativo indisponível para envio'), {
             statusCode: 409,
           })
@@ -850,7 +873,7 @@ export function whatsappRoutes(
       const result = await authorized(req, reply, 'marketing:manage', async (conn, tenant) => {
         // Only numbers that send free text with a picture; the official one would need a template.
         const channel =
-          configured.find((c) => c.clinicId === tenant.clinicId && !c.official) ??
+          configured.find((c) => c.clinicId === tenant.clinicId && !c.official && !c.shared) ??
           configured.find((c) => !c.clinicId && !c.official)
         if (!channel) return { status: 'unavailable' }
         const row = (
@@ -1013,7 +1036,7 @@ export function whatsappRoutes(
   const senderOf = (build: typeof clientNotices, channel: Channel) =>
     ownerNotices.has(build)
       ? (configured.find((c) => !c.clinicId && !c.official) ??
-        (channel.official ? undefined : channel))
+        (channel.official || channel.shared ? undefined : channel))
       : channel
   // Booking, rescheduling and canceling go out right after the request that did it; the minute
   // timer stays for reminders and as the retry. One clinic at a time, repeated writes coalesce.

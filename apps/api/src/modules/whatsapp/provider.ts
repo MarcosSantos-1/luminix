@@ -28,6 +28,8 @@ export type Channel = {
   // Uazapi instance credential; absent on the shared official number.
   token?: string
   official?: boolean
+  // The second chip (WHATSAPP_CLIENT_CHIP) on behalf of a space: it only talks to clients.
+  shared?: boolean
   // Secret webhook path segment of a Zapster instance.
   hook?: string
   clinicId?: string

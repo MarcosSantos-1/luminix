@@ -125,6 +125,34 @@ export function zapster(env = process.env): Channel[] {
   })
 }
 
+/**
+ * The second chip: one unofficial number that takes over every message to clients, in place of
+ * the official one and of the spaces' own numbers. Inactive without WHATSAPP_CLIENT_CHIP
+ * (`{"token","instanceId","hook"}` of its Zapster instance).
+ */
+export function clientChip(env = process.env) {
+  if (!env.WHATSAPP_CLIENT_CHIP) return undefined
+  let entry
+  try {
+    entry = JSON.parse(env.WHATSAPP_CLIENT_CHIP)
+  } catch {
+    throw new Error('Invalid WhatsApp client chip JSON')
+  }
+  const { token, instanceId, hook } = entry ?? {}
+  const [base] = zapster({
+    ZAPSTER_CHANNELS: JSON.stringify([{ token, instanceId, hook, phones: [] }]),
+  })
+  return {
+    ...base!,
+    channelFor: (clinicId: string, identityId: string): Channel => ({
+      ...base!,
+      shared: true,
+      clinicId,
+      identityId,
+    }),
+  }
+}
+
 export type ZapsterEvent = {
   type?: string
   data?: {

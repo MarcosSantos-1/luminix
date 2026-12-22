@@ -133,3 +133,22 @@ Por decisão do dono do produto, avisos do próprio atendimento (marcação, rem
 confirmação e lembrete) vão para toda cliente cadastrada com celular. Divulgação, aniversário,
 voucher e retorno continuam exigindo aceite. Riscos: a Meta exige opt-in e pedido de parada, e
 reclamações afetam o número compartilhado; hoje não há opção por cliente para parar lembretes.
+
+## Segundo chip para as clientes (2026-12-22)
+
+A verificação da empresa na Meta depende de trocar o telefone no CNPJ (30 a 45 dias). Por decisão
+do dono do produto, um segundo chip, não oficial (Zapster), assume **todas** as mensagens às
+clientes quando o secret `WHATSAPP_CLIENT_CHIP` (`{"token","instanceId","hook"}`) existir. Sem
+ele, nada muda.
+
+- Vale para todos os espaços ligados no painel. O número oficial e os números próprios de espaços
+  deixam de falar com clientes; respostas enviadas ao número oficial são ignoradas.
+- Avisos à dona, suporte, agenda e artes continuam no número de suporte.
+- Mensagens em texto livre, sem modelos. Listas viram opções numeradas.
+- Webhook: `https://luminix-api.fly.dev/webhooks/zapster/<hook>`, eventos `message.received` e
+  `message.sent`.
+- Ligar: `../utilidades/zapster/chip-clientes.ps1`. Voltar ao oficial:
+  `fly secrets unset WHATSAPP_CLIENT_CHIP -a luminix-api`.
+- Riscos: o WhatsApp pode banir o número sem aviso e todos os espaços param juntos; não há intervalo
+  forçado entre envios. O e-mail ainda cita o número oficial (`agendaWhatsapp` em
+  `shared/integrations/email/layout.ts`): trocar quando o número novo existir.
