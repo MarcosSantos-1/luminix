@@ -16,6 +16,7 @@ import {
   CircleHelp,
   Clock3,
   CreditCard,
+  Download,
   Landmark,
   RefreshCw,
   ShieldCheck,
@@ -174,31 +175,63 @@ function StripeAccessGuide({ testMode }: { testMode: boolean }) {
             2
           </span>
           <div className="connect-prep-copy">
-            <h4>Confirme que é você</h4>
+            <h4>Instale o Google Authenticator no celular</h4>
             <p className="connect-must">
-              <strong>Tem que instalar esse aplicativo no celular.</strong> A Stripe pede um código
-              dele para confirmar que é você. Sem esse aplicativo, o cadastro não termina. Use o
-              Google Authenticator ou o Microsoft Authenticator, baixado na loja oficial do celular.
+              <strong>Faça isso antes de abrir o cadastro da Stripe.</strong> É um aplicativo grátis
+              que mostra um código de 6 números para a Stripe confirmar que é você. Recomendamos o
+              Google Authenticator: é mais seguro do que receber código por SMS.
             </p>
+            <div className="connect-stores">
+              <a
+                className="connect-store"
+                href="https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Download aria-hidden="true" size={18} />
+                Instalar no Android
+              </a>
+              <a
+                className="connect-store"
+                href="https://apps.apple.com/br/app/google-authenticator/id388497605"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Download aria-hidden="true" size={18} />
+                Instalar no iPhone
+              </a>
+            </div>
             <div className="connect-callout">
-              <ul className="connect-substeps">
-                <li>
-                  Se ainda não tiver um desses aplicativos, instale pela loja oficial do seu
-                  celular.
-                </li>
-                <li>
-                  Na configuração da Stripe, abra o aplicativo e adicione uma conta lendo o QR code
-                  exibido.
-                </li>
-                <li>
-                  Digite na Stripe os seis números que aparecerem no aplicativo, antes de o código
-                  mudar.
-                </li>
-                <li>Guarde o código de recuperação que a Stripe fornecer em um lugar seguro.</li>
-              </ul>
               <p>
-                Se você já configurou isso antes, abra a conta Stripe no seu aplicativo para obter o
-                código. Se perdeu o acesso, siga a recuperação oferecida pela Stripe.
+                <strong>Depois de instalar, siga nesta ordem:</strong>
+              </p>
+              <ol className="connect-substeps is-numbered">
+                <li>Toque em “Abrir cadastro Stripe” e entre ou crie seu acesso.</li>
+                <li>
+                  Quando a Stripe perguntar como confirmar, escolha o aplicativo autenticador. Ela
+                  vai mostrar um QR code (um quadrado preto e branco).
+                </li>
+                <li>
+                  No celular, abra o Google Authenticator, toque no botão “+” e depois em “Ler
+                  código QR”. Aponte a câmera para o quadrado.
+                </li>
+                <li>
+                  O aplicativo mostra um código de 6 números. Digite na Stripe. Ele muda a cada 30
+                  segundos: se mudar, digite o novo.
+                </li>
+                <li>
+                  A Stripe vai mostrar um código de recuperação. Anote e guarde em lugar seguro: ele
+                  recupera seu acesso se você perder o celular.
+                </li>
+              </ol>
+              <p>
+                <strong>Está fazendo tudo pelo celular?</strong> Não dá para apontar a câmera para a
+                própria tela. Na Stripe, peça o código em texto e copie. No Google Authenticator,
+                toque em “+”, depois em “Inserir chave de configuração” e cole.
+              </p>
+              <p>
+                <strong>Já usa um autenticador?</strong> Não precisa instalar outro: use o que você
+                já tem.
               </p>
               <Link
                 className="ob2-areas-link connect-doc-link"

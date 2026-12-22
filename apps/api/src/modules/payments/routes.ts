@@ -149,7 +149,15 @@ export async function paymentRoutes(
         return reply
           .code(403)
           .send({ error: 'Você não tem permissão para configurar os recebimentos desta clínica.' })
-      request.log.warn({ event: 'stripe_connect_unavailable' })
+      // The cause goes to the log only: Stripe's codes and message carry no keys or client data.
+      const cause = error as { type?: string; code?: string; requestId?: string; message?: string }
+      request.log.warn({
+        event: 'stripe_connect_unavailable',
+        type: cause.type,
+        code: cause.code,
+        stripeRequestId: cause.requestId,
+        reason: cause.message?.slice(0, 300),
+      })
       return reply.code(503).send({
         error:
           'Não foi possível acessar a Stripe. Tente novamente em instantes; seu cadastro salvo será retomado.',

@@ -385,6 +385,46 @@
   color: var(--space-highlight, #ff8dba);
 }
 
+.connect-substeps.is-numbered {
+  margin-top: 10px;
+  counter-reset: connect-step;
+}
+
+.connect-substeps.is-numbered li {
+  counter-increment: connect-step;
+}
+
+.connect-substeps.is-numbered li::before {
+  content: counter(connect-step) '.';
+  min-width: 1.4em;
+}
+
+.connect-substeps.is-numbered + p {
+  margin-top: 14px;
+}
+
+.connect-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.connect-panel a.connect-store {
+  display: inline-flex;
+  flex: 1 1 200px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--space-accent, #e72875);
+}
+
 .connect-panel .connect-timing {
   display: grid;
   gap: 12px;
