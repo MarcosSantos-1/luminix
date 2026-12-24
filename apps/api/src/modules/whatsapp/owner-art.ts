@@ -45,6 +45,7 @@ type State = {
     about?: string
     rentals?: Rental[]
     rental?: Rental
+    photos?: { before: string; after: string }
     last?: string
   }
 }
@@ -66,7 +67,7 @@ const NOT_A_REQUEST =
   /^(como|onde|quanto|qual|o que|por ?que)\b|\b(ver|receber|enviar|envia|cade|nao)\b/
 
 export function artRequest(text: string) {
-  // A before/after is made from the photos sent here, not by the art engine: support explains it.
+  // Photo comparisons have their own conversation before the general art menu.
   if (/antes\s*e\s*depois/.test(text)) return null
   const asked = BARE.exec(text) ?? (NOT_A_REQUEST.test(text) ? null : REQUEST.exec(text))
   return asked?.[1] ?? null
@@ -128,18 +129,41 @@ export async function ownedSpaces(pool: TenantPool, spaces: OwnerSpace[], number
   return owned
 }
 
+export const ownerArtKey = (number: string) =>
+  digest('owner-art:' + recordPhone(number)).toString('hex')
+
+const photoGuide =
+  'Me manda primeiro a foto do *antes* e depois a do *depois*. Vou juntar as duas em *uma imagem* e perguntar o título antes de criar 😊'
+
 export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promise<Message | null> {
   const { db, pool } = deps
   const number = input.number
   const text = plain(input.text)
-  const key = digest('owner-art:' + recordPhone(number)).toString('hex')
+  const key = ownerArtKey(number)
   const state = (await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [key])).rows[0]
     ?.chat as State | null
   const decision = DECIDE.exec(text)
   const trigger = artRequest(text)
+  const comparison = /\bantes\s*(?:e|x|\/)\s*depois\b/.test(text)
+  const edit =
+    /\b(?:substitu\w*|troqu\w*|troc\w*|mud\w*|alter\w*|corrij\w*)\b.{0,40}\b(?:texto|titulo|frase)\b/.test(
+      text,
+    )
+  if (state?.data.last === input.messageId)
+    return state.data.photos ? { number, text: 'Já recebi esse pedido 😊' } : null
+  const photos = state?.data.photos
+  if (
+    photos &&
+    state.data.about &&
+    !edit &&
+    !comparison &&
+    !trigger &&
+    !decision &&
+    !EXIT.test(text)
+  )
+    return null
   // Cheap exit before touching any space.
-  if (!state && !decision && !trigger) return null
-  if (state?.data.last === input.messageId) return null
+  if (!state && !decision && !trigger && !comparison && !edit) return null
   const owned = await ownedSpaces(pool, input.spaces, number)
   if (!owned.length) return null
 
@@ -161,6 +185,93 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
   if (!deps.enabled) {
     await clear()
     return say('A criação de artes está indisponível agora. Tente pelo painel mais tarde.')
+  }
+
+  if (comparison && !edit) {
+    if (photos && !state?.data.about)
+      return say('Já tenho as duas fotos. Qual título você quer na imagem?')
+    await clear()
+    return say(photoGuide)
+  }
+  if (edit && !photos)
+    return say(
+      'Não encontrei as fotos dessa arte na conversa recente. Se for um antes e depois, pode reenviar as duas na ordem?',
+    )
+  if (photos && (!trigger || edit)) {
+    const space = owned.find((s) => s.clinicId === state?.clinicId)
+    if (!space) return null
+    if (/\b(suporte|atendente|humano)\b/.test(text)) return null
+    const raw = input.text.trim()
+    const title = (
+      edit
+        ? (/\b(?:texto|título|titulo|frase)\b.*?(?:\bpor\b|\bpara\b|\bpra\b|:)\s*(.+)$/i.exec(
+            raw,
+          )?.[1] ??
+          /["“]([^"”]+)["”]/.exec(raw)?.[1] ??
+          '')
+        : raw
+    )
+      .trim()
+      .replace(/^["“]|["”][.!]?$/g, '')
+      .trim()
+    if (
+      !title ||
+      title.length > 60 ||
+      !/\p{L}/u.test(title) ||
+      /[?\n]/.test(title) ||
+      /^(sim|ok|oi|obrigad[oa]|antes|depois|pode criar)$/i.test(title)
+    ) {
+      await save(space.clinicId, 'art_about', { photos })
+      return say('Qual título devo colocar? Mande só a frase, com até 60 caracteres.')
+    }
+    const ref = digest(JSON.stringify(['ba-title', key, input.messageId])).toString('hex')
+    const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [ref])
+    if (!claim.rows[0]?.claimed) return say('Já recebi esse pedido 😊')
+    try {
+      await withClinicTransaction(
+        pool,
+        space.identityId,
+        space.clinicId,
+        'marketing:manage',
+        async (conn, tenant) => {
+          const piece = await createPiece(
+            conn,
+            tenant.clinicId,
+            randomUUID(),
+            {
+              objective: 'service',
+              formats: ['portrait'],
+              family: 'auto',
+              mode: 'auto',
+              instructions: 'Antes e depois. Use exatamente este título: ' + title,
+              exactHeadline: title,
+              beforePhotoId: photos.before,
+              afterPhotoId: photos.after,
+            },
+            deps.config,
+          )
+          await conn.query('SELECT luminix.request_whatsapp_art($1, $2)', [
+            tenant.clinicId,
+            piece.generationId,
+          ])
+        },
+        { guardWrites: true },
+      )
+    } catch (error) {
+      deps.log.warn({
+        event: 'whatsapp_before_after_request_failed',
+        code: (error as { code?: string }).code,
+      })
+      return say(
+        (error as { code?: string }).code === '55000'
+          ? 'Você atingiu o limite de artes deste mês.'
+          : 'Não consegui iniciar a criação. Pode tentar de novo em instantes?',
+      )
+    }
+    await save(space.clinicId, 'art_about', { photos, about: title })
+    return say(
+      `Vou criar *uma imagem* com as duas fotos e o título “${title}”. Te mando aqui assim que ficar pronta 😊`,
+    )
   }
 
   async function askKind(space: Owned, kind?: Kind, about?: string): Promise<Message> {
@@ -292,7 +403,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
         return say(
           'Esse atendimento já tem um banner. Veja em *Marketing* no painel para publicar ou refazer.',
         )
-      return say('Pedido feito! 🎨 Estou criando e mando aqui quando ficar pronto.')
+      return say('Pedido feito! 🎨 Vou criar uma imagem e te mando assim que ficar pronta.')
     } catch (error) {
       const failure = error as { code?: string; statusCode?: number; message?: string }
       if (failure.statusCode === 402)

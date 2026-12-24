@@ -346,6 +346,10 @@ export function readDirection(
     .map((line) => clip(line, 40))
     .filter(Boolean)
     .slice(0, 3)
+  if (brief.request.beforeAfter && brief.request.exactHeadline) {
+    copy.headline = [brief.request.exactHeadline]
+    copy.kicker = copy.accent = copy.subtitle = ''
+  }
   if (!copy.headline.length) throw new Error('Missing headline')
   copy.kicker = clip(copy.kicker, 40)
   copy.accent = clip(copy.accent, 30)

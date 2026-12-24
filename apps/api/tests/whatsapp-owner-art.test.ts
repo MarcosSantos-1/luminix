@@ -6,6 +6,7 @@ import {
   artDeliveries,
   artRequest,
   ownerArt,
+  ownerArtKey,
   type OwnerArtDeps,
 } from '../src/modules/whatsapp/owner-art.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
@@ -218,4 +219,69 @@ describe('arte pelo WhatsApp', () => {
     expect((await say('sair'))?.text).toContain('Tudo bem')
     expect(await say('1')).toBeNull()
   })
+})
+
+it('queues one comparison per title and reuses both photos for a WhatsApp correction', async () => {
+  expect((await say('Quero fazer uma arte de antes e depois'))?.text).toContain('uma imagem')
+  const photos = await asOwner(async () => {
+    await sql(
+      "SELECT set_config('luminix.clinic_id',$1,false),set_config('luminix.identity_id',$2,false)",
+      [clinic, identity],
+    )
+    await sql('SELECT luminix.read_media_library($1)', [clinic])
+    const folder = (
+      await sql(
+        "SELECT id FROM luminix.media_folders WHERE clinic_id=$1 AND system_key='before_after'",
+        [clinic],
+      )
+    )[0]!.id
+    async function photo(title: string) {
+      const asset = (
+        await sql("SELECT * FROM luminix.begin_media_upload($1,'library_photo',$2)", [
+          clinic,
+          folder,
+        ])
+      )[0]!.asset_id
+      await sql('SELECT * FROM luminix.complete_media_upload($1,$2,100,200)', [clinic, asset])
+      return (
+        await sql('SELECT luminix.add_media_item($1,$2,$3,$4) AS id', [
+          clinic,
+          folder,
+          asset,
+          title,
+        ])
+      )[0]!.id
+    }
+    return { before: await photo('Antes'), after: await photo('Depois') }
+  })
+  await sql("SELECT luminix.save_whatsapp_chat($1,$2,'art_about',$3)", [
+    ownerArtKey(owner),
+    clinic,
+    JSON.stringify({ photos }),
+  ])
+  expect((await say('Lipo'))?.text).toContain('“Lipo”')
+  expect(
+    await ownerArt(deps, {
+      number: owner,
+      spaces: [{ clinicId: clinic, identityId: identity }],
+      text: 'Lipo',
+      messageId: 'wamid.' + sequence,
+    }),
+  ).not.toBeNull()
+  const edit = {
+    number: owner,
+    spaces: [{ clinicId: clinic, identityId: identity }],
+    text: 'Ficou legal mas substitua o texto por "Lipo enzimático"',
+    messageId: 'edit1',
+  }
+  expect((await ownerArt(deps, edit))?.text).toContain('“Lipo enzimático”')
+  expect(await ownerArt(deps, edit)).not.toBeNull()
+  expect(await say('obrigada')).toBeNull()
+  const rows = await asOwner(() =>
+    sql(
+      "SELECT brief->'media' AS media,brief->'request'->>'exactHeadline' AS title FROM luminix.marketing_campaigns WHERE brief->'request'->>'beforeAfter'='true'",
+    ),
+  )
+  expect(rows.map((r) => r.title).sort()).toEqual(['Lipo', 'Lipo enzimático'])
+  expect(rows[0]!.media).toEqual(rows[1]!.media)
 })

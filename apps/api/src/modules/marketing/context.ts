@@ -144,6 +144,7 @@ export type PieceRequest = {
   family: Brief['request']['family']
   mode: Brief['request']['mode']
   instructions?: string
+  exactHeadline?: string
   occasion?: string
   serviceId?: string | null
   promotionId?: string | null
@@ -408,7 +409,7 @@ export async function buildBrief(
       formats: request.formats,
       showContact: request.showContact === true,
       showQr: request.showQr === true,
-      ...(beforeKey ? { beforeAfter: true } : {}),
+      ...(beforeKey ? { beforeAfter: true, exactHeadline: request.exactHeadline } : {}),
       ...(request.promotionId ? { promotionId: request.promotionId } : {}),
       ...(request.packageId ? { packageId: request.packageId } : {}),
     },

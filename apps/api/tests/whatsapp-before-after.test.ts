@@ -1,10 +1,10 @@
 import sharp from 'sharp'
 import { expect, it, vi } from 'vitest'
 import {
-  ART_FAILED_TEXT,
   DONE_TEXT,
   FIRST_TEXT,
   WAIT_TEXT,
+  TITLE_TEXT,
   ownerPhoto,
   type BeforeAfterDeps,
 } from '../src/modules/whatsapp/before-after.js'
@@ -79,6 +79,12 @@ function harness(settled: (count: number) => boolean) {
     db: {
       async query(sql: string, values?: unknown[]) {
         const v = values ?? []
+        if (sql.includes('claim_whatsapp_dispatch')) {
+          const key = String(v[0])
+          const claimed = !claims.has(key)
+          claims.add(key)
+          return { rows: [{ claimed }] }
+        }
         if (sql.includes('add_whatsapp_photo'))
           rows.push({
             sent_at: v[4],
@@ -162,15 +168,15 @@ it('builds one montage when two photos arrive together, in the order they were s
   expect(removed.every((key) => key.startsWith(space.clinicId + '/whatsapp/'))).toBe(true)
 })
 
-it('asks the AI piece with the same photos instead of the montage', async () => {
+it('waits for the title after preparing the pair exactly once', async () => {
   const { deps, sent } = harness((n) => n === 2)
-  const art = vi.fn(async () => undefined)
-  deps.art = art
+  const art = vi.fn(async () => ({ before: 'a', after: 'b' }))
+  deps.prepare = art
   await Promise.all([
     ownerPhoto(deps, space, { ...photo('A', 'https://cdn.test/before', 1), caption: 'Limpeza' }),
     ownerPhoto(deps, space, photo('B', 'https://cdn.test/after', 2)),
   ])
-  expect(sent.map((s) => s.message.text)).toEqual([WAIT_TEXT])
+  expect(sent.map((s) => s.message.text)).toEqual([TITLE_TEXT])
   expect(art).toHaveBeenCalledOnce()
   const [, before, after] = art.mock.calls[0] as unknown as [unknown, Buffer, Buffer]
   // The original photos go to the engine, in their order (before is the red one).
@@ -179,17 +185,18 @@ it('asks the AI piece with the same photos instead of the montage', async () => 
   expect(await red(after)).toBe(false)
 })
 
-it('sends the simple montage when the AI piece cannot start', async () => {
+it('does not send an unsolicited montage when photo preparation fails', async () => {
   const { deps, sent } = harness((n) => n === 2)
-  deps.art = async () => {
+  deps.prepare = async () => {
     throw new Error('plan limit')
   }
   await Promise.all([
     ownerPhoto(deps, space, photo('A', 'https://cdn.test/before', 1)),
     ownerPhoto(deps, space, photo('B', 'https://cdn.test/after', 2)),
   ])
-  expect(sent.map((s) => s.message.text)).toEqual([WAIT_TEXT, ART_FAILED_TEXT])
-  expect(sent[1]!.message.imageUrl).toMatch(/-final\.jpg$/)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]!.message.text).toContain('mandar as duas fotos')
+  expect(sent[0]!.message.imageUrl).toBeUndefined()
 })
 
 it('never pairs a lone photo of an earlier try with a new one', async () => {

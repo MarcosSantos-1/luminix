@@ -32,6 +32,7 @@ export type Brief = {
     packageId?: string
     /** Before/after piece built on two real photos the client agreed to share. */
     beforeAfter?: boolean
+    exactHeadline?: string
   }
   service: {
     id: string
