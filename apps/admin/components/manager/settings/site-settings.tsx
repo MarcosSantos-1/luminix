@@ -13,6 +13,7 @@ import {
   MessageCircle,
   Paintbrush,
   Flower2,
+  Search,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -39,6 +40,7 @@ type Publication = {
   enabled: boolean
   address: boolean
   contacts: boolean
+  search: boolean
 }
 type SlugInfo = {
   slug: string
@@ -91,7 +93,8 @@ export function SiteSettings({
   const dirty =
     form.enabled !== saved.enabled ||
     form.address !== saved.address ||
-    form.contacts !== saved.contacts
+    form.contacts !== saved.contacts ||
+    form.search !== saved.search
 
   async function save() {
     setState({ status: 'saving' })
@@ -100,6 +103,7 @@ export function SiteSettings({
         enabled: form.enabled,
         address: form.address,
         contacts: form.contacts,
+        search: form.search,
       })
       resource.setData({ publication: form })
       setDraft(null)
@@ -267,6 +271,13 @@ export function SiteSettings({
             description="Aparece o botão “Agendar avaliação” que abre o seu WhatsApp."
             isSelected={form.contacts}
             onChange={(contacts) => setDraft({ ...form, contacts })}
+          />
+          <ToggleRow
+            icon={<Search size={18} />}
+            title="Aparecer no Google"
+            description="Quem busca pode encontrar o seu site. Vale com o site no ar e pelo menos 3 serviços; o Google leva alguns dias."
+            isSelected={form.search}
+            onChange={(search) => setDraft({ ...form, search })}
           />
         </div>
         <SaveBar

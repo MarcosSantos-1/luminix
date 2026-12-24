@@ -1,4 +1,5 @@
-import type { FastifyInstance } from 'fastify'
+import { timingSafeEqual } from 'node:crypto'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { SqlConnection } from '../../shared/database/migrations.js'
 import { publicMediaUrl } from '../clinics/media-storage.js'
 import { publicClinicResponse } from '../clinics/settings-routes.js'
@@ -23,6 +24,19 @@ function publicClinicSummary(projection: Record<string, unknown>) {
   }
 }
 
+/**
+ * Our own web server renders every visitor's page from a few shared addresses, so it proves who
+ * it is (the secret both sides already share) and gets its own, larger budget.
+ */
+function fromOurWeb(request: FastifyRequest) {
+  const secret = process.env.CLINIC_CACHE_SECRET
+  const sent = request.headers['x-luminix-web-key']
+  if (!secret || typeof sent !== 'string') return false
+  const received = Buffer.from(sent)
+  const expected = Buffer.from(secret)
+  return received.length === expected.length && timingSafeEqual(received, expected)
+}
+
 export async function publicClinicRoutes(app: FastifyInstance, database: SqlConnection) {
   const attempts = new Map<string, { count: number; until: number }>()
   // The name search enumerates published clinics, so it gets its own, tighter budget per IP.
@@ -36,6 +50,8 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
     bucket.set(ip, { count: (current?.count ?? 0) + 1, until: current?.until ?? now + 60_000 })
     return false
   }
+  const overBudget = (request: FastifyRequest, bucket: typeof attempts, max: number) =>
+    fromOurWeb(request) ? limited(bucket, 'web', max * 25) : limited(bucket, request.ip, max)
   app.get<{ Querystring: { q: string } }>(
     '/public/clinic-search',
     {
@@ -50,7 +66,7 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
     },
     async (request, reply) => {
       reply.header('Cache-Control', 'no-store')
-      if (limited(searches, request.ip, 60))
+      if (overBudget(request, searches, 60))
         return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
       try {
         const result = await database.query(
@@ -71,6 +87,18 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
       }
     },
   )
+  app.get('/public/searchable-clinics', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    if (overBudget(request, searches, 60))
+      return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
+    try {
+      const result = await database.query('SELECT luminix.searchable_clinic_slugs() AS slug')
+      return { slugs: result.rows.map((row) => String(row.slug)) }
+    } catch {
+      request.log.warn({ event: 'public_search_listing_unavailable' })
+      return reply.code(503).send({ error: 'Listing unavailable' })
+    }
+  })
   app.get<{ Params: { slug: string } }>(
     '/public/clinics/:slug',
     {
@@ -93,7 +121,7 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
     async (request, reply) => {
       // No cache of withdrawn publications. Client identity/headers never influence the projection.
       reply.header('Cache-Control', 'no-store')
-      if (limited(attempts, request.ip, 120))
+      if (overBudget(request, attempts, 120))
         return reply.code(429).header('Retry-After', '60').send({ error: 'Too many requests' })
       try {
         const result = await database.query(
@@ -127,7 +155,15 @@ export async function publicClinicRoutes(app: FastifyInstance, database: SqlConn
             request.log.warn({ event: 'public_banners_unavailable' })
             return []
           })
-        return { clinic: { ...publicClinicResponse(clinic), banners } }
+        // Without an answer the page simply stays out of search engines.
+        const searchable = await database
+          .query('SELECT luminix.searchable_clinic_slugs($1::text) AS slug', [request.params.slug])
+          .then((found) => found.rows.length > 0)
+          .catch(() => {
+            request.log.warn({ event: 'public_search_listing_unavailable' })
+            return false
+          })
+        return { clinic: { ...publicClinicResponse(clinic), banners, searchable } }
       } catch {
         request.log.warn({ event: 'public_clinic_unavailable' })
         return reply.code(503).send({ error: 'Clinic unavailable' })

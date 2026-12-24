@@ -111,3 +111,16 @@ O cálculo usa dados da mesma clínica e as funções auxiliares têm execução
 A migration 0022 permite vincular uma foto opcional a qualquer serviço ativo, inclusive fora dos
 destaques. A projeção preserva fotos legadas e a escrita verifica que o serviço e a mídia pronta
 pertencem ao espaço. Sem foto própria, a vitrine e o catálogo exibem a ilustração da categoria.
+
+## Busca (2026-12-24)
+
+Substitui o `noindex` geral. Página e catálogo (`/c/<slug>` e `/servicos`) podem ser indexados
+quando o espaço está ativo, publicado, com "Aparecer no Google" ligado (`search_listed`, padrão
+ligado, migration 0195) e com pelo menos 3 serviços ativos. A regra é única
+(`searchable_clinic_slugs`) para a meta da página e para o sitemap. Demonstrações, galeria e áreas
+pessoais continuam fora. A cidade entra no título e o endereço nos dados estruturados somente
+quando o espaço já os publica.
+
+O servidor da web se identifica à API com `CLINIC_CACHE_SECRET` e usa um orçamento próprio de
+requisições. O cache das páginas passou de 1 para 5 minutos; escritas continuam expirando o slug
+na hora, e 5 minutos é o limite de atraso quando essa notificação falha.

@@ -14,9 +14,20 @@ import {
   whatsappLink,
 } from '../../../../lib/public-clinic'
 
-export const metadata: Metadata = {
-  title: 'Catálogo de serviços',
-  robots: { index: false, follow: false },
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ clinica: string }>
+}): Promise<Metadata> {
+  const { clinica } = await params
+  const clinic = await loadPublicClinic(clinica)
+  const searchable = clinic?.searchable === true
+  return {
+    title: clinic ? `Serviços e valores · ${clinic.name}` : 'Catálogo de serviços',
+    description: clinic ? `Serviços, preços e duração em ${clinic.name}.` : undefined,
+    alternates: searchable ? { canonical: `/c/${clinic.slug}/servicos` } : undefined,
+    robots: { index: searchable, follow: searchable },
+  }
 }
 
 export default async function ServiceCatalog({

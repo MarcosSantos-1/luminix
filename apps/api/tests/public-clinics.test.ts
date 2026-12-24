@@ -105,6 +105,39 @@ const publish = (id: string, uid: string, enabled = true, address = false, conta
 const read = (slug: string) => app.inject({ method: 'GET', url: `/public/clinics/${slug}` })
 
 describe('public clinic boundary', () => {
+  it('lists in search only published, opted-in spaces with enough services', async () => {
+    const listed = async () =>
+      (await app.inject({ method: 'GET', url: '/public/searchable-clinics' })).json().slugs
+    const choose = (search: boolean, uid = 'public-b') =>
+      app.inject({
+        method: 'PUT',
+        url: `/clinics/${clinicB}/publication`,
+        headers: { authorization: `Bearer ${uid}` },
+        payload: { enabled: true, address: false, contacts: false, search },
+      })
+    expect((await publish(clinicB, 'public-b')).statusCode).toBe(200)
+    expect((await read(slugB)).json().clinic.searchable).toBe(false)
+    expect(await listed()).not.toContain(slugB)
+    await db.exec('RESET ROLE')
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinicB])
+    await connection.query(
+      `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes)
+       VALUES ($1, 'Two', 100, 10), ($1, 'Three', 100, 10)`,
+      [clinicB],
+    )
+    await db.exec('SET ROLE luminix_api')
+    expect((await read(slugB)).json().clinic.searchable).toBe(true)
+    expect(await listed()).toContain(slugB)
+    expect((await choose(true, 'public-a')).statusCode).not.toBe(200)
+    expect((await choose(false)).statusCode).toBe(200)
+    expect((await read(slugB)).json().clinic.searchable).toBe(false)
+    expect(await listed()).not.toContain(slugB)
+    // A screen that does not send the choice keeps it.
+    expect((await publish(clinicB, 'public-b')).statusCode).toBe(200)
+    expect(await listed()).not.toContain(slugB)
+    expect((await publish(clinicB, 'public-b', false)).statusCode).toBe(200)
+  })
+
   it('publishes ordered showcase content and rejects cross-tenant references', async () => {
     const a = showcaseFixtures.get('a')!
     const b = showcaseFixtures.get('b')!

@@ -188,7 +188,7 @@ export function ShowcaseReady({
         <p className="ob2-showcase-note">
           <Settings2 size={15} aria-hidden />
           <span>
-            Quer outro formato, fotos ou galeria? Depois é só ir em{' '}
+            Quer outro formato, fotos ou galeria? Ou não quer aparecer no Google? Depois é só ir em{' '}
             <strong>Configurações → Site</strong>.
           </span>
         </p>

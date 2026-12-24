@@ -424,7 +424,8 @@ export async function clinicRoutes(
           await connection.query(
             `SELECT c.slug, c.status,
         coalesce(p.public_enabled, false) AS enabled, coalesce(p.public_address, false) AS address,
-        coalesce(p.public_contacts, false) AS contacts FROM luminix.clinics c
+        coalesce(p.public_contacts, false) AS contacts,
+        coalesce(p.search_listed, true) AS search FROM luminix.clinics c
         LEFT JOIN luminix.clinic_profiles p ON p.clinic_id = c.id WHERE c.id = $1`,
             [tenant.clinicId],
           )
@@ -434,7 +435,7 @@ export async function clinicRoutes(
   )
   app.put<{
     Params: { clinicId: string }
-    Body: { enabled: boolean; address: boolean; contacts: boolean }
+    Body: { enabled: boolean; address: boolean; contacts: boolean; search?: boolean }
   }>(
     '/clinics/:clinicId/publication',
     {
@@ -448,6 +449,8 @@ export async function clinicRoutes(
             enabled: { type: 'boolean' },
             address: { type: 'boolean' },
             contacts: { type: 'boolean' },
+            // Optional: screens that do not show the choice leave it as it is.
+            search: { type: 'boolean' },
           },
         },
       },
@@ -458,11 +461,16 @@ export async function clinicRoutes(
         reply,
         'settings:manage',
         async (connection, tenant) => {
-          const { enabled, address, contacts } = request.body
+          const { enabled, address, contacts, search } = request.body
           await connection.query(
             'SELECT luminix.set_clinic_publication($1::uuid, $2::boolean, $3::boolean, $4::boolean)',
             [tenant.clinicId, enabled, address, contacts],
           )
+          if (search !== undefined)
+            await connection.query(
+              'SELECT luminix.set_clinic_search_listing($1::uuid, $2::boolean)',
+              [tenant.clinicId, search],
+            )
           return { saved: true }
         },
         undefined,

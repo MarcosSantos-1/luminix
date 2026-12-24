@@ -16,7 +16,10 @@ A busca por nome (ADR-028, `GET /public/clinic-search`, 60/minuto) herda a mesma
 consulta varre as clínicas publicadas sem índice. Definir IP confiável do cliente e índice de
 trigramas junto com o limite distribuído.
 
-Também pendentes: editor de frases por categoria, edição de slug com redirects, revisão de SEO
-antes de retirar `noindex`, fotos editoriais e testes browser autenticados de publicação completa.
+Também pendentes: editor de frases por categoria, edição de slug com redirects, fotos editoriais e testes browser autenticados de publicação completa.
 A leitura e mutação da publicação já têm testes de integração SQL/HTTP e isolamento tenant.
 Agendamento online e login privado são frentes próprias, não estão implementados por esta entrega.
+
+2026-12-24: indexação liberada (ADR-021). Pendentes para escala: o sitemap é um arquivo só
+(corta em 45 mil espaços; dividir com `generateSitemaps` antes disso), não traz `/servicos` nem
+data de alteração, e o limite da API continua em memória por processo.
