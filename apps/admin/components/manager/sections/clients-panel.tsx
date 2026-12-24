@@ -7,6 +7,7 @@ import {
   Cake,
   CalendarClock,
   CalendarPlus,
+  BookUser,
   Check,
   ClipboardCheck,
   Gift,
@@ -38,6 +39,7 @@ import { ClientAvatar } from '../appointments/appointment-sheet'
 import { AccountRecovery } from '../clients/account-recovery'
 import { BookingModal, QuickClientModal } from '../appointments/booking-modal'
 import { InviteClientActions } from '../clients/invite-client'
+import { contactPhone, ContactsImportModal } from '../clients/contacts-import'
 import { dateBr, money, whatsapp } from '../business/format'
 import {
   AnamnesisBadge,
@@ -225,6 +227,9 @@ export function ClientsPanel({
   const [open, setOpen] = useState(false)
   // "Adicionar cliente" starts here, the same pop-up as on the home: send the link or fill by hand.
   const [chooser, setChooser] = useState(false)
+  const [importing, setImporting] = useState(false)
+  /** Picked from the imported contacts: kept exact while the field still shows it. */
+  const pickedPhone = useRef('')
   const [voucherClient, setVoucherClient] = useState<Client | null | undefined>(undefined)
   const [form, setForm] = useState(emptyForm)
   const [editing, setEditing] = useState<{ id: string; status: 'active' | 'archived' } | null>(null)
@@ -321,6 +326,7 @@ export function ClientsPanel({
   }, [api, query, status])
 
   function openCreate() {
+    pickedPhone.current = ''
     setEditing(null)
     setForm(emptyForm)
     setDuplicates(null)
@@ -415,7 +421,12 @@ export function ClientsPanel({
     setSaving(true)
     const payload = {
       name: form.name,
-      phone: form.phone ? toE164Phone(form.phone) || form.phone : '',
+      phone:
+        pickedPhone.current && form.phone === contactPhone(pickedPhone.current)
+          ? pickedPhone.current
+          : form.phone
+            ? toE164Phone(form.phone) || form.phone
+            : '',
       email: form.email,
       birthDate: form.birthDate,
       notes: form.notes,
@@ -667,12 +678,24 @@ export function ClientsPanel({
             <TicketPercent size={18} /> Voucher
           </Button>
         ) : null}
+        <Button className="cli-import" variant="secondary" onPress={() => setImporting(true)}>
+          <BookUser size={18} aria-hidden /> Importar contatos
+        </Button>
         <Button data-manager-spotlight="add-client" onPress={() => setChooser(true)}>
           <Plus size={18} /> Adicionar cliente
         </Button>
       </div>
 
       <ToastNotice message={notice} onShown={() => setNotice('')} />
+      <ContactsImportModal
+        api={api}
+        isOpen={importing}
+        onOpenChange={setImporting}
+        onAddClient={() => {
+          setImporting(false)
+          setChooser(true)
+        }}
+      />
       <QuickClientModal
         api={api}
         isOpen={chooser}
@@ -1030,6 +1053,10 @@ export function ClientsPanel({
               ) : !(intake.on && intake.index >= 0) ? (
                 <>
                   <ClientCreateSteps
+                    api={api}
+                    onPickPhone={(e164) => {
+                      pickedPhone.current = e164
+                    }}
                     editing={Boolean(editing)}
                     recordedTaxId={editing ? recordedTaxId : null}
                     step={createStep}

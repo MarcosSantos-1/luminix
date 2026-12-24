@@ -2507,6 +2507,27 @@
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
 }
 
+/* components/manager/clients/contacts.css */
+:root[data-manager-mode='light'] .cimp-devices {
+  background: #fff;
+}
+:root[data-manager-mode='light'] .cimp-devices button[aria-selected='true'] {
+  background: linear-gradient(135deg, var(--space-accent, #ec287a), var(--ml-accent));
+}
+:root[data-manager-mode='light'] .cimp-drop {
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
+}
+:root[data-manager-mode='light'] .cimp-drop:hover,
+:root[data-manager-mode='light'] .cimp-drop.is-dragging {
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 8%, #fff);
+}
+:root[data-manager-mode='light'] .cimp-sample li {
+  background: #fff;
+}
+:root[data-manager-mode='light'] .cpick-list button {
+  background: #fff;
+}
+
 /* components/manager/data-kit.css */
 :root[data-manager-mode='light'] .kpi {
   background: #fff;

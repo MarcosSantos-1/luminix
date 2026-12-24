@@ -38,6 +38,7 @@ export async function staffApiGet(
     | `/clinics/${string}/onboarding`
     | `/clinics/${string}/clients`
     | `/clinics/${string}/clients/${string}`
+    | `/clinics/${string}/contacts`
     | `/clinics/${string}/agenda`,
   options?: { query?: Record<string, string> },
 ) {
@@ -70,6 +71,9 @@ export async function staffApiGet(
         const value = source.get(key)
         if (value) url.searchParams.set(key, value)
       }
+    } else if (path.endsWith('/contacts')) {
+      const q = new URL(request.url).searchParams.get('q')?.slice(0, 120)
+      if (q) url.searchParams.set('q', q)
     } else if (path.endsWith('/activity')) {
       const source = new URL(request.url).searchParams
       const view = source.get('view')
@@ -154,6 +158,7 @@ export async function staffApiWrite(
     | `/clinics/${string}/payments/guide-done`
     | `/clinics/${string}/onboarding/complete`
     | `/clinics/${string}/clients`
+    | `/clinics/${string}/contacts`
     | `/clinics/${string}/appointments`
     | `/clinics/${string}/closures`
     | `/clinics/${string}/availability`

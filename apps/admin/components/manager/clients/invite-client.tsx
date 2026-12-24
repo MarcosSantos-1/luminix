@@ -3,6 +3,7 @@
 import { Button } from '@heroui/react'
 import { Copy, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
+import { inviteFirstName } from '@/lib/contacts-import'
 import { whatsapp } from '../business/format'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 
@@ -34,7 +35,7 @@ export function InviteClientActions({
     return url
   }
   const message = (url: string) =>
-    `Oi, ${name.trim().split(' ')[0]}! Agora você pode agendar, remarcar e acompanhar seus horários pelo nosso app. Seu cadastro já está pronto, é só entrar: ${url}`
+    `Oi, ${inviteFirstName(name)}! Agora você pode agendar, remarcar e acompanhar seus horários pelo nosso app. Seu cadastro já está pronto, é só entrar: ${url}`
 
   async function run(kind: 'whatsapp' | 'copy') {
     if (busy) return

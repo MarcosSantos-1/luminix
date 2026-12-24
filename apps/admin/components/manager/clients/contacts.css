@@ -1,0 +1,275 @@
+/* "Importar contatos" e a escolha da lista em "Adicionar cliente". */
+.cimp,
+.cpick {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.cc-who {
+  display: grid;
+  gap: 14px;
+}
+.cimp-devices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--manager-border);
+  border-radius: 16px;
+  background: #ffffff0a;
+}
+.cimp-devices.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cimp-devices button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--manager-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cimp-devices button[aria-selected='true'] {
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--space-accent, #ec287a),
+    color-mix(in srgb, var(--space-accent, #ec287a) 72%, #000)
+  );
+}
+.cimp-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: cimp;
+}
+.cimp-steps li {
+  position: relative;
+  min-height: 28px;
+  padding: 3px 0 0 40px;
+  color: var(--manager-text);
+  font-size: 15px;
+  line-height: 1.45;
+  counter-increment: cimp;
+}
+.cimp-steps li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+  content: counter(cimp);
+  font-size: 14px;
+  font-weight: 800;
+  place-items: center;
+}
+.cimp-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 26px 18px;
+  border: 2px dashed color-mix(in srgb, var(--space-highlight, #ffb5d3) 70%, transparent);
+  border-radius: 20px;
+  color: var(--manager-text);
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 14%, transparent);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.cimp-drop:hover,
+.cimp-drop.is-dragging {
+  border-color: var(--space-accent, #ec287a);
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 28%, transparent);
+}
+.cimp-drop > * {
+  pointer-events: none;
+}
+.cimp-drop strong {
+  font-size: 16px;
+}
+.cimp-drop small {
+  color: var(--manager-muted);
+  font-size: 13px;
+}
+.cimp-drop-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(
+    135deg,
+    var(--space-accent, #ec287a),
+    color-mix(in srgb, var(--space-accent, #ec287a) 72%, #000)
+  );
+  place-items: center;
+}
+.cimp-note {
+  margin: 0;
+  color: var(--manager-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.cimp-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--manager-border);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.cimp-saved > span:first-child {
+  flex: 1 1 220px;
+}
+.cimp-confirm {
+  display: inline-flex;
+  gap: 6px;
+}
+.cimp-count {
+  margin: 0;
+  font-size: 16px;
+}
+.cimp-count strong {
+  font-size: 26px;
+  font-weight: 800;
+}
+.cimp-area {
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--space-highlight, #ffb5d3) 55%, transparent);
+  border-radius: 16px;
+}
+.cimp-sample,
+.cpick-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cimp-sample li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffffff0a;
+}
+.cimp-sample strong,
+.cpick-list strong {
+  overflow: hidden;
+  min-width: 0;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cimp-sample small,
+.cpick-list small {
+  flex: none;
+  color: var(--manager-muted);
+  font-size: 13.5px;
+}
+.cimp-sample .is-more {
+  color: var(--manager-muted);
+  background: transparent;
+  font-size: 14px;
+}
+.cimp-done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 18px 8px;
+  text-align: center;
+}
+.cimp-done svg {
+  color: var(--space-accent, #ec287a);
+}
+.cimp-done strong {
+  font-size: 19px;
+}
+.cimp-done p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--manager-muted);
+  line-height: 1.5;
+}
+.cimp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e5484d;
+  border-radius: 14px;
+  color: var(--manager-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cimp-error svg {
+  flex: none;
+  color: #e5484d;
+}
+.cpick-list {
+  max-height: min(36dvh, 380px);
+  overflow-y: auto;
+}
+.cpick-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid var(--manager-border);
+  border-radius: 14px;
+  color: inherit;
+  background: #ffffff0a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cpick-list button:hover {
+  border-color: var(--space-highlight, #ffb5d3);
+}
+.cpick-list button > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.cpick-list i {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+@media (max-width: 480px) {
+  .cimp-devices:not(.is-two) button svg {
+    display: none;
+  }
+}

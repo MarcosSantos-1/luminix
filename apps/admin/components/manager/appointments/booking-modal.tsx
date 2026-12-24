@@ -39,6 +39,7 @@ import { voucherDiscount, type ClientVoucher } from '../clients/voucher-modal'
 import { fitsAudience } from '../business/catalog-model'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { InviteClientActions } from '../clients/invite-client'
+import { ContactPicker, inviteNameHint } from '../clients/contact-picker'
 import { QuickModal } from '../quick-modal'
 import { useRevealWarning } from '../use-reveal-warning'
 import { clock, localDate, type BookingWarning } from './model'
@@ -1390,6 +1391,8 @@ export function QuickClientModal({
   // such way out, so it goes straight to the short form.
   const hasManual = Boolean(onOpenFull)
   const [choosing, setChoosing] = useState(hasManual)
+  // Browsing the imported contacts: the fields (and the save button) wait for the choice.
+  const [listing, setListing] = useState(false)
 
   useEffect(() => {
     if (!isOpen) return
@@ -1398,13 +1401,15 @@ export function QuickClientModal({
     setDuplicates(null)
     setError('')
     setCreated(null)
+    setListing(false)
     setChoosing(hasManual)
   }, [isOpen, hasManual])
 
   async function save(event?: FormEvent, confirmDuplicatePhone = false) {
     event?.preventDefault()
     if (saving) return
-    const phone = form.phone ? toE164Phone(form.phone) : ''
+    // The field only keeps a leading "+" for a foreign number picked from the contacts.
+    const phone = form.phone.startsWith('+') ? form.phone : toE164Phone(form.phone)
     if (!form.name.trim()) return setError('Escreva o nome da cliente.')
     if (!phone) return setError('Informe o WhatsApp com DDD.')
     setSaving(true)
@@ -1525,7 +1530,11 @@ export function QuickClientModal({
         <>
           <Button
             variant="secondary"
-            onPress={() => (hasManual ? setChoosing(true) : onOpenChange(false))}
+            onPress={() => {
+              setListing(false)
+              if (hasManual) setChoosing(true)
+              else onOpenChange(false)
+            }}
           >
             {hasManual ? 'Voltar' : 'Cancelar'}
           </Button>
@@ -1534,48 +1543,59 @@ export function QuickClientModal({
               {saving ? 'Salvando…' : 'Cadastrar mesmo assim'}
             </Button>
           ) : (
-            <Button type="submit" form={formId} isDisabled={saving}>
+            <Button type="submit" form={formId} isDisabled={saving || listing}>
               {saving ? 'Salvando…' : 'Cadastrar'}
             </Button>
           )}
         </>
       }
     >
-      <form id={formId} className="manager-form-grid" onSubmit={save}>
-        <TextInputField
-          className="manager-field-wide qc-main-field"
-          label="Nome"
-          isRequired
-          autoFocus
-          maxLength={160}
-          placeholder="Nome da cliente"
-          value={form.name}
-          onChange={(name) => setForm({ ...form, name })}
-        />
-        <TextInputField
-          className="manager-field-wide qc-main-field"
-          label="WhatsApp"
-          isRequired
-          inputMode="tel"
-          placeholder="(11) 99999-9999"
-          description="Com DDD. Confirmações e lembretes saem por aqui."
-          value={form.phone}
-          onChange={(phone) => {
-            setForm({ ...form, phone: formatBrPhone(phone) })
-            setDuplicates(null)
-          }}
-        />
-        {form.phone && !hasManual ? (
-          <div className="manager-field-wide">
-            <CheckboxField
-              isSelected={form.invite}
-              onChange={(invite) => setForm({ ...form, invite })}
-              label="📲 Enviar o link de cadastro pelo WhatsApp"
-              description="A cliente confirma os dados e preenche a ficha de saúde pelo celular; você não precisa preencher. Desmarque se ela não quiser."
-            />
-          </div>
-        ) : null}
-      </form>
+      <ContactPicker
+        api={api}
+        onListing={setListing}
+        onPick={({ name, phone }) => {
+          setForm((current) => ({ ...current, name, phone }))
+          setDuplicates(null)
+          setError('')
+        }}
+      >
+        <form id={formId} className="manager-form-grid" onSubmit={save}>
+          <TextInputField
+            className="manager-field-wide qc-main-field"
+            label="Nome"
+            isRequired
+            autoFocus
+            maxLength={160}
+            placeholder="Nome da cliente"
+            description={hasManual || form.invite ? inviteNameHint(form.name) : undefined}
+            value={form.name}
+            onChange={(name) => setForm({ ...form, name })}
+          />
+          <TextInputField
+            className="manager-field-wide qc-main-field"
+            label="WhatsApp"
+            isRequired
+            inputMode="tel"
+            placeholder="(11) 99999-9999"
+            description="Com DDD. Confirmações e lembretes saem por aqui."
+            value={form.phone}
+            onChange={(phone) => {
+              setForm({ ...form, phone: formatBrPhone(phone) })
+              setDuplicates(null)
+            }}
+          />
+          {form.phone && !hasManual ? (
+            <div className="manager-field-wide">
+              <CheckboxField
+                isSelected={form.invite}
+                onChange={(invite) => setForm({ ...form, invite })}
+                label="📲 Enviar o link de cadastro pelo WhatsApp"
+                description="A cliente confirma os dados e preenche a ficha de saúde pelo celular; você não precisa preencher. Desmarque se ela não quiser."
+              />
+            </div>
+          ) : null}
+        </form>
+      </ContactPicker>
       {duplicates ? (
         <div ref={showRepeated} className="manager-warning-box" role="alert">
           <div>

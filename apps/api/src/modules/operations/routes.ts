@@ -845,6 +845,96 @@ export async function operationRoutes(
     },
   )
 
+  // Contacts imported from the phone or a spreadsheet. They are not clients and never receive
+  // anything: the list only fills name and number when a client is added.
+  app.get<{ Params: { clinicId: string }; Querystring: { q?: string } }>(
+    '/clinics/:clinicId/contacts',
+    {
+      schema: {
+        params: clinicParams,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { q: { type: 'string', maxLength: 120 } },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        const query = request.query.q?.trim() ?? ''
+        const digits = query.replace(/\D/g, '')
+        const total = await connection.query(
+          'SELECT count(*)::integer AS total FROM luminix.clinic_contacts WHERE clinic_id = $1',
+          [tenant.clinicId],
+        )
+        const found = await connection.query(
+          `SELECT k.name, k.phone, EXISTS (
+                    SELECT 1 FROM luminix.clinic_clients c
+                     WHERE c.clinic_id = k.clinic_id AND c.contact_phone = k.phone
+                       AND c.status = 'active') AS is_client
+             FROM luminix.clinic_contacts k
+            WHERE k.clinic_id = $1
+              AND ($2 = '' OR strpos(luminix.fold_name(k.name), luminix.fold_name($2)) > 0
+                OR ($3 <> '' AND strpos(k.phone, $3) > 0))
+            ORDER BY is_client, luminix.fold_name(k.name), k.phone
+            LIMIT 60`,
+          [tenant.clinicId, query, digits.length >= 3 ? digits : ''],
+        )
+        return { total: total.rows[0]?.total ?? 0, contacts: found.rows }
+      }),
+  )
+
+  app.post<{ Params: { clinicId: string }; Body: { contacts: { name: string; phone: string }[] } }>(
+    '/clinics/:clinicId/contacts',
+    {
+      bodyLimit: 400_000,
+      schema: {
+        params: clinicParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['contacts'],
+          properties: {
+            contacts: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 500,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['name', 'phone'],
+                properties: {
+                  name: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+                  phone: { type: 'string', pattern: '^\\+[1-9][0-9]{7,14}$' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        const saved = await connection.query(
+          'SELECT added, total FROM luminix.import_clinic_contacts($1, $2::jsonb)',
+          [tenant.clinicId, JSON.stringify(request.body.contacts)],
+        )
+        return saved.rows[0]
+      }),
+  )
+
+  app.delete<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/contacts',
+    { schema: { params: clinicParams } },
+    async (request, reply) =>
+      authorized(request, reply, 'client:manage', async (connection, tenant) => {
+        const removed = await connection.query('SELECT luminix.clear_clinic_contacts($1) AS n', [
+          tenant.clinicId,
+        ])
+        return { removed: removed.rows[0]?.n ?? 0 }
+      }),
+  )
+
   const clientParams = {
     type: 'object',
     additionalProperties: false,

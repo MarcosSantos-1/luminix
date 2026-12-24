@@ -88,7 +88,7 @@ afterAll(async () => {
 
 function call(
   uid: string,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   clinic: string,
   resource: string,
   payload?: object,
@@ -108,6 +108,50 @@ const weekly = Array.from({ length: 7 }, (_, weekday) => ({
   isAvailable: weekday === 1,
   periods: weekday === 1 ? [{ start: '09:00', end: '18:00' }] : [],
 }))
+
+describe('imported contacts', () => {
+  const list = async (query = '') =>
+    (await call('agenda-a', 'GET', clinicA, `contacts${query}`)).json()
+
+  it('keeps an isolated list that never becomes clients by itself', async () => {
+    const contacts = [
+      { name: 'Amélia dos bolos', phone: '+5511970000001' },
+      { name: 'Ana do mercado', phone: '+5511970000002' },
+    ]
+    const first = await call('agenda-a', 'POST', clinicA, 'contacts', { contacts })
+    expect(first.json()).toEqual({ added: 2, total: 2 })
+    // Importing again only updates the names and adds who is missing.
+    const again = await call('agenda-a', 'POST', clinicA, 'contacts', {
+      contacts: [
+        { name: 'Ana Souza', phone: '+5511970000002' },
+        { name: 'Jorge inquilino', phone: '+5511970000003' },
+        { name: 'Jorge repetido', phone: '+5511970000003' },
+      ],
+    })
+    expect(again.json()).toEqual({ added: 1, total: 3 })
+    expect((await list('?q=amelia')).contacts).toEqual([
+      { name: 'Amélia dos bolos', phone: '+5511970000001', is_client: false },
+    ])
+    expect((await list('?q=70000002')).contacts[0].name).toBe('Ana Souza')
+    expect((await call('agenda-a', 'GET', clinicA, 'clients')).json().clients).toEqual([])
+
+    expect((await call('agenda-b', 'GET', clinicA, 'contacts')).statusCode).toBe(403)
+    expect((await call('agenda-b', 'POST', clinicA, 'contacts', { contacts })).statusCode).toBe(403)
+    expect((await call('agenda-b', 'GET', clinicB, 'contacts')).json().total).toBe(0)
+    expect((await call('agenda-b', 'DELETE', clinicB, 'contacts')).json()).toEqual({ removed: 0 })
+    expect((await list()).total).toBe(3)
+
+    expect(
+      (
+        await call('agenda-a', 'POST', clinicA, 'contacts', {
+          contacts: [{ name: 'Sem DDD', phone: '98765-4321' }],
+        })
+      ).statusCode,
+    ).toBe(400)
+    expect((await call('agenda-a', 'DELETE', clinicA, 'contacts')).json()).toEqual({ removed: 3 })
+    expect((await list()).total).toBe(0)
+  })
+})
 
 describe('clinic clients and manager scheduling', () => {
   it('creates clinic-local clients without leaking them across tenants', async () => {

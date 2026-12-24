@@ -29,3 +29,13 @@ convite: a cliente que baixava o app criava outra ficha no espaço.
 - Mostrar no painel o estado "convidada / abriu / aceitou" (as colunas já existem).
 - Mesclar fichas duplicadas.
 - Validade e cancelamento do convite.
+
+## Lista de contatos importada (2026-12-24)
+
+"Importar contatos", em Clientes, lê um VCF do celular ou uma planilha (.xlsx/.csv) no navegador e
+envia só nome e telefone para `clinic_contacts` (migration 0197, isolada por espaço, até 10.000).
+
+- Contato importado não é cliente: não recebe mensagem, não tem ficha nem consentimento.
+- Em "Adicionar cliente", a equipe escolhe da lista ou preenche à mão. O nome pode ser trocado.
+- O convite usa só o primeiro nome ("Amélia dos bolos" vira "Oi, Amélia!"). No número oficial o
+  modelo aprovado não leva nome; a página do convite já mostrava só o primeiro.

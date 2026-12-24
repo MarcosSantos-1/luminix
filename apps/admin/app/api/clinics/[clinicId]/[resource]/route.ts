@@ -10,6 +10,7 @@ const readable = [
   'onboarding',
   'overview',
   'clients',
+  'contacts',
   'agenda',
   'profile',
   'booking-rules',
@@ -74,17 +75,29 @@ export async function POST(
   const { clinicId, resource } = await params
   if (
     !isClinicRef(clinicId) ||
-    !['clients', 'appointments', 'staff', 'closures'].includes(resource)
+    !['clients', 'contacts', 'appointments', 'staff', 'closures'].includes(resource)
   )
     return notFound()
   return staffApiWrite(
     request,
     resource === 'clients'
       ? `/clinics/${clinicId}/clients`
-      : resource === 'staff'
-        ? `/clinics/${clinicId}/staff`
-        : resource === 'closures'
-          ? `/clinics/${clinicId}/closures`
-          : `/clinics/${clinicId}/appointments`,
+      : resource === 'contacts'
+        ? `/clinics/${clinicId}/contacts`
+        : resource === 'staff'
+          ? `/clinics/${clinicId}/staff`
+          : resource === 'closures'
+            ? `/clinics/${clinicId}/closures`
+            : `/clinics/${clinicId}/appointments`,
   )
+}
+
+/** Only the imported contact list can be cleared as a whole. */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ clinicId: string; resource: string }> },
+) {
+  const { clinicId, resource } = await params
+  if (!isClinicRef(clinicId) || resource !== 'contacts') return notFound()
+  return staffApiWrite(request, `/clinics/${clinicId}/contacts`)
 }

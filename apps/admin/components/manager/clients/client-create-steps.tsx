@@ -4,6 +4,8 @@ import { Check, ChevronDown, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { DateWheelPicker } from '@/components/ui/date-wheel-picker'
 import { CheckboxField, TextAreaField, TextInputField } from '@/components/ui/fields'
+import type { ClinicApi } from '../settings/clinic-api'
+import { ContactPicker, inviteNameHint } from './contact-picker'
 
 export type CreateStep = 'who' | 'about' | 'contact' | 'care' | 'anamnesis' | 'review'
 export type ClientDraft = {
@@ -144,7 +146,13 @@ export function ClientCreateSteps({
   formatTaxId,
   editing = false,
   recordedTaxId = null,
+  api,
+  onPickPhone,
 }: {
+  api: ClinicApi
+  /** The exact number of the contact picked from the imported list. */
+  onPickPhone: (e164: string) => void
+
   /** Masked CPF already on the record. */
   recordedTaxId?: string | null
   step: CreateStep
@@ -205,6 +213,33 @@ export function ClientCreateSteps({
     },
   ]
 
+  const who = (
+    <div className="cc-who">
+      <TextInputField
+        label="Nome"
+        isRequired
+        autoFocus
+        maxLength={160}
+        placeholder="Ex.: Maria da Silva"
+        value={form.name}
+        description={!editing && form.whatsappOptIn ? inviteNameHint(form.name) : undefined}
+        onChange={(name) => setForm({ ...form, name })}
+      />
+      <TextInputField
+        label="WhatsApp"
+        isRequired
+        type="tel"
+        inputMode="tel"
+        placeholder="(11) 99999-9999"
+        value={form.phone}
+        description="Com DDD. Confirmações e lembretes saem por aqui."
+        onChange={(phone) =>
+          setForm({ ...form, phone: phone.startsWith('+') ? phone : formatPhone(phone) })
+        }
+      />
+    </div>
+  )
+
   return (
     <div className="cc">
       <ol className="cc-steps" aria-label="Etapas">
@@ -232,27 +267,19 @@ export function ClientCreateSteps({
           <p className="cc-hint">
             Nome e WhatsApp são obrigatórios. O resto dá para completar depois.
           </p>
-          <TextInputField
-            label="Nome"
-            isRequired
-            autoFocus
-            maxLength={160}
-            placeholder="Ex.: Maria da Silva"
-            value={form.name}
-            onChange={(name) => setForm({ ...form, name })}
-          />
-          <TextInputField
-            label="WhatsApp"
-            isRequired
-            type="tel"
-            inputMode="tel"
-            placeholder="(11) 99999-9999"
-            value={form.phone}
-            description="Com DDD. Confirmações e lembretes saem por aqui."
-            onChange={(phone) =>
-              setForm({ ...form, phone: phone.startsWith('+') ? phone : formatPhone(phone) })
-            }
-          />
+          {editing ? (
+            who
+          ) : (
+            <ContactPicker
+              api={api}
+              onPick={({ name, phone, e164 }) => {
+                onPickPhone(e164)
+                setForm({ ...form, name, phone })
+              }}
+            >
+              {who}
+            </ContactPicker>
+          )}
           <div className="cc-consent">
             <CheckboxField
               isSelected={form.whatsappOptIn}

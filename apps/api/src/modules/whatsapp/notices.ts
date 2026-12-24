@@ -36,6 +36,14 @@ const when = (value: unknown) =>
 const money = (cents: unknown) =>
   (Number(cents ?? 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
+/** "🌸 Amélia dos bolos" → "Amélia": how an invite greets, never the owner's private note. */
+export const inviteFirstName = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, ''))
+    .find(Boolean) ?? ''
+
 /**
  * A notice to the space's client. The official number always has the button: a space without a
  * public site opens the client area (`/c/_area` redirects there; "_" never appears in a slug).
@@ -982,7 +990,8 @@ export async function welcomeNotices(
     async (conn, tenant) =>
       (
         await conn.query(
-          `SELECT c.id, c.contact_phone, cl.name AS space, c.client_profile_id IS NULL AS invite,
+          `SELECT c.id, c.contact_phone, c.display_name, cl.name AS space,
+             c.client_profile_id IS NULL AS invite,
              CASE WHEN pr.public_enabled THEN cl.slug END AS slug
            FROM luminix.clinic_clients c
            JOIN luminix.clinics cl ON cl.id = c.clinic_id
@@ -1058,6 +1067,8 @@ export async function welcomeNotices(
         const url = inviteLinkUrl(token)
         if (!url) throw new Error('Invite link unavailable')
         const space = String(row.space)
+        // First name only: the record may say "Amélia dos bolos", as saved on the owner's phone.
+        const first = inviteFirstName(String(row.display_name))
         const missing = record ? missingKeys(level, record.answers ?? {}, hidden).length : null
         const intro =
           missing === null
@@ -1067,7 +1078,7 @@ export async function welcomeNotices(
               : 'Sua ficha foi começada com a nossa equipe. Confirme seu cadastro e complete o que falta na sua área, onde você também acompanha seus horários:'
         return {
           number: String(row.contact_phone).slice(1),
-          text: `✨ *${space}*\n\nSeu cadastro foi criado!\n\n${intro}\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
+          text: `✨ *${space}*\n\n${first ? `Oi, ${first}! ` : ''}Seu cadastro foi criado!\n\n${intro}\n${url}\n\nPara agendar por aqui, é só responder esta mensagem.`,
           ...(channel.official && {
             template: { name: 'boas_vindas_espaco', params: [space], url: token },
           }),

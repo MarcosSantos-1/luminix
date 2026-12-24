@@ -233,7 +233,7 @@ describe('boas-vindas pelo WhatsApp', () => {
     const created = await call(
       'POST',
       `/clinics/${clinic}/clients`,
-      { name: 'Ana Lima', phone: '+5511900001111', whatsappOptIn: true },
+      { name: 'Ana do mercado', phone: '+5511900001111', whatsappOptIn: true },
       'dona-pagar',
     )
     expect(created.statusCode).toBe(201)
@@ -259,6 +259,9 @@ describe('boas-vindas pelo WhatsApp', () => {
     if (typeof message !== 'function') throw new Error('expected a lazy message')
     const sent = await message()
     expect(sent.number).toBe('5511900001111')
+    // Never the owner's private note in the name.
+    expect(sent.text).toContain('Oi, Ana! Seu cadastro')
+    expect(sent.text).not.toContain('mercado')
     expect(sent.text).toMatch(/\/convite\/[A-Za-z0-9_-]{43}/)
     expect(sent.template).toMatchObject({ name: 'boas_vindas_espaco', params: ['Studio Pagar'] })
     // Same record, same invite link.

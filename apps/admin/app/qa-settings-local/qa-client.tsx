@@ -793,6 +793,7 @@ function qaClosures(at: (offset: number, time: string) => string) {
 }
 
 /** Agenda of the current week: confirmed, pending, paid, canceled and rescheduled examples. */
+const qaContacts: { name: string; phone: string; is_client: boolean }[] = []
 const qaCreatedClients: { id: string; display_name: string; contact_phone: string | null }[] = []
 
 function qaAgenda() {
@@ -1599,6 +1600,13 @@ export default function QASettings({
             photo: null,
           } as T
         if (/^clients\/[^/]+\/photo$/.test(path)) return { photo: qaPhoto } as T
+        if (path === 'contacts')
+          return {
+            total: qaContacts.length,
+            contacts: qaContacts
+              .filter((item) => qaFold(item.name).includes(qaFold(query?.q ?? '')))
+              .slice(0, 60),
+          } as T
         if (path === 'clients') {
           const rows = qaClients.filter(
             (client) =>
@@ -1850,6 +1858,12 @@ export default function QASettings({
           for (let index = qaActivity.length - 1; index >= 0; index--)
             if (qaActivity[index].state === 'gone') qaActivity.splice(index, 1)
           return { changed: 1 } as T
+        }
+        if (path === 'contacts') {
+          const { contacts } = body as { contacts: { name: string; phone: string }[] }
+          const fresh = contacts.filter((item) => !qaContacts.some((c) => c.phone === item.phone))
+          qaContacts.push(...fresh.map((item) => ({ ...item, is_client: false })))
+          return { added: fresh.length, total: qaContacts.length } as T
         }
         if (path === 'clients' && body && typeof body === 'object' && 'name' in body) {
           const client = {
