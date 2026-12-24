@@ -60,6 +60,16 @@ describe('como a cliente marca', () => {
        VALUES ($1, 'Bia', '+5511912345679', 'manager') RETURNING id`,
       [clinic],
     )
+    // With an account of her own, so the approval notice has where to go.
+    const account = await one("SELECT * FROM luminix.resolve_staff_identity('cliente-pedido')")
+    const profile = await one(
+      'INSERT INTO luminix.client_profiles (identity_id) VALUES ($1) RETURNING id',
+      [account.identity_id],
+    )
+    await db.query('UPDATE luminix.clinic_clients SET client_profile_id = $2 WHERE id = $1', [
+      client.id,
+      profile.id,
+    ])
     const visit = await one(
       `INSERT INTO luminix.appointments (clinic_id, clinic_client_id, service_id, starts_at,
          ends_at, status, booking_source)
@@ -77,5 +87,49 @@ describe('como a cliente marca', () => {
     expect(
       (await one('SELECT status FROM luminix.appointments WHERE id = $1', [visit.id])).status,
     ).toBe('confirmed')
+    const approved = await one(
+      "SELECT title FROM luminix.push_outbox WHERE clinic_id = $1 AND audience = 'client' AND title LIKE '%aprovado%'",
+      [clinic],
+    )
+    expect(approved.title).toContain('Horário aprovado')
+  })
+
+  it('cada modo grava o horário do jeito certo', async () => {
+    const one = async (sql: string, values: unknown[] = []) =>
+      (await db.query<Record<string, string>>(sql, values)).rows[0]!
+    const identity = await one("SELECT * FROM luminix.resolve_staff_identity('dona-modos')")
+    const clinic = (
+      await one('SELECT * FROM luminix.bootstrap_owner_clinic($1::uuid, $2)', [
+        identity.identity_id,
+        'Studio Modos',
+      ])
+    ).clinic_id!
+    await db.query("UPDATE luminix.clinics SET status = 'active' WHERE id = $1", [clinic])
+    await db.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+    const client = await one(
+      `INSERT INTO luminix.clinic_clients (clinic_id, display_name, contact_phone, source)
+       VALUES ($1, 'Lia', '+5511912345670', 'manager') RETURNING id`,
+      [clinic],
+    )
+    // "manual_release" needs a rented device with dates; its rule is covered by the first test.
+    const modes = { instant: 'confirmed', request: 'scheduled' }
+    let day = 2
+    for (const [mode, status] of Object.entries(modes)) {
+      const service = await one(
+        `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes, booking_mode)
+         VALUES ($1, $2, 10000, 60, $3) RETURNING id`,
+        [clinic, mode, mode],
+      )
+      day += 1
+      const booked = await one(
+        `SELECT luminix.whatsapp_book_appointment($1, $2, '+5511912345670', $3, NULL,
+           now() + make_interval(days => $4), now() + make_interval(days => $4, hours => 1)) AS id`,
+        [clinic, client.id, service.id, day],
+      )
+      // The function answers with { id, status, ... }.
+      const { id } = booked.id as unknown as { id: string }
+      const visit = await one('SELECT status FROM luminix.appointments WHERE id = $1', [id])
+      expect([mode, visit.status]).toEqual([mode, status])
+    }
   })
 })

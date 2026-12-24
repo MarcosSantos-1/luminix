@@ -236,7 +236,10 @@ export async function clientNotices(
              a.created_at < now() - interval '2 hours'
                AND a.starts_at BETWEEN now() + interval '15 minutes' AND now() + interval '24 hours'
                AND NOT (s.booking_mode = 'request' AND a.booking_source = 'client' AND NOT a.at_home
-                 AND a.status = 'scheduled') AS due_reminder
+                 AND a.status = 'scheduled' AND a.reconfirm_starts_at IS DISTINCT FROM a.starts_at)
+                 AS due_reminder,
+             s.booking_mode = 'request' AND a.booking_source = 'client' AND NOT a.at_home
+               AND a.status = 'scheduled' AS request_pending
            FROM luminix.appointments a
            JOIN luminix.clinics cl ON cl.id = a.clinic_id
            LEFT JOIN luminix.clinic_profiles pr ON pr.clinic_id = a.clinic_id
@@ -365,7 +368,8 @@ export async function clientNotices(
           }
         },
       })
-    } else if (row.deposit_paid)
+    } else if (row.deposit_paid && !row.request_pending)
+      // A request not approved yet is not "garantido": the approval message comes later.
       list.push(
         notice(
           'deposit-paid',

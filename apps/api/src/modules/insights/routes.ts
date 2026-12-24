@@ -88,6 +88,13 @@ const appointmentRows = `SELECT a.id, a.starts_at, a.ends_at, a.status, a.price_
                     link.opened_at AS link_opened_at,
                     a.reconfirm_starts_at = a.starts_at AND a.client_confirmed_at IS NULL
                       AS awaiting_confirmation,
+                    (a.status = 'scheduled' AND a.booking_source = 'client' AND NOT a.at_home
+                        AND s.booking_mode = 'request'
+                        -- Moved by the team: now it is the client who confirms the new time.
+                        AND a.reconfirm_starts_at IS DISTINCT FROM a.starts_at
+                        -- Money first: the deposit or payment is settled before approving.
+                        AND coalesce(a.deposit_status, '') NOT IN ('awaiting', 'reported')
+                        AND a.online_payment_status IS DISTINCT FROM 'awaiting') AS awaiting_approval,
                     ${visitMoneySql} AS money,
                     CASE WHEN a.whatsapp_confirmation_sent_at > coalesce(a.rescheduled_at, '-infinity')
                          THEN a.whatsapp_confirmation_sent_at END AS whatsapp_confirmation_sent_at,
@@ -207,6 +214,7 @@ export async function insightsRoutes(
               }
             : null,
           awaitingConfirmation: row.awaiting_confirmation === true,
+          awaitingApproval: row.awaiting_approval === true,
           money: can.has('finance:manage')
             ? (row.money ?? null)
             : { late: (row.money as { late?: boolean } | null)?.late === true },

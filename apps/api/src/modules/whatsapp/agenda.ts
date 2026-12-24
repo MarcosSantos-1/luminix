@@ -83,6 +83,9 @@ async function readAgenda(
                   to_char(a.starts_at AT TIME ZONE '${zone}', 'HH24:MI') AS time,
                   c.display_name AS client, s.name AS service, a.at_home,
                   a.deposit_status = 'awaiting' AS awaiting_deposit,
+                  a.status = 'scheduled' AND a.booking_source = 'client' AND NOT a.at_home
+                    AND s.booking_mode = 'request'
+                    AND a.reconfirm_starts_at IS DISTINCT FROM a.starts_at AS awaiting_approval,
                   -- Named only when more than one person attends there.
                   CASE WHEN (SELECT count(*) FROM luminix.professionals t
                               WHERE t.clinic_id = $1 AND t.status = 'active' AND t.attends) > 1
@@ -112,7 +115,11 @@ type Row = Record<string, unknown>
 
 const line = (row: Row) =>
   `• *${row.time}* ${row.client} · ${row.service}${row.professional ? ' · com ' + row.professional : ''}${row.at_home ? ' 🏠' : ''}${
-    row.awaiting_deposit ? ' (aguardando sinal)' : ''
+    row.awaiting_deposit
+      ? ' (aguardando sinal)'
+      : row.awaiting_approval
+        ? ' (aguardando sua aprovação)'
+        : ''
   }`
 
 /** One line per visit, grouped by day when it is the week; long agendas are cut for WhatsApp. */

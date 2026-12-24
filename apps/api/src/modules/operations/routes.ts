@@ -1431,7 +1431,12 @@ export async function operationRoutes(
                       a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at,
                       -- "Cliente pede, você confirma": waits for Aprovar/Recusar.
                       (a.status = 'scheduled' AND a.booking_source = 'client' AND NOT a.at_home
-                        AND s.booking_mode = 'request') AS awaiting_approval,
+                        AND s.booking_mode = 'request'
+                        -- Moved by the team: now it is the client who confirms the new time.
+                        AND a.reconfirm_starts_at IS DISTINCT FROM a.starts_at
+                        -- Money first: the deposit or payment is settled before approving.
+                        AND coalesce(a.deposit_status, '') NOT IN ('awaiting', 'reported')
+                        AND a.online_payment_status IS DISTINCT FROM 'awaiting') AS awaiting_approval,
                       c.id AS client_id, c.display_name AS client_name,
                       c.contact_phone AS client_phone, c.notes AS client_notes,
                       (SELECT m.small_object_key FROM luminix.media_assets m
