@@ -13,6 +13,7 @@
 }
 :root[data-manager-mode='light'] .manager-month-day-number i {
   background: #b4540a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .manager-skeleton {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
@@ -258,6 +259,10 @@
 :root[data-manager-mode='light'] .manager-shell .button--primary {
   color: #fff;
   background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .button--primary:hover,
+:root[data-manager-mode='light'] .manager-shell .button--primary:hover {
+  background-color: transparent;
 }
 :root[data-manager-mode='light'] .button--danger,
 :root[data-manager-mode='light'] .manager-shell .button--danger {
@@ -521,6 +526,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .plan-option[aria-checked='true'] {
+  border-color: var(--space-highlight, #ffaccf);
   background: var(--ml-accent);
   color: #fff;
 }
@@ -536,6 +542,10 @@
 :root[data-manager-mode='light'] .plan-methods button {
   border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .plan-methods button[aria-checked='true'] {
+  border-color: var(--space-highlight, #ffaccf);
+  background: var(--ml-tint);
 }
 :root[data-manager-mode='light'] .plan-methods small {
   color: hsl(321 45% 27%);
@@ -558,6 +568,7 @@
 :root[data-manager-mode='light'] .plan-banner.is-bad {
   border-color: hsl(0 100% 45% / 52%);
   color: hsl(0 85% 27%);
+  background: color-mix(in srgb, #ff4d4d 20%, transparent);
 }
 @media (min-width: 901px) {
   :root[data-manager-mode='light'] .plan-dialog .qm-hero-facts li {
@@ -627,6 +638,21 @@
 :root[data-manager-mode='light'] .connect-status-pill {
   background: color-mix(in srgb, var(--ml-ink) 8%, transparent);
 }
+:root[data-manager-mode='light'] .connect-status.is-ok,
+:root[data-manager-mode='light'] .connect-gate.is-ready {
+  background: color-mix(in srgb, #065f46 78%, #04140f);
+  border-color: color-mix(in srgb, #a7f3d0 72%, transparent);
+}
+:root[data-manager-mode='light'] .connect-status.is-wait,
+:root[data-manager-mode='light'] .connect-note.is-warn,
+:root[data-manager-mode='light'] .connect-gate.is-blocked {
+  background: color-mix(in srgb, #92400e 82%, #1c0d04);
+  border-color: color-mix(in srgb, #fde68a 76%, transparent);
+}
+:root[data-manager-mode='light'] .connect-note.is-info {
+  background: color-mix(in srgb, #1e3a8a 78%, #070d22);
+  border-color: color-mix(in srgb, #bfdbfe 70%, transparent);
+}
 :root[data-manager-mode='light'] .ob2 .connect-panel--flow .connect-prep {
   border: 1px solid var(--ml-line);
   background: #fff;
@@ -646,6 +672,7 @@
 }
 :root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-prep,
 :root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-callout {
+  background: #fff;
   border-color: var(--ml-line);
 }
 :root[data-manager-mode='light']
@@ -749,12 +776,14 @@
 }
 :root[data-manager-mode='light'] .connect-state.is-approved {
   border-color: hsl(149 77% 45% / 52%);
+  background: color-mix(in srgb, #39e58c 14%, transparent);
 }
 :root[data-manager-mode='light'] .connect-state.is-approved .connect-state-icon {
   color: hsl(146 85% 27%);
 }
 :root[data-manager-mode='light'] .connect-state.is-reviewing {
   border-color: hsl(44 100% 45% / 52%);
+  background: #ffe08a14;
 }
 :root[data-manager-mode='light'] .connect-state.is-reviewing .connect-state-icon {
   color: hsl(44 85% 27%);
@@ -762,9 +791,11 @@
 :root[data-manager-mode='light'] .connect-state.is-needs_info,
 :root[data-manager-mode='light'] .connect-state.is-filling {
   border-color: hsl(29 100% 45% / 52%);
+  background: #ffc38a14;
 }
 :root[data-manager-mode='light'] .connect-state.is-restricted {
   border-color: hsl(0 100% 45% / 52%);
+  background: #ffb4b412;
 }
 :root[data-manager-mode='light'] .connect-state.is-restricted .connect-state-icon {
   color: hsl(0 85% 27%);
@@ -804,6 +835,7 @@
 }
 :root[data-manager-mode='light'] .connect-package-options button[aria-checked='true'] {
   border-color: hsl(149 77% 45% / 69%);
+  background: color-mix(in srgb, #39e58c 14%, transparent);
 }
 :root[data-manager-mode='light'] .connect-package-options i {
   border: 2px solid var(--ml-line);
@@ -866,6 +898,7 @@
   .lx-field
   .select__trigger:is(:focus-visible, [data-focus-visible='true'], [data-open='true']),
 :root[data-manager-mode='light'] .lx-field .textarea:focus {
+  border-color: var(--space-highlight, #ffb5d3);
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
 
@@ -934,6 +967,9 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .apt-fact.is-on strong {
+  color: hsl(135 80% 27%);
+}
 :root[data-manager-mode='light'] .apt-fact.is-pending strong {
   color: hsl(40 85% 27%);
 }
@@ -982,6 +1018,10 @@
 :root[data-manager-mode='light'] .ag-card:hover,
 :root[data-manager-mode='light'] .ag-card:focus-visible {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
+}
+:root[data-manager-mode='light'] .ag-card.is-canceled,
+:root[data-manager-mode='light'] .ag-card.is-moved {
+  background: transparent;
 }
 :root[data-manager-mode='light'] .ag-card-flags {
   color: color-mix(in srgb, var(--ml-ink) 70%, transparent);
@@ -1088,6 +1128,9 @@
 :root[data-manager-mode='light'] .sh-money .is-part {
   color: hsl(41 85% 27%);
 }
+:root[data-manager-mode='light'] .sh-money .is-on {
+  color: hsl(144 71% 27%);
+}
 :root[data-manager-mode='light'] .sh-attention {
   color: hsl(41 85% 27%);
 }
@@ -1171,16 +1214,21 @@
 }
 :root[data-manager-mode='light'] .sh-mini.is-pay-on {
   color: hsl(144 71% 27%);
+  background: #a7f0c41a;
 }
 :root[data-manager-mode='light'] .sh-mini.is-pay-part,
 :root[data-manager-mode='light'] .sh-mini.is-pay-pending {
   color: hsl(41 85% 27%);
+  background: #ffd98a1a;
 }
 :root[data-manager-mode='light'] .bk-progress i {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
 :root[data-manager-mode='light'] .bk-progress i[data-done] {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
+}
+:root[data-manager-mode='light'] .bk-progress i[data-now] {
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .bk-face.is-any {
   background: #fff;
@@ -1220,6 +1268,10 @@
 }
 :root[data-manager-mode='light'] .bk-strip button i {
   background: #b4540a;
+  color: #fff;
+}
+:root[data-manager-mode='light'] .bk-strip button[aria-selected='true'] {
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .bk-day-note {
   color: hsl(40 85% 27%);
@@ -1300,14 +1352,19 @@
 :root[data-manager-mode='light'] .bk-pack > i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .bk-pack[aria-pressed='true'] > i {
+  background: #2cc879;
+}
 :root[data-manager-mode='light'] .dc-fact {
   background: #fff;
 }
 :root[data-manager-mode='light'] .dc-fact.is-holiday {
   color: hsl(322 85% 27%);
+  background: color-mix(in srgb, #c13fff 38%, transparent);
 }
 :root[data-manager-mode='light'] .dc-fact.is-special {
   color: hsl(202 85% 27%);
+  background: #2d7ab033;
 }
 :root[data-manager-mode='light'] .dc-fact.is-away {
   background: hsl(32 67% 94%);
@@ -1331,6 +1388,7 @@
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 :root[data-manager-mode='light'] .dc-list li[data-kind='holiday'] button {
+  border-left-color: #c13fff;
   background:
     radial-gradient(
       120% 140% at 0% 0%,
@@ -1339,11 +1397,21 @@
     ),
     color-mix(in srgb, var(--ml-ink) 2%, transparent);
 }
+:root[data-manager-mode='light'] .dc-list li[data-kind='closed'] button {
+  border-left-color: #e0707f;
+}
+:root[data-manager-mode='light'] .dc-list li[data-kind='open'] button {
+  border-left-color: #5fc98a;
+}
+:root[data-manager-mode='light'] .dc-list li[data-kind='away'] button {
+  border-left-color: #e8b04a;
+}
 :root[data-manager-mode='light'] .dc-list time {
   background: #fff;
 }
 :root[data-manager-mode='light'] .ag-day-add.is-special {
   color: hsl(202 85% 27%);
+  background: #2d7ab033;
 }
 :root[data-manager-mode='light'] .ag .manager-month-day.ag-heat[data-special='open']::after {
   background: hsl(144 62% 29%);
@@ -1358,6 +1426,7 @@
 }
 :root[data-manager-mode='light'] .cw-item.is-now {
   border-color: hsl(41 100% 45% / 65%);
+  background: #ffd98a12;
 }
 :root[data-manager-mode='light'] .cw-emoji {
   background: #fff;
@@ -1371,6 +1440,9 @@
 }
 :root[data-manager-mode='light'] .cw-dots i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
+}
+:root[data-manager-mode='light'] .cw-dots i[data-on] {
+  background: var(--space-highlight, #ffb5d3);
 }
 :root[data-manager-mode='light'] .cw-answers button {
   border: 1px solid var(--ml-line);
@@ -1398,6 +1470,9 @@
 }
 :root[data-manager-mode='light'] .wp-day.is-open {
   background: #fff;
+}
+:root[data-manager-mode='light'] .wp-day.is-custom {
+  border-color: #5aa9e6;
 }
 :root[data-manager-mode='light'] .wp-badge {
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
@@ -1456,6 +1531,7 @@
 }
 :root[data-manager-mode='light'] .ag .manager-month-day.ag-heat[data-special='reserved']::after {
   background: #b4540a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cxl-overrun h4 {
   color: hsl(48 85% 27%);
@@ -1497,12 +1573,15 @@
 }
 :root[data-manager-mode='light'] .sh-link.is-ok {
   border-color: hsl(149 77% 45% / 43%);
+  background: color-mix(in srgb, #39e58c 10%, transparent);
 }
 :root[data-manager-mode='light'] .sh-link.is-wait {
   border-color: hsl(44 100% 45% / 52%);
+  background: #ffe08a14;
 }
 :root[data-manager-mode='light'] .sh-link.is-bad {
   border-color: hsl(0 100% 45% / 52%);
+  background: #ffb4b412;
 }
 :root[data-manager-mode='light'] .sh-link-icon {
   background: #fff;
@@ -1550,6 +1629,9 @@
 :root[data-manager-mode='light'] .sh-home {
   background: #fff;
 }
+:root[data-manager-mode='light'] .sh-home.is-pending {
+  background: #f5c4511a;
+}
 :root[data-manager-mode='light'] .sh-home-icon {
   color: #fff;
   background: var(--space-accent, #ec287a);
@@ -1557,11 +1639,17 @@
 :root[data-manager-mode='light'] .sh-home-map {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .ag-card.is-home {
+  background: linear-gradient(120deg, #2f6fe438, #2f6fe41a);
+}
 :root[data-manager-mode='light'] .ag-card.is-home .ag-card-note {
   color: hsl(219 85% 27%);
 }
 :root[data-manager-mode='light'] .apt-row.is-home .apt-status {
   color: hsl(219 85% 27%);
+}
+:root[data-manager-mode='light'] .sh-home:not(.is-pending) {
+  background: #2f6fe41f;
 }
 :root[data-manager-mode='light'] .sh-home-proposal {
   background: #fff;
@@ -1594,6 +1682,9 @@
     color-mix(in srgb, var(--space-accent, #ec287a) 11%, #fff),
     color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff)
   );
+}
+:root[data-manager-mode='light'] .qc-full:hover {
+  border-color: var(--space-highlight, #ffb5d3);
 }
 @media (max-width: 600px) {
   :root[data-manager-mode='light'] .sch-standard .sch-day-tools .button {
@@ -1640,6 +1731,10 @@
 :root[data-manager-mode='light'] .cv-choice-mark {
   border: 2px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .cv-choice button[aria-checked='true'] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
 :root[data-manager-mode='light'] .cv-methods button {
   border: 1px solid var(--ml-line);
   background: #fff;
@@ -1647,7 +1742,11 @@
 :root[data-manager-mode='light'] .cv-methods button::before {
   border: 2px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .cv-methods button[aria-checked='true']::before {
+  border: 4px solid var(--space-highlight, #ffb5d3);
+}
 :root[data-manager-mode='light'] .cv-methods button[aria-checked='true'] {
+  border-color: var(--space-highlight, #ffb5d3);
   background: var(--ml-accent);
   color: #fff;
 }
@@ -1676,6 +1775,16 @@
   border-left: 4px solid #6ee7a8;
   background: #fff;
 }
+:root[data-manager-mode='light'] .cv-supplies li[data-tone='low'] {
+  border-left-color: #fbbf24;
+}
+:root[data-manager-mode='light'] .cv-supplies li[data-tone='short'] {
+  border-left-color: #f87171;
+  background: #f8717110;
+}
+:root[data-manager-mode='light'] .cv-supplies li[data-tone='done'] {
+  border-left-color: #94a3b8;
+}
 :root[data-manager-mode='light'] .cv-supply-icon {
   background: #fff;
 }
@@ -1697,6 +1806,7 @@
 }
 :root[data-manager-mode='light'] .cv-supplies li[data-tone='low'] .cv-stock-bar i {
   background: #b4540a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cv-kinds button {
   border: 1.5px solid var(--ml-line);
@@ -1709,6 +1819,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .cv-kinds button[aria-checked='true'] {
+  border-color: var(--space-highlight, #ffb5d3);
   background: var(--ml-accent);
   color: #fff;
 }
@@ -1727,6 +1838,7 @@
   border: 1.5px dashed var(--ml-line);
 }
 :root[data-manager-mode='light'] .cv-pick.is-camera {
+  border-color: var(--space-highlight, #ffb5d3);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 8%, #fff);
 }
 :root[data-manager-mode='light'] .cv-thumbs li {
@@ -1747,11 +1859,15 @@
   border-left: 4px solid #6ee7a8;
   background: #fff;
 }
+:root[data-manager-mode='light'] .cv-review li[data-tone='warn'] {
+  border-left-color: #fbbf24;
+}
 :root[data-manager-mode='light'] .bk-sell-link {
   border: 1px dashed var(--ml-line);
 }
 :root[data-manager-mode='light'] .bk-sell-link:hover,
 :root[data-manager-mode='light'] .bk-sell-link:focus-visible {
+  border-color: var(--space-highlight, #ffb5d3);
   background: color-mix(in srgb, var(--ml-ink) 2%, transparent);
 }
 :root[data-manager-mode='light'] .bk-sale-list button,
@@ -1779,6 +1895,9 @@
 /* components/manager/business/business.css */
 :root[data-manager-mode='light'] .biz-stats > div {
   background: #fff;
+}
+:root[data-manager-mode='light'] .biz-stats > div.is-alert {
+  background: #ffd98a1f;
 }
 :root[data-manager-mode='light'] .is-positive {
   color: hsl(144 71% 27%);
@@ -1870,11 +1989,17 @@
 :root[data-manager-mode='light'] .fin-state {
   background: #fff;
 }
+:root[data-manager-mode='light'] .fin-state.is-on {
+  color: hsl(144 71% 27%);
+  background: #a7f0c41f;
+}
 :root[data-manager-mode='light'] .fin-state.is-warn {
   color: hsl(41 85% 27%);
+  background: #ffd98a1f;
 }
 :root[data-manager-mode='light'] .fin-state.is-late {
   color: hsl(0 85% 27%);
+  background: #ffc2c226;
 }
 :root[data-manager-mode='light'] .fin-split > div {
   background: #fff;
@@ -1923,6 +2048,7 @@
 }
 :root[data-manager-mode='light'] .inv-card.is-low .inv-bar i {
   background: #b4540a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .inv-suggest {
   border-top: 1px solid var(--ml-line);
@@ -2051,6 +2177,9 @@
   background: var(--ml-accent);
   color: #fff;
 }
+:root[data-manager-mode='light'] .svc-steps button[aria-selected='true'] i {
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .svc-suggest {
   background: #fff;
 }
@@ -2121,6 +2250,9 @@
 :root[data-manager-mode='light'] .svc-team button i {
   border: 1.5px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .svc-team button[aria-checked='true'] i {
+  border-color: transparent;
+}
 :root[data-manager-mode='light'] .svc-team-warn {
   color: hsl(41 85% 27%);
 }
@@ -2129,6 +2261,9 @@
 }
 :root[data-manager-mode='light'] .pk-progress i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
+}
+:root[data-manager-mode='light'] .pk-progress i[data-on] {
+  background: var(--space-highlight, #ffb5d3);
 }
 :root[data-manager-mode='light'] .pk-summary span {
   border: 1px solid var(--ml-line);
@@ -2188,6 +2323,9 @@
 :root[data-manager-mode='light'] .fw-progress i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .fw-progress i[data-on] {
+  background: var(--space-highlight, #ffb5d3);
+}
 :root[data-manager-mode='light'] .fw-grid button {
   background: #fff;
 }
@@ -2217,6 +2355,12 @@
 :root[data-manager-mode='light'] .fw-kind button {
   background: #fff;
 }
+:root[data-manager-mode='light'] .fw-kind button.is-income[aria-checked='true'] {
+  background: #5fc98a24;
+}
+:root[data-manager-mode='light'] .fw-kind button.is-expense[aria-checked='true'] {
+  background: #ff8a8a1f;
+}
 :root[data-manager-mode='light'] .fw-cats button,
 :root[data-manager-mode='light'] .fw-methods button {
   background: #fff;
@@ -2241,6 +2385,7 @@
 }
 :root[data-manager-mode='light'] .fin-bill.is-on {
   border-color: hsl(144 50% 45% / 52%);
+  background: linear-gradient(180deg, #5fc98a14, #ffffff08);
 }
 :root[data-manager-mode='light'] .fin-bill.is-warn {
   border-color: hsl(41 100% 45% / 65%);
@@ -2280,6 +2425,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .eq-card.is-here {
+  border-color: #d6ae60;
   background: linear-gradient(135deg, rgba(184, 126, 35, 0.16), #fff);
 }
 :root[data-manager-mode='light'] .eq-card-art {
@@ -2300,7 +2446,11 @@
   border: 1px solid hsl(336 100% 45% / 31%);
   background: #fff;
 }
+:root[data-manager-mode='light'] .eq-pick:hover:not(:disabled) {
+  border-color: var(--space-highlight, #ffb5d3);
+}
 :root[data-manager-mode='light'] .eq-pick.is-special {
+  border-color: #d6ae60;
   background: linear-gradient(135deg, rgba(184, 126, 35, 0.16), #fff);
 }
 :root[data-manager-mode='light'] .eq-pick.is-custom {
@@ -2343,11 +2493,15 @@
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 17%, #fff);
 }
+:root[data-manager-mode='light'] .inv-steps button[aria-current='step'] > span {
+  border-color: transparent;
+}
 :root[data-manager-mode='light'] .inv-units button {
   border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .inv-units button[aria-checked='true'] {
+  border-color: var(--space-highlight, #f982b3);
   background: var(--ml-accent);
   color: #fff;
 }
@@ -2356,9 +2510,11 @@
 }
 :root[data-manager-mode='light'] .report-delta.is-up {
   color: hsl(144 71% 27%);
+  background: #5fc98a24;
 }
 :root[data-manager-mode='light'] .report-delta.is-down {
   color: hsl(0 85% 27%);
+  background: #ff6b6b24;
 }
 :root[data-manager-mode='light'] .report-week-track {
   background: color-mix(in srgb, var(--ml-ink) 3%, transparent);
@@ -2386,6 +2542,10 @@
 :root[data-manager-mode='light'] .eq-rental-info > span {
   background: #fff;
 }
+:root[data-manager-mode='light'] .eq-rental-info > span.is-on {
+  color: hsl(141 79% 27%);
+  background: hsl(144 61% 94%);
+}
 :root[data-manager-mode='light'] .eq-rental-info > span.is-paused {
   color: hsl(0 85% 27%);
   background: hsl(0 63% 94%);
@@ -2395,6 +2555,7 @@
 }
 :root[data-manager-mode='light'] .svc-quick-dot {
   background: #b4540a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .svc-tabs {
   background: none;
@@ -2410,6 +2571,16 @@
 }
 :root[data-manager-mode='light'] .pkp-bar li {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
+}
+:root[data-manager-mode='light'] .pkp-bar li[data-state='done'] {
+  background: linear-gradient(90deg, #22c55e, #4ade80);
+}
+:root[data-manager-mode='light'] .pkp-bar li[data-state='booked'] {
+  background: linear-gradient(90deg, #3b82f6, #60a5fa);
+}
+:root[data-manager-mode='light'] .pkp-bar li[data-state='missed'] {
+  background: #ef4444;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .pkp-money {
   color: hsl(48 85% 27%);
@@ -2457,6 +2628,9 @@
 :root[data-manager-mode='light'] .svc-cat-chips button {
   background: color-mix(in srgb, var(--ml-ink) 2%, transparent);
 }
+:root[data-manager-mode='light'] .svc-cat-chips button[aria-pressed='true'] {
+  background: hsl(var(--hue, 330) 70% 50% / 0.22);
+}
 :root[data-manager-mode='light'] .svc-cat-new {
   color: hsl(40 85% 27%);
 }
@@ -2482,6 +2656,7 @@
 }
 :root[data-manager-mode='light'] .deposit-list li.is-reported {
   border-color: hsl(143 77% 45% / 52%);
+  background: #8ef0b412;
 }
 :root[data-manager-mode='light'] .deposit-list-state {
   color: hsl(44 85% 27%);
@@ -2498,6 +2673,7 @@
 }
 :root[data-manager-mode='light'] .tp-card.is-on {
   border-color: hsl(144 50% 45% / 52%);
+  background: linear-gradient(180deg, #5fc98a14, #ffffff08);
 }
 :root[data-manager-mode='light'] .tp-card.is-away {
   border-color: hsl(216 100% 45% / 65%);
@@ -2567,6 +2743,9 @@
 :root[data-manager-mode='light'] .mke-swatches button {
   border: 2px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .mke-swatches button[aria-checked='true'] {
+  border-color: var(--ml-accent);
+}
 :root[data-manager-mode='light'] .mkg-create {
   background:
     radial-gradient(
@@ -2614,6 +2793,19 @@
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .mkg-state[data-state='ready'],
+:root[data-manager-mode='light'] .mkg-state[data-state='approved'] {
+  background: #138a5a;
+  color: #fff;
+}
+:root[data-manager-mode='light'] .mkg-state[data-state='app'] {
+  background: var(--ml-fill);
+  color: #fff;
+}
+:root[data-manager-mode='light'] .mkg-state[data-state='attention'] {
+  color: #2a1a00;
+  background: #ffc94d;
+}
 :root[data-manager-mode='light'] .mkg-thumb {
   background: color-mix(in srgb, var(--ml-ink) 9%, transparent);
 }
@@ -2629,11 +2821,21 @@
   color: #fff;
   background: var(--ml-fill);
 }
+:root[data-manager-mode='light'] .mkg-actions > .mkg-redo:hover:not(:disabled) {
+  background: var(--ml-fill);
+  color: #fff;
+}
 :root[data-manager-mode='light'] .mkg-add {
   border: 1px dashed var(--ml-line);
 }
+:root[data-manager-mode='light'] .mkg-add:hover {
+  border-color: var(--space-highlight, #ffb5d3);
+}
 :root[data-manager-mode='light'] .mkb-themes button {
   background: #fff;
+}
+:root[data-manager-mode='light'] .mkb-themes button[aria-checked='true'] {
+  background: var(--ml-tint);
 }
 :root[data-manager-mode='light'] .mkb-dots i {
   border: 2px solid var(--ml-line);
@@ -2644,6 +2846,9 @@
 :root[data-manager-mode='light'] .mkb-advanced {
   background: #fff;
 }
+:root[data-manager-mode='light'] .mkg-thumb[data-wait] {
+  background: var(--loading-ui-analyzing-image-background);
+}
 :root[data-manager-mode='light'] .mkg-wait {
   color: var(--ml-ink);
 }
@@ -2652,6 +2857,9 @@
 }
 :root[data-manager-mode='light'] .mka-progress i[data-done] {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
+}
+:root[data-manager-mode='light'] .mka-progress i[data-now] {
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .mka-tiles button {
   color: #fff;
@@ -2683,6 +2891,7 @@
   border: 1.5px dashed var(--ml-line);
 }
 :root[data-manager-mode='light'] .mkp-arts .mkp-none.is-ai {
+  border: 0;
   color: #fff;
   background: var(--ml-fill);
 }
@@ -2694,6 +2903,7 @@
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
 :root[data-manager-mode='light'] .mkg-shelves button[aria-selected='true'] {
+  border-color: transparent;
   color: #fff;
   background: var(--ml-fill);
 }
@@ -2704,11 +2914,20 @@
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--ml-ink) 16%, transparent);
 }
+:root[data-manager-mode='light'] .mkg-state[data-state='off'] {
+  background: #000b;
+  color: #fff;
+}
+:root[data-manager-mode='light'] .mkg-state[data-state='working'] {
+  background: #2563eb;
+  color: #fff;
+}
 :root[data-manager-mode='light'] .mkg-decide button {
   border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .mkg-decide button.is-yes {
+  border-color: transparent;
   color: #fff;
   background: linear-gradient(135deg, #12945f, #0b6b8a);
 }
@@ -2733,6 +2952,7 @@
   border: 1px dashed var(--ml-line);
 }
 :root[data-manager-mode='light'] .mkb-checks li[data-ok] {
+  border: 1px solid transparent;
   color: #fff;
   background: #12945f;
 }
@@ -2809,6 +3029,9 @@
 :root[data-manager-mode='light'] .mk-state {
   background: #fff;
 }
+:root[data-manager-mode='light'] .mk-state[data-on] {
+  background: #7be0a8;
+}
 :root[data-manager-mode='light'] .mk-link {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
@@ -2840,6 +3063,14 @@
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
+:root[data-manager-mode='light'] .mk-gallery-copy i[data-status='approved'] {
+  color: #08243d;
+  background: #9fd0f5;
+}
+:root[data-manager-mode='light'] .mk-gallery-copy i[data-status='published'] {
+  color: #08301d;
+  background: #7be0a8;
+}
 :root[data-manager-mode='light'] .mk-campaigns li {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
@@ -2866,6 +3097,9 @@
 }
 :root[data-manager-mode='light'] .mk-swatches button {
   border: 2px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .mk-swatches button[aria-checked='true'] {
+  border-color: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .mk-stage {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
@@ -2938,6 +3172,9 @@
 :root[data-manager-mode='light'] .cpf-actions button.cli-voucher svg {
   color: var(--ml-ink);
 }
+:root[data-manager-mode='light'] .cpf-actions button.cli-voucher:hover:not(:disabled) {
+  background: linear-gradient(160deg, #1e40af, #7dd3fc);
+}
 :root[data-manager-mode='light'] .cpf-actions button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
@@ -2953,6 +3190,9 @@
 }
 :root[data-manager-mode='light'] .anm-status {
   background: #fff;
+}
+:root[data-manager-mode='light'] .anm-status.is-ok {
+  background: color-mix(in srgb, #39e58c 9%, transparent);
 }
 :root[data-manager-mode='light'] .anm-status.is-ok > svg {
   color: hsl(147 81% 27%);
@@ -2976,6 +3216,9 @@
 :root[data-manager-mode='light'] .anm-toggles button i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .anm-toggles button[aria-checked='true'] i {
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .anm-reveal,
 :root[data-manager-mode='light'] .anm-date {
   background: #fff;
@@ -2993,11 +3236,26 @@
 :root[data-manager-mode='light'] .anm-offer > i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .anm-offer.is-on {
+  background: color-mix(in srgb, #39e58c 9%, transparent);
+}
+:root[data-manager-mode='light'] .anm-offer.is-on .anm-offer-icon {
+  color: hsl(147 81% 27%);
+}
+:root[data-manager-mode='light'] .anm-offer.is-on > i {
+  background: #2cc879;
+}
 :root[data-manager-mode='light'] .cpf-pack {
   background: #fff;
 }
 :root[data-manager-mode='light'] .cpf-dots i {
   background: #fff;
+}
+:root[data-manager-mode='light'] .cpf-dots i[data-state='done'] {
+  background: #39e58c;
+}
+:root[data-manager-mode='light'] .cpf-dots i[data-state='booked'] {
+  background: color-mix(in srgb, #39e58c 30%, transparent);
 }
 :root[data-manager-mode='light'] .sh-mini.is-pack-active {
   color: hsl(146 85% 27%);
@@ -3055,6 +3313,7 @@
 }
 :root[data-manager-mode='light'] .cc-review i[data-done] {
   color: hsl(144 71% 27%);
+  background: #5fc98a24;
 }
 :root[data-manager-mode='light'] .cli-sheet .cli-whats {
   border: 1px solid hsl(151 68% 45% / 42%);
@@ -3511,12 +3770,18 @@
 :root[data-manager-mode='light'] .mt-task {
   background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 5%, #fff);
 }
+:root[data-manager-mode='light'] .mt-task[data-done] {
+  background: #5ee6a026;
+}
 :root[data-manager-mode='light'] .mt-task[data-done] svg,
 :root[data-manager-mode='light'] .mt-task[data-done] strong {
   color: hsl(149 73% 27%);
 }
 :root[data-manager-mode='light'] .mt-progress button::before {
   background: color-mix(in srgb, var(--ml-ink) 11%, transparent);
+}
+:root[data-manager-mode='light'] .mt-progress button[data-done]::before {
+  background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 65%, transparent);
 }
 :root[data-manager-mode='light'] .mt-pop .button--ghost:hover {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
@@ -3626,8 +3891,12 @@
     background: #fff;
   }
   :root[data-manager-mode='light'] .media-folders li button[aria-current='true'] {
+    border-color: transparent;
     color: white;
     background: var(--ml-fill);
+  }
+  :root[data-manager-mode='light'] .media-folders li button[aria-current='true'] small {
+    background: #ffffff33;
   }
 }
 :root[data-manager-mode='light'] .media-folder-head .button.media-upload {
@@ -3708,6 +3977,7 @@
 }
 :root[data-manager-mode='light'] .qm-glow .lx-checkbox[data-selected='true'] {
   border-color: var(--ml-line-strong);
+  background: color-mix(in srgb, var(--qm-accent) 12%, transparent);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__footer {
   border-top-color: var(--ml-line);
@@ -3752,6 +4022,9 @@
       transparent 70%
     ),
     #fff;
+}
+:root[data-manager-mode='light'] .qm-glow .eq-pick:hover:not(:disabled) {
+  border-color: var(--qm-light);
 }
 :root[data-manager-mode='light'] .qm-glow .eq-art.is-small {
   border: 1px solid var(--ml-line);
@@ -3863,6 +4136,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .dep-percent button[aria-checked='true'] {
+  border-color: var(--space-accent, #ec287a);
   background: var(--space-accent, #ec287a);
   color: #fff;
 }
@@ -3872,10 +4146,15 @@
 }
 :root[data-manager-mode='light'] .dep-group li.is-on {
   border-color: hsl(47 100% 45% / 65%);
+  background: #ffe27a14;
 }
 :root[data-manager-mode='light'] .dep-switch {
   border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--ml-ink) 9%, transparent);
+}
+:root[data-manager-mode='light'] .dep-switch[aria-checked='true'] {
+  border-color: var(--space-accent, #ec287a);
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .dep-value strong {
   color: hsl(47 85% 27%);
@@ -3889,6 +4168,14 @@
 :root[data-manager-mode='light'] .settings-pill {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
   border: 1px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .settings-pill.is-on {
+  background: #a7f0c4;
+  border-color: #a7f0c4;
+}
+:root[data-manager-mode='light'] .settings-pill.is-off {
+  background: #ffd98a;
+  border-color: #ffd98a;
 }
 :root[data-manager-mode='light'] .settings-input {
   background: #fff;
@@ -3922,6 +4209,9 @@
 }
 :root[data-manager-mode='light'] .settings-language {
   background: #fff;
+}
+:root[data-manager-mode='light'] .settings-language.is-selected {
+  background: var(--ml-tint);
 }
 :root[data-manager-mode='light'] .settings-facts div {
   border-bottom: 1px solid var(--ml-line);
@@ -4058,6 +4348,7 @@
 :root[data-manager-mode='light'] .settings-card-icon {
   border: 1px solid var(--ml-line);
   background: var(--ml-fill);
+  color: #fff;
 }
 :root[data-manager-mode='light']
   .manager-shell
@@ -4123,6 +4414,10 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .rules-pix.is-invalid,
+:root[data-manager-mode='light'] .rules-services.is-invalid {
+  border-color: #ff8a8a;
+}
 :root[data-manager-mode='light'] .rules-services {
   border: 1px solid var(--ml-line);
   background: #fff;
@@ -4132,6 +4427,9 @@
 }
 :root[data-manager-mode='light'] .rules-sinal button {
   border: 1px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .rules-sinal button[aria-pressed='true'] {
+  border-color: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .rules-sinal input {
   border: 1px solid var(--ml-line);
@@ -4147,6 +4445,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .rules-outcomes button[aria-checked='true'] {
+  border-color: color-mix(in srgb, var(--space-highlight, #ffb5d3) 70%, transparent);
   background: var(--ml-accent);
   color: #fff;
 }
@@ -4265,6 +4564,9 @@
 }
 :root[data-manager-mode='light'] .ws-steps button {
   background: color-mix(in srgb, var(--ml-ink) 17%, transparent);
+}
+:root[data-manager-mode='light'] .ws-steps button[aria-current='step'] {
+  background: #fff;
 }
 :root[data-manager-mode='light'] .ws-search-item {
   color: var(--ml-ink);

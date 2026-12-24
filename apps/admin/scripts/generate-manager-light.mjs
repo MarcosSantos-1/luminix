@@ -149,6 +149,22 @@ function hasColoredBg(rule) {
   return colored
 }
 
+/**
+ * "is-on" também marca situação ("Pago", "Agenda liberada"): letra pastel, sem a cor do tema. Essa
+ * segue a conversão normal; só o selecionado de verdade guarda o texto branco.
+ */
+function keepsWhite(selector, rule) {
+  if (!keepWhiteSelector.test(selector)) return false
+  if (keepWhiteSelector.test(selector.replace(/\.?is-on\b/g, ''))) return true
+  let pastel = false
+  let themed = false
+  rule.walkDecls((d) => {
+    if (d.prop === 'color' && isPastel(parseColor(d.value.trim()))) pastel = true
+    if (bgProps.test(d.prop) && d.value.includes('var(--space-')) themed = true
+  })
+  return !pastel || themed
+}
+
 /** Texto branco declarado sobre fundo colorido: preenchimento forte, que não pode ser suavizado. */
 function isStrongFill(rule) {
   let white = false
@@ -206,7 +222,7 @@ function convert(prop, value, rule) {
   value = value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')')
   const selector = rule.selector
   if (textProps.test(prop)) {
-    if (keepWhiteSelector.test(selector) || hasColoredBg(rule)) return null
+    if (keepsWhite(selector, rule) || hasColoredBg(rule)) return null
     let changed = false
     const out = mapOutsideVar(value, (part) =>
       part.replace(colorToken, (token) => {
@@ -236,7 +252,7 @@ function convert(prop, value, rule) {
     }
     let changed = false
     // Selecionado/ativo/primário: texto branco, então o fundo vira o accent cheio (e não vidro).
-    if (keepWhiteSelector.test(selector)) {
+    if (keepsWhite(selector, rule)) {
       const solid = value.replace(
         /color-mix\(in srgb,\s*var\(--space-(?:accent|highlight)[^)]*\)\s+\d{1,2}%\s*,\s*(?:[^()]|\([^()]*\))*\)/g,
         'var(--ml-accent)',
@@ -245,7 +261,7 @@ function convert(prop, value, rule) {
     }
     // Tinta do accent (color-mix(accent N%, algo), N < 60): no escuro é N% de rosa sobre vidro
     // escuro; no claro vira ~30% disso sobre BRANCO opaco, para o cartão ficar branco com um toque.
-    if (!keepWhiteSelector.test(selector)) {
+    if (!keepsWhite(selector, rule)) {
       const softer = value.replace(
         /color-mix\(in srgb,\s*(var\(--space-(?:accent|highlight)[^)]*\))\s+(\d{1,2})%\s*,\s*(?:[^()]|\([^()]*\))*\)/g,
         (all, accent, n) =>
@@ -342,6 +358,35 @@ const skipAtRules = new Set([
 /** Um degradê inteiro que começa na cor de destaque do tema. */
 const accentGradient = /^linear-gradient\([^,()]*,\s*var\(--space-accent,[^;]*\)$/
 
+/** Declaração de fundo cheio (cor do tema ou cor escura opaca), que pede texto branco. */
+function isFullBg(decl) {
+  const value = decl.match(/^\s+background[\w-]*:\s*(.+?);$/)?.[1]
+  if (!value) return false
+  if (/var\(--ml-(accent|fill)\)/.test(value)) return true
+  const c = parseColor(value)
+  return Boolean(c) && c.a > 0.6 && luminance(c) < 0.25
+}
+
+/** Letra escura sobre selo pastel: continua legível no claro. */
+const isDarkText = (value) => {
+  const c = parseColor(value.trim())
+  return Boolean(c) && luminance(c) < 0.12
+}
+
+/** Valor escuro repetido no claro, sem branco sobre branco nem degradê para fora do tema. */
+function keepValue({ prop, value, parent }) {
+  if (bgProps.test(prop) && accentGradient.test(value)) return 'var(--ml-fill)'
+  // Dentro de um item selecionado (que é cheio) o véu branco continua certo.
+  const inside = /\[aria-[^\]]*true[^\]]*\]\s+[\w.>]/.test(parent.selector)
+  if (!inside && bgProps.test(prop) && /^#fff(fff)?[0-9a-f]{2}$/i.test(value))
+    return 'var(--ml-tint)'
+  if (borderProps.test(prop) && /^#fff(fff)?$/i.test(value)) return 'var(--ml-accent)'
+  return value
+}
+
+const stateParts =
+  /\[(aria|data)-[^\]]*\]|:(hover|active|focus|focus-visible|not\([^)]*\))(?![\w-])|\.is-[\w-]+/g
+
 /** `background` cobre `background-color`, `border` cobre `border-color`... */
 const family = (prop) => prop.split('-')[0]
 
@@ -360,27 +405,27 @@ function transform(container, emitted = new Set()) {
           textProps.test(child.prop) || bgProps.test(child.prop) || borderProps.test(child.prop)
         if (!converts) return
         const keys = parts.map((part) => `${part}|${family(child.prop)}`)
+        // A peça sem o estado (selecionado, hover...): se ela foi convertida, o estado precisa voltar.
+        // Só fundo e borda: texto claro de um estado sem fundo cheio sumiria no cartão branco.
+        const bases =
+          child.prop === 'color' && !isDarkText(child.value)
+            ? []
+            : parts.map((part) => `${part.replace(stateParts, '')}|${family(child.prop)}`)
         const next = convert(child.prop, child.value, node)
         // Preenchimento forte fica igual, mas repetido: a versão clara da peça sem estado pesa mais.
         const undo =
           next === null &&
-          (keys.some((key) => emitted.has(key)) ||
+          ([...keys, ...bases].some((key) => emitted.has(key)) ||
             (bgProps.test(child.prop) && isStrongFill(node)) ||
             (child.prop === 'color' && isWhite(parseColor(child.value)) && isStrongFill(node)))
         if (next === null && !undo) return
         keys.forEach((key) => emitted.add(key))
         // Degradê do destaque para um vinho fixo (#8d0c4c) destoa nos outros temas: usa o do tema.
-        const kept =
-          bgProps.test(child.prop) && accentGradient.test(child.value)
-            ? 'var(--ml-fill)'
-            : child.value
+        const kept = keepValue(child)
         decls.push(`  ${child.prop}: ${next ?? kept}${child.important ? ' !important' : ''};`)
       })
       // O selecionado ganhou o fundo cheio do tema: o texto dele precisa ser branco.
-      if (
-        decls.some((d) => /^\s+background.*var\(--ml-accent\)/.test(d)) &&
-        !decls.some((d) => /^\s+color:/.test(d))
-      )
+      if (decls.some(isFullBg) && !decls.some((d) => /^\s+color:/.test(d)))
         decls.push('  color: #fff;')
       const selector = prefixSelector(node.selector)
       if (decls.length && selector) out.push(`${selector} {\n${decls.join('\n')}\n}`)
