@@ -183,7 +183,7 @@ export async function remakeWhatsappArt(
 ) {
   const last = (
     await connection.query(
-      `SELECT c.brief, c.title FROM luminix.whatsapp_art_requests w
+      `SELECT c.id, c.brief, c.title FROM luminix.whatsapp_art_requests w
          JOIN luminix.marketing_generations g
            ON g.clinic_id = w.clinic_id AND g.id = w.generation_id
          JOIN luminix.marketing_campaigns c
@@ -198,6 +198,10 @@ export async function remakeWhatsappArt(
   if (!last) return null
   const brief = last.brief as Awaited<ReturnType<typeof buildBrief>>
   const request = brief.request
+  // A redraw is a version of the same art, not a new monthly credit (migration 0196).
+  Object.assign(brief, {
+    revisionRoot: (brief as { revisionRoot?: string }).revisionRoot ?? String(last.id),
+  })
   if (request.beforeAfter && request.exactHeadline) {
     let before: string[] = []
     try {

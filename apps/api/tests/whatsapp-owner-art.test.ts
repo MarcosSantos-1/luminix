@@ -363,3 +363,15 @@ it('never sends an art request to the team', async () => {
     globalThis.fetch = real
   }
 })
+
+it('changes the title of the latest art even with no conversation left', async () => {
+  await sql('SELECT luminix.clear_whatsapp_chat($1)', [ownerArtKey(owner)])
+  expect((await say('troque o título por "Lipo sem cortes"'))?.text).toContain('refazer')
+  const rows = await asOwner(() =>
+    sql(
+      "SELECT brief->>'revisionRoot' AS root FROM luminix.marketing_campaigns WHERE brief->'request'->>'exactHeadline'='Lipo sem cortes'",
+    ),
+  )
+  expect(rows).toHaveLength(1)
+  expect(rows[0]!.root).toBeTruthy()
+})

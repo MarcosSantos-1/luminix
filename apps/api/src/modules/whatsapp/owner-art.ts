@@ -138,6 +138,17 @@ export const ownerArtKey = (number: string) =>
 const photoGuide =
   'Me manda primeiro a foto do *antes* e depois a do *depois*. Vou juntar as duas em *uma imagem* e perguntar o título antes de criar 😊'
 
+/** The literal title in "troque o título por X" (or in quotes); empty when none was given. */
+const titleIn = (raw: string) =>
+  (
+    /\b(?:texto|título|titulo|frase)\b.*?(?:\bpor\b|\bpara\b|\bpra\b|:)\s*(.+)$/i.exec(raw)?.[1] ??
+    /["“]([^"”]+)["”]/.exec(raw)?.[1] ??
+    ''
+  )
+    .trim()
+    .replace(/^["“]|["”][.!]?$/g, '')
+    .trim()
+
 /** A change to the latest art, when the conversation no longer holds it. Null: nothing to change. */
 export async function adjustArt(
   deps: OwnerArtDeps,
@@ -276,12 +287,14 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
     !trigger
   )
     return (
-      (await adjustArt(deps, input, input.text.trim(), '')) ??
+      (await adjustArt(deps, input, input.text.trim(), titleIn(input.text.trim()))) ??
       say('Pode reenviar as duas fotos na ordem? Assim consigo aplicar o ajuste à montagem certa.')
     )
+  if (edit && !photos && !titleIn(input.text.trim()))
+    return say('Qual título devo colocar? Escreva assim: *troque o título por* e o texto.')
   if (edit && !photos)
     return (
-      (await adjustArt(deps, input, input.text.trim(), '')) ??
+      (await adjustArt(deps, input, input.text.trim(), titleIn(input.text.trim()))) ??
       say(
         'Não encontrei as fotos dessa arte na conversa recente. Se for um antes e depois, pode reenviar as duas na ordem?',
       )
@@ -321,15 +334,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
       photos.after = original
     }
     const changes = [...(state?.data.changes ?? []), ...(change ? [change] : [])].slice(-4)
-    const title = (
-      edit
-        ? (/\b(?:texto|título|titulo|frase)\b.*?(?:\bpor\b|\bpara\b|\bpra\b|:)\s*(.+)$/i.exec(
-            raw,
-          )?.[1] ??
-          /["“]([^"”]+)["”]/.exec(raw)?.[1] ??
-          '')
-        : replacement || previous || raw
-    )
+    const title = (edit ? titleIn(raw) : replacement || previous || raw)
       .trim()
       .replace(/^["“]|["”][.!]?$/g, '')
       .trim()

@@ -277,8 +277,19 @@ export function whatsappRoutes(
       messageId: m.id,
       text: m.raw,
     }
-    if (art.kind === 'adjust') return adjustArt(artDeps, input, art.request, art.title)
-    return ownerArt(artDeps, { ...input, text: `arte sobre ${art.request.slice(0, 300)}` })
+    const made =
+      art.kind === 'adjust'
+        ? await adjustArt(artDeps, input, art.request, art.title)
+        : await ownerArt(artDeps, { ...input, text: `arte sobre ${art.request.slice(0, 300)}` })
+    if (made) return made
+    // Never let the AI's "I will change it" go out when nothing was queued.
+    const owner = (await ownedSpaces(pool!, input.spaces, m.number))[0]
+    return {
+      number: m.number,
+      text: owner
+        ? 'Não achei uma arte recente para ajustar. Me manda as fotos de novo, ou escreva *arte* para criar uma nova 😊'
+        : 'A criação de artes funciona só pelo WhatsApp cadastrado do espaço (Configurações > Contato).',
+    }
   }
   /** Support AI answer: read, "digitando…", then 1–3 short messages with a pause between them. */
   async function supportReply(
@@ -289,9 +300,12 @@ export function whatsappRoutes(
     /** The chat waits for the team: only art is still answered. */
     paused = false,
   ) {
-    await sleep(pace.read())
-    await channel.markRead?.(m.id).catch(() => undefined)
-    await channel.typing?.(m.number).catch(() => undefined)
+    // Paused chats stay unread for the team unless the message turns out to be about art.
+    if (!paused) {
+      await sleep(pace.read())
+      await channel.markRead?.(m.id).catch(() => undefined)
+      await channel.typing?.(m.number).catch(() => undefined)
+    }
     // A title can arrive while a different machine is importing the two photos.
     if (artDeps.enabled && channel.download && !m.raw.startsWith('[A pessoa enviou')) {
       const current = (
@@ -313,14 +327,19 @@ export function whatsappRoutes(
     const started = Date.now()
     let parts: string[]
     try {
-      const answer = await ai!(chat, m.raw)
+      const answer = await ai!(chat, m.raw, paused)
       parts = answer.messages
-      const art = answer.art && !channel.clinicId && (await artFromAnswer(channel, m, answer.art))
+      const art =
+        answer.art &&
+        answer.art.kind !== 'clarify' &&
+        !channel.clinicId &&
+        (await artFromAnswer(channel, m, answer.art))
       if (art) {
         await dispatch(db, channel, 'in:' + m.id, art)
         return
       }
-      if (paused) return
+      if (paused && answer.art?.kind !== 'clarify') return
+      if (answer.capped) await db.query('SELECT luminix.pause_whatsapp_chat($1, $2)', [chat, 30])
       if (answer.handoff) {
         await db.query('SELECT luminix.pause_whatsapp_chat($1, $2)', [chat, HANDOFF_MINUTES])
         void alertTeam(channel, m, m.raw, answer.messages)
