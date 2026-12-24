@@ -259,6 +259,14 @@ it('queues one comparison per title and reuses both photos for a WhatsApp correc
     clinic,
     JSON.stringify({ photos }),
   ])
+  const credits = () =>
+    asOwner(async () =>
+      Number(
+        (await sql('SELECT luminix.marketing_month_creatives($1) AS used', [clinic]))[0]!.used,
+      ),
+    )
+  const initial = await credits()
+  deps.config.clinicMonthlyImages = initial + 1
   expect((await say('Lipo'))?.text).toContain('“Lipo”')
   expect(
     await ownerArt(deps, {
@@ -276,6 +284,9 @@ it('queues one comparison per title and reuses both photos for a WhatsApp correc
   }
   expect((await ownerArt(deps, edit))?.text).toContain('“Lipo enzimático”')
   expect(await ownerArt(deps, edit)).not.toBeNull()
+  expect(await credits()).toBe(initial + 1)
+  expect((await say('Mude o fundo para pérola'))?.text).toContain('limite')
+  deps.config.clinicMonthlyImages = initial + 2
   const correction = 'Não ficou legal, tire essa mulher da frente quero só às duas artes'
   expect((await say(correction))?.text).toContain('Sem ninguém na frente')
   expect(await say('obrigada')).toBeNull()
@@ -288,4 +299,8 @@ it('queues one comparison per title and reuses both photos for a WhatsApp correc
   expect(rows.some((r) => String(r.instructions).includes(correction))).toBe(true)
   expect(rows[2]!.media).toEqual(rows[0]!.media)
   expect(rows[0]!.media).toEqual(rows[1]!.media)
+  expect(await credits()).toBe(initial + 2)
+  expect((await say('Mude o fundo para dourado'))?.text).toContain('refazer')
+  expect(await credits()).toBe(initial + 2)
+  expect((await say('Troque a cor para azul'))?.text).toContain('limite')
 })

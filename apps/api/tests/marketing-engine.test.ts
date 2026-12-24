@@ -129,6 +129,8 @@ const ai: AiClient = {
           ...data,
           comparison: {
             layout: 'side',
+            finish: 'soft',
+            accent: '#b28556',
             background: '#ffffff',
             titlePosition: 'top',
             labels: false,
@@ -550,7 +552,7 @@ describe('arte de promoção e de pacote', () => {
   })
 })
 
-it('sends both originals, title and adjustment to direction and assembles without image generation', async () => {
+it('sends both originals, title and adjustment to direction and generates only the background', async () => {
   await drain()
   const result = await post(
     'owner-b',
@@ -595,7 +597,8 @@ it('sends both originals, title and adjustment to direction and assembles withou
   await db.exec('SET ROLE luminix_api')
   const start = calls.length
   await drain()
-  expect(calls.slice(start)).toEqual(['direction', 'review'])
+  expect(calls.slice(start)).toEqual(['direction', 'image 1088x1360 0', 'review'])
+  expect(prompts.at(-1)).toContain('Abstract artwork only')
   expect(comparisonInput.match(/input_image/g)).toHaveLength(2)
   expect(comparisonInput).toContain('Lipo enzimático')
   expect(comparisonInput).toContain('Tire essa mulher da frente')
@@ -605,4 +608,28 @@ it('sends both originals, title and adjustment to direction and assembles withou
   const pixels = await sharp(final).raw().toBuffer()
   expect(pixels[(740 * 1080 + 280) * 3]).toBeGreaterThan(230)
   expect(pixels[(740 * 1080 + 800) * 3 + 2]).toBeGreaterThan(230)
+})
+
+it('groups panel redos under the original even after successive edits', async () => {
+  const usage = async () =>
+    (await app.inject({ url: url('b', ''), headers: as('owner-b') })).json().usage.images
+  const initial = await usage()
+  let count = 0
+  let result = await post(
+    'owner-b',
+    'b',
+    '/campaigns',
+    request({ formats: ['portrait'], serviceId: services.get('b') }),
+  )
+  for (const n of [1, 1, 2, 2]) {
+    expect(result.statusCode).toBe(200)
+    expect(await usage()).toBe(initial + n)
+    const piece = (await campaigns('b')).campaigns.find((c) => c.id === result.json().id)!
+      .pieces[0]!
+    if (++count < 4)
+      result = await post('owner-b', 'b', '/generations/' + piece.id + '/redo', {
+        requestKey: randomUUID(),
+        note: 'Mais contraste',
+      })
+  }
 })

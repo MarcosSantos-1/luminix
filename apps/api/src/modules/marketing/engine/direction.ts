@@ -88,6 +88,8 @@ export function directionSchema(
       ? {
           comparison: object({
             layout: oneOf(['side', 'stacked']),
+            finish: oneOf(['arch', 'soft', 'editorial']),
+            accent: text('Cor complementar de acabamento em #RRGGBB'),
             background: text('Cor de fundo em #RRGGBB'),
             titlePosition: oneOf(['top', 'bottom']),
             labels: flag('Mostrar Antes e Depois'),
@@ -128,8 +130,11 @@ export function directionSchema(
     pieces: list(
       object({
         format: oneOf(formatList),
-        imageBrief:
-          mode === 'integral'
+        imageBrief: comparison
+          ? text(
+              'Em inglês, direção do fundo abstrato exclusivo para o modelo de imagem. Descreva materiais, luz, cor, movimento nas bordas e profundidade, sem pessoas nem texto.',
+            )
+          : mode === 'integral'
             ? text(
                 'Em inglês, detalhado: a peça inteira para este formato: cena, composição, onde e como cada texto aparece, estilo das letras, cores, efeitos, profundidade e luz',
               )
@@ -264,7 +269,7 @@ export function directionRequest(options: {
   return {
     model: options.model,
     instructions: comparison
-      ? 'Você dirige uma montagem de antes e depois. As únicas imagens são as duas fotos anexas, na ordem antes e depois. O sistema aplica comparison diretamente, sem gerar cenas, modelos, pessoas, marcas ou ilustrações. Maximize o espaço das fotos sem cortes, use side para fotos verticais e stacked para horizontais salvo pedido contrário. Priorize o último ajuste solicitado. Use só o título exato, sem rótulos salvo pedido explícito. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
+      ? 'Você dirige uma montagem de antes e depois. As únicas imagens são as duas fotos anexas, na ordem antes e depois. Crie uma campanha editorial de beleza com identidade própria. A IA de imagem produz a direção visual de fundo descrita em imageBrief. Trabalhe com luminosidade, texturas táteis e formas que conduzam o olhar às fotos. Use as cores da marca como detalhe em vez de chapar o fundo. Escolha acabamento e tipografia coerentes com o pedido. Nunca acrescente pessoas, corpos ou objetos às fotos. Maximize o espaço das fotos sem cortes, use side para fotos verticais e stacked para horizontais salvo pedido contrário. Priorize o último ajuste solicitado. Use o título exato e ative rótulos Antes e Depois, salvo pedido de apenas fotos e título ou sem rótulos. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
       : mode === 'hybrid'
         ? instructions
         : artInstructions,

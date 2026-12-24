@@ -255,14 +255,31 @@ async function generate(
   if (job.brief.request.beforeAfter && headline) {
     const { beforeKey, afterKey } = job.brief.media
     if (!beforeKey || !afterKey) throw new Error('Missing comparison photo')
+    const style = direction.comparison
+    const prompt = [
+      'Generate a bespoke full-bleed abstract art background for a luxury beauty editorial, portrait 4:5. Design only the material and light, no letters, numbers, logos, people, faces, bodies, photographs, frames or mockups.',
+      piece.imageBrief,
+      `Base tone ${style?.background}, accent ${style?.accent}. Rich layered material detail and dimensional highlights along both outer edges, with a quiet ${style?.titlePosition ?? 'top'} band for typography. The central area will be covered by two photographs.`,
+      'No flat solid fill. No typography. Abstract artwork only.',
+      fix ?? '',
+    ].join('\n')
+    const artwork = await paid(deps, job, 'image', () =>
+      deps.ai.image({
+        model: deps.config.imageModel,
+        prompt,
+        size: formats[job.format].generate,
+        quality: deps.config.imageQuality,
+      }),
+    )
     return {
       bytes: await comparisonImage(
         await deps.storage.get(beforeKey),
         await deps.storage.get(afterKey),
         headline,
-        direction.comparison,
+        style,
+        artwork.data,
       ),
-      prompt: job.brief.request.instructions,
+      prompt,
     }
   }
   const own = job.brief.media.photoKey
@@ -382,8 +399,7 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
         prompt: generated.prompt,
         models: {
           image:
-            job.brief.request.exactHeadline ||
-            (job.brief.media.photoKey && direction.mode === 'hybrid')
+            job.brief.media.photoKey && direction.mode === 'hybrid'
               ? 'acervo'
               : deps.config.imageModel,
         },
@@ -418,8 +434,7 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
       )
     }
     result = judge(composed.checks, review, direction.mode === 'integral')
-    const reused =
-      job.brief.request.exactHeadline || (job.brief.media.photoKey && direction.mode === 'hybrid')
+    const reused = job.brief.media.photoKey && direction.mode === 'hybrid'
     if (!result.retry || retries >= deps.config.maxAutoRetries || reused) break
     retries += 1
     fix = review?.fix

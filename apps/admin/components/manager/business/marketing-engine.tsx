@@ -356,8 +356,8 @@ export function MarketingEngine({
             </h3>
             <p>
               {usage.images >= usage.imageLimit
-                ? 'Os criativos deste mês acabaram. Voltam no dia 1º; textos e legendas continuam liberados.'
-                : `Restam ${Math.max(0, usage.imageLimit - usage.images)} criativos até o fim do mês. Cada criativo conta uma vez, com todos os formatos; refazer conta como novo; textos, legendas e ideias não entram na conta.`}
+                ? 'Sem créditos para novas artes até o dia 1º. Ajustes já incluídos, textos e legendas continuam disponíveis.'
+                : `Restam ${Math.max(0, usage.imageLimit - usage.images)} criativos até o fim do mês. Cada crédito inclui todos os formatos e o primeiro ajuste. A cada dois ajustes adicionais, você usa mais um crédito. Textos, legendas e ideias continuam livres.`}
             </p>
           </div>
         </section>
@@ -796,6 +796,10 @@ function RedoModal({
       }
     >
       <div className="mk-form">
+        <p>
+          O primeiro ajuste do mês está incluído na criação. O segundo usa mais um crédito e inclui
+          o terceiro.
+        </p>
         <div className="mkg-redo-view">
           {piece.thumbUrl ? (
             // eslint-disable-next-line @next/next/no-img-element

@@ -47,7 +47,7 @@ export type Photo = { id: string; number: string; url: string; caption: string; 
 
 export const WAIT_TEXT = 'Recebi as duas fotos! Vou colocar as duas em uma única imagem.'
 export const TITLE_TEXT =
-  'Recebi as duas fotos! Vou montar *uma imagem* com o antes e o depois. Que título você quer na arte? 😊\n\nMande só o texto, do jeitinho que deve aparecer. Ao responder, você usa uma criação do mês. Para desistir, escreva *cancelar*.'
+  'Recebi as duas fotos! Vou montar *uma imagem* com o antes e o depois. Que título você quer na arte? 😊\n\nMande só o texto, do jeitinho que deve aparecer. Uma criação inclui o primeiro ajuste. Cada par de ajustes seguintes usa mais um crédito. Para desistir, escreva *cancelar*.'
 export const FIRST_TEXT =
   'Recebi sua foto! 📸 Se for um *antes e depois*, me manda agora a foto do *depois* que eu monto pra você.\n\nSe for outra coisa, me conta por texto o que você precisa 😊'
 export const DONE_TEXT =

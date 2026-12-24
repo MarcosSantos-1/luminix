@@ -229,3 +229,15 @@ O app instalado nos celulares só mostra o banner depois de uma nova build. Imag
 banners retirados não são apagadas (ver TD-019).
 
 - Desde 2026-12-10 o limite padrão é de 20 criativos por mês e por espaço (antes 30).
+
+### Ajustes e créditos de criação em 2026-12-24
+
+A migration 0196 agrupa as versões da mesma arte por espaço e mês. Cada crédito cobre duas
+versões, incluindo a criação na primeira dupla. Contam apenas campanhas com ao menos uma
+geração em fila ou concluída sem falha. Formatos da mesma campanha continuam juntos. A reserva
+e o custo em dólares continuam por geração, inclusive nos ajustes incluídos no crédito.
+
+No painel, Refazer preserva o identificador da campanha original a partir desta versão.
+No WhatsApp, a série usa o mesmo par de arquivos importados, inclusive se a ordem mudar.
+Um novo envio das fotos inicia outra série. A IA vê as fotos para definir a composição.
+O modelo de imagem gera a camada de fundo e o compositor aplica fotos e título separadamente.

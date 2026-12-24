@@ -7,6 +7,7 @@ import type { Format, Objective } from './types.js'
  * momento do pedido: nenhum dado de cliente, prontuário ou anamnese entra aqui.
  */
 export type Brief = {
+  revisionRoot?: string
   business: {
     name: string
     kind: string

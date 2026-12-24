@@ -842,7 +842,7 @@ export async function marketingAiRoutes(
         if (!enabled()) throw fail(409, 'Marketing AI not configured')
         const row = (
           await connection.query(
-            `SELECT g.format, c.title, c.brief, b.rental_id
+            `SELECT g.format, c.id AS campaign_id, c.title, c.brief, b.rental_id
                FROM luminix.marketing_generations g
                JOIN luminix.marketing_campaigns c
                  ON c.clinic_id = g.clinic_id AND c.id = g.campaign_id
@@ -854,6 +854,7 @@ export async function marketingAiRoutes(
         ).rows[0]
         if (!row) throw Object.assign(new Error('Not found'), { code: 'P0002' })
         const brief = row.brief as Brief
+        brief.revisionRoot ??= String(row.campaign_id)
         const note = request.body.note.trim()
         brief.request.instructions = [
           brief.request.instructions,

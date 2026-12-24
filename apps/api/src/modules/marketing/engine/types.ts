@@ -161,6 +161,8 @@ export type Piece = {
 export type Direction = {
   comparison?: {
     layout: 'stacked' | 'side'
+    finish: 'arch' | 'soft' | 'editorial'
+    accent: string
     background: string
     titlePosition: 'top' | 'bottom'
     labels: boolean
