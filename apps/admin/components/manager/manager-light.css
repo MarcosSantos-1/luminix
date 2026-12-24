@@ -19,12 +19,22 @@
   :is(.manager-shell, .manager-dialog, .manager-account-menu, .manager-glass-editor) {
   color-scheme: light;
   --ml-ink: color-mix(in srgb, var(--space-accent, #d6246e) 22%, #1b0e15);
-  --ml-ink-soft: color-mix(in srgb, var(--space-accent, #d6246e) 16%, #6a5760);
+  --ml-ink-soft: color-mix(in srgb, var(--space-accent, #d6246e) 14%, #594750);
   --ml-accent: var(--space-accent, #d6246e);
-  --ml-accent-ink: color-mix(in srgb, var(--space-accent, #d6246e) 78%, #000);
+  --ml-accent-ink: color-mix(in srgb, var(--space-accent, #d6246e) 80%, #000);
+  /* Preenchimento forte (botão principal, aba ativa, peças de ícone): sempre com texto branco. */
+  --ml-fill: linear-gradient(
+    135deg,
+    var(--space-accent, #d6246e),
+    color-mix(in srgb, var(--space-accent, #d6246e) 90%, #000)
+  );
   --ml-page: color-mix(in srgb, var(--space-accent, #d6246e) 6%, #fbf8f9);
   --ml-card: #fff;
-  --ml-line: color-mix(in srgb, var(--space-accent, #d6246e) 14%, #e6dde1);
+  --ml-line: color-mix(in srgb, var(--space-accent, #d6246e) 9%, #ebe4e7);
+  --ml-line-strong: color-mix(in srgb, var(--space-accent, #d6246e) 45%, #e6dde1);
+  --ml-shadow: 0 1px 2px rgb(45 14 30 / 5%), 0 10px 28px -14px rgb(45 14 30 / 22%);
+  --ml-shadow-float: 0 2px 6px rgb(45 14 30 / 8%), 0 18px 44px -12px rgb(45 14 30 / 32%);
+  --ml-art: var(--space-background-light, url('/brand/background-light-rosa.webp'));
   --ml-tint: color-mix(in srgb, var(--space-accent, #d6246e) 9%, #fff);
   --ml-tint-strong: color-mix(in srgb, var(--space-accent, #d6246e) 16%, #fff);
 
@@ -43,7 +53,7 @@
   --surface-foreground: var(--ml-ink);
   --field-background: #fff;
   --field-foreground: var(--ml-ink);
-  --field-placeholder: color-mix(in srgb, var(--ml-ink-soft) 70%, #fff);
+  --field-placeholder: color-mix(in srgb, var(--ml-ink-soft) 86%, #fff);
   --focus: var(--ml-accent);
   --manager-text: var(--ml-ink);
   --manager-muted: var(--ml-ink-soft);
@@ -52,21 +62,54 @@
   color: var(--ml-ink);
 }
 
-/* Fundo da página: claro, com um toque da cor do tema (no lugar da arte escura). */
+/* O rosa padrão muda de tom de componente para componente (cada um tem o seu valor de reserva).
+   No claro isso aparece lado a lado, então todos usam o mesmo. */
+:root[data-manager-mode='light']:is(:not([data-space-theme]), [data-space-theme='rosa'])
+  body:not([data-manager-palette]),
+:root[data-manager-mode='light'] body[data-manager-palette='rosa'] {
+  --space-accent: #db2475;
+  --space-accent-soft: #e8488a;
+  --space-accent-2: #b3175a;
+}
+
+/* Fundo de todas as páginas: a arte de curvas da marca na versão clara de cada tema. */
 :root[data-manager-mode='light'] .manager-shell::before,
 :root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom']::before {
-  background-color: var(--ml-page);
-  background-image:
-    radial-gradient(
-      circle at 92% -6%,
-      color-mix(in srgb, var(--ml-accent) 16%, transparent),
-      transparent 46%
-    ),
-    radial-gradient(
-      circle at -8% 104%,
-      color-mix(in srgb, var(--ml-accent) 10%, transparent),
-      transparent 42%
+  background: var(--ml-page) var(--ml-art) center / cover no-repeat;
+}
+@media (max-width: 900px) {
+  :root[data-manager-mode='light'] body {
+    --ml-art-portrait: var(
+      --space-background-light,
+      url('/brand/background-light-rosa-portrait.webp')
     );
+  }
+  :root[data-manager-mode='light'] .manager-shell::before,
+  :root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom']::before {
+    background-image: var(--ml-art-portrait);
+  }
+}
+/* Atrás do painel (rolagem elástica, vão da barra): claro também, e não a tela de carregamento. */
+:root[data-manager-mode='light'],
+:root[data-manager-mode='light'] body {
+  background: #fbf3f6 !important;
+}
+:root[data-manager-mode='light'],
+:root[data-manager-mode='light']
+  :is(.lx-popover .list-box, .lx-scroll, .modal__body, .drawer__body) {
+  scrollbar-color: rgb(90 60 74 / 38%) transparent;
+}
+:root[data-manager-mode='light']::-webkit-scrollbar-track,
+:root[data-manager-mode='light']
+  :is(.lx-popover .list-box, .lx-scroll, .modal__body, .drawer__body)::-webkit-scrollbar-track {
+  border: 0;
+  background: transparent;
+}
+:root[data-manager-mode='light']::-webkit-scrollbar-thumb,
+:root[data-manager-mode='light']
+  :is(.lx-popover .list-box, .lx-scroll, .modal__body, .drawer__body)::-webkit-scrollbar-thumb {
+  background: rgb(90 60 74 / 38%) padding-box;
+  box-shadow: none;
 }
 
 /* O "vidro" vira cartão branco: as mesmas peças que já seguem as variáveis do vidro. */
@@ -80,22 +123,73 @@
   backdrop-filter: none;
 }
 
-/* Destaques "neon" (cartões de ação, horários): continuam coloridos, com texto branco. */
+/* Cartões e botões claros: uma linha fina e sombra suave. O escuro soma borda + brilho interno, que
+   sobre branco vira uma borda dupla e grossa. A lista repete a de manager-appearance.css. */
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  :is(
+    .manager-main .manager-panel,
+    .manager-sidebar,
+    .manager-plan.card,
+    .manager-main .kpi,
+    .manager-main .fold,
+    .manager-main .fs[data-inline] .fs-panel,
+    .manager-main .ag-day,
+    .manager-main .cli-card,
+    .manager-main .connect-panel,
+    .manager-main .eq-card,
+    .manager-main .biz-stats > div,
+    .manager-main .mk-panel,
+    .manager-main .mk-nav > [role='tablist'],
+    .manager-main .mk-invite,
+    .manager-main .mk-empty,
+    .manager-main .mkg-create,
+    .manager-main .mkg-card,
+    .manager-main .mkg-quota,
+    .manager-main .mkb-hero
+  ) {
+  border-color: var(--ml-line);
+  box-shadow: var(--ml-shadow);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  :is(
+    .manager-main .button--secondary:not(.lx-neon, .inv-in, .inv-out, [class*='hp-']),
+    .manager-shortcuts .button,
+    .manager-search-trigger,
+    .manager-design-trigger,
+    .manager-icon-button.button
+  ) {
+  border-color: var(--ml-line);
+  box-shadow: 0 1px 2px rgb(45 14 30 / 7%);
+}
+:root[data-manager-mode='light'] .manager-shell :is(.avatar, .manager-avatar.avatar, .apt-avatar) {
+  border-width: 0;
+}
+
+/* Botão principal e destaques (cartões de ação, horários): a cor do tema cheia, texto branco. */
+:root[data-manager-mode='light'] .button--primary,
+:root[data-manager-mode='light'] .manager-shell .button--primary,
+:root[data-manager-mode='light'] .manager-shell .manager-create-trigger,
+:root[data-manager-mode='light'] .manager-shell .lx-neon,
+:root[data-manager-mode='light'] .manager-dialog .lx-neon,
 :root[data-manager-mode='light']
   .manager-shell[data-manager-glass='custom']
   :is(.manager-main, .manager-header-actions)
   .lx-neon.button {
   color: #fff;
-  border: 1px solid #ffffff59;
-  background: linear-gradient(
-    145deg,
-    var(--ml-accent),
-    color-mix(in srgb, var(--ml-accent) 62%, #000)
-  );
-  box-shadow:
-    0 10px 22px color-mix(in srgb, var(--ml-accent) 30%, transparent),
-    inset 0 1px #ffffff70;
+  border-color: transparent;
+  background: var(--ml-fill);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ml-accent) 55%, transparent);
   backdrop-filter: none;
+}
+:root[data-manager-mode='light'] :is(.button--primary, .lx-neon.button):is(:hover, [data-pressed]) {
+  color: #fff;
+  background: var(--ml-fill);
+  filter: brightness(1.07);
+}
+:root[data-manager-mode='light'] .lx-neon :is(.quick-icon, .quick-icon-accent) {
+  stroke: #fff;
 }
 
 /* Botões "de vidro" são botões primários com o fundo trocado: aqui o texto vira tinta. */
@@ -112,7 +206,14 @@
   ) {
   color: var(--ml-ink);
 }
-:root[data-manager-mode='light'] .manager-shell .button:hover {
+:root[data-manager-mode='light']
+  .manager-shell
+  .button:is(.button--secondary, .button--tertiary, .button--outline, .button--ghost):not(
+    .lx-neon,
+    .is-active,
+    [aria-pressed='true'],
+    [aria-selected='true']
+  ):hover {
   background-color: var(--ml-tint);
 }
 
@@ -131,14 +232,14 @@
   background: linear-gradient(135deg, var(--ml-accent), var(--ml-accent-ink));
 }
 
-/* Etiquetas de status: pastel sobre fundo claro (no escuro são pastel sobre fundo escuro). */
+/* Etiquetas de status: cor cheia com texto branco. */
 :root[data-manager-mode='light'] .manager-status.chip {
-  color: #166534;
-  background: #dcfce7;
+  color: #fff;
+  background: #157f41;
 }
 :root[data-manager-mode='light'] .manager-status.pending {
-  color: #92400e;
-  background: #fef3c7;
+  color: #fff;
+  background: #a85a08;
 }
 
 /* Painel "Ajustar design": branco; vidro (opacidade, desfoque...) não existe no claro, então some. */
@@ -181,4 +282,709 @@
     color-mix(in srgb, var(--ml-ink) 7%, transparent),
     transparent
   );
+}
+
+/* ---------- Menu lateral ---------- */
+:root[data-manager-mode='light'] .manager-shell .manager-sidebar {
+  background: #fff;
+}
+:root[data-manager-mode='light'] .manager-nav-label {
+  color: var(--ml-ink-soft);
+}
+:root[data-manager-mode='light'] .manager-nav .manager-nav-item {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .manager-nav-icon {
+  color: var(--ml-accent);
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .manager-nav .manager-nav-item.is-active,
+:root[data-manager-mode='light'] .manager-nav .manager-nav-item.is-active:hover {
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--ml-accent) 70%, transparent);
+}
+:root[data-manager-mode='light'] .manager-nav .is-active .manager-nav-icon {
+  color: #fff;
+  background: #ffffff2b;
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .manager-nav .is-active::before {
+  display: none;
+}
+
+/* ---------- Menu inferior, "+" e folha do Menu ---------- */
+@media (max-width: 900px) {
+  :root[data-manager-mode='light'] .manager-shell .manager-bottom-nav.mnav {
+    border: 1px solid var(--ml-line);
+    background: #fff;
+    box-shadow: var(--ml-shadow-float);
+  }
+  :root[data-manager-mode='light'] .mnav-tab {
+    color: var(--ml-ink-soft);
+    background: none;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  :root[data-manager-mode='light'] .mnav-tab[aria-current] {
+    color: #fff;
+    background: none;
+  }
+  :root[data-manager-mode='light'] .mnav-tab[aria-current] > svg {
+    filter: none;
+  }
+  :root[data-manager-mode='light'] .mnav-pill {
+    border: 0;
+    background: var(--ml-fill);
+    box-shadow: none;
+  }
+  :root[data-manager-mode='light'] .mnav-fab {
+    border: 0;
+    background: var(--ml-fill);
+    box-shadow: 0 10px 22px -6px color-mix(in srgb, var(--ml-accent) 65%, transparent);
+  }
+  :root[data-manager-mode='light'] .mnav-fab::after {
+    display: none;
+  }
+  :root[data-manager-mode='light'] .mnav-backdrop {
+    background: rgb(34 10 21 / 50%);
+  }
+  :root[data-manager-mode='light'] .mnav-menu {
+    border: 0;
+    background: #fff;
+    box-shadow: var(--ml-shadow-float);
+  }
+  :root[data-manager-mode='light'] .mnav-menu-label {
+    color: var(--ml-ink-soft);
+  }
+  :root[data-manager-mode='light'] .mnav-menu-item {
+    border-color: transparent;
+    color: var(--ml-ink);
+    background: color-mix(in srgb, var(--ml-ink) 4%, #fff);
+    font-weight: 600;
+  }
+  :root[data-manager-mode='light'] :is(.mnav-menu-icon, .mnav-create-icon) {
+    color: #fff;
+    background: var(--ml-fill);
+    box-shadow: none;
+  }
+  :root[data-manager-mode='light'] .mnav-menu-item[aria-current] {
+    border-color: transparent;
+    color: #fff;
+    background: var(--ml-fill);
+  }
+  :root[data-manager-mode='light'] .mnav-menu-item[aria-current] .mnav-menu-icon {
+    color: var(--ml-accent);
+    background: #fff;
+  }
+  :root[data-manager-mode='light'] .mnav-menu-footer {
+    border-top-color: var(--ml-line);
+  }
+  :root[data-manager-mode='light'] .mnav-menu-link {
+    border-color: var(--ml-line);
+    color: var(--ml-ink);
+    background: #fff;
+    font-weight: 600;
+  }
+  :root[data-manager-mode='light'] .mnav-create-item {
+    border: 0;
+    color: var(--ml-ink);
+    background: #fff;
+    box-shadow: var(--ml-shadow-float);
+  }
+  :root[data-manager-mode='light'] .mnav-create-copy small {
+    color: var(--ml-ink-soft);
+  }
+}
+
+/* ---------- Campos: brancos, com a borda do tema só no foco ---------- */
+:root[data-manager-mode='light'] .lx-search-bar .search-field__group,
+:root[data-manager-mode='light']
+  :is(.manager-shell, .manager-dialog)
+  .lx-field
+  :is(.input-group, .date-input-group, .select__trigger, .textarea, .combo-box__input-group) {
+  border: 1px solid color-mix(in srgb, var(--ml-ink) 18%, #fff);
+  background: #fff;
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .lx-search-bar .search-field__group:focus-within,
+:root[data-manager-mode='light']
+  :is(.manager-shell, .manager-dialog)
+  .lx-field
+  :is(
+    .input-group,
+    .date-input-group,
+    .select__trigger,
+    .textarea,
+    .combo-box__input-group
+  ):focus-within {
+  border-color: var(--ml-accent);
+  background: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ml-accent) 16%, transparent);
+}
+:root[data-manager-mode='light'] .manager-shell .lx-field.is-invalid .input-group,
+:root[data-manager-mode='light'] .manager-dialog .lx-field.is-invalid .input-group {
+  border-color: #c81e1e;
+}
+
+/* ---------- Modais: folha branca com a arte da marca só no topo ---------- */
+:root[data-manager-mode='light'] .qm-back.qm-back-glow {
+  background: rgb(34 10 21 / 52%);
+}
+:root[data-manager-mode='light'] .manager-dialog.qm-glow {
+  --qm-accent: var(--ml-accent);
+  --qm-light: var(--ml-accent-ink);
+  --qm-deep: var(--ml-tint);
+  --qm-night: var(--ml-tint);
+  --qm-red: var(--ml-accent);
+  border: 0;
+  color: var(--ml-ink);
+  background:
+    linear-gradient(rgb(255 255 255 / 20%), #fff 132px),
+    var(--ml-art) top center / 100% auto no-repeat,
+    #fff;
+  box-shadow: 0 30px 80px -20px rgb(34 10 21 / 55%);
+}
+:root[data-manager-mode='light'] .manager-dialog.qm-glow::before {
+  display: none;
+}
+:root[data-manager-mode='light'] .manager-dialog [data-slot='modal-close-trigger'],
+:root[data-manager-mode='light'] .qm-glow .modal__close-trigger {
+  border: 1px solid var(--ml-line);
+  color: var(--ml-ink);
+  background: #fff;
+}
+:root[data-manager-mode='light'] .manager-dialog [data-slot='modal-close-trigger']:hover,
+:root[data-manager-mode='light'] .qm-glow .modal__close-trigger:hover {
+  color: #fff;
+  background: var(--ml-accent);
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .qm-glow .qm-sub {
+  color: var(--ml-ink-soft);
+}
+:root[data-manager-mode='light'] :is(.qm-glow .qm-badge, .qm-badge) {
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .qm-glow .modal__footer {
+  border-top: 1px solid var(--ml-line);
+  background: color-mix(in srgb, var(--ml-accent) 3%, #fff);
+}
+:root[data-manager-mode='light'] .qm-glow .modal__footer .button--primary {
+  border: 0;
+  background: var(--ml-fill);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--ml-accent) 70%, transparent);
+}
+:root[data-manager-mode='light']
+  .qm-glow
+  :is(.modal__footer, .modal__body)
+  :is(.button--secondary, .button--tertiary) {
+  border: 1px solid color-mix(in srgb, var(--ml-ink) 18%, #fff);
+  color: var(--ml-ink);
+  background: #fff;
+}
+:root[data-manager-mode='light']
+  .qm-glow
+  :is(.modal__footer, .modal__body)
+  :is(.button--secondary, .button--tertiary):hover {
+  border-color: var(--ml-line-strong);
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .qm-hero {
+  border-right: 1px solid var(--ml-line);
+  background: var(--ml-art) center / cover;
+}
+:root[data-manager-mode='light'] .qm-hero::before,
+:root[data-manager-mode='light'] .qm-hero::after {
+  display: none;
+}
+@media (max-width: 650px) {
+  :root[data-manager-mode='light'] .qm.has-hero .qm-hero {
+    background: none;
+  }
+  :root[data-manager-mode='light'] .manager-dialog.qm.qm-glow::after {
+    background: rgb(45 14 30 / 24%);
+  }
+}
+/* Etapas do agendamento: feitas e atual na cor do tema, próximas em cinza visível. */
+:root[data-manager-mode='light'] .bk-progress i {
+  background: color-mix(in srgb, var(--ml-ink) 16%, #fff);
+}
+:root[data-manager-mode='light'] .bk-progress :is(i[data-done], i[data-now]) {
+  background: var(--ml-accent);
+}
+
+/* Faixa do estoque: cartão claro como os outros avisos (o rosa cheio escondia o texto). */
+:root[data-manager-mode='light'] .inv-setup-cta {
+  border-color: var(--ml-line);
+  background: #fff;
+  box-shadow: var(--ml-shadow);
+}
+
+/* ---------- Botões de situação: cor cheia do começo ao fim, sem a ponta clara do degradê ---------- */
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary:is(.hp-open, .inv-in) {
+  background: linear-gradient(135deg, #16803f, #126b35);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary:is(.hp-close, .inv-out) {
+  background: linear-gradient(135deg, #d42a2a, #b91c1c);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary:is(.hp-custom, .ag-hours, .cli-voucher) {
+  background: linear-gradient(135deg, #1f62d8, #1a4fb4);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary.svc-pause {
+  background: linear-gradient(135deg, #b4540a, #9a4508);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary.hp-later {
+  background: #fbbf24;
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button--secondary:is(
+    .hp-open,
+    .hp-close,
+    .hp-custom,
+    .hp-later,
+    .inv-in,
+    .inv-out,
+    .ag-hours,
+    .cli-voucher,
+    .svc-pause
+  ) {
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button.button:is(.svc-edit, .svc-resume, .promo-create) {
+  color: #fff;
+  border-color: transparent;
+  background: var(--ml-fill);
+  box-shadow: none;
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .data-searchbar
+  .filter-trigger.button.button--secondary {
+  border-color: color-mix(in srgb, var(--ml-ink) 18%, #fff);
+  color: var(--ml-ink);
+  background: #fff;
+}
+
+/* ---------- Agenda ---------- */
+/* Cartões brancos: a situação aparece na faixa lateral, em cor cheia. */
+:root[data-manager-mode='light'] .ag-card:not(.is-home) {
+  border-color: var(--ml-line);
+  border-left-color: #2b74c9;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(45 14 30 / 8%);
+}
+:root[data-manager-mode='light'] .ag-card.is-scheduled:not(.is-home) {
+  border-left-color: #d97706;
+}
+:root[data-manager-mode='light'] .ag-card.is-completed:not(.is-home) {
+  border-left-color: #16803f;
+}
+:root[data-manager-mode='light'] .ag-card:is(.is-no_show, .is-canceled):not(.is-home) {
+  border-left-color: #c81e3a;
+}
+:root[data-manager-mode='light'] .ag-card.is-moved:not(.is-home) {
+  border-left-color: #6b7280;
+}
+/* Dia passado: esmaecia o cartão inteiro e a arte do fundo atravessava o texto. */
+:root[data-manager-mode='light'] .manager-shell .ag-day[data-past] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ml-ink) 4%, #fff);
+}
+:root[data-manager-mode='light'] .ag-day-rule {
+  background: #b4540a;
+}
+:root[data-manager-mode='light'] .ag-day-tags em:not([class]) {
+  color: #fff;
+  background: var(--ml-accent);
+}
+:root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom'] .manager-main .hp {
+  border-color: var(--ml-line);
+  background: #fff;
+  box-shadow: var(--ml-shadow);
+}
+:root[data-manager-mode='light'] .hp li {
+  border-color: var(--ml-line);
+  background: color-mix(in srgb, var(--ml-accent) 3%, #fff);
+}
+:root[data-manager-mode='light'] .hp :is(time, .hp-icon) {
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .hp time :is(small, strong) {
+  color: #fff;
+}
+
+/* ---------- Serviços e avisos do Início ---------- */
+:root[data-manager-mode='light'] .svc-tile-icon {
+  color: #fff;
+  background: hsl(var(--hue, 330) 70% 36%);
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .svc-tile-icon svg {
+  stroke: #fff;
+}
+:root[data-manager-mode='light'] .home-banner {
+  --banner-light: #ffd3e4;
+  --banner-deep: color-mix(in srgb, var(--ml-accent) 55%, #000);
+  border: 0;
+  background: linear-gradient(
+    120deg,
+    var(--ml-accent),
+    color-mix(in srgb, var(--ml-accent) 78%, #000)
+  );
+  box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--ml-accent) 80%, #000);
+}
+:root[data-manager-mode='light'] .home-banner :is(h3, p, .home-banner-close) {
+  color: #fff;
+}
+/* Tipos de atividade: as mesmas famílias de cor do escuro, sem o acinzentado. */
+:root[data-manager-mode='light'] .act-kind {
+  border-color: transparent;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .act-kind.act-clinic_clients {
+  background: #7e3fc0;
+}
+:root[data-manager-mode='light'] .act-kind.act-services {
+  background: #c2501a;
+}
+:root[data-manager-mode='light'] .act-kind.act-promotions {
+  background: #9a2fc4;
+}
+:root[data-manager-mode='light'] .act-kind.act-finance_entries {
+  background: #14804f;
+}
+:root[data-manager-mode='light'] .act-kind.act-inventory_movements {
+  background: #b4640a;
+}
+:root[data-manager-mode='light'] .act-kind.act-media_items {
+  background: #1f6fc2;
+}
+:root[data-manager-mode='light'] .act-kind.act-professionals {
+  background: #5648cf;
+}
+:root[data-manager-mode='light'] .act-kind.act-clinic_memberships {
+  background: #56607a;
+}
+:root[data-manager-mode='light'] .biz-promo-strip {
+  border-color: var(--ml-line);
+  background: #fff;
+  box-shadow: var(--ml-shadow);
+}
+:root[data-manager-mode='light'] .biz-promo-strip-icon {
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .svc-todo {
+  border-color: #f3c969;
+  background: #fff8e6;
+}
+/* WhatsApp em verde cheio com texto branco. */
+:root[data-manager-mode='light'] .biz-whatsapp {
+  color: #fff;
+  background: #16803f;
+}
+
+/* ---------- Abas e filtros ---------- */
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .manager-settings-nav
+  .button.button.button--secondary {
+  border-color: transparent;
+  color: var(--ml-ink);
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .manager-settings-nav
+  .button.button.button--secondary:hover {
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .manager-settings-nav
+  .button.button.button--secondary[aria-current='page'] {
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .manager-settings-nav {
+  border-color: var(--ml-line);
+  box-shadow: var(--ml-shadow);
+}
+:root[data-manager-mode='light'] .msn-icon {
+  color: var(--ml-accent);
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .button[aria-current='page'] .msn-icon {
+  color: #fff;
+  background: #ffffff2b;
+}
+:root[data-manager-mode='light'] .msn-head-icon {
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: none;
+}
+:root[data-manager-mode='light']
+  :is(.mk-nav, .svc-tabs, .sch-tabs)
+  [role='tab'][aria-selected='true'],
+:root[data-manager-mode='light']
+  .biz-chips
+  button:is([aria-pressed='true'], [aria-checked='true']) {
+  border-color: transparent;
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--ml-accent) 70%, transparent);
+}
+:root[data-manager-mode='light']
+  .biz-chips
+  button:not([aria-pressed='true'], [aria-checked='true']) {
+  background: #fff;
+}
+:root[data-manager-mode='light'] .mk-nav em {
+  color: #fff;
+}
+:root[data-manager-mode='light'] [role='tab'][aria-selected='true'] em {
+  color: #fff;
+  background: rgb(0 0 0 / 24%);
+}
+
+/* ---------- Marketing e relatórios ---------- */
+:root[data-manager-mode='light'] .mk-invite-mark {
+  border: 0;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .mk-invite-mark svg {
+  stroke: #fff;
+}
+:root[data-manager-mode='light'] .mk-calls li {
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light'] .mk-calls li[data-today] {
+  border-color: transparent;
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .mk-calls li[data-today] .mk-calls-date {
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .mk-calls-actions .mk-calls-status.is-sent {
+  color: #14804f;
+}
+:root[data-manager-mode='light'] .mk-calls-actions .mk-calls-status.is-scheduled {
+  color: #b4540a;
+}
+:root[data-manager-mode='light'] .mk-on-dot {
+  background: #14804f;
+}
+:root[data-manager-mode='light'] .report-ring {
+  background:
+    radial-gradient(closest-side, #fff 76%, transparent 78%),
+    conic-gradient(#16803f var(--share), color-mix(in srgb, var(--ml-ink) 12%, #fff) 0);
+}
+:root[data-manager-mode='light'] .mkg-quota-ring {
+  background:
+    radial-gradient(closest-side, #fff 78%, transparent 80%),
+    conic-gradient(color-mix(in srgb, var(--ml-ink) 14%, #fff) var(--used), var(--ml-accent) 0);
+}
+:root[data-manager-mode='light'] .mkg-quota-ring small {
+  color: var(--ml-ink-soft);
+  opacity: 1;
+}
+
+/* Linhas de lista dentro dos modais: uma borda só (a da linha ou a do botão, nunca as duas). */
+:root[data-manager-mode='light'] .qm-glow .modal__body .bk-list li > button {
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light'] .qm-glow .modal__body .bk-list li:has(> :nth-child(2)) > button {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .qm-glow .modal__body .bk-list li > button[aria-pressed='true'] {
+  border-color: var(--ml-accent);
+  color: var(--ml-ink);
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .qm-glow .modal__body .qc-choices > button {
+  border: 1px solid var(--ml-line);
+  background: #fff;
+  box-shadow: var(--ml-shadow);
+}
+:root[data-manager-mode='light'] .qm-glow .modal__body .qc-choices > button:hover {
+  border-color: var(--ml-line-strong);
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .home-banner-glyph {
+  background: #ffffff2e;
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .home-banner-glyph svg {
+  stroke: #fff;
+}
+
+/* "Criar livre" é o único ladrilho branco: texto escuro e ícone cheio. */
+:root[data-manager-mode='light'] .mka-tiles button.is-free {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .mka-tiles button:not(.is-free) > span {
+  background: #ffffff2e;
+}
+:root[data-manager-mode='light'] .mka-tiles button.is-free > span {
+  color: #fff;
+  background: var(--ml-fill);
+}
+/* Serviço marcado no pacote: linha branca, contorno e caixinha na cor do tema. */
+:root[data-manager-mode='light'] .pk-services li.is-on {
+  border-color: var(--ml-accent);
+  color: var(--ml-ink);
+  background: #fff;
+}
+:root[data-manager-mode='light'] .pk-services li.is-on .pk-check {
+  color: #fff;
+  background: var(--ml-accent);
+}
+:root[data-manager-mode='light'] .cpf-actions button.cli-voucher {
+  border-color: transparent;
+  color: #fff;
+  background: linear-gradient(135deg, #1f62d8, #1a4fb4);
+}
+:root[data-manager-mode='light'] .cpf-actions button.cli-voucher svg {
+  color: #fff;
+}
+
+/* Etapas do cadastro de produto. */
+:root[data-manager-mode='light'] .inv-steps button > span {
+  border-color: var(--ml-line);
+  background: #fff;
+}
+:root[data-manager-mode='light'] .inv-steps button.is-done > span {
+  border-color: transparent;
+  color: #fff;
+  background: var(--ml-accent);
+}
+:root[data-manager-mode='light'] .inv-steps button[aria-current='step'] > span {
+  border-color: transparent;
+  background: var(--ml-fill);
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--ml-accent) 70%, transparent);
+}
+:root[data-manager-mode='light'] .inv-steps button[aria-current='step'] small {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .inv-steps button:disabled {
+  opacity: 0.8;
+}
+:root[data-manager-mode='light'] .inv-steps::before {
+  background: color-mix(in srgb, var(--ml-ink) 16%, #fff);
+}
+:root[data-manager-mode='light'] .inv-count-label {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .team-choice button[aria-checked='true'] {
+  border-color: transparent;
+  color: #fff;
+  background: var(--ml-fill);
+}
+
+:root[data-manager-mode='light'] .anm-badge.is-ok {
+  color: #12632f;
+}
+
+/* Indicador que filtra a lista: selecionado ganha o contorno do tema, sem pintar o cartão. */
+:root[data-manager-mode='light'] button.kpi[aria-pressed='true'] {
+  border-color: var(--ml-accent);
+  color: var(--ml-ink);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--ml-accent);
+}
+/* O CSS escuro usa !important neste botão. */
+:root[data-manager-mode='light'] .biz-tile-actions .button.svc-resume {
+  color: #fff;
+  background: linear-gradient(135deg, #16803f, #126b35) !important;
+  box-shadow: none;
+}
+/* Ajuste do dia: avisos e escolha do horário. */
+:root[data-manager-mode='light'] .dc-fact.is-holiday {
+  color: #fff;
+  background: #8e2bbf;
+}
+:root[data-manager-mode='light'] .dc-fact.is-special {
+  color: #fff;
+  background: #1f62d8;
+}
+:root[data-manager-mode='light'] .dc-fact.is-away {
+  color: #fff;
+  background: #b4540a;
+}
+:root[data-manager-mode='light'] .dc-choice button[aria-checked='true'] {
+  border-color: transparent;
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: none;
+}
+:root[data-manager-mode='light'] .dc-choice button[aria-checked='true'] small {
+  color: #fff;
+}
+:root[data-manager-mode='light'] .wp-badge.is-custom {
+  background: #1f62d8;
+}
+
+/* Opção marcada fica cheia na cor do tema: as linhas de apoio seguem a cor do botão. */
+:root[data-manager-mode='light']
+  :is(.manager-main, .manager-dialog)
+  button:is([aria-pressed='true'], [aria-checked='true'])
+  :is(small, strong, p) {
+  color: inherit;
+}
+
+:root[data-manager-mode='light'] .manager-support-icon {
+  color: #fff;
+  background: #16803f;
+}
+
+:root[data-manager-mode='light'] :is(.report-split, .report-legend) .is-done {
+  background: #16803f;
+}
+:root[data-manager-mode='light'] :is(.report-split, .report-legend) .is-confirmed {
+  background: #1f62d8;
+}
+:root[data-manager-mode='light'] :is(.report-split, .report-legend) .is-scheduled {
+  background: #d98a06;
+}
+:root[data-manager-mode='light'] :is(.report-split, .report-legend) .is-canceled {
+  background: #6b5a64;
+}
+:root[data-manager-mode='light'] :is(.report-split, .report-legend) .is-missed {
+  background: #d02a2a;
+}
+:root[data-manager-mode='light'] .settings-pill.is-on {
+  border-color: transparent;
+  color: #fff;
+  background: #16803f;
 }

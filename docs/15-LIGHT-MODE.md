@@ -24,6 +24,18 @@ As referências fornecidas estão em `assets/references/design/light-mode/`.
 - Campos vazios com placeholder; rascunho persistido no backend, inclusive WhatsApp e e-mail.
 - O antigo painel Light de `/dashboard` foi substituído pela bancada Glass/HeroUI em 2026-09-22. O onboarding e a autenticação mantêm sua implementação atual.
 
+## Modo claro do painel (dezembro de 2026)
+
+- `manager-light.generated.css` é gerado a partir dos CSS escuros por
+  `pnpm --filter @luminix/admin light:generate`; não se edita à mão. Rode o comando depois de mudar
+  cores do gestor.
+- `manager-light.css` guarda os tokens (`--ml-*`) e as exceções, e carrega depois do gerado.
+- Cartões brancos com linha fina e sombra suave sobre a arte da marca
+  (`public/brand/background-light-*.webp`, uma por tema).
+- Botões, selos, ícones e itens selecionados em cor cheia com texto branco, sem tons pastéis; o
+  preenchimento padrão é `--ml-fill`, que segue o tema do espaço.
+- Modais: folha branca com a arte só no topo e uma borda por elemento.
+
 ## Limites do protótipo público
 
 O formulário público em `/` agora autentica e abre o rascunho. `/dashboard` permanece visual.

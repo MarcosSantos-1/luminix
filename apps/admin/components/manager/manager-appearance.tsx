@@ -174,11 +174,13 @@ export function ManagerAppearanceShell({
 
   // The light mode lives on <html>: dialogs, menus and toasts are portaled out of the shell.
   useEffect(() => {
-    document.documentElement.dataset.managerMode = mode
+    // Read the storage again: while hydrating, `mode` is still the server's default (dark), and the
+    // light panel would blink through the dark colors.
+    document.documentElement.dataset.managerMode = parseAppearance(snapshot() ?? raw).mode
     return () => {
       delete document.documentElement.dataset.managerMode
     }
-  }, [mode])
+  }, [mode, raw])
 
   /** Lite mode (lib/performance.ts): known only in the browser, read once on mount. */
   const [lite, setLite] = useState(false)

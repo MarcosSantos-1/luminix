@@ -330,6 +330,7 @@
 }
 .biz-method,
 .biz-date {
+  min-width: 152px;
   min-height: 40px;
 }
 .biz-whatsapp {

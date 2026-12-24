@@ -4,6 +4,7 @@ body[data-manager-palette='rosa'] {
   --space-highlight: initial;
   --space-deep: initial;
   --space-background: initial;
+  --space-background-light: initial;
   --space-art-filter: initial;
   --space-accent-soft: initial;
   --space-accent-2: initial;
@@ -19,6 +20,7 @@ body[data-manager-palette='grafite'] {
   --space-highlight: #d2dae5;
   --space-deep: #161b22;
   --space-background: url('/brand/background-grafite.webp');
+  --space-background-light: url('/brand/background-light-grafite.webp');
   --space-accent-soft: #8a94a3;
   --space-accent-2: #1b1f25;
   --space-neon-end: #1c2027;
@@ -30,6 +32,7 @@ body[data-manager-palette='violeta'] {
   --space-highlight: #d5bcff;
   --space-deep: #291645;
   --space-background: url('/brand/background-violeta.webp');
+  --space-background-light: url('/brand/background-light-violeta.webp');
   --space-accent-soft: #a888ec;
   --space-accent-2: #3f2270;
   --space-art-filter: hue-rotate(-62deg);
@@ -40,6 +43,7 @@ body[data-manager-palette='dourado'] {
   --space-highlight: #f0d48d;
   --space-deep: #30230e;
   --space-background: url('/brand/background-dourado.webp');
+  --space-background-light: url('/brand/background-light-dourado.webp');
   --space-accent-soft: #d6b25c;
   --space-accent-2: #5e4311;
   --space-art-filter: hue-rotate(70deg) saturate(0.7);
@@ -50,6 +54,7 @@ body[data-manager-palette='esmeralda'] {
   --space-highlight: #9ee2ce;
   --space-deep: #0b3028;
   --space-background: url('/brand/background-esmeralda.webp');
+  --space-background-light: url('/brand/background-light-esmeralda.webp');
   --space-accent-soft: #3aae8f;
   --space-accent-2: #0b4537;
   --space-art-filter: hue-rotate(195deg) saturate(0.8);
@@ -60,6 +65,7 @@ body[data-manager-palette='azul'] {
   --space-highlight: #afd5ff;
   --space-deep: #102a46;
   --space-background: url('/brand/background-azul.webp');
+  --space-background-light: url('/brand/background-light-azul.webp');
   --space-accent-soft: #64a2e6;
   --space-accent-2: #163a64;
   --space-art-filter: hue-rotate(-120deg) saturate(0.9);

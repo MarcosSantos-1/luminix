@@ -11,6 +11,9 @@
  *   - fundo preto translúcido           -> idem, mais suave (campos e cavidades);
  *   - borda/contorno branco translúcido -> --ml-line;
  *   - gradientes com branco translúcido -> mesma troca do fundo.
+ *   - peça de ícone / etiqueta em tom pastel -> cor cheia com branco (nada de pastel no claro);
+ *   - borda com tinta do tema (highlight N%)  -> --ml-line (ou --ml-line-strong em hover/seleção);
+ *   - regra posterior que desfaz uma convertida é repetida, senão a convertida venceria por peso.
  *   Fica como está: texto branco sobre fundo colorido (gradiente/accent, botões primários,
  *   estados selecionados), sombras e véus (overlay/backdrop/scrim).
  * Exceções e retoques à mão ficam em manager-light.css (carregado depois).
@@ -114,13 +117,14 @@ const ink = (a) =>
 
 const textProps = /^(color|fill|stroke|caret-color|-webkit-text-fill-color)$/
 const bgProps = /^(background|background-color|background-image)$/
-const borderProps = /^(border(-[a-z]+)*(-color)?|outline(-color)?|column-rule(-color)?)$/
+const borderProps =
+  /^(border(-(top|right|bottom|left|block|inline|start|end))*(-color)?|outline(-color)?|column-rule(-color)?)$/
 const veil = /overlay|backdrop|scrim|veil|dim\b/i
 /** Estados (hover/selecionado) e pecinhas finas precisam de tinta visível, não de branco liso. */
 const tintSelector =
   /:hover|:focus|:active|:disabled|\[aria-pressed|\[aria-selected|\[aria-current|\[data-|is-active|is-selected|skeleton|track|progress|meter|divider|separator|\brule\b|handle|thumb|switch|kbd|badge|chip|pill|tag\b|dot\b/i
 const keepWhiteSelector =
-  /button--primary|lx-neon|is-selected|is-active|is-picked|is-on\b|aria-pressed=['"]?true|aria-selected=['"]?true|aria-checked=['"]?true|data-selected|data-pressed|--danger|--accent|-cta\b|\.chip--accent/
+  /button--primary|lx-neon|is-selected|is-active|is-picked|is-on\b|aria-pressed=['"]?true|aria-selected=['"]?true|aria-checked=['"]?true|aria-current(?!=['"]?false)|data-selected|data-pressed|--danger|--accent|-cta\b|\.chip--accent/
 
 /** O fundo da regra é colorido (accent, gradiente ou cor opaca)? Então o texto branco fica. */
 function hasColoredBg(rule) {
@@ -144,6 +148,50 @@ function hasColoredBg(rule) {
   })
   return colored
 }
+
+/** Texto branco declarado sobre fundo colorido: preenchimento forte, que não pode ser suavizado. */
+function isStrongFill(rule) {
+  let white = false
+  rule.walkDecls('color', (d) => {
+    if (isWhite(parseColor(d.value.trim()))) white = true
+  })
+  return white && hasColoredBg(rule)
+}
+
+/**
+ * Peças pequenas que no escuro são "pastel sobre pastel translúcido" (ícone de cartão, etiqueta de
+ * situação). No claro ficam com a cor cheia e o conteúdo branco. Retorna as declarações ou null.
+ */
+const solidPiece = /(?:-icon|-tag|-badge)(?:[.:[][^\s>+~]*)?$/
+const themeTint =
+  /color-mix\(in srgb,\s*var\(--(?:space|qm)-(?:accent|highlight|light)[^)]*\)\s+(\d{1,2})%/
+function solidDecls(rule) {
+  const parts = rule.selector.split(/,(?![^(]*\))/).map((part) => part.trim())
+  if (!parts.every((part) => solidPiece.test(part))) return null
+  let bg = null
+  let color = null
+  rule.each((d) => {
+    if (d.type !== 'decl') return
+    if (bgProps.test(d.prop)) bg = d.value.replace(/\s+/g, ' ').replace(/\(\s+/g, '(')
+    if (d.prop === 'color') color = d.value.trim()
+  })
+  if (!bg || /gradient|url\(/.test(bg)) return null
+  const tint = bg.match(themeTint)
+  if (tint && Number(tint[1]) < 60) return ['  color: #fff;', '  background: var(--ml-fill);']
+  const tone = parseColor(bg.trim())
+  if (!tone || tone.a >= 0.6 || isWhite(tone) || isBlack(tone)) return null
+  const base = isPastel(parseColor(color ?? '')) ? parseColor(color) : tone
+  const { h, s } = rgbToHsl(base)
+  if (s < 0.14) return null
+  return ['  color: #fff;', `  background: ${strongTone(h)};`]
+}
+/** Cor cheia de um tom: âmbar no lugar do amarelo (que escurecido vira marrom), verde mais fechado. */
+const strongTone = (h) =>
+  h > 20 && h < 65
+    ? '#b4540a'
+    : `hsl(${Math.round(h)} 72% ${h >= 65 && h < 170 ? 29 : h >= 170 && h < 200 ? 32 : 42}%)`
+/** Barrinhas, pontos e marcadores: sem texto, o pastel vira a cor cheia. */
+const tinyPiece = /(?:\si|::before|::after|-bar|-dot|-fill)$/
 
 /** Aplica fn aos pedaços do valor que ficam fora de var(...) (o fallback de var já é a cor do escuro). */
 function mapOutsideVar(value, fn) {
@@ -178,6 +226,14 @@ function convert(prop, value, rule) {
   }
   if (bgProps.test(prop)) {
     if (veil.test(selector)) return null
+    // Preenchimento forte: só perde a transparência, que sobre branco lavaria a cor.
+    if (isStrongFill(rule)) {
+      const full = value.replace(
+        /color-mix\(in srgb,\s*var\(--space-accent[^)]*\)\s+\d{1,2}%\s*,\s*transparent\)/g,
+        'var(--ml-accent)',
+      )
+      return full !== value ? full : null
+    }
     let changed = false
     // Selecionado/ativo/primário: texto branco, então o fundo vira o accent cheio (e não vidro).
     if (keepWhiteSelector.test(selector)) {
@@ -222,6 +278,10 @@ function convert(prop, value, rule) {
           changed = true
           return lightTint(c)
         }
+        if (isPastel(c) && c.a > 0.9 && tinyPiece.test(selector) && rgbToHsl(c).s > 0.2) {
+          changed = true
+          return strongTone(rgbToHsl(c).h).replace('72%', '62%')
+        }
         return token
       }),
     )
@@ -229,6 +289,18 @@ function convert(prop, value, rule) {
   }
   if (borderProps.test(prop)) {
     let changed = false
+    // Borda na cor clara do tema: no claro o highlight é escuro e viraria um contorno vinho.
+    const line = /:hover|:focus|focused|=['"]?true|is-selected|is-active|is-on\b/.test(selector)
+      ? 'var(--ml-line-strong)'
+      : 'var(--ml-line)'
+    value = value.replace(
+      /color-mix\(in srgb,\s*var\(--(?:space|qm)-(?:accent|highlight|light)[^)]*\)\s+(\d{1,2})%\s*,\s*(?:[^()]|\([^()]*\))*\)/g,
+      (all, n) => {
+        if (Number(n) >= 70) return all
+        changed = true
+        return line
+      },
+    )
     const out = mapOutsideVar(value, (part) =>
       part.replace(colorToken, (token) => {
         const c = parseColor(token)
@@ -267,21 +339,53 @@ const skipAtRules = new Set([
   'charset',
 ])
 
-function transform(container) {
+/** Um degradê inteiro que começa na cor de destaque do tema. */
+const accentGradient = /^linear-gradient\([^,()]*,\s*var\(--space-accent,[^;]*\)$/
+
+/** `background` cobre `background-color`, `border` cobre `border-color`... */
+const family = (prop) => prop.split('-')[0]
+
+function transform(container, emitted = new Set()) {
   const out = []
   container.each((node) => {
     if (node.type === 'rule') {
-      const decls = []
+      const parts = node.selector.split(/,(?![^(]*\))/).map((part) => part.trim())
+      const solid = solidDecls(node)
+      const decls = solid ? [...solid] : []
+      if (solid) parts.forEach((part) => emitted.add(`${part}|color`).add(`${part}|background`))
       node.each((child) => {
         if (child.type !== 'decl') return
+        if (solid && (child.prop === 'color' || bgProps.test(child.prop))) return
+        const converts =
+          textProps.test(child.prop) || bgProps.test(child.prop) || borderProps.test(child.prop)
+        if (!converts) return
+        const keys = parts.map((part) => `${part}|${family(child.prop)}`)
         const next = convert(child.prop, child.value, node)
-        if (next !== null)
-          decls.push(`  ${child.prop}: ${next}${child.important ? ' !important' : ''};`)
+        // Preenchimento forte fica igual, mas repetido: a versão clara da peça sem estado pesa mais.
+        const undo =
+          next === null &&
+          (keys.some((key) => emitted.has(key)) ||
+            (bgProps.test(child.prop) && isStrongFill(node)) ||
+            (child.prop === 'color' && isWhite(parseColor(child.value)) && isStrongFill(node)))
+        if (next === null && !undo) return
+        keys.forEach((key) => emitted.add(key))
+        // Degradê do destaque para um vinho fixo (#8d0c4c) destoa nos outros temas: usa o do tema.
+        const kept =
+          bgProps.test(child.prop) && accentGradient.test(child.value)
+            ? 'var(--ml-fill)'
+            : child.value
+        decls.push(`  ${child.prop}: ${next ?? kept}${child.important ? ' !important' : ''};`)
       })
+      // O selecionado ganhou o fundo cheio do tema: o texto dele precisa ser branco.
+      if (
+        decls.some((d) => /^\s+background.*var\(--ml-accent\)/.test(d)) &&
+        !decls.some((d) => /^\s+color:/.test(d))
+      )
+        decls.push('  color: #fff;')
       const selector = prefixSelector(node.selector)
       if (decls.length && selector) out.push(`${selector} {\n${decls.join('\n')}\n}`)
     } else if (node.type === 'atrule' && node.nodes && !skipAtRules.has(node.name)) {
-      const inner = transform(node)
+      const inner = transform(node, emitted)
       if (inner.length) out.push(`@${node.name} ${node.params} {\n${inner.join('\n')}\n}`)
     }
   })

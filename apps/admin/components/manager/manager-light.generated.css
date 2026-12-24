@@ -5,8 +5,14 @@
  */
 
 /* app/dashboard/manager.css */
+:root[data-manager-mode='light'] .manager-data-error {
+  border: 1px solid var(--ml-line);
+}
 :root[data-manager-mode='light'] .manager-month-day[data-today] .manager-month-day-number {
   color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .manager-month-day-number i {
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .manager-skeleton {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
@@ -24,6 +30,14 @@
 }
 :root[data-manager-mode='light'] .manager-sidebar {
   background: #fff;
+}
+:root[data-manager-mode='light'] .manager-nav .is-active {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--space-accent, #ec247b) 85.1%, transparent),
+    color-mix(in srgb, var(--space-highlight, #f982b3) 50.2%, transparent)
+  );
+  color: white;
 }
 :root[data-manager-mode='light'] .plan-period {
   border: 1px solid var(--ml-line);
@@ -76,6 +90,8 @@
   border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .manager-profile .avatar {
+  background: var(--space-deep, #653342);
+  color: white;
   border: 2px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .manager-panel-heading .chip {
@@ -146,6 +162,12 @@
     border: 1px solid var(--ml-line);
   }
 }
+@supports not (backdrop-filter: blur(1px)) {
+  :root[data-manager-mode='light'] .manager-panel.card,
+  :root[data-manager-mode='light'] .manager-sidebar {
+    background: var(--space-deep, #662640);
+  }
+}
 :root[data-manager-mode='light'] .manager-real-card.card {
   border: 1px solid var(--ml-line);
   background: #fff;
@@ -174,6 +196,7 @@
   color: var(--ml-ink);
 }
 :root[data-manager-mode='light'] .manager-sidebar {
+  border-color: var(--ml-line);
   background:
     radial-gradient(
       120% 40% at 0% 0%,
@@ -195,8 +218,10 @@
 }
 :root[data-manager-mode='light'] .manager-nav .is-active {
   background: linear-gradient(110deg, var(--ml-accent), var(--ml-accent));
+  color: #fff;
 }
 :root[data-manager-mode='light'] .manager-plan.card {
+  border-color: var(--ml-line);
   background:
     radial-gradient(
       120% 90% at 100% 0%,
@@ -212,21 +237,33 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .manager-support-icon {
+  color: white;
+  background: linear-gradient(135deg, #25d366, #128c4a);
+}
 :root[data-manager-mode='light'] .is-collapsed .manager-nav-group + .manager-nav-group {
   border-top: 1px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .manager-shortcuts .button {
+  border-color: var(--manager-border);
+}
+:root[data-manager-mode='light'] .manager-stats small,
+:root[data-manager-mode='light'] .manager-stats > div:last-child small {
+  color: var(--manager-muted);
+}
+:root[data-manager-mode='light'] .manager-stats > div {
+  border-color: var(--manager-border);
+}
 :root[data-manager-mode='light'] .button--primary,
 :root[data-manager-mode='light'] .manager-shell .button--primary {
-  background: linear-gradient(
-    120deg,
-    var(--space-accent, #ec287a),
-    var(--ml-accent) 55%,
-    var(--ml-accent)
-  );
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .button--danger,
 :root[data-manager-mode='light'] .manager-shell .button--danger {
   border: 1px solid hsl(0 94% 45% / 65%);
+  color: #fff;
+  background: linear-gradient(120deg, #dc2626, #ef4444);
 }
 :root[data-manager-mode='light'] .button--secondary,
 :root[data-manager-mode='light'] .manager-shell .button--secondary {
@@ -247,13 +284,26 @@
   background: hsl(0 74% 94%);
 }
 :root[data-manager-mode='light'] .lx-neon {
+  color: #fff;
   border: 1px solid var(--ml-line);
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .manager-shell .manager-action.button.lx-neon,
 :root[data-manager-mode='light']
   .manager-shell[data-manager-glass='custom']
   .manager-action.button.lx-neon {
+  color: #fff;
   border: 1px solid var(--ml-line);
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .manager-action.button.lx-neon:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-action.button.lx-neon:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .manager-shell .inv-actions .button.inv-out,
 :root[data-manager-mode='light']
@@ -261,7 +311,9 @@
   .manager-main
   .inv-actions
   .button.button--secondary.inv-out {
+  color: #fff;
   border-color: hsl(0 96% 45% / 43%);
+  background: linear-gradient(135deg, #dc2626, #ef4444);
 }
 :root[data-manager-mode='light'] .manager-shell .inv-actions .button.inv-in,
 :root[data-manager-mode='light']
@@ -269,7 +321,33 @@
   .manager-main
   .inv-actions
   .button.button--secondary.inv-in {
+  color: #fff;
   border-color: hsl(141 79% 45% / 43%);
+  background: linear-gradient(135deg, #059669, #22c55e);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .inv-actions
+  .button.inv-out:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .inv-actions
+  .button.button--secondary.inv-out:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #b91c1c, #f87171);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .inv-actions
+  .button.inv-in:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .inv-actions
+  .button.button--secondary.inv-in:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #047857, #4ade80);
 }
 :root[data-manager-mode='light'] .manager-shell .hp,
 :root[data-manager-mode='light'] .manager-shell[data-manager-glass='custom'] .manager-main .hp {
@@ -281,7 +359,9 @@
   .manager-main
   .hp
   .button.button--secondary.hp-close {
+  color: #fff;
   border-color: hsl(0 96% 45% / 43%);
+  background: linear-gradient(135deg, #b91c1c, #ef4444);
 }
 :root[data-manager-mode='light'] .manager-shell .hp .button.hp-open,
 :root[data-manager-mode='light']
@@ -289,7 +369,9 @@
   .manager-main
   .hp
   .button.button--secondary.hp-open {
+  color: #fff;
   border-color: hsl(141 79% 45% / 43%);
+  background: linear-gradient(135deg, #047857, #22c55e);
 }
 :root[data-manager-mode='light'] .manager-shell .hp .button.hp-custom,
 :root[data-manager-mode='light']
@@ -297,7 +379,9 @@
   .manager-main
   .hp
   .button.button--secondary.hp-custom {
+  color: #fff;
   border-color: hsl(213 97% 45% / 52%);
+  background: linear-gradient(135deg, #1d4ed8, #38bdf8);
 }
 :root[data-manager-mode='light'] .manager-shell .hp .button.hp-later,
 :root[data-manager-mode='light']
@@ -306,6 +390,42 @@
   .hp
   .button.button--secondary.hp-later {
   border-color: hsl(48 97% 45% / 52%);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .hp
+  .button.hp-close:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .hp
+  .button.button--secondary.hp-close:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #991b1b, #f87171);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .hp
+  .button.hp-open:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .hp
+  .button.button--secondary.hp-open:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #065f46, #4ade80);
+}
+:root[data-manager-mode='light']
+  .manager-shell
+  .hp
+  .button.hp-custom:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .hp
+  .button.button--secondary.hp-custom:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #1e3a8a, #7dd3fc);
 }
 :root[data-manager-mode='light'] .manager-shell .ag-hours.button,
 :root[data-manager-mode='light'] .manager-shell .cli-voucher.button,
@@ -317,7 +437,32 @@
   .manager-shell[data-manager-glass='custom']
   .manager-main
   .button.button--secondary.cli-voucher {
+  color: #fff;
   border-color: hsl(213 97% 45% / 52%);
+  background: linear-gradient(135deg, #1d4ed8, #38bdf8);
+}
+:root[data-manager-mode='light'] .manager-shell .biz-tile-actions .button.svc-edit,
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .biz-tile-actions
+  .button.button--secondary.svc-edit,
+:root[data-manager-mode='light'] .manager-shell .promo-create.button,
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .promo-create.button {
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .manager-shell .biz-tile-actions .button.svc-pause,
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .biz-tile-actions
+  .button.button--secondary.svc-pause {
+  color: #fff;
+  background: linear-gradient(135deg, #b45309, #f59e0b);
 }
 :root[data-manager-mode='light'] .manager-shell .promo-copy.button,
 :root[data-manager-mode='light'] .manager-shell .promo-more.button,
@@ -329,6 +474,7 @@
   .manager-shell[data-manager-glass='custom']
   .manager-main
   .button.button--secondary.promo-more {
+  border-color: var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 7%, #fff);
 }
 :root[data-manager-mode='light'] .manager-shell .data-searchbar .filter-trigger.button,
@@ -337,7 +483,23 @@
   .manager-main
   .data-searchbar
   .filter-trigger.button.button--secondary {
+  border-color: var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 5%, #fff);
+}
+:root[data-manager-mode='light'] .manager-shell .ag-hours.button:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell
+  .cli-voucher.button:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button--secondary.ag-hours:is(:hover, [data-pressed='true']),
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .manager-main
+  .button.button--secondary.cli-voucher:is(:hover, [data-pressed='true']) {
+  color: #fff;
+  background: linear-gradient(135deg, #1e3a8a, #7dd3fc);
 }
 :root[data-manager-mode='light']
   .manager-shell
@@ -360,6 +522,7 @@
 }
 :root[data-manager-mode='light'] .plan-option[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .plan-option-head em {
   color: hsl(146 85% 27%);
@@ -402,12 +565,20 @@
     background: hsl(329 76% 94%);
   }
 }
+:root[data-manager-mode='light'] .invite-actions > button:first-child {
+  color: #fff;
+  background: linear-gradient(140deg, #25d366, #128c4a);
+}
 :root[data-manager-mode='light'] .cli-invite {
   border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .cli-invite-mark {
   color: hsl(142 70% 27%);
+}
+:root[data-manager-mode='light'] .cli-invite .invite-actions > .button:first-child {
+  color: #fff;
+  background: linear-gradient(140deg, #25d366, #128c4a);
 }
 :root[data-manager-mode='light'] .cli-invite .invite-actions > .button + .button {
   border: 1px solid var(--ml-line);
@@ -430,12 +601,21 @@
 :root[data-manager-mode='light'] .connect-prep-list > li + li {
   border-top: 1px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .connect-prep-num {
+  color: #fff;
+  background: var(--space-accent, #e72875);
+}
 :root[data-manager-mode='light'] .connect-prep p.connect-must {
   background: color-mix(in srgb, var(--space-accent, #e72875) 7%, #fff);
+  border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .connect-callout {
   background: #fff;
   border: 1px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .connect-panel a.connect-store {
+  color: #fff;
+  background: var(--space-accent, #e72875);
 }
 :root[data-manager-mode='light'] .connect-when {
   border: 1px solid var(--ml-line);
@@ -451,18 +631,51 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .ob2 .connect-panel--flow .button.connect-primary {
+  color: #fff;
+  background-color: var(--space-accent, #e72875);
+  background-image: none;
+}
 :root[data-manager-mode='light'] .ob2 .connect-panel--flow .button.connect-secondary {
   border: 1px solid var(--ml-line);
   color: var(--ml-ink);
 }
 :root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-must {
   background: color-mix(in srgb, var(--space-accent, #e72875) 4%, #fff);
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-prep,
+:root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-callout {
+  border-color: var(--ml-line);
 }
 :root[data-manager-mode='light']
   .ob2[data-surface='solid']
   .connect-panel--flow
   .connect-step-icon {
-  background: color-mix(in srgb, var(--space-accent, #e72875) 4%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-prep-list
+  > li
+  + li,
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-prep-foot {
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-when {
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .button.connect-secondary {
+  border-color: var(--ml-line);
 }
 :root[data-manager-mode='light'] .ob2 .connect-panel--flow .connect-status.is-ok,
 :root[data-manager-mode='light'] .ob2 .connect-panel--flow .connect-status.is-wait,
@@ -487,8 +700,35 @@
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
   border-color: var(--ml-line);
 }
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-status.is-ok,
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-status.is-wait,
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-note.is-info,
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .connect-note.is-warn {
+  background: #fff;
+  border-color: var(--ml-line);
+}
 :root[data-manager-mode='light'] .ob2[data-surface='solid'] .connect-panel--flow .connect-rule {
   background: color-mix(in srgb, var(--space-accent, #e72875) 10%, #fff);
+}
+:root[data-manager-mode='light'] .ob2 .connect-panel--flow .button.connect-refresh,
+:root[data-manager-mode='light']
+  .ob2[data-surface='solid']
+  .connect-panel--flow
+  .button.connect-refresh {
+  color: #fff;
+  background-color: #2563eb;
 }
 @media (prefers-reduced-transparency: reduce) {
   :root[data-manager-mode='light'] .connect-step,
@@ -573,19 +813,38 @@
 :root[data-manager-mode='light'] .ob2 .receipts-bar {
   border: 1px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .gifts-card-icon {
+  color: #fff;
+  background: var(--ml-fill);
+}
 
 /* components/ui/fields.css */
 :root[data-manager-mode='light'] .lx-field-error {
   color: hsl(0 85% 27%);
 }
 :root[data-manager-mode='light'] .lx-search-bar .search-field__group {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 5%, #fff);
+}
+:root[data-manager-mode='light'] .lx-popover {
+  color: #fff;
+  background: color-mix(in srgb, var(--space-deep, rgb(92, 16, 48)) 88%, transparent);
 }
 :root[data-manager-mode='light'] .lx-popover .list-box-item {
   color: var(--ml-ink);
 }
+:root[data-manager-mode='light'] .lx-popover .list-box-item:hover,
+:root[data-manager-mode='light'] .lx-popover .list-box-item[data-hovered='true'],
+:root[data-manager-mode='light'] .lx-popover .list-box-item[data-focused='true'] {
+  color: #fff;
+  background: var(--ml-accent);
+}
 :root[data-manager-mode='light'] .lx-popover .calendar {
   color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .lx-popover .calendar__cell[data-selected='true'] {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .lx-field .input-group,
 :root[data-manager-mode='light'] .lx-field .date-input-group,
@@ -644,6 +903,10 @@
 :root[data-manager-mode='light'] .apt-row:active {
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
+:root[data-manager-mode='light'] .apt-time-done {
+  color: #fff;
+  background: #16a34a;
+}
 :root[data-manager-mode='light'] .apt-row > time small {
   color: color-mix(in srgb, var(--ml-ink) 84%, transparent);
 }
@@ -662,6 +925,10 @@
 }
 :root[data-manager-mode='light'] .apt-quiet {
   border: 1px dashed var(--ml-line);
+}
+:root[data-manager-mode='light'] .act-kind {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .apt-fact {
   border: 1px solid var(--ml-line);
@@ -696,6 +963,9 @@
 :root[data-manager-mode='light'] .apt-step {
   border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .ag-day:not([data-past]):hover {
+  border-color: var(--ml-line-strong);
 }
 :root[data-manager-mode='light'] .ag-day[data-closed] {
   background: color-mix(in srgb, var(--ml-ink) 2%, transparent);
@@ -738,6 +1008,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .sch-tabs button[aria-selected='true'] {
+  color: #fff;
   background: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .sch-people button {
@@ -745,6 +1016,7 @@
 }
 :root[data-manager-mode='light'] .sch-people button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .sch-week li {
   border: 1px solid var(--ml-line);
@@ -767,9 +1039,14 @@
 }
 :root[data-manager-mode='light'] .sch-choice button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .sch-list li {
   background: #fff;
+}
+:root[data-manager-mode='light'] .apt-avatar-view {
+  color: #fff;
+  background: #000000a6;
 }
 :root[data-manager-mode='light'] .sh-who {
   border-left: 1px solid var(--ml-line);
@@ -794,6 +1071,7 @@
   border-left: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .sh-summary {
+  border: 1px solid var(--ml-line);
   background: linear-gradient(
     100deg,
     #fff,
@@ -830,6 +1108,20 @@
 :root[data-manager-mode='light'] .sh-actions {
   border-top: 1px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .manager-dialog .sh-row .button.sh-move,
+:root[data-manager-mode='light'] .manager-dialog .apt-step-foot .button.sh-move {
+  color: #fff;
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+}
+:root[data-manager-mode='light'] .manager-dialog .sh-row .button.sh-miss {
+  color: #fff;
+  background: linear-gradient(135deg, #b91c1c, #ef4444);
+}
+:root[data-manager-mode='light'] .manager-dialog .sh-row .button.sh-cancel,
+:root[data-manager-mode='light'] .manager-dialog .apt-step-foot .button.sh-cancel {
+  color: #fff;
+  background: linear-gradient(135deg, #c2410c, #f97316);
+}
 :root[data-manager-mode='light'] .sh-next {
   border-top: 1px solid var(--ml-line);
 }
@@ -842,6 +1134,14 @@
 }
 :root[data-manager-mode='light'] .sh-photos {
   border: 1px dashed var(--ml-line);
+}
+@media (max-width: 650px) {
+  :root[data-manager-mode='light'] .sh-who {
+    border-left: 0;
+  }
+  :root[data-manager-mode='light'] .sh-when {
+    border-right: 0;
+  }
 }
 :root[data-manager-mode='light'] .cli-strip {
   border: 1px solid var(--ml-line);
@@ -886,7 +1186,8 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .bk-icon {
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .bk-list button {
   background: #fff;
@@ -896,6 +1197,7 @@
 }
 :root[data-manager-mode='light'] .bk-list button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .bk-services small {
   background: #fff;
@@ -908,12 +1210,16 @@
 }
 :root[data-manager-mode='light'] .bk-people button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .bk-people small.is-away {
   color: hsl(40 85% 27%);
 }
 :root[data-manager-mode='light'] .bk-strip button {
   background: #fff;
+}
+:root[data-manager-mode='light'] .bk-strip button i {
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .bk-day-note {
   color: hsl(40 85% 27%);
@@ -928,6 +1234,10 @@
 :root[data-manager-mode='light'] .bk-slots [data-state='busy'],
 :root[data-manager-mode='light'] .bk-legend [data-state='busy'] {
   background: color-mix(in srgb, var(--ml-ink) 1%, transparent);
+}
+:root[data-manager-mode='light'] .bk-slots button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .bk-review > button {
   background: #fff;
@@ -965,7 +1275,11 @@
   background: hsl(32 67% 94%);
 }
 :root[data-manager-mode='light'] .hp {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 5%, #fff);
+}
+:root[data-manager-mode='light'] .hp li {
+  border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .hp-default {
   color: hsl(147 85% 27%);
@@ -978,6 +1292,7 @@
 }
 :root[data-manager-mode='light'] .cl-kinds button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cl .sch-list li.is-past {
   border-left-color: var(--ml-line);
@@ -1002,12 +1317,14 @@
 }
 :root[data-manager-mode='light'] .dc-choice button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .dc-note {
   color: hsl(143 69% 27%);
 }
 :root[data-manager-mode='light'] .dc-list li button {
   border: 1px solid var(--ml-line);
+  border-left: 4px solid #5aa9e6;
   background: #fff;
 }
 :root[data-manager-mode='light'] .dc-list li button:hover {
@@ -1028,7 +1345,11 @@
 :root[data-manager-mode='light'] .ag-day-add.is-special {
   color: hsl(202 85% 27%);
 }
+:root[data-manager-mode='light'] .ag .manager-month-day.ag-heat[data-special='open']::after {
+  background: hsl(144 62% 29%);
+}
 :root[data-manager-mode='light'] .cw-add {
+  border: 1px dashed var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
 }
 :root[data-manager-mode='light'] .cw-item {
@@ -1052,6 +1373,7 @@
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
 :root[data-manager-mode='light'] .cw-answers button {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 9%, #fff);
 }
 :root[data-manager-mode='light'] .cw-options button {
@@ -1062,6 +1384,7 @@
 }
 :root[data-manager-mode='light'] .cw-options button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cw-summary {
   background: #fff;
@@ -1080,7 +1403,8 @@
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 :root[data-manager-mode='light'] .wp-badge.is-custom {
-  color: hsl(202 85% 27%);
+  color: #fff;
+  background: hsl(202 72% 42%);
 }
 :root[data-manager-mode='light'] .wp-tag.is-holiday {
   color: hsl(322 85% 27%);
@@ -1090,6 +1414,9 @@
 }
 :root[data-manager-mode='light'] .ag-day-team {
   color: hsl(202 85% 27%);
+}
+:root[data-manager-mode='light'] .ag .manager-month-day.ag-heat[data-special='team']::after {
+  background: hsl(208 62% 42%);
 }
 :root[data-manager-mode='light'] .wp-warn {
   color: hsl(40 85% 27%);
@@ -1101,6 +1428,10 @@
 :root[data-manager-mode='light'] .bk-new-client:hover {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 14%, #fff);
 }
+:root[data-manager-mode='light'] .bk-new-client > span {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .bk-client-row {
   background: #fff;
 }
@@ -1108,7 +1439,12 @@
   background: color-mix(in srgb, var(--ml-ink) 3%, transparent);
 }
 :root[data-manager-mode='light'] .bk-services button[data-rental] {
+  border-color: var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 5%, #fff);
+}
+:root[data-manager-mode='light'] .bk-slots [data-state='busy']:not([aria-pressed='true']),
+:root[data-manager-mode='light'] .bk-legend [data-state='busy'] {
+  background: color-mix(in srgb, #ef8d86 16%, transparent);
 }
 :root[data-manager-mode='light'] .cxl-client {
   border: 1px solid var(--ml-line);
@@ -1117,6 +1453,9 @@
 :root[data-manager-mode='light'] .cxl-count {
   color: hsl(0 85% 27%);
   background: hsl(0 63% 94%);
+}
+:root[data-manager-mode='light'] .ag .manager-month-day.ag-heat[data-special='reserved']::after {
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .cxl-overrun h4 {
   color: hsl(48 85% 27%);
@@ -1146,10 +1485,12 @@
   border-color: hsl(0 100% 45% / 52%);
 }
 :root[data-manager-mode='light'] .sh-deposit-icon {
-  color: hsl(44 85% 27%);
+  color: #fff;
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .sh-deposit.is-expired .sh-deposit-icon {
-  color: hsl(0 85% 27%);
+  color: #fff;
+  background: hsl(0 72% 42%);
 }
 :root[data-manager-mode='light'] .sh-link {
   background: #fff;
@@ -1178,6 +1519,10 @@
 :root[data-manager-mode='light'] .sh-link-url {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
+:root[data-manager-mode='light'] .sh-link-wa {
+  color: #fff;
+  background: #1faa59;
+}
 :root[data-manager-mode='light'] .sh-online {
   border: 1px solid hsl(149 77% 45% / 43%);
 }
@@ -1199,10 +1544,15 @@
   border-color: hsl(149 77% 45% / 43%);
 }
 :root[data-manager-mode='light'] .sh-deposit.is-paid .sh-deposit-icon {
-  color: hsl(148 76% 27%);
+  color: #fff;
+  background: hsl(148 72% 29%);
 }
 :root[data-manager-mode='light'] .sh-home {
   background: #fff;
+}
+:root[data-manager-mode='light'] .sh-home-icon {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .sh-home-map {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
@@ -1216,20 +1566,29 @@
 :root[data-manager-mode='light'] .sh-home-proposal {
   background: #fff;
 }
+:root[data-manager-mode='light'] .apt-wa.is-confirmed {
+  color: #fff;
+  background: #128c4a;
+}
 :root[data-manager-mode='light'] .rs-grid button:not(:disabled) {
   background: color-mix(in srgb, var(--ml-ink) 3%, transparent);
 }
 :root[data-manager-mode='light'] .rs-grid button[aria-pressed='true'],
 :root[data-manager-mode='light'] .rs .bk-slots button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .sh-attention.sh-birthday {
   color: hsl(269 85% 27%);
+}
+:root[data-manager-mode='light'] .bk-service-group {
+  border-top: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .bk-service-category small {
   background: #fff;
 }
 :root[data-manager-mode='light'] .qc-full {
+  border: 1px solid var(--ml-line);
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--space-accent, #ec287a) 11%, #fff),
@@ -1252,7 +1611,15 @@
 :root[data-manager-mode='light'] .cv-steps i {
   background: #fff;
 }
+:root[data-manager-mode='light'] .cv-steps button[data-done] i {
+  background: hsl(145 62% 29%);
+}
+:root[data-manager-mode='light'] .cv-steps button[aria-current='step'] i {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .cv-due {
+  border: 1px solid var(--ml-line);
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff),
@@ -1282,6 +1649,7 @@
 }
 :root[data-manager-mode='light'] .cv-methods button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cv-balance {
   border: 1px solid var(--ml-line);
@@ -1305,6 +1673,7 @@
 }
 :root[data-manager-mode='light'] .cv-supplies li {
   border: 1px solid var(--ml-line);
+  border-left: 4px solid #6ee7a8;
   background: #fff;
 }
 :root[data-manager-mode='light'] .cv-supply-icon {
@@ -1323,6 +1692,12 @@
 :root[data-manager-mode='light'] .cv-stock-bar {
   background: #fff;
 }
+:root[data-manager-mode='light'] .cv-stock-bar i {
+  background: hsl(149 62% 29%);
+}
+:root[data-manager-mode='light'] .cv-supplies li[data-tone='low'] .cv-stock-bar i {
+  background: #b4540a;
+}
 :root[data-manager-mode='light'] .cv-kinds button {
   border: 1.5px solid var(--ml-line);
   background: #fff;
@@ -1335,9 +1710,11 @@
 }
 :root[data-manager-mode='light'] .cv-kinds button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cv-kinds button[aria-checked='true'] > span:first-child {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cv-radio {
   border: 2px solid var(--ml-line);
@@ -1361,8 +1738,13 @@
 :root[data-manager-mode='light'] .cv-thumb-state.is-failed {
   background: hsl(0 63% 94%);
 }
+:root[data-manager-mode='light'] .cv-thumb-remove {
+  color: #fff;
+  background: #000000a6;
+}
 :root[data-manager-mode='light'] .cv-review li {
   border: 1px solid var(--ml-line);
+  border-left: 4px solid #6ee7a8;
   background: #fff;
 }
 :root[data-manager-mode='light'] .bk-sell-link {
@@ -1380,6 +1762,7 @@
 :root[data-manager-mode='light'] .bk-sale-list button:hover,
 :root[data-manager-mode='light'] .bk-sale-list button:focus-visible,
 :root[data-manager-mode='light'] .bk-sale-picked {
+  border-color: var(--space-highlight, #ffb5d3);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 5%, #fff);
 }
 :root[data-manager-mode='light'] .bk-sale-icon {
@@ -1409,6 +1792,7 @@
 :root[data-manager-mode='light'] .biz-chips button[aria-pressed='true'],
 :root[data-manager-mode='light'] .biz-chips button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .biz-list > li {
   background: #fff;
@@ -1430,6 +1814,10 @@
 }
 :root[data-manager-mode='light'] .biz-promo-services li {
   background: #fff;
+}
+:root[data-manager-mode='light'] .manager-shell .biz-month-actions .button.fin-add-out {
+  color: #fff;
+  background: linear-gradient(120deg, #dc2626, #f97316);
 }
 :root[data-manager-mode='light'] .manager-shell .fin-undo.button {
   border: 1px solid hsl(44 100% 45% / 43%);
@@ -1457,11 +1845,12 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .biz-tile:hover {
+  border-color: var(--ml-line-strong);
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 :root[data-manager-mode='light'] .biz-tile-icon {
-  color: var(--ml-ink);
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .biz-tile-facts li {
   background: #fff;
@@ -1529,14 +1918,29 @@
 :root[data-manager-mode='light'] .inv-bar::after {
   background: color-mix(in srgb, var(--ml-ink) 17%, transparent);
 }
+:root[data-manager-mode='light'] .inv-bar i {
+  background: hsl(144 62% 29%);
+}
+:root[data-manager-mode='light'] .inv-card.is-low .inv-bar i {
+  background: #b4540a;
+}
 :root[data-manager-mode='light'] .inv-suggest {
   border-top: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .inv-setup-cta {
+  border: 1px solid var(--ml-line);
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .inv-page .kpi-icon {
+  color: #fff;
   border: 1px solid var(--ml-line);
+  background: linear-gradient(
+    145deg,
+    var(--space-highlight, #f982b3),
+    var(--space-accent, #ec247b) 58%,
+    color-mix(in srgb, var(--space-accent, #cd1a68) 75%, #3a1024)
+  );
 }
 :root[data-manager-mode='light'] .inv-linked {
   color: hsl(210 85% 27%);
@@ -1575,11 +1979,13 @@
 }
 :root[data-manager-mode='light'] .svc-hero-stats button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .svc-tabs {
   background: #fff;
 }
 :root[data-manager-mode='light'] .svc-tabs button[aria-selected='true'] {
+  color: #fff;
   background: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .svc-tabs em {
@@ -1591,6 +1997,7 @@
 :root[data-manager-mode='light'] .svc-tile,
 :root[data-manager-mode='light'] .biz-pack,
 :root[data-manager-mode='light'] .biz-promo-card {
+  border-color: var(--ml-line);
   background:
     linear-gradient(
       180deg,
@@ -1625,6 +2032,7 @@
   color: hsl(348 85% 27%);
 }
 :root[data-manager-mode='light'] .biz-promo-strip {
+  border: 1px solid var(--ml-line);
   background:
     linear-gradient(
       110deg,
@@ -1636,8 +2044,12 @@
 :root[data-manager-mode='light'] .svc-steps button i {
   background: #fff;
 }
+:root[data-manager-mode='light'] .svc-steps button[data-done] i {
+  background: hsl(149 62% 29%);
+}
 :root[data-manager-mode='light'] .svc-steps button[aria-selected='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .svc-suggest {
   background: #fff;
@@ -1647,12 +2059,21 @@
 }
 :root[data-manager-mode='light'] .svc-pick button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .svc-durations button {
   background: #fff;
 }
+:root[data-manager-mode='light'] .svc-durations button[aria-checked='true'] {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .biz-tab-intro {
   background: #fff;
+}
+:root[data-manager-mode='light'] .biz-tab-intro-icon {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .biz-device-services span {
   background: #fff;
@@ -1684,6 +2105,9 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .inv-expiry-field.is-on {
+  border-color: var(--ml-line-strong);
+}
 :root[data-manager-mode='light'] .inv-setup-expiry {
   color: hsl(41 85% 27%) !important;
 }
@@ -1692,6 +2116,7 @@
 }
 :root[data-manager-mode='light'] .svc-team button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .svc-team button i {
   border: 1.5px solid var(--ml-line);
@@ -1706,6 +2131,7 @@
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
 }
 :root[data-manager-mode='light'] .pk-summary span {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 8%, #fff);
 }
 :root[data-manager-mode='light'] .pk-kinds button {
@@ -1719,7 +2145,9 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .pk-services li.is-on {
+  border-color: var(--ml-line-strong);
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .pk-check {
   border: 1.5px solid var(--ml-line);
@@ -1735,8 +2163,26 @@
 }
 :root[data-manager-mode='light'] .pk-validity button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
+}
+:root[data-manager-mode='light'] .manager-shell .inv-actions .button.inv-out,
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .inv-actions
+  .button.button--secondary.inv-out {
+  color: #fff;
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+:root[data-manager-mode='light'] .manager-shell .inv-actions .button.inv-in,
+:root[data-manager-mode='light']
+  .manager-shell[data-manager-glass='custom']
+  .inv-actions
+  .button.button--secondary.inv-in {
+  color: #fff;
+  background: linear-gradient(135deg, #059669, #22c55e);
 }
 :root[data-manager-mode='light'] .pk-combo-setup {
+  border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .fw-progress i {
@@ -1750,6 +2196,7 @@
 }
 :root[data-manager-mode='light'] .fw-grid button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .fw-grid button.is-saved {
   background: #fff;
@@ -1761,6 +2208,7 @@
   border: 1.5px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .fw-custom {
+  border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .fw-values li {
@@ -1776,6 +2224,7 @@
 :root[data-manager-mode='light'] .fw-cats button[aria-checked='true'],
 :root[data-manager-mode='light'] .fw-methods button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .fw-total.is-income strong {
   color: hsl(144 71% 27%);
@@ -1803,6 +2252,9 @@
 :root[data-manager-mode='light'] .fin-bill-emoji {
   background: #fff;
 }
+:root[data-manager-mode='light'] .fin-bill-restore {
+  border: 1px dashed var(--ml-line);
+}
 :root[data-manager-mode='light'] .fin-bill-restore:hover {
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
@@ -1815,6 +2267,9 @@
 @media (max-width: 650px) {
   :root[data-manager-mode='light'] .fin-bills-sum {
     background: #fff;
+  }
+  :root[data-manager-mode='light'] .fin-bills-sum span {
+    background: none;
   }
   :root[data-manager-mode='light'] .fin-bills-sum span + span {
     border-top: 1px solid var(--ml-line);
@@ -1834,10 +2289,12 @@
   background: color-mix(in srgb, var(--ml-ink) 12%, transparent);
 }
 :root[data-manager-mode='light'] .eq-badge.is-here {
-  color: hsl(40 85% 27%);
+  color: #fff;
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .eq-badge.is-soon {
-  color: hsl(202 85% 27%);
+  color: #fff;
+  background: hsl(202 72% 42%);
 }
 :root[data-manager-mode='light'] .eq-pick {
   border: 1px solid hsl(336 100% 45% / 31%);
@@ -1869,7 +2326,9 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .eq-services li button[aria-checked='true'] {
+  border-color: var(--ml-line-strong);
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .eq-check {
   border: 1.5px solid var(--ml-line);
@@ -1877,18 +2336,20 @@
 :root[data-manager-mode='light'] .inv-steps::before {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
+:root[data-manager-mode='light'] .inv-steps button > span {
+  border: 1px solid var(--ml-line);
+}
 :root[data-manager-mode='light'] .inv-steps button.is-done > span {
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--space-accent, #ec247b) 17%, #fff);
 }
-:root[data-manager-mode='light'] .inv-steps button[aria-current='step'] small {
-  color: var(--ml-ink);
-}
 :root[data-manager-mode='light'] .inv-units button {
+  border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .inv-units button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .report-delta {
   background: #fff;
@@ -1906,6 +2367,7 @@
   background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
 }
 :root[data-manager-mode='light'] .report-hours em {
+  border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .report-ring {
@@ -1930,6 +2392,12 @@
 }
 :root[data-manager-mode='light'] .eq-rental-remove {
   color: hsl(0 85% 27%);
+}
+:root[data-manager-mode='light'] .svc-quick-dot {
+  background: #b4540a;
+}
+:root[data-manager-mode='light'] .svc-tabs {
+  background: none;
 }
 :root[data-manager-mode='light'] .svc-tabs button {
   background: #fff;
@@ -1963,6 +2431,7 @@
 }
 :root[data-manager-mode='light'] .pk-plan button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .vch-service-pick {
   background: #fff;
@@ -1999,7 +2468,9 @@
   border-color: var(--ml-line);
 }
 :root[data-manager-mode='light'] .biz-promo-services li:has([data-selected='true'], input:checked) {
+  border-color: var(--ml-line-strong);
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .biz-promo-text {
   border: 1px solid var(--ml-line);
@@ -2039,11 +2510,14 @@
 }
 @media (max-width: 800px) {
   :root[data-manager-mode='light'] .tp-group.is-managers {
+    border-right: 0;
     border-bottom: 1px solid var(--ml-line);
   }
 }
 :root[data-manager-mode='light'] .report-tip {
   border: 1px solid var(--ml-line);
+  color: #fff;
+  background: #12162af5;
 }
 :root[data-manager-mode='light'] .report-tip span {
   color: hsl(227 45% 27%);
@@ -2102,8 +2576,20 @@
     ),
     #fff;
 }
+:root[data-manager-mode='light'] .mkg-create-mark {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .mkg-ideas-toggle {
   background: #fff;
+}
+:root[data-manager-mode='light'] .mkg-ideas-toggle em {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
+:root[data-manager-mode='light'] .mkg-starts button {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .mkg-starts button > span {
   background: color-mix(in srgb, var(--ml-ink) 9%, transparent);
@@ -2120,6 +2606,10 @@
 :root[data-manager-mode='light'] .mkg-card {
   background: #fff;
 }
+:root[data-manager-mode='light'] .mkg-avatar {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .mkg-state {
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
@@ -2127,9 +2617,17 @@
 :root[data-manager-mode='light'] .mkg-thumb {
   background: color-mix(in srgb, var(--ml-ink) 9%, transparent);
 }
+:root[data-manager-mode='light'] .mkg-format {
+  color: #fff;
+  background: #000000a6;
+}
 :root[data-manager-mode='light'] .mkg-actions > button:hover:not(:disabled),
 :root[data-manager-mode='light'] .mkg-actions > a:hover {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
+}
+:root[data-manager-mode='light'] .mkg-actions > .mkg-redo {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .mkg-add {
   border: 1px dashed var(--ml-line);
@@ -2155,6 +2653,10 @@
 :root[data-manager-mode='light'] .mka-progress i[data-done] {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
 }
+:root[data-manager-mode='light'] .mka-tiles button {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .mka-tiles button > span {
   background: color-mix(in srgb, var(--ml-ink) 9%, transparent);
 }
@@ -2165,11 +2667,24 @@
 :root[data-manager-mode='light'] .mka-options button {
   background: #fff;
 }
+:root[data-manager-mode='light'] .mka-options button[aria-checked='true'],
+:root[data-manager-mode='light'] .mka-options button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .mka-photos button {
   background: #fff;
 }
+:root[data-manager-mode='light'] .mka-photo-on {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .mkp-arts .mkp-none {
   border: 1.5px dashed var(--ml-line);
+}
+:root[data-manager-mode='light'] .mkp-arts .mkp-none.is-ai {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .mkg-shelves button {
   border: 1px solid var(--ml-line);
@@ -2177,6 +2692,10 @@
 }
 :root[data-manager-mode='light'] .mkg-shelves em {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
+}
+:root[data-manager-mode='light'] .mkg-shelves button[aria-selected='true'] {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .mkg-archive {
   border: 1px solid var(--ml-line);
@@ -2188,6 +2707,18 @@
 :root[data-manager-mode='light'] .mkg-decide button {
   border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .mkg-decide button.is-yes {
+  color: #fff;
+  background: linear-gradient(135deg, #12945f, #0b6b8a);
+}
+:root[data-manager-mode='light'] .mkg-actions > button.is-danger:hover {
+  color: #fff;
+  background: #c81e35;
+}
+:root[data-manager-mode='light'] .button.mkg-danger {
+  color: #fff;
+  background: linear-gradient(110deg, #d11f2f, #f2552c);
 }
 :root[data-manager-mode='light'] .mkb-hero {
   background: linear-gradient(120deg, #fff, #fff);
@@ -2201,14 +2732,27 @@
 :root[data-manager-mode='light'] .mkb-checks li {
   border: 1px dashed var(--ml-line);
 }
+:root[data-manager-mode='light'] .mkb-checks li[data-ok] {
+  color: #fff;
+  background: #12945f;
+}
 :root[data-manager-mode='light'] .mkb-mock {
   color: var(--ml-ink);
 }
 :root[data-manager-mode='light'] .promo-sheet {
   border: 1px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .promo-sheet header {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .promo-sheet li {
   border-top: 1px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .button.promo-flyer-go,
+:root[data-manager-mode='light'] .button.promo-open {
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .mkg-quota {
   background: linear-gradient(
@@ -2232,6 +2776,10 @@
 }
 :root[data-manager-mode='light'] .mk-nav em {
   color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .mk-poster {
+  color: #fff;
+  background: var(--poster, #943963);
 }
 :root[data-manager-mode='light'] .mk-poster[data-shape='arch'] .mk-poster-art {
   background: color-mix(in srgb, var(--ml-ink) 8%, transparent);
@@ -2266,6 +2814,9 @@
 }
 :root[data-manager-mode='light'] .mk-action:hover {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
+}
+:root[data-manager-mode='light'] .mk-legend span[data-status='published']::before {
+  background: hsl(147 62% 29%);
 }
 :root[data-manager-mode='light'] .mk-day {
   background: #fff;
@@ -2326,12 +2877,37 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .mk-mail {
+  color: #fff;
+  background: linear-gradient(120deg, #2563eb, #0b6b8a);
+}
+:root[data-manager-mode='light'] .mk-today {
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .mk-on-dot {
+  background: #12945f;
+  color: #fff;
+}
+:root[data-manager-mode='light'] .mk-zoom > span {
+  color: #fff;
+  background: #000000a6;
+}
 :root[data-manager-mode='light'] .mk-services-list button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .mkp-file {
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--ml-ink) 14%, transparent);
+}
+:root[data-manager-mode='light'] .mk-pick em {
+  color: #fff;
+  background: #000000b3;
+}
+:root[data-manager-mode='light'] .promo-formats li em {
+  color: #fff;
+  background: #000000b3;
 }
 :root[data-manager-mode='light'] .mk-calls li[data-today] {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
@@ -2345,6 +2921,7 @@
   background: color-mix(in srgb, var(--space-deep, #1b0a12) 70%, #fff);
 }
 :root[data-manager-mode='light'] .cpf-tabs button[aria-selected='true'] {
+  color: #fff;
   background: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .cpf-tabs em {
@@ -2354,7 +2931,9 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .cpf-actions button.cli-voucher {
+  color: #fff;
   border-color: hsl(212 96% 45% / 52%);
+  background: linear-gradient(160deg, #1d4ed8, #38bdf8);
 }
 :root[data-manager-mode='light'] .cpf-actions button.cli-voucher svg {
   color: var(--ml-ink);
@@ -2389,6 +2968,7 @@
 :root[data-manager-mode='light'] .anm-options button[aria-pressed='true'],
 :root[data-manager-mode='light'] .anm-chips button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .anm-toggles button {
   background: #fff;
@@ -2407,7 +2987,8 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .anm-offer-icon {
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .anm-offer > i {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
@@ -2422,6 +3003,7 @@
   color: hsl(146 85% 27%);
 }
 :root[data-manager-mode='light'] .cpf-sell {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
 }
 :root[data-manager-mode='light'] .cpf-offer button {
@@ -2429,6 +3011,7 @@
 }
 :root[data-manager-mode='light'] .cpf-offer button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cpf-pack-items li {
   background: #fff;
@@ -2436,8 +3019,14 @@
 :root[data-manager-mode='light'] .cc-steps button {
   border-bottom: 3px solid var(--ml-line);
 }
+:root[data-manager-mode='light'] .cc-steps li[data-state='done'] button {
+  border-bottom-color: var(--ml-line);
+}
 :root[data-manager-mode='light'] .cc-birth-value {
   background: #fff;
+}
+:root[data-manager-mode='light'] .cc-birth-value.is-set {
+  border-color: var(--ml-line);
 }
 :root[data-manager-mode='light'] .cc-wheel {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
@@ -2449,6 +3038,7 @@
 :root[data-manager-mode='light'] .cc-choice button[aria-checked='true'],
 :root[data-manager-mode='light'] .cc-chips button[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .cc-consent {
   background: #fff;
@@ -2485,10 +3075,19 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .vch-list {
+  border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .vch-count {
+  background: var(--space-accent, #ec287a);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .vch-status {
   background: #fff;
+}
+:root[data-manager-mode='light'] .vch-row.is-available .vch-status {
+  background: #16a34a;
+  color: #fff;
 }
 :root[data-manager-mode='light'] .anm-card {
   background: #fff;
@@ -2504,6 +3103,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .anm-confirm {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
 }
 
@@ -2512,7 +3112,12 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .cimp-devices button[aria-selected='true'] {
-  background: linear-gradient(135deg, var(--space-accent, #ec287a), var(--ml-accent));
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .cimp-steps li::before {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .cimp-drop {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 4%, #fff);
@@ -2521,11 +3126,22 @@
 :root[data-manager-mode='light'] .cimp-drop.is-dragging {
   background: color-mix(in srgb, var(--space-accent, #ec287a) 8%, #fff);
 }
+:root[data-manager-mode='light'] .cimp-drop-icon {
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .cimp-area {
+  border: 1px solid var(--ml-line);
+}
 :root[data-manager-mode='light'] .cimp-sample li {
   background: #fff;
 }
 :root[data-manager-mode='light'] .cpick-list button {
   background: #fff;
+}
+:root[data-manager-mode='light'] .cpick-list i {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 
 /* components/manager/data-kit.css */
@@ -2537,21 +3153,32 @@
 }
 :root[data-manager-mode='light'] button.kpi[aria-pressed='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .kpi-icon {
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .kpi-icon.tone-good {
-  color: hsl(144 71% 27%);
+  color: #fff;
+  background: hsl(144 72% 29%);
 }
 :root[data-manager-mode='light'] .kpi-icon.tone-warn {
-  color: hsl(41 85% 27%);
+  color: #fff;
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .kpi-icon.tone-info {
-  color: hsl(210 85% 27%);
+  color: #fff;
+  background: hsl(210 72% 42%);
 }
 :root[data-manager-mode='light'] .data-searchbar .filter-trigger.is-icon {
-  background: color-mix(in srgb, var(--space-accent, #ec247b) 5%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
+  border-color: var(--ml-line);
+}
+:root[data-manager-mode='light'] .filter-count {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
 }
 :root[data-manager-mode='light'] .filter-popover {
   border: 1px solid var(--ml-line);
@@ -2581,13 +3208,16 @@
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
 :root[data-manager-mode='light'] .cli-tag.is-warn {
-  color: hsl(41 85% 27%);
+  color: #fff;
+  background: #b4540a;
 }
 :root[data-manager-mode='light'] .cli-tag.is-good {
-  color: hsl(144 71% 27%);
+  color: #fff;
+  background: hsl(144 72% 29%);
 }
 :root[data-manager-mode='light'] .cli-tag.is-accent {
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .cli-metrics {
   border-top: 1px solid var(--ml-line);
@@ -2600,6 +3230,9 @@
 }
 
 /* components/manager/first-steps.css */
+:root[data-manager-mode='light'] .fs-fab {
+  border: 1px solid var(--ml-line);
+}
 :root[data-manager-mode='light'] .fs-ring {
   background: conic-gradient(
     var(--space-highlight, #ffd4e7) var(--fs-progress, 0deg),
@@ -2608,6 +3241,9 @@
 }
 :root[data-manager-mode='light'] .fs[data-complete] .fs-ring span {
   color: hsl(149 73% 27%);
+}
+:root[data-manager-mode='light'] .fs-panel {
+  border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .fs-bar {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
@@ -2662,6 +3298,7 @@
 }
 :root[data-manager-mode='light'] .ia-chips button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .ia-done {
   color: hsl(147 85% 27%);
@@ -2680,20 +3317,27 @@
 :root[data-manager-mode='light']
   :is(.manager-shell, .manager-dialog)
   .button:is(.button--secondary, .button--tertiary, .button--outline) {
+  color: #fff;
+  background-color: color-mix(in srgb, var(--space-deep, #56203c) 88%, white);
   border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] :is(.manager-shell, .manager-dialog) .button.button--primary {
-  background-color: var(--ml-accent);
+  color: #fff;
+  background-color: color-mix(in srgb, var(--space-accent, #ec287a) 63%, #111);
 }
 :root[data-manager-mode='light']
   :is(.manager-shell, .manager-dialog)
   .button.button--primary:is(:hover, [data-pressed='true']) {
   background-color: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .manager-dialog [data-slot='modal-close-trigger'] {
   border: 1px solid var(--ml-line);
+  background-color: var(--space-deep, #56203c);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .manager-settings-nav {
+  border: 1px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .manager-settings-nav .button:hover {
@@ -2704,15 +3348,19 @@
 }
 :root[data-manager-mode='light'] .manager-settings-nav .button[aria-current='page'] {
   border-color: var(--ml-line);
+  color: white;
+  background: var(--ml-fill);
 }
-:root[data-manager-mode='light'] .manager-settings-nav .button[aria-current='page'] .msn-icon {
-  background: color-mix(in srgb, var(--ml-ink) 10%, transparent);
+:root[data-manager-mode='light'] .manager-settings-nav .button[aria-current='page']:hover {
+  background: linear-gradient(110deg, var(--space-accent, #ec247b), var(--ml-accent));
+  color: #fff;
 }
 :root[data-manager-mode='light'] .msn-head-icon {
+  color: white;
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--space-accent, #ec247b) 80%, transparent),
-    color-mix(in srgb, var(--space-highlight, #f982b3) 15%, #fff)
+    var(--ml-accent),
+    color-mix(in srgb, var(--space-highlight, #f982b3) 50%, transparent)
   );
 }
 
@@ -2739,20 +3387,23 @@
 
 /* components/manager/manager-mobile-nav.css */
 @media (max-width: 900px) {
+  :root[data-manager-mode='light'] .mnav-tab[aria-current] {
+    background: color-mix(in srgb, var(--space-accent, #e8377b) 43.14%, transparent);
+    color: white;
+  }
   :root[data-manager-mode='light'] .mnav-fab {
     border: 1px solid var(--ml-line);
-    background: linear-gradient(
-      140deg,
-      var(--space-accent, #ec247b),
-      color-mix(in srgb, var(--space-accent, #ec247b) 17%, #fff)
-    );
+    background: var(--ml-fill);
+    color: white;
   }
   :root[data-manager-mode='light'] .mnav-create-item {
     border: 1px solid var(--ml-line);
+    background: color-mix(in srgb, var(--space-deep, #5a1639) 94%, transparent);
+    color: white;
   }
   :root[data-manager-mode='light'] .mnav-create-icon {
-    background: color-mix(in srgb, var(--space-accent, #ec247b) 12%, #fff);
-    color: var(--ml-ink);
+    color: #fff;
+    background: var(--ml-fill);
   }
   :root[data-manager-mode='light'] .mnav-menu {
     border: 1px solid var(--ml-line);
@@ -2760,6 +3411,10 @@
   :root[data-manager-mode='light'] .mnav-menu-item {
     border: 1px solid var(--ml-line);
     background: #fff;
+  }
+  :root[data-manager-mode='light'] .mnav-menu-item[aria-current] {
+    background: color-mix(in srgb, var(--space-accent, #e8377b) 43.14%, transparent);
+    color: white;
   }
   :root[data-manager-mode='light'] .mnav-menu-footer {
     border-top: 1px solid var(--ml-line);
@@ -2771,6 +3426,7 @@
 }
 @media (max-width: 900px) {
   :root[data-manager-mode='light'] .manager-bottom-nav.mnav {
+    border: 1px solid var(--ml-line);
     background:
       radial-gradient(
         80% 120% at 50% 0%,
@@ -2779,8 +3435,12 @@
       ),
       color-mix(in srgb, var(--space-deep, #3a0a22) 78%, transparent);
   }
+  :root[data-manager-mode='light'] .mnav-tab,
   :root[data-manager-mode='light'] .mnav-tab[aria-current] {
-    color: var(--ml-ink);
+    background: transparent;
+  }
+  :root[data-manager-mode='light'] .mnav-tab[aria-current] {
+    color: white;
   }
   :root[data-manager-mode='light'] .mnav-pill {
     border: 1px solid var(--ml-line);
@@ -2797,6 +3457,7 @@
     background: color-mix(in srgb, var(--space-accent, #ec247b) 14%, #fff);
   }
   :root[data-manager-mode='light'] .mnav-menu {
+    border-color: var(--ml-line);
     background:
       radial-gradient(
         100% 60% at 100% 0%,
@@ -2814,7 +3475,8 @@
   }
   :root[data-manager-mode='light'] .mnav-menu-item[aria-current] {
     border-color: var(--ml-line);
-    background: color-mix(in srgb, var(--space-accent, #ec247b) 9%, #fff);
+    background: var(--ml-accent);
+    color: #fff;
   }
   :root[data-manager-mode='light'] .mnav-menu-link {
     border: 1px solid var(--ml-line);
@@ -2823,6 +3485,7 @@
     color: hsl(142 70% 27%);
   }
   :root[data-manager-mode='light'] .mnav-create-item {
+    border-color: var(--ml-line);
     background:
       radial-gradient(
         120% 100% at 0% 0%,
@@ -2830,6 +3493,10 @@
         transparent 70%
       ),
       color-mix(in srgb, var(--space-deep, #5a1639) 92%, transparent);
+  }
+  :root[data-manager-mode='light'] .mnav-create-icon {
+    color: white;
+    background: var(--ml-fill);
   }
 }
 
@@ -2851,11 +3518,11 @@
 :root[data-manager-mode='light'] .mt-progress button::before {
   background: color-mix(in srgb, var(--ml-ink) 11%, transparent);
 }
-:root[data-manager-mode='light'] .mt-progress button[aria-current='step'] i {
-  background: color-mix(in srgb, var(--ml-ink) 11%, transparent);
-}
 :root[data-manager-mode='light'] .mt-pop .button--ghost:hover {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
+}
+:root[data-manager-mode='light'] .mt-pill > * {
+  border: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .mt-wait {
   background: color-mix(in srgb, var(--space-highlight, #ffd4e7) 5%, #fff);
@@ -2878,7 +3545,8 @@
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 :root[data-manager-mode='light'] .media-folders li button[aria-current='true'] {
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 17%, #fff);
+  background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .media-folder-trash {
   border-top: 1px solid var(--ml-line);
@@ -2900,6 +3568,10 @@
 }
 :root[data-manager-mode='light'] .media-thumb {
   background: color-mix(in srgb, var(--ml-ink) 2%, transparent);
+}
+:root[data-manager-mode='light'] .media-thumb span {
+  color: #fff;
+  background: linear-gradient(transparent, #000a);
 }
 :root[data-manager-mode='light'] .media-empty {
   border: 2px dashed var(--ml-line);
@@ -2934,25 +3606,52 @@
 :root[data-manager-mode='light'] .media-tile-icon {
   color: hsl(41 85% 27%);
 }
+:root[data-manager-mode='light'] .media-tile-icon::before {
+  color: #fff;
+  background: #b4540a;
+}
 :root[data-manager-mode='light'] .media-crumb:hover {
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 @media (max-width: 760px) {
+  :root[data-manager-mode='light'] .media-usage .media-quick {
+    color: white;
+    background: var(--ml-fill);
+  }
+  :root[data-manager-mode='light'] .media-folders.manager-panel {
+    background: none;
+  }
   :root[data-manager-mode='light'] .media-folders li button {
+    border: 1px solid var(--ml-line);
     background: #fff;
   }
-  :root[data-manager-mode='light'] .media-folders li button[aria-current='true'] small {
-    background: color-mix(in srgb, var(--ml-ink) 10%, transparent);
+  :root[data-manager-mode='light'] .media-folders li button[aria-current='true'] {
+    color: white;
+    background: var(--ml-fill);
   }
 }
 :root[data-manager-mode='light'] .media-folder-head .button.media-upload {
   border: 1px solid var(--ml-line);
+  color: white;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .media-grid .button.media-purge {
+  color: white;
+  background: linear-gradient(110deg, #d11f2f, #f2552c);
+}
+:root[data-manager-mode='light'] .button.media-purge-confirm {
+  color: white;
+  background: linear-gradient(110deg, #d11f2f, #f2552c);
 }
 :root[data-manager-mode='light'] .media-confirm-card {
   border: 1px solid var(--ml-line);
 }
 
 /* components/manager/quick-modal.css */
+:root[data-manager-mode='light'] .qm-badge {
+  color: white;
+  background: var(--ml-accent);
+}
 :root[data-manager-mode='light'] .qm-back.qm-back-glow {
   background:
     radial-gradient(
@@ -2963,9 +3662,11 @@
     color-mix(in srgb, var(--space-deep, #1b0a12) 42%, transparent);
 }
 :root[data-manager-mode='light'] .manager-dialog.qm-glow {
+  border: 1px solid var(--ml-line);
   color: var(--ml-ink);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__close-trigger {
+  border: 1px solid var(--ml-line);
   background: #fff;
   color: var(--ml-ink);
 }
@@ -2982,7 +3683,14 @@
   .qm-glow
   .lx-field
   :is(.input-group, .date-input-group, .select__trigger, .textarea) {
+  border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light']
+  .qm-glow
+  .lx-field
+  :is(.input-group, .date-input-group, .select__trigger, .textarea):hover {
+  border-color: var(--ml-line-strong);
 }
 :root[data-manager-mode='light']
   .qm-glow
@@ -2995,13 +3703,18 @@
   background: color-mix(in srgb, var(--ml-ink) 4%, transparent);
 }
 :root[data-manager-mode='light'] .qm-glow .lx-checkbox {
+  border: 1px solid var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .qm-glow .lx-checkbox[data-selected='true'] {
+  border-color: var(--ml-line-strong);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__footer {
   border-top-color: var(--ml-line);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__footer .button--secondary,
 :root[data-manager-mode='light'] .qm-glow .modal__footer .button--tertiary {
+  border: 1px solid var(--ml-line);
   background: #fff;
   color: var(--ml-ink);
 }
@@ -3010,6 +3723,13 @@
 }
 :root[data-manager-mode='light'] .qm-glow .modal__footer .button--primary {
   border: 1px solid var(--ml-line);
+  color: white;
+  background: linear-gradient(
+    110deg,
+    var(--qm-accent),
+    var(--space-accent-soft, color-mix(in srgb, var(--qm-light) 85%, white)) 55%,
+    var(--qm-accent)
+  );
 }
 :root[data-manager-mode='light'] .qm-hero {
   border-right: 1px solid var(--ml-line);
@@ -3024,6 +3744,7 @@
   }
 }
 :root[data-manager-mode='light'] .qm-glow .eq-pick {
+  border-color: var(--ml-line);
   background:
     radial-gradient(
       120% 70% at 50% 0%,
@@ -3033,6 +3754,7 @@
     #fff;
 }
 :root[data-manager-mode='light'] .qm-glow .eq-art.is-small {
+  border: 1px solid var(--ml-line);
   background: radial-gradient(
     circle at 50% 70%,
     color-mix(in srgb, var(--qm-accent) 40%, transparent),
@@ -3040,7 +3762,11 @@
   );
 }
 :root[data-manager-mode='light'] .qm-glow .eq-services {
+  border-color: var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .qm-glow .eq-services li button:hover {
+  border-color: var(--ml-line-strong);
 }
 :root[data-manager-mode='light'] .qm .qm-foot .button.eq-delete {
   color: hsl(349 85% 27%);
@@ -3053,11 +3779,20 @@
 }
 :root[data-manager-mode='light'] .qm .qm-foot .button--danger {
   border: 1px solid var(--ml-line);
+  color: white;
+  background: linear-gradient(120deg, #e11d48, #ff4d6d);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__body .button--primary {
   border: 1px solid var(--ml-line);
+  color: white;
+  background: linear-gradient(
+    110deg,
+    var(--qm-accent),
+    var(--space-accent-soft, color-mix(in srgb, var(--qm-light) 80%, white))
+  );
 }
 :root[data-manager-mode='light'] .qm-glow .modal__body :is(.button--secondary, .button--tertiary) {
+  border: 1px solid var(--ml-line);
   color: var(--ml-ink);
   background: #fff;
 }
@@ -3065,12 +3800,15 @@
   .qm-glow
   .modal__body
   :is(.button--secondary, .button--tertiary):hover {
+  border-color: var(--ml-line-strong);
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
 :root[data-manager-mode='light'] .qm-glow .checkbox__control {
+  border: 1.5px solid var(--ml-line);
   background: #fff;
 }
 :root[data-manager-mode='light'] .qm-glow .switch__control {
+  border: 1px solid var(--ml-line);
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
 }
 :root[data-manager-mode='light'] .qm-glow .modal__body hr,
@@ -3079,6 +3817,31 @@
 }
 :root[data-manager-mode='light'] .qm-glow .modal__footer .button--danger {
   border: 1px solid var(--ml-line);
+  color: white;
+  background: linear-gradient(120deg, #e11d48, #ff4d6d);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-manager-mode='light'] .qm-back.qm-back-glow {
+    background: color-mix(in srgb, var(--space-deep, #1a0610) 85%, transparent);
+  }
+}
+:root[data-manager-mode='light']
+  .qm-glow
+  .modal__body
+  :is(ul, ol)
+  > li
+  > button:not(.button):not([aria-label]) {
+  border-color: var(--ml-line);
+}
+@media (hover: hover) {
+  :root[data-manager-mode='light']
+    .qm-glow
+    .modal__body
+    :is(ul, ol)
+    > li
+    > button:not(.button):not([aria-label]):hover {
+    border-color: var(--ml-line-strong);
+  }
 }
 :root[data-manager-mode='light'] .qm .qm-foot .button.cli-archive {
   border: 1px solid var(--ml-line);
@@ -3099,6 +3862,10 @@
   border: 1px solid var(--ml-line);
   background: #fff;
 }
+:root[data-manager-mode='light'] .dep-percent button[aria-checked='true'] {
+  background: var(--space-accent, #ec287a);
+  color: #fff;
+}
 :root[data-manager-mode='light'] .dep-group li {
   border: 1px solid var(--ml-line);
   background: #fff;
@@ -3115,6 +3882,10 @@
 }
 
 /* components/manager/settings/settings.css */
+:root[data-manager-mode='light'] .settings-card-icon {
+  color: #fff;
+  background: var(--ml-accent);
+}
 :root[data-manager-mode='light'] .settings-pill {
   background: color-mix(in srgb, var(--ml-ink) 6%, transparent);
   border: 1px solid var(--ml-line);
@@ -3164,11 +3935,16 @@
 :root[data-manager-mode='light'] .settings-services li {
   background: #fff;
 }
+:root[data-manager-mode='light'] .settings-link-button {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .site-link {
   background: #fff;
 }
 :root[data-manager-mode='light'] .site-edit-cta {
-  background: linear-gradient(135deg, var(--space-accent, #ec287a), var(--ml-accent));
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .site-edit-icon {
   background: color-mix(in srgb, var(--ml-ink) 8%, transparent);
@@ -3180,8 +3956,16 @@
     #fff 70%
   );
 }
+:root[data-manager-mode='light'] .site-thumb-placeholder span {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .site-thumb-placeholder i {
   background: color-mix(in srgb, var(--ml-ink) 2%, transparent);
+}
+:root[data-manager-mode='light'] .site-thumb-label {
+  color: #fff;
+  background: #000000a0;
 }
 :root[data-manager-mode='light'] .site-thumb-hover {
   color: var(--ml-ink);
@@ -3191,6 +3975,7 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .manager-panel.card.team-self-card {
+  border-color: var(--ml-line);
   background: linear-gradient(
     135deg,
     color-mix(in srgb, var(--space-accent, #ec287a) 10%, #fff),
@@ -3204,11 +3989,16 @@
 :root[data-manager-mode='light'] .team-card:focus-visible {
   background: color-mix(in srgb, var(--ml-ink) 5%, transparent);
 }
+:root[data-manager-mode='light'] .team-add-icon {
+  color: #fff;
+  background: var(--space-accent, #ec287a);
+}
 :root[data-manager-mode='light'] .team-choice button {
   background: #fff;
 }
 :root[data-manager-mode='light'] .team-choice button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .team-service select,
 :root[data-manager-mode='light'] .access-role-select select {
@@ -3220,6 +4010,10 @@
 :root[data-manager-mode='light'] .team-day.is-open {
   background: #fff;
 }
+:root[data-manager-mode='light'] .button.team-danger-confirm {
+  color: #fff;
+  background: #c53030;
+}
 :root[data-manager-mode='light'] .access-list li {
   background: #fff;
 }
@@ -3228,9 +4022,15 @@
 }
 :root[data-manager-mode='light'] .access-pick button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .settings-address.fold {
+  border-color: var(--ml-line);
   background: #fff;
+}
+:root[data-manager-mode='light'] .settings-address-pin {
+  color: white;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .settings-address-edit {
   background: #fff;
@@ -3248,11 +4048,16 @@
 :root[data-manager-mode='light'] .settings-address .ob2-map-note {
   color: color-mix(in srgb, var(--ml-ink) 88%, transparent);
 }
+:root[data-manager-mode='light'] .settings-address .ob2-map-pin-head {
+  color: #fff;
+  background: var(--ml-fill);
+}
 :root[data-manager-mode='light'] .manager-panel.card.settings-card > .settings-card-head {
   border-bottom: 1px solid var(--ml-line);
 }
 :root[data-manager-mode='light'] .settings-card-icon {
   border: 1px solid var(--ml-line);
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light']
   .manager-shell
@@ -3303,11 +4108,13 @@
 }
 :root[data-manager-mode='light'] .team-choice button[aria-checked='true'] {
   border-color: var(--ml-line);
-  background: linear-gradient(120deg, var(--space-accent, #ec287a), var(--ml-accent));
+  color: #fff;
+  background: var(--ml-fill);
 }
 :root[data-manager-mode='light'] .settings-toggle-icon {
+  color: #fff;
+  background: var(--ml-fill);
   border: 1px solid var(--ml-line);
-  background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
 }
 :root[data-manager-mode='light'] .rules-line {
   border-bottom: 1px solid var(--ml-line);
@@ -3331,7 +4138,9 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .rules-services li:has([data-selected='true']) {
+  border-color: var(--ml-line-strong);
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .rules-outcomes button {
   border: 1px solid var(--ml-line);
@@ -3339,13 +4148,11 @@
 }
 :root[data-manager-mode='light'] .rules-outcomes button[aria-checked='true'] {
   background: var(--ml-accent);
+  color: #fff;
 }
 :root[data-manager-mode='light'] .settings-stack .button.slug-suggest {
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--space-accent, #ec287a) 70%, transparent),
-    color-mix(in srgb, var(--space-accent, #ec287a) 11%, #fff)
-  );
+  color: #fff;
+  background: linear-gradient(120deg, var(--ml-accent), var(--ml-accent));
 }
 :root[data-manager-mode='light'] .slug-suggest-preview {
   background: color-mix(in srgb, var(--ml-ink) 7%, transparent);
@@ -3368,6 +4175,12 @@
 }
 :root[data-manager-mode='light'] .team-role-preview {
   border: 1px solid var(--ml-line);
+  color: #fff;
+  background: var(--ml-fill);
+}
+:root[data-manager-mode='light'] .signin-method-dot {
+  color: #fff;
+  background: #16a34a;
 }
 
 /* components/manager/tour-finish.css */
@@ -3386,10 +4199,16 @@
 }
 
 /* components/manager/workspace/workspace.css */
+:root[data-manager-mode='light'] .ws-drawer-dialog {
+  color: #fff;
+  background: color-mix(in srgb, var(--space-deep, rgb(92, 16, 48)) 94%, #000);
+  border-left: 1px solid var(--ml-line);
+}
 :root[data-manager-mode='light'] .ws-tabs {
   background: #fff;
 }
 :root[data-manager-mode='light'] .ws-tabs button[aria-selected='true'] {
+  color: #fff;
   background: var(--ml-accent);
 }
 :root[data-manager-mode='light'] .ws-filters button {
@@ -3400,10 +4219,15 @@
   background: #fff;
 }
 :root[data-manager-mode='light'] .ws-activity li.is-unread {
+  border-color: var(--ml-line);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 5%, #fff);
 }
 :root[data-manager-mode='light'] .ws-icon {
   border: 1px solid var(--ml-line);
+}
+:root[data-manager-mode='light'] .ws-badge {
+  color: #fff;
+  background: #e11d48;
 }
 :root[data-manager-mode='light'] .ws-pop-head {
   border-bottom: 1px solid var(--ml-line);
@@ -3421,6 +4245,7 @@
   color: hsl(142 77% 27%);
 }
 :root[data-manager-mode='light'] .ws-carousel {
+  border: 1px solid var(--ml-line);
   color: var(--ml-ink);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 7%, #fff);
 }
@@ -3447,6 +4272,7 @@
 }
 :root[data-manager-mode='light'] .ws-search-item:hover,
 :root[data-manager-mode='light'] .ws-search-item[data-active='true'] {
+  border-color: var(--ml-line-strong);
   background: color-mix(in srgb, var(--space-accent, #ec287a) 11%, #fff);
 }
 :root[data-manager-mode='light'] .ws-search-item mark {
@@ -3478,4 +4304,12 @@
 :root[data-manager-mode='light'] .ws-push-check {
   border: 1.5px solid var(--ml-line);
   color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .pix-alert header > span {
+  color: #fff;
+  background: var(--space-accent, #d6246e);
+}
+:root[data-manager-mode='light'] .pix-actions.pix-actions .button.button:first-of-type {
+  color: #fff;
+  background: var(--pix-tone, var(--space-accent, #d6246e));
 }
