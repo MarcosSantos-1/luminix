@@ -48,6 +48,7 @@ import {
   artDeliveries,
   ownedSpaces,
   ownerArt,
+  ownerArtKey,
   type OwnerArtDeps,
   type OwnerSpace,
 } from './owner-art.js'
@@ -273,6 +274,24 @@ export function whatsappRoutes(
     await sleep(pace.read())
     await channel.markRead?.(m.id).catch(() => undefined)
     await channel.typing?.(m.number).catch(() => undefined)
+    // A title can arrive while a different machine is importing the two photos.
+    if (artDeps.enabled && channel.download && !m.raw.startsWith('[A pessoa enviou')) {
+      const current = (
+        await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [ownerArtKey(m.number)])
+      ).rows[0]?.chat as { data: { photos?: unknown; about?: string; receivingAt?: number } } | null
+      if (current?.data.receivingAt || (current?.data.photos && !current.data.about)) {
+        const art = await ownerArt(artDeps, {
+          spaces: supportSpaces(channel, m.number),
+          number: m.number,
+          text: m.raw,
+          messageId: m.id,
+        })
+        if (art) {
+          await dispatch(db, channel, 'in:' + m.id, art)
+          return
+        }
+      }
+    }
     const started = Date.now()
     let parts: string[]
     try {
@@ -355,6 +374,12 @@ export function whatsappRoutes(
         : []
     if (owned[0] && media.url) {
       const photo = { ...media, url: media.url }
+      await db.query('SELECT luminix.save_whatsapp_chat($1,$2,$3,$4)', [
+        ownerArtKey(media.number),
+        owned[0].clinicId,
+        'art_about',
+        JSON.stringify({ receivingAt: Date.now() }),
+      ])
       void ownerPhoto(
         {
           db,
@@ -426,6 +451,38 @@ export function whatsappRoutes(
       if (agenda) {
         await dispatch(db, channel, 'in:' + m.id, agenda)
         return reply.code(204).send()
+      }
+      if (artDeps.enabled && channel.download && ai) {
+        const pending = (
+          await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [ownerArtKey(m.number)])
+        ).rows[0]?.chat as { data: { receivingAt?: number } } | null
+        if (
+          pending?.data.receivingAt &&
+          Date.now() - pending.data.receivingAt < 25000 &&
+          !/^(cancelar|sair|parar|encerrar)$|\b(suporte|atendente|humano|conta|pagamento|plano)\b/i.test(
+            m.text,
+          )
+        ) {
+          void (async () => {
+            for (let i = 0; i < 15; i++) {
+              await sleep(1000)
+              const current = (
+                await db.query('SELECT luminix.read_whatsapp_chat($1) AS chat', [
+                  ownerArtKey(m.number),
+                ])
+              ).rows[0]?.chat as { data: { receivingAt?: number } } | null
+              if (!current?.data.receivingAt) break
+            }
+            const art = await ownerArt(artDeps, {
+              spaces: supportSpaces(channel, m.number),
+              number: m.number,
+              text: m.raw,
+              messageId: m.id,
+            })
+            if (art) await dispatch(db, channel, 'in:' + m.id, art)
+          })().catch(() => app.log.warn({ event: 'whatsapp_pending_title_failed' }))
+          return reply.code(204).send()
+        }
       }
       const art = await ownerArt(artDeps, {
         spaces: supportSpaces(channel, m.number),

@@ -4,6 +4,7 @@ import { readImage } from '../../clinics/media-storage.js'
 
 import type { SqlConnection } from '../../../shared/database/migrations.js'
 import type { TenantPool } from '../../../shared/tenant/clinic-transaction.js'
+import { comparisonImage } from './comparison.js'
 import type { Brief } from './brief.js'
 import { compose, type Composition } from './compose.js'
 import type { MarketingConfig } from './config.js'
@@ -194,6 +195,19 @@ async function direct(deps: EngineDeps, job: Job): Promise<Direction> {
     references,
     keep: job.concept ?? undefined,
   })
+  if (job.brief.request.beforeAfter && job.brief.request.exactHeadline) {
+    for (const key of [job.brief.media.beforeKey, job.brief.media.afterKey]) {
+      if (!key) throw new Error('Missing comparison photo')
+      const preview = await sharp(await deps.storage.get(key))
+        .resize(768, 768, { fit: 'inside', withoutEnlargement: true })
+        .jpeg()
+        .toBuffer()
+      request.content.push({
+        type: 'input_image',
+        image_url: 'data:image/jpeg;base64,' + preview.toString('base64'),
+      })
+    }
+  }
   let direction: Direction | null = null
   let problems: string[] = []
   // One correction round at most: invented facts are never accepted.
@@ -237,6 +251,20 @@ async function generate(
   fix?: string,
 ): Promise<{ bytes: Buffer; prompt: string }> {
   const piece = direction.pieces.find((item) => item.format === job.format)!
+  const headline = job.brief.request.exactHeadline
+  if (job.brief.request.beforeAfter && headline) {
+    const { beforeKey, afterKey } = job.brief.media
+    if (!beforeKey || !afterKey) throw new Error('Missing comparison photo')
+    return {
+      bytes: await comparisonImage(
+        await deps.storage.get(beforeKey),
+        await deps.storage.get(afterKey),
+        headline,
+        direction.comparison,
+      ),
+      prompt: job.brief.request.instructions,
+    }
+  }
   const own = job.brief.media.photoKey
   if (own && direction.mode === 'hybrid') {
     // The space's own authorized photo: nothing to pay for.
@@ -354,7 +382,8 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
         prompt: generated.prompt,
         models: {
           image:
-            job.brief.media.photoKey && direction.mode === 'hybrid'
+            job.brief.request.exactHeadline ||
+            (job.brief.media.photoKey && direction.mode === 'hybrid')
               ? 'acervo'
               : deps.config.imageModel,
         },
@@ -389,7 +418,8 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
       )
     }
     result = judge(composed.checks, review, direction.mode === 'integral')
-    const reused = job.brief.media.photoKey && direction.mode === 'hybrid'
+    const reused =
+      job.brief.request.exactHeadline || (job.brief.media.photoKey && direction.mode === 'hybrid')
     if (!result.retry || retries >= deps.config.maxAutoRetries || reused) break
     retries += 1
     fix = review?.fix

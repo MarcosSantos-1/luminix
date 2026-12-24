@@ -81,8 +81,21 @@ const layoutSchema = object({
 export function directionSchema(
   formatList: Format[],
   mode: Direction['mode'] = 'integral',
+  comparison = false,
 ): Schema {
   return object({
+    ...(comparison
+      ? {
+          comparison: object({
+            layout: oneOf(['side', 'stacked']),
+            background: text('Cor de fundo em #RRGGBB'),
+            titlePosition: oneOf(['top', 'bottom']),
+            labels: flag('Mostrar Antes e Depois'),
+            serif: flag(),
+            smallTitle: flag(),
+          }),
+        }
+      : {}),
     concept: object({
       name: text(),
       idea: text(),
@@ -199,7 +212,8 @@ export function directionRequest(options: {
 }): StructuredRequest & { schemaSource: Schema } {
   const { brief, references } = options
   const mode = brief.request.mode === 'hybrid' ? 'hybrid' : 'integral'
-  const schema = directionSchema(options.formats, mode)
+  const comparison = Boolean(brief.request.beforeAfter && brief.request.exactHeadline)
+  const schema = directionSchema(options.formats, mode, comparison)
   ;(schema as { properties: Record<string, Schema> }).properties.referenceIds = list(
     oneOf(references.map((reference) => reference.id)),
     'Uma a três referências',
@@ -249,19 +263,31 @@ export function directionRequest(options: {
     .join('\n')
   return {
     model: options.model,
-    instructions: mode === 'hybrid' ? instructions : artInstructions,
+    instructions: comparison
+      ? 'Você dirige uma montagem de antes e depois. As únicas imagens são as duas fotos anexas, na ordem antes e depois. O sistema aplica comparison diretamente, sem gerar cenas, modelos, pessoas, marcas ou ilustrações. Maximize o espaço das fotos sem cortes, use side para fotos verticais e stacked para horizontais salvo pedido contrário. Priorize o último ajuste solicitado. Use só o título exato, sem rótulos salvo pedido explícito. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
+      : mode === 'hybrid'
+        ? instructions
+        : artInstructions,
     content: [
       {
         type: 'input_text',
-        text: `${
-          brief.offers
-            ? 'FLYER DE PROMOÇÃO: a peça é uma vitrine de ofertas. Todos os serviços em promoção aparecem com preço, preço antigo e duração, escritos pelo sistema; não os repita no título nem invente outros. Preços grandes são o destaque; foto e enfeites ficam em segundo plano. Título curto e vendedor.\n\n'
-            : ''
-        }${
-          brief.request.beforeAfter
-            ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
-            : ''
-        }FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
+        text: comparison
+          ? JSON.stringify({
+              titulo: brief.request.exactHeadline,
+              pedido: brief.request.instructions,
+              espaco: brief.business.name,
+              cores: brief.identity.primary,
+              formatos: options.formats,
+            })
+          : `${
+              brief.offers
+                ? 'FLYER DE PROMOÇÃO: a peça é uma vitrine de ofertas. Todos os serviços em promoção aparecem com preço, preço antigo e duração, escritos pelo sistema; não os repita no título nem invente outros. Preços grandes são o destaque; foto e enfeites ficam em segundo plano. Título curto e vendedor.\n\n'
+                : ''
+            }${
+              brief.request.beforeAfter
+                ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
+                : ''
+            }FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
       },
     ],
     schemaName: 'direction',

@@ -6,6 +6,11 @@ import type { Content, Direction, Layout, Piece, TextItem } from './types.js'
 /** Every word an integral piece must show, exactly. The same list is used to check it. */
 export function pieceTexts(brief: Brief, direction: Direction): string[] {
   const { copy } = direction
+  if (brief.request.beforeAfter && brief.request.exactHeadline)
+    return [
+      brief.request.exactHeadline,
+      ...(direction.comparison?.labels ? ['Antes', 'Depois'] : []),
+    ]
   const { facts } = brief
   if (brief.request.minimal)
     return [copy.headline.join(' '), facts.date, copy.cta].filter((value): value is string =>

@@ -6,6 +6,7 @@ import { invalidatePublicClinic } from '../clinics/public-cache.js'
 import type { MarketingConfig } from '../marketing/engine/config.js'
 import type { MarketingStorage } from '../marketing/engine/storage.js'
 import { createPiece, createRentalBanner } from '../marketing/requests.js'
+import { artFeedback } from './art-feedback.js'
 import { recordPhone } from './booking-chat.js'
 import type { Notice } from './notices.js'
 import { digest, type Message } from './provider.js'
@@ -45,6 +46,8 @@ type State = {
     about?: string
     rentals?: Rental[]
     rental?: Rental
+    receivingAt?: number
+    changes?: string[]
     photos?: { before: string; after: string }
     last?: string
   }
@@ -152,18 +155,26 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
   if (state?.data.last === input.messageId)
     return state.data.photos ? { number, text: 'Já recebi esse pedido 😊' } : null
   const photos = state?.data.photos
+  const visual =
+    /\b(tire|tira|retire|retira|remova|remove|reduza|aumente|diminua|deixe|deixa|refaz|refaca|refazer|inverta|ajuste|mude|troque|coloque|sem a mulher|so as duas fotos)\b/.test(
+      text,
+    )
   if (
     photos &&
     state.data.about &&
-    !edit &&
-    !comparison &&
-    !trigger &&
-    !decision &&
-    !EXIT.test(text)
+    /^(obrigad[oa]|ok|valeu|perfeito|ficou (legal|lindo|otimo))$/.test(text)
   )
     return null
   // Cheap exit before touching any space.
-  if (!state && !decision && !trigger && !comparison && !edit) return null
+  if (
+    !state &&
+    !decision &&
+    !trigger &&
+    !comparison &&
+    !edit &&
+    !(visual && /\b(fotos?|imagens?|artes?|mulher da frente|montagem)\b/.test(text))
+  )
+    return null
   const owned = await ownedSpaces(pool, input.spaces, number)
   if (!owned.length) return null
 
@@ -187,21 +198,68 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
     return say('A criação de artes está indisponível agora. Tente pelo painel mais tarde.')
   }
 
-  if (comparison && !edit) {
+  if (state?.data.receivingAt && !comparison && !trigger) {
+    if (
+      Date.now() - state.data.receivingAt > 300000 ||
+      /\b(suporte|atendente|humano|conta|pagamento|plano)\b/.test(text)
+    )
+      return null
+    return say('Estou esperando as duas fotos. Assim que chegarem, vou pedir o título 😊')
+  }
+  if (comparison && !edit && !(photos && visual)) {
     if (photos && !state?.data.about)
       return say('Já tenho as duas fotos. Qual título você quer na imagem?')
     await clear()
     return say(photoGuide)
   }
+  if (
+    !photos &&
+    visual &&
+    /\b(fotos?|imagens?|artes?|mulher da frente|montagem)\b/.test(text) &&
+    !trigger
+  )
+    return say(
+      'Pode reenviar as duas fotos na ordem? Assim consigo aplicar o ajuste à montagem certa.',
+    )
   if (edit && !photos)
     return say(
       'Não encontrei as fotos dessa arte na conversa recente. Se for um antes e depois, pode reenviar as duas na ordem?',
     )
-  if (photos && (!trigger || edit)) {
+  if (photos && (!trigger || edit || visual)) {
     const space = owned.find((s) => s.clinicId === state?.clinicId)
     if (!space) return null
     if (/\b(suporte|atendente|humano)\b/.test(text)) return null
     const raw = input.text.trim()
+    const previous = state?.data.about
+    let change = ''
+    let replacement = ''
+    if (previous && !edit) {
+      if (raw === previous) return say('Já recebi esse título 😊 Quer ajustar algo na imagem?')
+      if (/\b(plano|cobranca|senha|fatura|assinatura)\b/.test(text)) return null
+      if (visual && !/\b(titulo|texto|frase)\b/.test(text)) change = raw.slice(0, 600)
+      else {
+        const feedback = await artFeedback(deps.config, previous, raw)
+        if (feedback?.action === 'other') return null
+        if (feedback?.action !== 'revise')
+          return say(
+            'O que você quer mudar na montagem? Posso ajustar o fundo, a posição das fotos ou o título.',
+          )
+        change = feedback.change.slice(0, 600)
+        replacement = feedback.title.trim()
+        if (replacement && !raw.toLowerCase().includes(replacement.toLowerCase()))
+          return say('Qual é o título exato que você quer na arte?')
+      }
+    }
+    if (
+      change &&
+      /\b(inverta|inverte|inverter|troque|troca)\b/.test(text) &&
+      /\b(ordem|posicao das fotos|antes pelo depois|fotos de lugar)\b/.test(text)
+    ) {
+      const original = photos.before
+      photos.before = photos.after
+      photos.after = original
+    }
+    const changes = [...(state?.data.changes ?? []), ...(change ? [change] : [])].slice(-4)
     const title = (
       edit
         ? (/\b(?:texto|título|titulo|frase)\b.*?(?:\bpor\b|\bpara\b|\bpra\b|:)\s*(.+)$/i.exec(
@@ -209,7 +267,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
           )?.[1] ??
           /["“]([^"”]+)["”]/.exec(raw)?.[1] ??
           '')
-        : raw
+        : replacement || previous || raw
     )
       .trim()
       .replace(/^["“]|["”][.!]?$/g, '')
@@ -221,7 +279,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
       /[?\n]/.test(title) ||
       /^(sim|ok|oi|obrigad[oa]|antes|depois|pode criar)$/i.test(title)
     ) {
-      await save(space.clinicId, 'art_about', { photos })
+      await save(space.clinicId, 'art_about', { photos, changes })
       return say('Qual título devo colocar? Mande só a frase, com até 60 caracteres.')
     }
     const ref = digest(JSON.stringify(['ba-title', key, input.messageId])).toString('hex')
@@ -243,7 +301,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
               formats: ['portrait'],
               family: 'auto',
               mode: 'auto',
-              instructions: 'Antes e depois. Use exatamente este título: ' + title,
+              instructions: JSON.stringify({ titulo: title, ajustesEmOrdem: changes }),
               exactHeadline: title,
               beforePhotoId: photos.before,
               afterPhotoId: photos.after,
@@ -268,7 +326,11 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
           : 'Não consegui iniciar a criação. Pode tentar de novo em instantes?',
       )
     }
-    await save(space.clinicId, 'art_about', { photos, about: title })
+    await save(space.clinicId, 'art_about', { photos, about: title, changes })
+    if (previous)
+      return say(
+        `Vou refazer com as mesmas duas fotos e o título “${title}”. ${/mulher|pessoa|modelo/.test(text) ? 'Sem ninguém na frente das fotos. ' : ''}Te mando uma imagem assim que ficar pronta 😊`,
+      )
     return say(
       `Vou criar *uma imagem* com as duas fotos e o título “${title}”. Te mando aqui assim que ficar pronta 😊`,
     )

@@ -19,6 +19,7 @@ const clinics = new Map<string, string>()
 const services = new Map<string, string>()
 const files = new Map<string, Buffer>()
 const calls: string[] = []
+let comparisonInput = ''
 const prompts: string[] = []
 /** How many next image calls the fake model refuses for safety. */
 let refusals = 0
@@ -122,6 +123,20 @@ const ai: AiClient = {
       const data = direction(schema.properties.pieces.items.properties.format.enum, [
         schema.properties.referenceIds.items.enum[0]!,
       ])
+      if ('comparison' in schema.properties) {
+        comparisonInput = JSON.stringify(request.content)
+        return answer({
+          ...data,
+          comparison: {
+            layout: 'side',
+            background: '#ffffff',
+            titlePosition: 'top',
+            labels: false,
+            serif: false,
+            smallTitle: false,
+          },
+        })
+      }
       return answer({ ...data, mode: schema.properties.mode.enum[0]! })
     }
     return answer({
@@ -533,4 +548,61 @@ describe('arte de promoção e de pacote', () => {
     )
     expect(other.statusCode).toBe(400)
   })
+})
+
+it('sends both originals, title and adjustment to direction and assembles without image generation', async () => {
+  await drain()
+  const result = await post(
+    'owner-b',
+    'b',
+    '/campaigns',
+    request({
+      formats: ['portrait'],
+      serviceId: services.get('b'),
+      instructions: 'Lipo enzimático',
+      showPrice: false,
+    }),
+  )
+  const id = result.json().id
+  expect(id).toBeTruthy()
+  const clinic = clinics.get('b')!
+  const beforeKey = clinic + '/before.webp',
+    afterKey = clinic + '/after.webp'
+  for (const [key, background] of [
+    [beforeKey, 'red'],
+    [afterKey, 'blue'],
+  ] as const)
+    files.set(
+      key,
+      await sharp({ create: { width: 300, height: 500, channels: 3, background } })
+        .webp()
+        .toBuffer(),
+    )
+  await db.exec('RESET ROLE')
+  await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+  await connection.query(
+    `UPDATE luminix.marketing_campaigns SET brief=jsonb_set(jsonb_set(brief,'{request}',(brief->'request') || $2::jsonb),'{media}',(brief->'media') || $3::jsonb) WHERE id=$1`,
+    [
+      id,
+      JSON.stringify({
+        beforeAfter: true,
+        exactHeadline: 'Lipo enzimático',
+        instructions: 'Tire essa mulher da frente',
+      }),
+      JSON.stringify({ beforeKey, afterKey }),
+    ],
+  )
+  await db.exec('SET ROLE luminix_api')
+  const start = calls.length
+  await drain()
+  expect(calls.slice(start)).toEqual(['direction', 'review'])
+  expect(comparisonInput.match(/input_image/g)).toHaveLength(2)
+  expect(comparisonInput).toContain('Lipo enzimático')
+  expect(comparisonInput).toContain('Tire essa mulher da frente')
+  const piece = (await campaigns('b')).campaigns.find((c) => c.id === id)!.pieces[0]!
+  expect(piece.status).toBe('ready')
+  const final = [...files].find(([key]) => key.includes(piece.id) && key.endsWith('final.jpg'))![1]
+  const pixels = await sharp(final).raw().toBuffer()
+  expect(pixels[(740 * 1080 + 280) * 3]).toBeGreaterThan(230)
+  expect(pixels[(740 * 1080 + 800) * 3 + 2]).toBeGreaterThan(230)
 })

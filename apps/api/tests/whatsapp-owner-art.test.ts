@@ -276,12 +276,16 @@ it('queues one comparison per title and reuses both photos for a WhatsApp correc
   }
   expect((await ownerArt(deps, edit))?.text).toContain('“Lipo enzimático”')
   expect(await ownerArt(deps, edit)).not.toBeNull()
+  const correction = 'Não ficou legal, tire essa mulher da frente quero só às duas artes'
+  expect((await say(correction))?.text).toContain('Sem ninguém na frente')
   expect(await say('obrigada')).toBeNull()
   const rows = await asOwner(() =>
     sql(
-      "SELECT brief->'media' AS media,brief->'request'->>'exactHeadline' AS title FROM luminix.marketing_campaigns WHERE brief->'request'->>'beforeAfter'='true'",
+      "SELECT brief->'request'->>'instructions' AS instructions,brief->'media' AS media,brief->'request'->>'exactHeadline' AS title FROM luminix.marketing_campaigns WHERE brief->'request'->>'beforeAfter'='true'",
     ),
   )
-  expect(rows.map((r) => r.title).sort()).toEqual(['Lipo', 'Lipo enzimático'])
+  expect(rows.map((r) => r.title).sort()).toEqual(['Lipo', 'Lipo enzimático', 'Lipo enzimático'])
+  expect(rows.some((r) => String(r.instructions).includes(correction))).toBe(true)
+  expect(rows[2]!.media).toEqual(rows[0]!.media)
   expect(rows[0]!.media).toEqual(rows[1]!.media)
 })

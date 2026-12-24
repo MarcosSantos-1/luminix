@@ -159,6 +159,14 @@ export type Piece = {
 }
 
 export type Direction = {
+  comparison?: {
+    layout: 'stacked' | 'side'
+    background: string
+    titlePosition: 'top' | 'bottom'
+    labels: boolean
+    serif: boolean
+    smallTitle: boolean
+  }
   concept: {
     name: string
     idea: string
