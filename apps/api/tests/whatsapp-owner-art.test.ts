@@ -135,6 +135,9 @@ describe('arte pelo WhatsApp', () => {
       'preciso de um banner',
       'faz um flyer',
       'story',
+      'ola, faca uma arte para o natal',
+      'entao faca uma montagem do dia das mulheres',
+      'faca uma mensagem biblica do dia',
     ])
       expect(artRequest(text), text).not.toBeNull()
     for (const text of [
@@ -143,6 +146,8 @@ describe('arte pelo WhatsApp', () => {
       'nao recebi a imagem',
       'quanto custa o marketing',
       'oi',
+      'preciso mandar mensagem para a cliente',
+      'como faco para enviar uma mensagem',
     ])
       expect(artRequest(text), text).toBeNull()
   })
@@ -153,17 +158,11 @@ describe('arte pelo WhatsApp', () => {
     expect(await say('oi')).toBeNull()
   })
 
-  it('asks what and about what, confirms, queues and sends the finished art back', async () => {
-    expect((await say('Criar arte'))?.list?.rows.map((r) => r.title)).toEqual([
-      'Arte para o feed e WhatsApp',
-      'Story',
-      'Banner do app',
-    ])
-    expect((await say('2'))?.text).toContain('Sobre o que é?')
-    const summary = await say('20% em Design de Sobrancelhas até sexta')
-    expect(summary?.text).toContain('20% em Design de Sobrancelhas até sexta')
-    expect(summary?.buttons?.map((b) => b.id)).toEqual(['1', '2'])
-    expect((await say('1'))?.text).toContain('Pedido feito')
+  it('asks only for a missing subject, queues and sends the finished art back', async () => {
+    expect((await say('Criar arte para story'))?.text).toContain('Sobre o que é')
+    const asked = await say('20% em Design de Sobrancelhas até sexta')
+    expect(asked?.text).toContain('Pedido feito')
+    expect(asked?.buttons).toBeUndefined()
 
     const [made] = await asOwner(() =>
       sql(
@@ -183,10 +182,8 @@ describe('arte pelo WhatsApp', () => {
   })
 
   it('makes the banner of a released date and publishes it only after the owner says so', async () => {
-    const dates = await say('banner')
-    expect(dates?.text).toContain('Banner de qual atendimento especial?')
-    expect((await say('1'))?.text).toContain('Laser')
-    expect((await say('1'))?.text).toContain('Pedido feito')
+    // A single released date needs no question.
+    expect((await say('banner'))?.text).toContain('Pedido feito')
     await finish()
     const deliveries = await artDeliveries(
       pool(),
@@ -209,15 +206,34 @@ describe('arte pelo WhatsApp', () => {
     expect(banner!.status).toBe('approved')
     expect((await say(`publicar ${code}`))?.text).toContain('Não encontrei')
     // The same date does not get a second banner.
-    await say('banner')
-    await say('1')
-    expect((await say('1'))?.text).toContain('já tem um banner')
+    expect((await say('banner'))?.text).toContain('já tem um banner')
   })
 
-  it('takes the subject from the first message and leaves on "sair"', async () => {
-    expect((await say('quero um post sobre Limpeza de pele em dezembro'))?.text).toContain(
-      '“Limpeza de pele em dezembro”',
-    )
+  it('makes a complete request at once, for feed and WhatsApp', async () => {
+    deps.config.clinicMonthlyImages = 20
+    const formats = () =>
+      asOwner(
+        async () =>
+          (
+            await sql(
+              `SELECT g.format, c.brief->'request'->>'instructions' AS about
+               FROM luminix.whatsapp_art_requests w
+               JOIN luminix.marketing_generations g ON g.id = w.generation_id
+               JOIN luminix.marketing_campaigns c ON c.id = g.campaign_id
+              ORDER BY w.created_at DESC LIMIT 1`,
+            )
+          )[0]!,
+      )
+    for (const request of [
+      'Olá, faça uma arte para o natal',
+      'faça uma montagem do dia das mulheres',
+      'Faça uma mensagem bíblica do dia',
+    ]) {
+      expect((await say(request))?.text, request).toContain('feed e WhatsApp')
+      expect(await formats()).toEqual({ format: 'portrait', about: request })
+    }
+    expect((await say('quero'))?.text).toBeUndefined()
+    expect((await say('arte'))?.text).toContain('Sobre o que é')
     expect((await say('sair'))?.text).toContain('Tudo bem')
     expect(await say('1')).toBeNull()
   })

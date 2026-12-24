@@ -34,7 +34,7 @@ export type OwnerArtInput = {
 }
 
 type Kind = 'portrait' | 'story' | 'banner'
-type Step = 'art_space' | 'art_kind' | 'art_about' | 'art_rental' | 'art_confirm'
+type Step = 'art_space' | 'art_about' | 'art_rental'
 type Owned = OwnerSpace & { name: string }
 type Rental = { id: string; label: string }
 type State = {
@@ -53,15 +53,9 @@ type State = {
   }
 }
 
-const kinds: Record<Kind, string> = {
-  portrait: 'Arte para o feed e WhatsApp',
-  story: 'Story',
-  banner: 'Banner do app',
-}
-
 // A bare "arte"/"banner", or a verb of asking or making followed closely by one of those words.
 // How-to questions and "see/send me the art" stay with support.
-const NOUN = '(arte|artes|banner|story|stories|post|imagem|flyer|panfleto)'
+const NOUN = '(arte|artes|banner|story|stories|post|imagem|flyer|panfleto|montagem)'
 const ASK =
   '(?:criar?|crie|fazer?|faz|faca|gerar?|gera|gere|montar?|monta|monte|quero|queria|preciso|gostaria)'
 const BARE = new RegExp(`^(?:(?:oi|ola)[, ]+)?(?:uma?\\s+)?${NOUN}\\b`)
@@ -69,12 +63,28 @@ const REQUEST = new RegExp(`\\b${ASK}\\b(?:\\s+\\S+){0,4}?\\s+${NOUN}\\b`)
 const NOT_A_REQUEST =
   /^(como|onde|quanto|qual|o que|por ?que)\b|\b(ver|receber|enviar|envia|cade|nao)\b/
 
+const MESSAGE =
+  /\b(?:criar?|crie|fazer?|faz|faca|gerar?|gera|gere|montar?|monta|monte|quero|queria)\s+(?:uma?\s+)?(mensagem)\s+(?:biblica|do dia|de (?:bom dia|boa tarde|boa noite|natal|ano novo|pascoa|aniversario|motivacao|fe)|para (?:o |a )?(?:natal|ano novo|pascoa|dia))/
+
 export function artRequest(text: string) {
   // Photo comparisons have their own conversation before the general art menu.
-  if (/antes\s*e\s*depois/.test(text)) return null
-  const asked = BARE.exec(text) ?? (NOT_A_REQUEST.test(text) ? null : REQUEST.exec(text))
+  if (/antes\s*e\s*depois/.test(text) || /montagem.*\bfotos?\b/.test(text)) return null
+  const asked =
+    BARE.exec(text) ??
+    (NOT_A_REQUEST.test(text) ? null : (REQUEST.exec(text) ?? MESSAGE.exec(text)))
   return asked?.[1] ?? null
 }
+
+// What is left of a request once the asking is taken away. Nothing left: there is no subject yet.
+const FILLER = new RegExp(
+  `\\b(?:oi|ola|bom dia|boa tarde|boa noite|lu|por favor|pfv|pra mim|para mim|voce|pode|poderia|me|eu|${ASK}|${NOUN}|uma?|o|a|de|do|da|pro|para|pra|no|na|whats|whatsapp|zap|feed|story|stories|status|nova|novo|agora|hoje|ai)\\b`,
+  'g',
+)
+export const hasSubject = (text: string) =>
+  plain(text)
+    .replace(FILLER, ' ')
+    .replace(/[^a-z0-9%]+/g, ' ')
+    .trim().length >= 3
 const EXIT = /^(sair|cancelar|parar|encerrar)$/
 const DECIDE = /^(publicar|descartar) ([a-f0-9]{8})$/
 
@@ -402,21 +412,13 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
     )
   }
 
-  async function askKind(space: Owned, kind?: Kind, about?: string): Promise<Message> {
+  /** Feed/WhatsApp unless asked otherwise; with a subject it is made right away. */
+  async function start(space: Owned, kind: Kind = 'portrait', about?: string): Promise<Message> {
     if (kind === 'banner') return askRental(space)
-    if (kind && about) return confirm(space, { kind, about })
-    if (kind) {
-      await save(space.clinicId, 'art_about', { kind })
-      return say(
-        `${kinds[kind]} ✨ Sobre o que é? Escreva do seu jeito.\nEx.: _20% em design de sobrancelhas até sexta_`,
-      )
-    }
-    await save(space.clinicId, 'art_kind', { about })
-    return choose(
-      number,
-      `O que vamos criar para o *${space.name}*? 🎨`,
-      Object.values(kinds),
-      'Escolher',
+    if (about) return create(space, { kind, about })
+    await save(space.clinicId, 'art_about', { kind })
+    return say(
+      'Sobre o que é a arte? ✨ Escreva do seu jeito.\nEx.: _20% em design de sobrancelhas até sexta_',
     )
   }
 
@@ -448,6 +450,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
       id: String(r.id),
       label: `${String(r.name).slice(0, 30)} ${day(r.starts_on)}${String(r.starts_on) === String(r.ends_on) ? '' : ` a ${day(r.ends_on)}`}`,
     }))
+    if (rentals.length === 1) return create(space, { kind: 'banner', rental: rentals[0]! })
     await save(space.clinicId, 'art_rental', { kind: 'banner', rentals })
     return choose(
       number,
@@ -457,24 +460,12 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
     )
   }
 
-  async function confirm(space: Owned, data: State['data']): Promise<Message> {
-    await save(space.clinicId, 'art_confirm', data)
-    const what =
-      data.kind === 'banner'
-        ? `o banner do app de *${data.rental!.label}*`
-        : `${kinds[data.kind!].toLowerCase()} sobre “${data.about}”`
-    return {
-      number,
-      text: `Vou criar ${what} para o *${space.name}*. Leva alguns minutos e conta no limite do mês.\n\nResponda *1* para criar ou *2* para mudar.`,
-      buttons: [
-        { id: '1', label: 'Criar ✨' },
-        { id: '2', label: 'Mudar' },
-      ],
-    }
-  }
-
   async function create(space: Owned, data: State['data']): Promise<Message> {
     await clear()
+    // A repeated webhook must not draw (and charge) the same request twice.
+    const ref = digest(JSON.stringify(['art-new', number, input.messageId])).toString('hex')
+    const claim = await db.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [ref])
+    if (!claim.rows[0]?.claimed) return say('Já recebi esse pedido 😊')
     try {
       const made = await withClinicTransaction(
         pool,
@@ -531,7 +522,11 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
         return say(
           'Esse atendimento já tem um banner. Veja em *Marketing* no painel para publicar ou refazer.',
         )
-      return say('Pedido feito! 🎨 Vou criar uma imagem e te mando assim que ficar pronta.')
+      return say(
+        data.kind === 'portrait'
+          ? 'Já estou criando a sua arte para o feed e WhatsApp 🎨 Te mando assim que ficar pronta. Se quiser em story, é só pedir.'
+          : 'Pedido feito! 🎨 Vou criar uma imagem e te mando assim que ficar pronta.',
+      )
     } catch (error) {
       const failure = error as { code?: string; statusCode?: number; message?: string }
       if (failure.statusCode === 402)
@@ -551,16 +546,10 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
 
   if (trigger) {
     const word = trigger
-    const kind: Kind | undefined =
-      word === 'banner'
-        ? 'banner'
-        : word.startsWith('stor')
-          ? 'story'
-          : word === 'post'
-            ? 'portrait'
-            : undefined
-    // "arte sobre X": the subject already came with the request (kept as typed).
-    const about = /\bsobre\s+(.{4,300})$/i.exec(input.text.trim())?.[1]
+    const kind: Kind =
+      word === 'banner' ? 'banner' : /\b(story|stories|status)\b/.test(text) ? 'story' : 'portrait'
+    // The whole message is the subject, as typed: "faça uma arte para o natal".
+    const about = hasSubject(input.text) ? input.text.trim().slice(0, 300) : undefined
     if (owned.length > 1) {
       await save(null, 'art_space', {
         spaces: owned.map((s) => ({ id: s.clinicId, name: s.name })),
@@ -574,7 +563,7 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
         'Ver espaços',
       )
     }
-    return askKind(owned[0]!, kind, about)
+    return start(owned[0]!, kind, about)
   }
 
   const data = state!.data
@@ -588,29 +577,20 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
         (data.spaces ?? []).map((s) => s.name),
         'Ver espaços',
       )
-    return askKind(space, data.kind, data.about)
+    return start(space, data.kind, data.about)
   }
   const space = spaceOf(state!.clinicId)
   if (!space) return null
   switch (state!.step) {
-    case 'art_kind': {
-      const index = picked(text, 3)
-      if (index < 0) return askKind(space, undefined, data.about)
-      return askKind(space, (Object.keys(kinds) as Kind[])[index]!, data.about)
-    }
     case 'art_about': {
       const about = input.text.trim().slice(0, 300)
-      if (about.length < 4) return askKind(space, data.kind)
-      return confirm(space, { kind: data.kind, about })
+      if (about.length < 4) return start(space, data.kind)
+      return create(space, { kind: data.kind, about })
     }
     case 'art_rental': {
       const index = picked(text, data.rentals?.length ?? 0)
       if (index < 0) return askRental(space)
-      return confirm(space, { kind: 'banner', rental: data.rentals![index]! })
-    }
-    case 'art_confirm': {
-      if (text === '1' || text === 'sim' || text === 'criar') return create(space, data)
-      return askKind(space, data.kind)
+      return create(space, { kind: 'banner', rental: data.rentals![index]! })
     }
     default:
       return null
