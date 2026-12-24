@@ -180,7 +180,7 @@ const examples = {
     name: 'Ateliê de Estética Avançada',
     theme: 'dourado',
     subtitle: 'Atendimento personalizado desde a primeira conversa.',
-    category: 'Biomedicina',
+    category: 'Estética avançada',
     services: [
       [
         'Avaliação estética',
@@ -337,7 +337,12 @@ const aurora: PublicClinic = {
   hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
     weekday,
     available: weekday !== 0,
-    periods: weekday === 6 ? [{ start: '09:00', end: '14:00' }] : weekday === 0 ? [] : [{ start: '09:00', end: '19:00' }],
+    periods:
+      weekday === 6
+        ? [{ start: '09:00', end: '14:00' }]
+        : weekday === 0
+          ? []
+          : [{ start: '09:00', end: '19:00' }],
   })),
   links: [
     { kind: 'booking', label: 'Agendar meu horário', effect: 'gradient', color: '#0f6b4f' },

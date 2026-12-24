@@ -1429,6 +1429,9 @@ export async function operationRoutes(
                       a.deposit_return_cents, a.deposit_returned_at,
                       a.override_reasons, a.notes, a.previous_starts_at, a.price_cents,
                       a.price_agreed_at, a.at_home, a.home_address, a.home_fee_cents, a.proposed_starts_at,
+                      -- "Cliente pede, você confirma": waits for Aprovar/Recusar.
+                      (a.status = 'scheduled' AND a.booking_source = 'client' AND NOT a.at_home
+                        AND s.booking_mode = 'request') AS awaiting_approval,
                       c.id AS client_id, c.display_name AS client_name,
                       c.contact_phone AS client_phone, c.notes AS client_notes,
                       (SELECT m.small_object_key FROM luminix.media_assets m

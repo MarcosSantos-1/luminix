@@ -216,7 +216,11 @@ export async function clientNotices(
              a.deposit_status IS NULL AND a.booking_source <> 'import'
                AND a.created_at > now() - interval '24 hours'
                -- A home visit the client asked for waits for the space: it gets "aprovado" instead.
-               AND NOT (a.at_home AND a.booking_source = 'client' AND a.status = 'scheduled') AS just_booked,
+               AND NOT (a.at_home AND a.booking_source = 'client' AND a.status = 'scheduled')
+               -- "Cliente pede, você confirma": nothing is "marked" before the approval below.
+               AND NOT (s.booking_mode = 'request' AND a.booking_source = 'client' AND NOT a.at_home) AS just_booked,
+             s.booking_mode = 'request' AND a.booking_source = 'client' AND NOT a.at_home
+               AND a.status = 'confirmed' AND a.updated_at > now() - interval '24 hours' AS request_approved,
              a.status = 'canceled' AS canceled,
              a.previous_starts_at,
              a.previous_starts_at IS NOT NULL
@@ -230,7 +234,9 @@ export async function clientNotices(
                AND NOT EXISTS (SELECT 1 FROM luminix.appointment_links l WHERE l.clinic_id = a.clinic_id
                  AND l.appointment_id = a.id AND l.answer = 'confirmed') AS unconfirmed,
              a.created_at < now() - interval '2 hours'
-               AND a.starts_at BETWEEN now() + interval '15 minutes' AND now() + interval '24 hours' AS due_reminder
+               AND a.starts_at BETWEEN now() + interval '15 minutes' AND now() + interval '24 hours'
+               AND NOT (s.booking_mode = 'request' AND a.booking_source = 'client' AND NOT a.at_home
+                 AND a.status = 'scheduled') AS due_reminder
            FROM luminix.appointments a
            JOIN luminix.clinics cl ON cl.id = a.clinic_id
            LEFT JOIN luminix.clinic_profiles pr ON pr.clinic_id = a.clinic_id
@@ -312,6 +318,17 @@ export async function clientNotices(
           [space, service, start],
         ),
         key: `home-approved:${row.id}`,
+      })
+    // Once per visit, with the same approved template of a visit that was just marked.
+    if (row.request_approved)
+      list.push({
+        ...notice(
+          'approved',
+          `✨ *${space}*\n\nSeu horário está marcado!\n\n💆 ${service}\n📅 ${start}`,
+          'agendamento_marcado',
+          [space, service, start],
+        ),
+        key: `approved:${row.id}`,
       })
     if (row.proposed_starts_at) {
       const proposed = when(row.proposed_starts_at)

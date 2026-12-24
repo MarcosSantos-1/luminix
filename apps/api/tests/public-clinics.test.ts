@@ -284,7 +284,7 @@ it('chooses a stable cover from the winning service family', async () => {
       hero: 'estetica-facial',
     },
     {
-      categories: { 'Estética facial': 3, Biomedicina: 1, Depilação: 2 },
+      categories: { 'Estética facial': 3, 'Estética avançada': 1, Depilação: 2 },
       hero: 'estetica-avancada',
     },
     { categories: { 'Estética corporal': 2 }, hero: 'estetica-corporal' },

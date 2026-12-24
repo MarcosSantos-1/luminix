@@ -76,6 +76,7 @@ type Row = {
   link_opened_at?: string | null
   whatsapp_confirmation_sent_at?: string | null
   awaiting_confirmation?: boolean | null
+  awaiting_approval?: boolean | null
   money?: AppointmentView['money']
   whatsapp_reminder_sent_at?: string | null
   online_payment_status?: 'awaiting' | 'paid' | 'expired' | 'refunded' | 'partially_refunded' | null
@@ -178,6 +179,7 @@ function toView(row: Row): AppointmentView {
     bookingSource: row.booking_source,
     checkedInAt: row.checked_in_at ?? null,
     awaitingConfirmation: row.awaiting_confirmation === true,
+    awaitingApproval: row.awaiting_approval === true,
     money: row.money ?? null,
     whatsappSent: {
       confirmationAt: row.whatsapp_confirmation_sent_at ?? null,

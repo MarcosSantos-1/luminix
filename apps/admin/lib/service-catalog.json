@@ -1142,98 +1142,98 @@
     "preco_sugerido_brl": 80
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Toxina botulínica facial",
     "descricao": "Aplicação conforme avaliação, produto, áreas e habilitação profissional.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1000
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Preenchimento labial",
     "descricao": "Aplicação de preenchedor conforme avaliação, produto e habilitação.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1400
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Bioestimulador de colágeno",
     "descricao": "Aplicação conforme protocolo, produto e habilitação profissional.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1900
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Skinbooster",
     "descricao": "Procedimento injetável para hidratação conforme avaliação e habilitação.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1100
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Microagulhamento capilar",
     "descricao": "Procedimento capilar com microagulhas conforme avaliação e habilitação profissional.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 400
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Intradermoterapia capilar",
     "descricao": "Procedimento capilar injetável conforme avaliação, produto e habilitação profissional.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 450
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: rosto completo",
     "descricao": "Sessão de laser fracionado facial, com avaliação e planejamento individual.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1500
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: cicatrizes por área",
     "descricao": "Sessão localizada para cicatrizes, conforme avaliação profissional. Preço por área e sessão.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 800
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: estrias por área",
     "descricao": "Sessão localizada para estrias, conforme avaliação profissional. Preço por área e sessão.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 700
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Carboxiterapia: corporal por área",
     "descricao": "Sessão de carboxiterapia corporal localizada, conforme avaliação profissional.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 180
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Carboxiterapia: estrias por área",
     "descricao": "Sessão localizada para estrias, conforme avaliação profissional.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 180
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Carboxiterapia: facial",
     "descricao": "Sessão de carboxiterapia facial com planejamento individual.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 200
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Jato de plasma: facial por área",
     "descricao": "Sessão localizada de jato de plasma, conforme avaliação e planejamento profissional.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 350
   },
   {
-    "categoria": "Biomedicina",
+    "categoria": "Estética avançada",
     "nome": "Jato de plasma: região dos olhos",
     "descricao": "Atendimento localizado na região periocular, condicionado à avaliação profissional.",
     "duracao_minutos": 90,

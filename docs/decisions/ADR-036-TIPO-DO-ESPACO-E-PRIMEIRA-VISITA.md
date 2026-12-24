@@ -17,7 +17,7 @@ No catálogo, alguns itens não são tratamentos. São a avaliação ou a consul
 | Estética facial         | Avaliação facial            | 30 min · R$ 0       |
 | Estética corporal       | Avaliação corporal          | 30 min · R$ 0       |
 | Massagem e Massoterapia | Avaliação em massoterapia   | 30 min · R$ 80      |
-| Biomedicina             | Avaliação estética avançada | 1 h · R$ 150        |
+| Estética avançada             | Avaliação estética avançada | 1 h · R$ 150        |
 | Quiropraxia             | Avaliação quiroprática      | 1 h · R$ 180        |
 | Tatuagem                | Consulta para tatuagem      | 30 min · a combinar |
 | Piercing                | Avaliação para piercing     | 30 min · R$ 0       |

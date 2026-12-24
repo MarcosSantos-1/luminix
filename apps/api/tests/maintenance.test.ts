@@ -63,3 +63,64 @@ describe('lembrete de manutenção', () => {
     expect(maintenanceLine('Massagem')).toContain('manutenção')
   })
 })
+
+describe('uma mensagem por atendimento', () => {
+  it('não repete se ela não voltar e só volta a lembrar depois de um novo atendimento', async () => {
+    const one = async (sql: string, values: unknown[] = []) =>
+      (await db.query<Record<string, string>>(sql, values)).rows[0]!
+    const identity = await one("SELECT * FROM luminix.resolve_staff_identity('dona-lembrete')")
+    const space = await one('SELECT * FROM luminix.bootstrap_owner_clinic($1::uuid, $2)', [
+      identity.identity_id,
+      'Studio Lembrete',
+    ])
+    const clinic = space.clinic_id!
+    await db.query("UPDATE luminix.clinics SET status = 'active' WHERE id = $1", [clinic])
+    await db.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic])
+    const service = await one(
+      `INSERT INTO luminix.services (clinic_id, name, price_cents, duration_minutes, maintenance_days)
+       VALUES ($1, 'Peeling coreano', 10000, 60, 30) RETURNING id`,
+      [clinic],
+    )
+    const client = await one(
+      `INSERT INTO luminix.clinic_clients (clinic_id, display_name, contact_phone, source,
+         whatsapp_opt_in_at) VALUES ($1, 'Ana', '+5511912345678', 'manager', now()) RETURNING id`,
+      [clinic],
+    )
+    const visit = (daysAgo: number) =>
+      one(
+        `INSERT INTO luminix.appointments (clinic_id, clinic_client_id, service_id, starts_at,
+           ends_at, status, booking_source)
+         VALUES ($1, $2, $3, now() - make_interval(days => $4),
+           now() - make_interval(days => $4) + interval '1 hour', 'completed', 'manager')
+         RETURNING id`,
+        [clinic, client.id, service.id, daysAgo],
+      )
+    const due = async () =>
+      (
+        await db.query<{ appointment_id: string }>(
+          'SELECT * FROM luminix.maintenance_due_any_hour($1, 40)',
+          [clinic],
+        )
+      ).rows.map((row) => row.appointment_id)
+    const send = (appointment: string) =>
+      db.query("SELECT luminix.claim_maintenance_message($1, $2, $3, 'whatsapp')", [
+        clinic,
+        client.id,
+        appointment,
+      ])
+
+    const first = await visit(31)
+    expect(await due()).toEqual([first.id])
+    await send(first.id!)
+    // Não voltou: dias depois, nada de novo.
+    await db.query("UPDATE luminix.maintenance_messages SET sent_at = now() - interval '20 days'")
+    expect(await due()).toEqual([])
+    // Voltou e passaram de novo os 30 dias: um lembrete novo, do atendimento novo.
+    await db.query(
+      "UPDATE luminix.appointments SET starts_at = now() - interval '95 days', ends_at = now() - interval '95 days' + interval '1 hour' WHERE id = $1",
+      [first.id],
+    )
+    const second = await visit(32)
+    expect(await due()).toEqual([second.id])
+  })
+})

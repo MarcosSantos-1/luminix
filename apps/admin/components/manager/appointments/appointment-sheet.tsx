@@ -21,6 +21,7 @@ import {
   RotateCcw,
   UserRound,
   UserX,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -324,6 +325,7 @@ function useWhatsApp(
             patch: {
               status: String(row.status),
               awaitingConfirmation: Boolean(row.awaiting_confirmation),
+              awaitingApproval: Boolean(row.awaiting_approval),
               link,
               whatsappSent: {
                 confirmationAt: row.whatsapp_confirmation_sent_at,
@@ -588,6 +590,8 @@ function SheetBody({
 
   // Home request still waiting: only the place and Aprovar/Recusar (0096).
   const homePending = awaitingHomeApproval(item)
+  // A request still waiting (at home or at the space): only Aprovar/Recusar.
+  const requestPending = homePending || item.awaitingApproval === true
   const markNoShow = () => void setStatus('no_show', `Falta registrada para ${item.client}.`)
   // What was paid (app or Pix) and what the space's rule keeps.
   const paidAhead = item.money?.via ? item.money : null
@@ -740,6 +744,26 @@ function SheetBody({
           onDecline={view === 'main' && access.manage ? () => setView('cancel') : undefined}
           onPropose={view === 'main' && access.manage ? () => setView('move') : undefined}
         />
+      ) : null}
+      {item.awaitingApproval && view === 'main' && access.manage ? (
+        <div className="sh-home-decide">
+          <p>{item.client} pediu este horário. Você confirma?</p>
+          <div>
+            <Button
+              size="sm"
+              isDisabled={busy}
+              onPress={() => void setStatus('confirmed', `Horário de ${item.client} aprovado.`)}
+            >
+              <Check size={16} aria-hidden /> Aprovar
+            </Button>
+            <Button size="sm" variant="secondary" onPress={() => setView('move')}>
+              <CalendarClock size={16} aria-hidden /> Outro horário
+            </Button>
+            <Button size="sm" variant="secondary" onPress={() => setView('cancel')}>
+              <X size={16} aria-hidden /> Recusar
+            </Button>
+          </div>
+        </div>
       ) : null}
       {birthdayText ? (
         <p className="sh-attention sh-birthday">
@@ -1023,11 +1047,11 @@ function SheetBody({
         </section>
       ) : null}
 
-      {view === 'main' && !homePending && (open || item.link) ? (
+      {view === 'main' && !requestPending && (open || item.link) ? (
         <ConfirmationLink item={item} api={api} today={today} canSend={access.manage && open} />
       ) : null}
 
-      {view === 'main' && access.manage && !homePending && !depositPending && !depositExpired ? (
+      {view === 'main' && access.manage && !requestPending && !depositPending && !depositExpired ? (
         <section className="sh-actions" aria-label="Ações do atendimento">
           {open ? (
             <>
@@ -1185,8 +1209,14 @@ function SheetBody({
       {view === 'cancel' ? (
         <section className="apt-step">
           {back}
-          <h3>{homePending ? 'Recusar o pedido em domicílio?' : 'Cancelar este atendimento?'}</h3>
-          {homePending ? (
+          <h3>
+            {homePending
+              ? 'Recusar o pedido em domicílio?'
+              : requestPending
+                ? 'Recusar o pedido?'
+                : 'Cancelar este atendimento?'}
+          </h3>
+          {requestPending ? (
             <p>
               O horário de {clock(item.startsAt)} fica livre e a cliente recebe o aviso com o seu
               recado. Se puder em outro horário, diga no recado.
@@ -1249,7 +1279,9 @@ function SheetBody({
                   'canceled',
                   homePending
                     ? `Pedido em domicílio de ${item.client} recusado.`
-                    : `Atendimento de ${item.client} cancelado.`,
+                    : requestPending
+                      ? `Pedido de ${item.client} recusado.`
+                      : `Atendimento de ${item.client} cancelado.`,
                   cancelNote,
                 )
               }

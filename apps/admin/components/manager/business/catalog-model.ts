@@ -100,12 +100,12 @@ export const bookingModes: { id: BookingMode; label: string; hint: string }[] = 
   {
     id: 'request',
     label: 'Cliente pede, você confirma',
-    hint: 'Bom para serviços que pedem avaliação.',
+    hint: 'O horário fica guardado até você aprovar na Agenda.',
   },
   {
     id: 'manual_release',
     label: 'Depende de aparelho ou sala',
-    hint: 'Disponibilidade combinada com a equipe.',
+    hint: 'Só abre nos dias cadastrados em Aparelhos alugados. Ligue o serviço lá.',
   },
 ]
 export const priceTypes: { id: PriceType; label: string }[] = [

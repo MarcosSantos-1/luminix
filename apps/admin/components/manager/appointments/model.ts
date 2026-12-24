@@ -57,6 +57,8 @@ export type AppointmentView = {
   link?: AppointmentLinkState | null
   /** Moved by the team: waits for the client to confirm the new time. */
   awaitingConfirmation?: boolean
+  /** "Cliente pede, você confirma": the request waits for Aprovar/Recusar. */
+  awaitingApproval?: boolean
   /** What was paid and what the rule keeps on a no-show or a late cancellation. */
   money?: {
     late: boolean
@@ -201,6 +203,7 @@ export function visitBadge(
     | 'onlinePayment'
     | 'atHome'
     | 'awaitingConfirmation'
+    | 'awaitingApproval'
   >,
 ): { tone: 'pending' | 'ok' | 'done' | 'bad'; label: string; key: string } {
   if (item.status === 'canceled') return { tone: 'bad', label: 'Cancelado', key: 'canceled' }
@@ -215,7 +218,7 @@ export function visitBadge(
   if (item.checkedInAt) return { tone: 'ok', label: 'Chegou', key: 'here' }
   if (item.link?.answer === 'reschedule' && isOpen(item.status))
     return { tone: 'pending', label: 'Quer remarcar', key: 'reschedule' }
-  if (awaitingHomeApproval(item))
+  if (awaitingHomeApproval(item) || item.awaitingApproval)
     return { tone: 'pending', label: 'Aguardando aprovação', key: 'approval' }
   if (presenceConfirmed(item)) return { tone: 'ok', label: 'Confirmado', key: 'confirmed' }
   if (item.awaitingConfirmation)
@@ -229,9 +232,12 @@ export function visitBadge(
  * until then, whatever its database status.
  */
 export function presenceConfirmed(
-  item: Pick<AppointmentView, 'status' | 'bookingSource' | 'link' | 'awaitingConfirmation'>,
+  item: Pick<
+    AppointmentView,
+    'status' | 'bookingSource' | 'link' | 'awaitingConfirmation' | 'awaitingApproval'
+  >,
 ) {
-  if (!isOpen(item.status) || item.awaitingConfirmation) return false
+  if (!isOpen(item.status) || item.awaitingConfirmation || item.awaitingApproval) return false
   if (item.link?.answer === 'confirmed') return true
   if (item.link?.answer === 'reschedule') return false
   return Boolean(

@@ -2429,7 +2429,7 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
           return reply.code(201).send({
             id,
             status:
-              service.booking_mode === 'instant' && homeAddress === undefined
+              service.booking_mode !== 'request' && homeAddress === undefined
                 ? 'confirmed'
                 : 'scheduled',
             deposit: null,

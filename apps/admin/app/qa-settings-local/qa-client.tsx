@@ -656,7 +656,7 @@ const fixtures: Record<string, unknown> = {
       {
         id: 'i5',
         name: 'Toxina botulínica',
-        category: 'Biomedicina',
+        category: 'Estética avançada',
         unit: 'un',
         quantity: 4,
         minQuantity: 1,
@@ -1924,7 +1924,14 @@ export default function QASettings({
       async get<T>(path: string, query?: Record<string, string>) {
         if (path === 'notices') return { notices: [] } as T
         if (path === 'first-steps')
-          return { services: 8, hours: true, published: true, clients: 140, appointments: 60, completed: true } as T
+          return {
+            services: 8,
+            hours: true,
+            published: true,
+            clients: 140,
+            appointments: 60,
+            completed: true,
+          } as T
         if (path === 'clients')
           return { canSeeMoney: true, canIssueVouchers: true, clients: demoClients } as T
         const result = (await baseApi.get<T>(path, query)) as Record<string, unknown>

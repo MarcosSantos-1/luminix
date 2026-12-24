@@ -52,7 +52,7 @@
     {
       "id": "gaze",
       "nome": "Gaze",
-      "categorias": ["Estética facial", "Depilação", "Tatuagem", "Piercing", "Biomedicina"],
+      "categorias": ["Estética facial", "Depilação", "Tatuagem", "Piercing", "Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": false
@@ -69,7 +69,7 @@
         "Sobrancelhas",
         "Tatuagem",
         "Piercing",
-        "Biomedicina"
+        "Estética avançada"
       ],
       "unidade": "un",
       "aviso_percentual": 20,
@@ -78,7 +78,7 @@
     {
       "id": "agulha-descartavel",
       "nome": "Agulha descartável",
-      "categorias": ["Estética facial", "Biomedicina"],
+      "categorias": ["Estética facial", "Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": true,
@@ -87,7 +87,7 @@
     {
       "id": "cartucho-microagulhamento",
       "nome": "Cartucho de microagulhamento",
-      "categorias": ["Estética facial", "Estética corporal", "Biomedicina"],
+      "categorias": ["Estética facial", "Estética corporal", "Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": true,
@@ -137,7 +137,7 @@
     {
       "id": "gel-condutor",
       "nome": "Gel condutor",
-      "categorias": ["Estética corporal", "Depilação", "Quiropraxia", "Biomedicina"],
+      "categorias": ["Estética corporal", "Depilação", "Quiropraxia", "Estética avançada"],
       "unidade": "ml",
       "aviso_percentual": 20,
       "validade": true
@@ -538,7 +538,7 @@
     {
       "id": "seringa",
       "nome": "Seringa estéril",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": true,
@@ -547,7 +547,7 @@
     {
       "id": "toxina-botulinica",
       "nome": "Toxina botulínica",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": true,
@@ -556,7 +556,7 @@
     {
       "id": "preenchedor",
       "nome": "Preenchedor injetável",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "ml",
       "aviso_percentual": 20,
       "validade": true,
@@ -565,7 +565,7 @@
     {
       "id": "bioestimulador",
       "nome": "Bioestimulador",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "un",
       "aviso_percentual": 20,
       "validade": true,
@@ -574,7 +574,7 @@
     {
       "id": "skinbooster",
       "nome": "Produto para skinbooster",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "ml",
       "aviso_percentual": 20,
       "validade": true,
@@ -583,7 +583,7 @@
     {
       "id": "ativo-injetavel",
       "nome": "Ativo injetável",
-      "categorias": ["Biomedicina"],
+      "categorias": ["Estética avançada"],
       "unidade": "ml",
       "aviso_percentual": 20,
       "validade": true,

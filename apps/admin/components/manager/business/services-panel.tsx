@@ -39,7 +39,6 @@ import { FilterMenu, type FilterValue } from '../data-kit'
 import { QuickModal } from '../quick-modal'
 import catalogSuggestions from '@/lib/service-catalog.json'
 import {
-  ComboField,
   MoneyField,
   SearchInput,
   SelectField,
@@ -195,7 +194,8 @@ export function ServicesPanel({
   const blank = (): Service => ({
     id: crypto.randomUUID(),
     name: '',
-    category: filters.category?.[0] || data?.services[0]?.category || '',
+    // Never the first category of the list: that is often "Avaliação", which is not a choice.
+    category: filters.category?.[0] || '',
     description: '',
     priceCents: 0,
     priceType: 'fixed',
@@ -985,9 +985,14 @@ function ServiceEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needle, categories])
   const showFields = manual || Boolean(picked) || (needle.length >= 3 && !suggestions.length)
-  const categoryChips = [
-    ...new Set([...(guessedCategory ? [guessedCategory] : []), ...categories]),
-  ].slice(0, 12)
+  const categoryChips = [...new Set([...(guessedCategory ? [guessedCategory] : []), ...categories])]
+  // Typing a category of her own only when she asks for it (or the space has none yet).
+  const [typingCategory, setTypingCategory] = useState(false)
+  const ownCategory =
+    typingCategory ||
+    !categoryChips.length ||
+    (Boolean(service.category) &&
+      !categoryChips.some((name) => fold(name) === fold(service.category)))
 
   function pick(item: Suggestion) {
     setPicked(item)
@@ -1113,22 +1118,29 @@ function ServiceEditor({
       className="svc-editor"
       title={isNew ? 'Novo serviço' : `Editar ${initial.name}`}
       subtitle={
-        <span className="svc-steps" role="tablist" aria-label="Etapas">
-          {steps.map((item, index) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={item.id === step}
-              data-done={index < position || undefined}
-              // A new service goes in order; an existing one jumps anywhere.
-              disabled={isNew && index > position}
-              onClick={() => setStep(item.id)}
-            >
-              <i>{index < position ? <Check size={12} /> : item.emoji}</i>
-              <span>{item.label}</span>
-            </button>
-          ))}
+        <span className="svc-steps-wrap">
+          <span className="svc-steps" role="tablist" aria-label="Etapas">
+            {steps.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={item.id === step}
+                aria-label={item.label}
+                data-done={index < position || undefined}
+                // A new service goes in order; an existing one jumps anywhere.
+                disabled={isNew && index > position}
+                onClick={() => setStep(item.id)}
+              >
+                <i>{index < position ? <Check size={12} /> : item.emoji}</i>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </span>
+          {/* Phone: the circles fit in one row, so the name of the current step goes below. */}
+          <span className="svc-steps-now" aria-hidden>
+            Passo {position + 1} de {steps.length} · <strong>{steps[position]?.label}</strong>
+          </span>
         </span>
       }
       footer={
@@ -1244,40 +1256,68 @@ function ServiceEditor({
 
           {showFields ? (
             <div className="svc-find-fields">
-              <ComboField
-                label="Categoria"
-                value={service.category}
-                maxLength={120}
-                suggestions={[...new Set([...categories, guessedCategory].filter(Boolean))]}
-                error={showErrors ? errors.category : undefined}
-                help={
+              <div className="svc-cat">
+                <span className="svc-cat-title">
+                  Categoria
                   <HelpTip title="Para que serve a categoria?">
                     Agrupa os serviços na página de Serviços, no site e na tabela de preços, como
                     “Cabelo” ou “Unhas”. Prefira uma que já existe para não separar o mesmo grupo em
                     dois.
                   </HelpTip>
-                }
-                onChange={(category) => set({ category })}
-              />
-              {categoryChips.length ? (
-                <div className="svc-cat-chips" role="group" aria-label="Categorias">
-                  {categoryChips.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      aria-pressed={fold(name) === fold(service.category)}
-                      style={{ ['--hue' as string]: categoryHue(name) }}
-                      onClick={() => set({ category: name })}
-                    >
-                      <i aria-hidden />
-                      {name}
-                      {name === guessedCategory && !categories.includes(name) ? (
-                        <small>sugerida</small>
+                </span>
+                {categoryChips.length ? (
+                  <>
+                    <small className="settings-muted">Toque em uma opção:</small>
+                    <div className="svc-cat-chips" role="group" aria-label="Categorias">
+                      {categoryChips.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          aria-pressed={!typingCategory && fold(name) === fold(service.category)}
+                          style={{ ['--hue' as string]: categoryHue(name) }}
+                          onClick={() => {
+                            setTypingCategory(false)
+                            set({ category: name })
+                          }}
+                        >
+                          <i aria-hidden />
+                          {name}
+                          {name === guessedCategory ? <small>sugerida</small> : null}
+                        </button>
+                      ))}
+                      {!ownCategory ? (
+                        <button
+                          type="button"
+                          className="svc-cat-other"
+                          onClick={() => {
+                            setTypingCategory(true)
+                            set({ category: '' })
+                          }}
+                        >
+                          <Plus size={14} aria-hidden /> Outra categoria
+                        </button>
                       ) : null}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
+                    </div>
+                  </>
+                ) : null}
+                {ownCategory ? (
+                  <TextInputField
+                    ariaLabel="Nome da categoria"
+                    placeholder="Escreva o nome. Ex.: Unhas"
+                    value={service.category}
+                    maxLength={120}
+                    onChange={(category) => {
+                      setTypingCategory(true)
+                      set({ category })
+                    }}
+                  />
+                ) : null}
+                {showErrors && errors.category ? (
+                  <small className="svc-find-error" role="alert">
+                    {errors.category}
+                  </small>
+                ) : null}
+              </div>
               {isNewCategory ? (
                 <small className="svc-cat-new">
                   🆕 Nova categoria: “{service.category.trim()}” vira um grupo novo na página de
@@ -1482,7 +1522,7 @@ function ServiceEditor({
 
       {step === 'booking' ? (
         <div className="svc-step">
-          <div className="access-pick" role="radiogroup" aria-label="Como agendar">
+          <div className="access-pick svc-mode" role="radiogroup" aria-label="Como agendar">
             {bookingModes.map((item) => (
               <button
                 key={item.id}
@@ -1491,12 +1531,9 @@ function ServiceEditor({
                 aria-checked={service.bookingMode === item.id}
                 onClick={() => set({ bookingMode: item.id })}
               >
+                <i aria-hidden />
                 <strong>{item.label}</strong>
-                <small>
-                  {item.id === 'manual_release'
-                    ? 'Aparelho alugado ou sala: liberado só nos dias do aparelho.'
-                    : item.hint}
-                </small>
+                <small>{item.hint}</small>
               </button>
             ))}
           </div>
@@ -1540,7 +1577,7 @@ function ServiceEditor({
         <div className="svc-step">
           <ToggleRow
             title="Lembrar a cliente de voltar"
-            description="Depois de alguns dias do atendimento, a cliente recebe no WhatsApp um lembrete de manutenção com o botão Agendar. Não vai para quem já tem horário marcado."
+            description="Depois de alguns dias do atendimento, a cliente recebe no WhatsApp um lembrete de manutenção com o botão Agendar. É uma mensagem só: se ela não voltar, não repete. Não vai para quem já tem horário marcado."
             isSelected={maintDays != null}
             onChange={(on) =>
               pickMaint(on ? (maintDays ?? suggestedMaintenance(service.name) ?? 30) : null)

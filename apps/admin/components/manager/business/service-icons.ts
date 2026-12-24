@@ -23,7 +23,7 @@ const rules: [RegExp, LucideIcon][] = [
   [/piercing|furo/, Gem],
   [/massag|massot|drenag|relax/, HandHeart],
   [/quiropr|postur|coluna/, PersonStanding],
-  [/biomed|botox|preench|injet|harmoniz/, Syringe],
+  [/avancad|biomed|botox|preench|injet|harmoniz/, Syringe],
   [/corporal|corpo|spa/, Flower2],
   [/facial|pele|limpeza|estetic/, Flower2],
 ]

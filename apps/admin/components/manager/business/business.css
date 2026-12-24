@@ -1996,6 +1996,66 @@
 .svc-editor .qm-body {
   min-height: min(520px, 62dvh);
 }
+.svc-steps-wrap,
+.svc-steps-now {
+  display: block;
+}
+.svc-steps-now {
+  display: none;
+  margin-top: 8px;
+}
+/* Phone: every step visible at once, with no sideways scrolling. */
+@media (max-width: 650px) {
+  .svc-steps {
+    justify-content: space-between;
+    gap: 4px;
+    overflow: visible;
+  }
+  .svc-steps button {
+    flex: 0 1 auto;
+    padding: 4px;
+  }
+  .svc-steps button span {
+    display: none;
+  }
+  .svc-steps button i {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+  .svc-steps-now {
+    display: block;
+  }
+}
+/* Como agendar: only one can be chosen, shown by the round mark. */
+.access-pick.svc-mode button {
+  position: relative;
+  align-content: start;
+  padding-left: 44px;
+}
+.access-pick.svc-mode button i {
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--manager-muted);
+  border-radius: 50%;
+}
+.access-pick.svc-mode button[aria-checked='true'] i {
+  border: 6px solid var(--space-accent, #ec287a);
+  background: #fff;
+}
+.svc-cat {
+  display: grid;
+  gap: 8px;
+}
+.svc-cat-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
 .svc-step {
   display: grid;
   gap: 16px;
@@ -4554,6 +4614,9 @@
 .svc-cat-chips button[aria-pressed='true'] {
   border-color: hsl(var(--hue, 330) 80% 70%);
   background: hsl(var(--hue, 330) 70% 50% / 0.22);
+}
+.svc-cat-chips .svc-cat-other {
+  border-style: dashed;
 }
 .svc-cat-new {
   color: #ffe0a1;
