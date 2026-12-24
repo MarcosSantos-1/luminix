@@ -263,7 +263,8 @@ async function beforeAfter(
       ? await deps.storage.get(logoKey, !logoPrivate).catch(() => null)
       : null
   const [width, height] = formats[job.format].generate.split('x').map(Number) as [number, number]
-  const { stacked, windows } = await photoWindows(photos, width, height, style?.layout)
+  const titleBelow = style?.titlePosition === 'bottom'
+  const { stacked, windows } = await photoWindows(photos, width, height, style?.layout, titleBelow)
   const inputs: NonNullable<ImageRequest['inputs']> = [
     { name: 'layout.png', type: 'image/png', bytes: await windowTemplate(width, height, windows) },
   ]
@@ -280,6 +281,8 @@ async function beforeAfter(
       colors: `main ${palette.primary}, secondary ${palette.secondary}, accent ${palette.accent}`,
       hasLogo: Boolean(logo),
       signed: Boolean(style?.showBrand),
+      titleBelow,
+      smallTitle: style?.smallTitle,
       fix: again
         ? 'the two windows must stay whole, flat green, exactly where the layout guide has them.'
         : fix,

@@ -15,6 +15,7 @@ export async function photoWindows(
   width: number,
   height: number,
   layout?: 'stacked' | 'side',
+  titleBelow = false,
 ) {
   const ratios = await Promise.all(
     photos.map(async (bytes) => {
@@ -42,6 +43,8 @@ export async function photoWindows(
   const first = stacked
     ? { left: Math.round((width - w) / 2), top: Math.round(height * 0.19) }
     : { left: Math.round((width - 2 * w - gap) / 2), top: Math.round(height * 0.23) }
+  // The title goes under the photos: they move up to open room for it.
+  if (titleBelow) first.top = Math.round(height * 0.05)
   return {
     stacked,
     windows: [
@@ -136,6 +139,24 @@ function cornerRadius(window: Window & { pixels: number[] }, width: number) {
 }
 
 /**
+ * A photo shaped like its window fills it. One far from that shape (a standing photo beside a lying
+ * one) is shown whole over its own blur: cropping it could cut the treated area away.
+ */
+async function fitted(photo: Buffer, width: number, height: number) {
+  const upright = await sharp(photo).rotate().png().toBuffer()
+  const meta = await sharp(upright).metadata()
+  const apart = (meta.width ?? 1) / (meta.height ?? 1) / (width / height)
+  const filled = sharp(upright).resize(width, height, { fit: 'cover', position: 'centre' })
+  if (Math.max(apart, 1 / apart) <= 1.35) return filled.png().toBuffer()
+  const whole = await sharp(upright).resize(width, height, { fit: 'inside' }).png().toBuffer()
+  return filled
+    .blur(28)
+    .composite([{ input: whole, gravity: 'centre' }])
+    .png()
+    .toBuffer()
+}
+
+/**
  * Places the originals over the windows. The model's own edge is ragged, so each photo gets a
  * clean rounded cut that covers it. Null: draw again.
  */
@@ -154,9 +175,7 @@ export async function placePhotos(art: Buffer, photos: Buffer[]) {
       const cut = Buffer.from(
         `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" rx="${radius}"/></svg>`,
       )
-      const input = await sharp(photos[index]!)
-        .rotate()
-        .resize(width, height, { fit: 'cover', position: 'centre' })
+      const input = await sharp(await fitted(photos[index]!, width, height))
         .ensureAlpha()
         .composite([{ input: cut, blend: 'dest-in' }])
         .png()
@@ -179,6 +198,8 @@ export function comparisonPrompt(options: {
   colors: string
   hasLogo: boolean
   signed: boolean
+  titleBelow?: boolean
+  smallTitle?: boolean
   fix?: string
 }) {
   const where = options.stacked ? 'first the top one, then the bottom one' : 'left, then right'
@@ -189,7 +210,7 @@ export function comparisonPrompt(options: {
     `Business: ${options.business}. Brand colors: ${options.colors}. Never use bright green anywhere outside the two windows.`,
     'Frame each window elegantly, as part of the design. Integrate type, frames and decoration into one cohesive composition with depth, light and material: it must look designed as a whole, never like captions pasted over a background.',
     `Write EXACTLY these texts, each once, with these accents and spelling: ${options.texts.map((line) => `"${line}"`).join(', ')}. No other words, numbers or watermarks.`,
-    'The first text is the headline: one single lettering style for the whole phrase, well balanced, large, on one or two lines.',
+    `The first text is the headline: one single lettering style for the whole phrase, well balanced, ${options.smallTitle ? 'discreet and clearly smaller than usual' : 'large'}, on one or two lines, ${options.titleBelow ? 'BELOW the two windows' : 'above the two windows'}.`,
     options.texts.includes('Antes')
       ? `"Antes" and "Depois" are matching labels, each just outside its own window (${where}), never on top of the green.`
       : '',

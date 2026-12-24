@@ -128,11 +128,14 @@ export function imagePrompt(options: {
               '\n',
             )}\nNew prices very large and bold; previous prices ("de R$ …") small and struck through. Photography and decoration take at most a third of the piece and never compete with the price list.`
         : '',
-      'No other words, numbers, prices, phone numbers, logos or watermarks anywhere.',
+      brief.media.logoKey && !brief.request.minimal
+        ? `The business name is "${brief.business.name}".`
+        : '',
+      'No other words, numbers, prices, phone numbers, logos or watermarks anywhere, except the business name in the signature.',
       brief.request.minimal
         ? 'Clean and airy: no logo, no business name, no brand mark, no badge, tag, ribbon or label (never "Agenda aberta") and no extra words. Only the texts above, even if the scene description mentions others.'
         : brief.media.logoKey
-          ? 'One attached image is the business logo: sign the piece with it once, small, faithful to its shape and colors, without its white or solid background box, integrated into the design and never over any text. Do not invent another logo or brand mark.'
+          ? 'One attached image is the business logo: sign the piece with it once, small, faithful to its shape and colors, without its white or solid background box, integrated into the design and never over any text. If the logo is only a symbol without the name, write the business name beside it, exactly as given. Do not invent another logo or brand mark.'
           : 'Do not invent a logo or brand mark: sign only with the business name as text.',
       'Every letter of every word stays fully visible: people, petals and shapes never cover text, and text never overlaps other text.',
       brief.request.showQr
