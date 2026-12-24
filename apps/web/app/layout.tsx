@@ -8,6 +8,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next'
 import { GoogleAnalytics } from '../components/analytics/google-analytics'
 import { MetaPixel } from '../components/analytics/meta-pixel'
 import { ConnectionWatcher } from '../components/status/connection-watcher'
+import { cookieChoiceScript } from '../lib/cookie-consent-boot'
 import { SITE_URL } from '../lib/site'
 import './globals.css'
 
@@ -36,8 +37,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${display.variable} ${body.variable}`}>
+    // The script below adds an attribute to <html> before React takes over.
+    <html lang="pt-BR" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: cookieChoiceScript }} />
         {children}
         <ConnectionWatcher />
         <CookieNotice />

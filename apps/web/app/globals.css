@@ -235,6 +235,10 @@ input:focus-visible {
   font-size: 14px;
   line-height: 1.4;
 }
+/* Already chose: hidden until the browser reads the choice and removes the notice. */
+html[data-cookie-choice] .cookie-notice[data-pending] {
+  display: none;
+}
 .cookie-notice p {
   margin: 0;
 }

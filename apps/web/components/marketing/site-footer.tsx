@@ -8,7 +8,7 @@ export function SiteFooter() {
       <div className="footer-top">
         <div className="footer-brand">
           <Link href="/" aria-label="Luminix — início">
-            <Brand />
+            <Brand preload={false} />
           </Link>
           <p>
             Mais espaço para cuidar.

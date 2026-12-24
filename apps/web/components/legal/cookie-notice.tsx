@@ -12,10 +12,16 @@ import { GA_MEASUREMENT_ID, META_PIXEL_ID, isAnalyticsPath } from '../../lib/sit
 export function CookieNotice() {
   const state = useCookieState()
   const pathname = usePathname()
-  if (state !== 'none') return null
+  // 'pending' is the server HTML: waiting for the browser would make this the last thing painted.
+  if (state !== 'none' && state !== 'pending') return null
   const asks = Boolean(GA_MEASUREMENT_ID || META_PIXEL_ID) && isAnalyticsPath(pathname)
   return (
-    <aside className="cookie-notice" aria-label="Aviso de cookies">
+    <aside
+      className="cookie-notice"
+      aria-label="Aviso de cookies"
+      data-pending={state === 'pending' || undefined}
+      data-nosnippet
+    >
       <p>
         {asks ? (
           <>

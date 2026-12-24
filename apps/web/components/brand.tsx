@@ -1,6 +1,13 @@
 import Image from 'next/image'
 
-export function Brand({ variant = 'default' }: { variant?: 'default' | 'white' }) {
+export function Brand({
+  variant = 'default',
+  preload = true,
+}: {
+  variant?: 'default' | 'white'
+  /** Off for logos below the fold. */
+  preload?: boolean
+}) {
   return (
     <div className="brand">
       <Image
@@ -8,7 +15,9 @@ export function Brand({ variant = 'default' }: { variant?: 'default' | 'white' }
         width={2170}
         height={725}
         alt="Luminix"
-        priority
+        // Never drawn wider than this: without it the browser downloads the 3840px version.
+        sizes="142px"
+        priority={preload}
       />
     </div>
   )

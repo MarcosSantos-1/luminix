@@ -401,7 +401,7 @@ export function ClinicLinksView({
       </main>
       <footer className="clinic-links-foot">
         <Link href="https://luminix.beauty" aria-label="Site do Luminix">
-          <Brand variant="white" />
+          <Brand variant="white" preload={false} />
         </Link>
       </footer>
     </div>

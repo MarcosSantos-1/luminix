@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { COOKIE_KEY as KEY, COOKIE_MAX_AGE as YEAR } from './cookie-consent-boot'
 
 /**
  * Escolha de cookies da pessoa (LGPD): 'all' liga as estatísticas (Google Analytics e Pixel da Meta),
@@ -11,9 +12,7 @@ export type CookieChoice = 'all' | 'essential'
 /** 'pending' = ainda não leu o aparelho (servidor e primeira pintura). */
 export type CookieState = CookieChoice | 'none' | 'pending'
 
-const KEY = 'luminix:cookie-consent'
 const EVENT = 'luminix:cookie-consent-change'
-const YEAR = 365 * 86_400_000
 
 function read(): CookieState {
   try {

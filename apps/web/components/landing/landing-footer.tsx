@@ -8,7 +8,7 @@ export function LandingFooter() {
     <footer className="lp-footer">
       <div className="lp-footer-top">
         <div className="lp-footer-brand">
-          <Brand variant="white" />
+          <Brand variant="white" preload={false} />
           <p>Gestão para studios, salões, espaços e clínicas.</p>
         </div>
         <nav aria-label="Produto">
