@@ -85,9 +85,9 @@ describe('a partir de', () => {
         visit,
         cents,
       ])
-      return (await one('SELECT price_cents::text AS p FROM luminix.appointments WHERE id = $1', [
-        visit,
-      ])).p
+      return (
+        await one('SELECT price_cents::text AS p FROM luminix.appointments WHERE id = $1', [visit])
+      ).p
     }
     expect(await price(team.identity_id!, 18000)).toBe('18000')
     await expect(price(team.identity_id!, 9000)).rejects.toThrow('Price unavailable')

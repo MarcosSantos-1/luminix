@@ -652,6 +652,22 @@ describe('pagamento do atendimento pelo app', () => {
       payAmount: 'deposit',
     })
     expect(wrong.statusCode).toBe(400)
+    // "A partir de": only the deposit (on the starting price) goes through the app.
+    await asOwner(() =>
+      sql(`UPDATE luminix.services SET price_type = 'from' WHERE id = $1`, [special]),
+    )
+    const from = (payAmount: 'full' | 'deposit') =>
+      call('ana-online', 'POST', `/client/spaces/${slug}/appointments`, {
+        serviceId: special,
+        localStartsAt: `${day}T11:00`,
+        paymentMethod: 'pix',
+        payAmount,
+      })
+    expect((await from('full')).statusCode).toBe(400)
+    const partial = await from('deposit')
+    expect(partial.json()).not.toHaveProperty('error')
+    expect(partial.statusCode).toBe(201)
+    expect(partial.json().payment).toMatchObject({ kind: 'deposit', amountCents: 14800 })
   })
 
   it('keeps only the service deposit after a late cancel or a no-show', async () => {

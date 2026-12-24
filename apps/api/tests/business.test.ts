@@ -1235,6 +1235,80 @@ describe('atendimento pendente no início', () => {
   })
 })
 
+describe('a partir de no caixa', () => {
+  it('soma sinal e valor final, e a equipe só aumenta o valor', async () => {
+    const clinic = c('a')
+    const root = '/clinics/' + clinic.id
+    await db.exec('RESET ROLE')
+    await connection.query("SELECT set_config('luminix.clinic_id', $1, false)", [clinic.id])
+    const service = String(
+      (
+        await connection.query(
+          `INSERT INTO luminix.services (clinic_id, name, price_cents, price_type, duration_minutes)
+           VALUES ($1, 'Mechas no caixa', 10000, 'from', 60) RETURNING id`,
+          [clinic.id],
+        )
+      ).rows[0].id,
+    )
+    const visit = async (hoursAgo: number) =>
+      String(
+        (
+          await connection.query(
+            `INSERT INTO luminix.appointments (clinic_id, clinic_client_id, service_id, starts_at,
+               ends_at, status, booking_source, price_cents, deposit_cents, deposit_status,
+               deposit_due_at, deposit_confirmed_at)
+             VALUES ($1, $2, $3, now() - make_interval(hours => $4),
+               now() - make_interval(hours => $4) + interval '30 minutes', 'confirmed', 'manager',
+               10000, 10000, 'confirmed', now(), now()) RETURNING id`,
+            [clinic.id, clinic.client, service, hoursAgo],
+          )
+        ).rows[0].id,
+      )
+    const covered = await visit(30)
+    const raised = await visit(40)
+    await connection.query(
+      `INSERT INTO luminix.finance_entries (clinic_id, kind, amount_cents, occurred_on, description,
+         method, appointment_id, created_by_membership_id)
+       SELECT $1, 'income', 10000, luminix.clinic_today(), 'Sinal', 'pix', $2, id
+         FROM luminix.clinic_memberships WHERE clinic_id = $1 LIMIT 1`,
+      [clinic.id, covered],
+    )
+    await db.exec('SET ROLE luminix_api')
+    const finish = (user: string, id: string, extra = {}) =>
+      call(user, 'PUT', `${root}/appointments/${id}/complete`, {
+        supplies: [],
+        payment: null,
+        ...extra,
+      })
+    expect((await finish('reception-a', covered)).statusCode).toBe(200)
+    expect((await finish('reception-a', raised, { agreedPriceCents: 9000 })).statusCode).not.toBe(
+      200,
+    )
+    expect((await finish('reception-a', raised, { agreedPriceCents: 15000 })).statusCode).toBe(200)
+    const pending = async () =>
+      (await call('owner-a', 'GET', `${root}/finance`)).json().pending as {
+        appointmentId: string
+      }[]
+    expect((await pending()).find((item) => item.appointmentId === covered)).toMatchObject({
+      from: true,
+      paidCents: 10000,
+    })
+    const charge = await call('owner-a', 'PUT', `${root}/appointments/${covered}/charge`, {
+      agreedPriceCents: 18000,
+      payment: { amountCents: 8000, method: 'pix', description: 'Mechas' },
+    })
+    expect(charge.statusCode).toBe(200)
+    expect((await pending()).some((item) => item.appointmentId === covered)).toBe(false)
+    await db.exec('RESET ROLE')
+    const income = await connection.query(
+      'SELECT luminix.appointment_paid_cents($1, $2)::text AS cents',
+      [clinic.id, covered],
+    )
+    expect(income.rows[0]!.cents).toBe('18000')
+    await db.exec('SET ROLE luminix_api')
+  })
+})
+
 describe('home visits', () => {
   it('lets the space turn them on, per service, isolated by clinic', async () => {
     const base = `/clinics/${c('a').id}`

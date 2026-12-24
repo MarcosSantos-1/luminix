@@ -432,8 +432,7 @@ export default function BookingPage() {
   const fromDeposit =
     !pack && service?.priceType === 'from' && depositOnline && (depositCents ?? 0) >= MIN_ONLINE
   const payAmount: 'deposit' | 'full' =
-    fromDeposit ||
-    (depositOnline && (depositCents ?? 0) >= MIN_ONLINE && amount === 'deposit')
+    fromDeposit || (depositOnline && (depositCents ?? 0) >= MIN_ONLINE && amount === 'deposit')
       ? 'deposit'
       : 'full'
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
@@ -914,21 +913,21 @@ export default function BookingPage() {
                   </button>
                 )}
                 {!variable && (
-<button
-                  type="button"
-                  role="radio"
-                  aria-checked={payAmount === 'full'}
-                  onClick={() => setAmount('full')}
-                >
-                  <i className="ca-radio" aria-hidden />
-                  <Wallet size={20} aria-hidden />
-                  <span>
-                    <strong>Tudo agora</strong>
-                    <b>{formatMoney(price)}</b>
-                    <small>Nada a pagar no dia.</small>
-                  </span>
-                </button>
-)}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={payAmount === 'full'}
+                    onClick={() => setAmount('full')}
+                  >
+                    <i className="ca-radio" aria-hidden />
+                    <Wallet size={20} aria-hidden />
+                    <span>
+                      <strong>Tudo agora</strong>
+                      <b>{formatMoney(price)}</b>
+                      <small>Nada a pagar no dia.</small>
+                    </span>
+                  </button>
+                )}
               </div>
             </>
           ) : null}
@@ -1145,8 +1144,9 @@ export default function BookingPage() {
               <small>Sinal por Pix</small>
               <span>
                 {formatMoney(depositCents)}, direto para o espaço. Depois de confirmar você recebe o
-                código Pix. O restante{variable ? ' do valor final' : `, ${formatMoney(price - depositCents)},`} é
-                pago no dia.
+                código Pix. O restante
+                {variable ? ' do valor final' : `, ${formatMoney(price - depositCents)},`} é pago no
+                dia.
               </span>
             </li>
           ) : null}

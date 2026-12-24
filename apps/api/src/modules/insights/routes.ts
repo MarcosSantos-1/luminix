@@ -242,6 +242,8 @@ export async function insightsRoutes(
           promotion: Boolean(row.promotion_id),
           package: packageView(row.package, can.has('finance:manage')),
           priceAgreed: Boolean(row.price_agreed_at),
+          fromCents:
+            row.price_type === 'from' && !row.price_agreed_at ? toNumber(row.price_cents) : null,
           deposit: row.deposit_status
             ? {
                 cents: toNumber(row.deposit_cents),

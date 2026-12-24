@@ -241,6 +241,8 @@ export function CompleteVisit({
   // Agreed at R$ 0,00: nothing to charge, so no payment is asked.
   const free = variable && agreedCents === 0 && !item.paidCents
   const quote = !pk && isQuote(item) && !item.paid && !variable
+  // Already covered (a deposit or an earlier payment): nothing to ask unless the value goes up.
+  const settled = variable && (item.paidCents ?? 0) > 0 && agreedCents === item.paidCents
   const target = pk
     ? (pk.dueNowCents ?? 0)
     : variable
@@ -392,22 +394,25 @@ export function CompleteVisit({
     })
   }
 
-  const cents = !free && (mode === 'full' || mode === 'part') ? (parseMoney(cash) ?? 0) : 0
+  const cents =
+    !free && !settled && (mode === 'full' || mode === 'part') ? (parseMoney(cash) ?? 0) : 0
   const owedAfter = quote ? 0 : Math.max(0, target - cents)
   const payError =
     choosePlan && !packagePlan
       ? 'Informe como o pacote será pago.'
       : variable && (agreedCents == null || !agreed.trim())
         ? 'Informe o valor combinado do atendimento.'
-        : !charge || free || mode === 'later'
-          ? ''
-          : !mode
-            ? 'Informe se houve pagamento ou se fica para depois.'
-            : !cents
-              ? 'Informe quanto foi pago, ou escolha “Vai pagar depois”.'
-              : cents > ceiling
-                ? `O valor passa do que falta receber (${money(ceiling)}).`
-                : ''
+        : variable && (agreedCents ?? 0) < (item.paidCents ?? 0)
+          ? 'O valor não pode ficar abaixo do que já foi pago.'
+          : !charge || free || settled || mode === 'later'
+            ? ''
+            : !mode
+              ? 'Informe se houve pagamento ou se fica para depois.'
+              : !cents
+                ? 'Informe quanto foi pago, ou escolha “Vai pagar depois”.'
+                : cents > ceiling
+                  ? `O valor passa do que falta receber (${money(ceiling)}).`
+                  : ''
 
   function go(next: Step) {
     setError('')
@@ -668,7 +673,7 @@ export function CompleteVisit({
                   }
                   autoFocus={!agreed}
                   allowZero
-                  description="Definido pelo espaço no atendimento. Pago só aqui, nunca pelo app."
+                  description="Definido pelo espaço no atendimento. O que já foi pago é descontado."
                   value={agreed}
                   onChange={(value) => {
                     setAgreed(value)
@@ -679,9 +684,11 @@ export function CompleteVisit({
                 />
               </div>
             ) : null}
-            {free ? (
+            {free || settled ? (
               <p className="settings-muted" role="note">
-                Sem cobrança neste atendimento. É só continuar.
+                {free
+                  ? 'Sem cobrança neste atendimento. É só continuar.'
+                  : `Já está pago (${money(item.paidCents ?? 0)}). Se ficou mais caro, mude o valor final.`}
               </p>
             ) : (
               <>
@@ -1035,9 +1042,11 @@ export function CompleteVisit({
                     <strong>
                       {free
                         ? 'Sem cobrança'
-                        : cents
-                          ? `Recebe ${money(cents)} · ${methods.find((entry) => entry.id === method)?.label}`
-                          : 'Nada recebido agora'}
+                        : settled
+                          ? 'Já está pago'
+                          : cents
+                            ? `Recebe ${money(cents)} · ${methods.find((entry) => entry.id === method)?.label}`
+                            : 'Nada recebido agora'}
                     </strong>
                     <small>
                       {owedAfter && !quote

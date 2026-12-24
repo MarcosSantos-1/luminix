@@ -37,6 +37,8 @@ export function ChargeVisit({
   const agreedCents = variable ? parseMoney(agreed) : null
   // Agreed at R$ 0,00: nothing to charge, so no payment is asked.
   const free = variable && agreedCents === 0 && !paidSoFar
+  // Already covered (a deposit or an earlier payment): nothing to ask unless the value goes up.
+  const settled = variable && paidSoFar > 0 && agreedCents === paidSoFar
   const owed = pk
     ? (pk.dueNowCents ?? 0)
     : variable
@@ -49,7 +51,7 @@ export function ChargeVisit({
   const [method, setMethod] = useState('pix')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const charging = now && !free
+  const charging = now && !free && !settled
   const cents = charging ? (parseMoney(cash) ?? 0) : 0
 
   async function save() {
@@ -59,6 +61,10 @@ export function ChargeVisit({
           ? 'Informe o valor combinado, ou faça o check-in sem definir.'
           : 'Informe o valor combinado.',
       )
+      return
+    }
+    if (variable && (agreedCents ?? 0) < paidSoFar) {
+      setError('O valor não pode ficar abaixo do que já foi pago.')
       return
     }
     if (charging && !cents) {
@@ -98,9 +104,11 @@ export function ChargeVisit({
       onDone(
         intent === 'checkin'
           ? `${item.client} chegou${cents ? ` · ${money(cents)} recebido` : ''}.`
-          : free
-            ? `Atendimento de ${first} sem cobrança.`
-            : `Pagamento de ${money(cents)} de ${first} registrado.`,
+          : settled
+            ? `Valor final de ${first} confirmado.`
+            : free
+              ? `Atendimento de ${first} sem cobrança.`
+              : `Pagamento de ${money(cents)} de ${first} registrado.`,
       )
     } catch (caught) {
       setBusy(false)
@@ -144,7 +152,7 @@ export function ChargeVisit({
             }
             autoFocus
             allowZero
-            description="Quem define é o espaço. Este tipo de serviço é pago só aqui, nunca pelo app."
+            description="Quem define é o espaço. O que já foi pago é descontado."
             value={agreed}
             onChange={(value) => {
               setAgreed(value)
@@ -167,13 +175,15 @@ export function ChargeVisit({
         </div>
       )}
 
-      {free ? (
+      {free || settled ? (
         <p className="settings-muted" role="note">
-          Sem cobrança neste atendimento.
+          {free
+            ? 'Sem cobrança neste atendimento.'
+            : `Já está pago (${money(paidSoFar)}). Se ficou mais caro, mude o valor final.`}
         </p>
       ) : null}
 
-      {intent === 'checkin' && !free ? (
+      {intent === 'checkin' && !free && !settled ? (
         <div className="cv-choice" role="radiogroup" aria-label="Quando cobrar">
           {(
             [
@@ -264,7 +274,9 @@ export function ChargeVisit({
                 : 'Confirmar check-in'
               : free
                 ? 'Salvar sem cobrança'
-                : 'Confirmar pagamento'}
+                : settled
+                  ? 'Salvar valor final'
+                  : 'Confirmar pagamento'}
         </Button>
       </div>
     </section>

@@ -337,7 +337,7 @@ export function FinancePanel({
           : {}),
       })
       setAsking(null)
-      done(`${money(cents)} lançado como entrada.`)
+      done(cents ? `${money(cents)} lançado como entrada.` : 'Valor final confirmado.')
     } catch {
       setNotice({
         kind: 'error',
