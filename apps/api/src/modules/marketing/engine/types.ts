@@ -166,6 +166,8 @@ export type Direction = {
     background: string
     titlePosition: 'top' | 'bottom'
     labels: boolean
+    showBrand: boolean
+    showCta: boolean
     serif: boolean
     smallTitle: boolean
   }

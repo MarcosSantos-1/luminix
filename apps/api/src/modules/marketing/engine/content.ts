@@ -10,6 +10,8 @@ export function pieceTexts(brief: Brief, direction: Direction): string[] {
     return [
       brief.request.exactHeadline,
       ...(direction.comparison?.labels ? ['Antes', 'Depois'] : []),
+      ...(direction.comparison?.showCta ? [copy.cta || 'Saiba mais'] : []),
+      ...(direction.comparison?.showBrand && !brief.media.logoKey ? [brief.business.name] : []),
     ]
   const { facts } = brief
   if (brief.request.minimal)

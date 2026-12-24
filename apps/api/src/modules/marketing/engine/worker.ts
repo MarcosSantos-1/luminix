@@ -256,10 +256,16 @@ async function generate(
     const { beforeKey, afterKey } = job.brief.media
     if (!beforeKey || !afterKey) throw new Error('Missing comparison photo')
     const style = direction.comparison
+    const logo =
+      style?.showBrand && job.brief.media.logoKey
+        ? await deps.storage
+            .get(job.brief.media.logoKey, !job.brief.media.logoPrivate)
+            .catch(() => null)
+        : null
     const prompt = [
       'Generate a bespoke full-bleed abstract art background for a luxury beauty editorial, portrait 4:5. Design only the material and light, no letters, numbers, logos, people, faces, bodies, photographs, frames or mockups.',
       piece.imageBrief,
-      `Base tone ${style?.background}, accent ${style?.accent}. Rich layered material detail and dimensional highlights along both outer edges, with a quiet ${style?.titlePosition ?? 'top'} band for typography. The central area will be covered by two photographs.`,
+      `Base tone ${style?.background}, accent ${style?.accent}. Sweeping layered asymmetrical curves with deep tonal contrast, thin metallic edge highlights, pearlescent paper grain and dimensional shadows running along both outer margins. Keep the bottom right light for a brand signature, with a quiet ${style?.titlePosition ?? 'top'} band for typography. The central area will be covered by two photographs.`,
       'No flat solid fill. No typography. Abstract artwork only.',
       fix ?? '',
     ].join('\n')
@@ -278,6 +284,12 @@ async function generate(
         headline,
         style,
         artwork.data,
+        {
+          logo,
+          name: job.brief.business.name,
+          cta: direction.copy.cta || 'Saiba mais',
+          primary: job.brief.identity.primary,
+        },
       ),
       prompt,
     }

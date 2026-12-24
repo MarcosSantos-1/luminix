@@ -134,6 +134,8 @@ const ai: AiClient = {
             background: '#ffffff',
             titlePosition: 'top',
             labels: false,
+            showBrand: true,
+            showCta: true,
             serif: false,
             smallTitle: false,
           },
@@ -568,6 +570,13 @@ it('sends both originals, title and adjustment to direction and generates only t
   const id = result.json().id
   expect(id).toBeTruthy()
   const clinic = clinics.get('b')!
+  const logoKey = clinic + '/logo.webp'
+  files.set(
+    logoKey,
+    await sharp({ create: { width: 160, height: 80, channels: 3, background: '#00fe00' } })
+      .webp()
+      .toBuffer(),
+  )
   const beforeKey = clinic + '/before.webp',
     afterKey = clinic + '/after.webp'
   for (const [key, background] of [
@@ -591,7 +600,7 @@ it('sends both originals, title and adjustment to direction and generates only t
         exactHeadline: 'Lipo enzimático',
         instructions: 'Tire essa mulher da frente',
       }),
-      JSON.stringify({ beforeKey, afterKey }),
+      JSON.stringify({ beforeKey, afterKey, logoKey }),
     ],
   )
   await db.exec('SET ROLE luminix_api')
@@ -608,6 +617,11 @@ it('sends both originals, title and adjustment to direction and generates only t
   const pixels = await sharp(final).raw().toBuffer()
   expect(pixels[(740 * 1080 + 280) * 3]).toBeGreaterThan(230)
   expect(pixels[(740 * 1080 + 800) * 3 + 2]).toBeGreaterThan(230)
+  const pixel = (x: number, y: number) =>
+    Array.from(pixels.subarray((y * 1080 + x) * 3, (y * 1080 + x) * 3 + 3))
+  expect(pixel(801, 1234)[1]).toBeGreaterThan(235)
+  expect(pixel(801, 1234)[0]).toBeLessThan(20)
+  expect(Math.max(...pixel(125, 1234))).toBeLessThan(160)
 })
 
 it('groups panel redos under the original even after successive edits', async () => {
