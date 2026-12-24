@@ -20,12 +20,11 @@ import { siteLayout } from '@luminix/contracts/site-layout'
 import {
   defaultLinksBackground,
   dominantClinicCategory,
-  serviceCategoryArt,
+  serviceDisplayPhotos,
 } from '../../../lib/clinic-categories'
 import { Brand } from '../../../components/brand'
 import {
   allGalleryPhotos,
-  clinicServicePhotos,
   isEvaluation,
   publicLink,
   showcaseServices,
@@ -92,7 +91,7 @@ export function ClinicLinksView({
   const fit = background ? layout.bgFit : 'cover'
   const focus = { top: 'center top', center: 'center', bottom: 'center bottom' }[layout.bgFocus]
   const featured = layout.linksFeatured ? showcaseServices(clinic).slice(0, 6) : []
-  const photos = clinicServicePhotos(clinic)
+  const photos = serviceDisplayPhotos(clinic)
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
   const gallery = allGalleryPhotos(clinic)
   const links = resolveSiteLinks(clinic.links)
@@ -344,13 +343,9 @@ export function ClinicLinksView({
             </div>
             <div className="clinic-links-featured-row">
               {featured.map((service) => {
-                const photo = photos.get(service.id) || serviceCategoryArt(service)
+                const photo = photos.get(service.id)
                 return (
-                  <a
-                    key={service.id}
-                    href={`/c/${slug}/servicos`}
-                    className={`clinic-links-service${photos.get(service.id) ? '' : ' is-art'}`}
-                  >
+                  <a key={service.id} href={`/c/${slug}/servicos`} className="clinic-links-service">
                     <span className="clinic-links-service-photo">
                       {photo ? (
                         <Image src={photo} alt="" width={220} height={220} unoptimized />

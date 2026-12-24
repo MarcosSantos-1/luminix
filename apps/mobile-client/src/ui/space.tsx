@@ -48,7 +48,19 @@ export function useServices(all = false) {
     if (!slug) return
     let active = true
     void loadSpace(slug).then((found) => {
-      if (active) setResult({ slug, services: found?.clinic.services ?? [] })
+      if (!active) return
+      const photos = new Map(
+        [...(found?.clinic.featured ?? []), ...(found?.clinic.servicePhotos ?? [])].map((item) => [
+          item.serviceId,
+          item.photoUrl,
+        ]),
+      )
+      const services = (found?.clinic.services ?? []).map((service) => ({
+        ...service,
+        spaceCategory: found?.clinic.spaceCategory ?? found?.clinic.heroCategory,
+        photoUrl: photos.get(service.id) || service.photoUrl,
+      }))
+      setResult({ slug, services })
     })
     return () => {
       active = false

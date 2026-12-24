@@ -19,6 +19,7 @@ import {
   clinicCategories,
   dominantClinicCategory,
   type ClinicCategory,
+  serviceDisplayPhotos,
 } from '../../../lib/clinic-categories'
 import { demoOptions } from '../../../lib/preview-clinic'
 import { ClinicBookingButton } from './clinic-booking'
@@ -31,7 +32,6 @@ import { ClinicServices, ClinicWhatsAppButton } from './clinic-services'
 import { ClinicSpaceLink } from './clinic-space-link'
 import {
   allGalleryPhotos,
-  clinicServicePhotos,
   clinicTheme,
   publicLink,
   showcaseServices,
@@ -84,7 +84,7 @@ export function ClinicSiteView({
   const gallery = allGalleryPhotos(clinic)
   const layout = siteLayout(clinic.layout)
   const featured = showcaseServices(clinic)
-  const servicePhotos = clinicServicePhotos(clinic)
+  const servicePhotos = serviceDisplayPhotos(clinic)
   const contact = whatsappLink(clinic.whatsapp)
   const socials = (
     [

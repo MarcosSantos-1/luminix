@@ -138,7 +138,6 @@ export default function Home() {
   const [shelf, setShelf] = useState<{
     slug: string
     pinned: string[]
-    photos: Map<string, string>
   } | null>(null)
   // A new draw each time the app opens, the same while moving around in it.
   const [seed] = useState(() => 1 + Math.floor(Math.random() * 1_000_000))
@@ -168,11 +167,6 @@ export default function Home() {
         setShelf({
           slug,
           pinned: data?.clinic.clientApp?.services ?? [],
-          photos: new Map(
-            [...(data?.clinic.featured ?? []), ...(data?.clinic.servicePhotos ?? [])].flatMap(
-              ({ serviceId, photoUrl }) => (photoUrl ? [[serviceId, photoUrl] as const] : []),
-            ),
-          ),
         })
       if (active)
         setContact(
@@ -784,7 +778,6 @@ export default function Home() {
             seed,
           ).map((service, index) => {
             const dark = index === 0
-            const photo = shelf?.slug === space.summary.slug && shelf.photos.get(service.id)
             const art = serviceArt(service)
             return (
               <Press
@@ -813,14 +806,12 @@ export default function Home() {
                     backgroundColor: dark ? 'rgba(255,255,255,0.12)' : palette.light,
                   }}
                 >
-                  {photo ? (
+                  {art ? (
                     <Image
-                      source={{ uri: photo }}
+                      source={art}
                       resizeMode="cover"
                       style={{ width: '100%', height: '100%' }}
                     />
-                  ) : art ? (
-                    <Image source={art} resizeMode="contain" style={{ width: 104, height: 104 }} />
                   ) : (
                     <Text
                       style={{

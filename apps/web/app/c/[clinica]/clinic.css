@@ -1190,12 +1190,6 @@
   font-weight: 750;
   letter-spacing: -0.06em;
 }
-.clinic-service-illustration img {
-  height: auto;
-  max-width: 80%;
-  max-height: 84px;
-  object-fit: contain;
-}
 .clinic-demo-debugger {
   position: fixed;
   right: max(14px, env(safe-area-inset-right));
@@ -1371,12 +1365,6 @@ button.clinic-button {
 }
 .clinic-site .clinic-service:hover .clinic-service-mark img {
   transform: scale(1.05);
-}
-.clinic-site .clinic-service-illustration img {
-  width: 78%;
-  height: 78%;
-  max-height: 110px;
-  object-fit: contain;
 }
 .clinic-site .clinic-service-copy {
   justify-content: center;
@@ -2016,11 +2004,6 @@ button.clinic-button {
   height: 100%;
   object-fit: cover;
 }
-.clinic-links-service.is-art .clinic-links-service-photo img {
-  width: 70%;
-  height: 70%;
-  object-fit: contain;
-}
 .clinic-links-service strong {
   padding: 0 4px;
   font-size: 13px;
@@ -2599,10 +2582,6 @@ button.clinic-button {
 }
 .clinic-sheet-photo img {
   object-fit: cover;
-}
-.clinic-sheet-photo.is-art img {
-  object-fit: contain;
-  padding: 12%;
 }
 .clinic-sheet-close {
   position: absolute;

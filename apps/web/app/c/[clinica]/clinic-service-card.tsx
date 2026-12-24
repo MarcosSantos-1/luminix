@@ -17,10 +17,7 @@ export function ClinicServiceCard({
   const art = photoUrl || serviceCategoryArt(service)
   return (
     <article className="clinic-service">
-      <div
-        className={`clinic-service-mark${photoUrl ? '' : ' clinic-service-illustration'}`}
-        aria-hidden="true"
-      >
+      <div className="clinic-service-mark" aria-hidden="true">
         {art ? (
           <Image src={art} alt="" width={320} height={320} unoptimized />
         ) : (

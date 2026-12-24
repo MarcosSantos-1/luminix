@@ -120,7 +120,7 @@ function ServiceSheet({
           aria-label={service.name}
           onClick={(event) => event.stopPropagation()}
         >
-          <div className={`clinic-sheet-photo${photo ? '' : ' is-art'}`}>
+          <div className="clinic-sheet-photo">
             {art ? (
               <Image src={art} alt="" fill sizes="(max-width: 600px) 100vw, 560px" unoptimized />
             ) : null}

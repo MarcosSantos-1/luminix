@@ -6,9 +6,9 @@ import { ClinicCatalogHeader, ClinicTopNav } from '../clinic-nav'
 import { ClinicServices, ClinicWhatsAppButton } from '../clinic-services'
 import { ClinicPackages } from '../clinic-packages'
 import { loadPublicClinic } from '../../../../lib/load-public-clinic'
+import { serviceDisplayPhotos } from '../../../../lib/clinic-categories'
 import {
   bookableServices,
-  clinicServicePhotos,
   clinicTheme,
   groupServices,
   whatsappLink,
@@ -32,7 +32,7 @@ export default async function ServiceCatalog({
   const themeQuery = theme ? `?tema=${theme}` : ''
   if (!clinic) notFound()
   const groups = groupServices(bookableServices(clinic.services))
-  const photos = clinicServicePhotos(clinic)
+  const photos = serviceDisplayPhotos(clinic)
   const promos = bookableServices(clinic.services).filter(
     (service) => service.promoPercent && service.promoPriceCents != null,
   )

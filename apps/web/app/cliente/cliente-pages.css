@@ -234,12 +234,7 @@
   object-fit: cover;
   transition: transform 0.5s var(--ease);
 }
-.ca-rail-art img[data-category-art] {
-  object-fit: contain;
-  padding: 6px;
-  box-sizing: border-box;
-}
-.ca-rail-card:hover .ca-rail-art img:not([data-category-art]) {
+.ca-rail-card:hover .ca-rail-art img {
   transform: scale(1.07);
 }
 .ca-rail-art b {

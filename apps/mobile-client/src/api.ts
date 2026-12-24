@@ -27,6 +27,9 @@ export type HomeService = {
 }
 
 export type Service = {
+  spaceCategory?: string | null
+  audience?: 'men' | 'women'
+  photoUrl?: string | null
   id: string
   name: string
   category: string
@@ -63,6 +66,8 @@ export async function loadSpace(slug: string) {
   return get<{
     summary: SpaceSummary
     clinic: {
+      spaceCategory?: string | null
+      heroCategory?: string | null
       services: Service[]
       whatsapp?: string | null
       homeService?: HomeService | null

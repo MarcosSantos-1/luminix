@@ -1,4 +1,11 @@
-import { isEvaluation, type PublicService } from './public-clinic.ts'
+import { categoryForService, servicePhotoKey } from '@luminix/contracts/service-photo'
+export { categoryForService }
+import {
+  isEvaluation,
+  clinicServicePhotos,
+  type PublicClinic,
+  type PublicService,
+} from './public-clinic.ts'
 
 export const clinicCategories = {
   cabelo: { label: 'Cabeleireiro feminino', hero: '/clinic/demo-portrait.webp' },
@@ -23,37 +30,6 @@ export const clinicCategories = {
 } as const
 
 export type ClinicCategory = keyof typeof clinicCategories
-
-function normalize(text: string) {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-}
-
-export function categoryForService({
-  category,
-  name,
-}: Pick<PublicService, 'category' | 'name'>): ClinicCategory | null {
-  const label = normalize(category)
-  if (/tatuag|tattoo/.test(label)) return 'tatuagem'
-  if (/piercing/.test(label)) return 'piercing'
-  if (/sobrancelha/.test(label)) return 'sobrancelhas'
-  if (/cilio/.test(label)) return 'cilios'
-  if (/barbear|barbeiro/.test(label)) return 'barbearia'
-  if (/cabel|capilar/.test(label))
-    return /\b(masculin\w*|barba|barbear\w*|fade|navalh\w*)\b/.test(normalize(name))
-      ? 'barbearia'
-      : 'cabelo'
-  if (/unha|nail|manicure|pedicure/.test(label)) return 'unhas'
-  if (/depil/.test(label)) return 'depilacao'
-  if (/quiropr/.test(label)) return 'quiropraxia'
-  if (/massag|massoterap/.test(label)) return 'massoterapia'
-  if (/avancad|biomedic|harmoniza/.test(label)) return 'estetica-avancada'
-  if (/facial/.test(label)) return 'estetica-facial'
-  if (/corporal/.test(label)) return 'estetica-corporal'
-  return null
-}
 
 export function dominantClinicCategory(services: PublicService[]): ClinicCategory | null {
   const counts = new Map<ClinicCategory, number>()
@@ -84,10 +60,11 @@ export function spaceCategoryOf(clinic: {
  * the space (aesthetics: the skin cleansing photo); the space's own photo always wins upstream.
  */
 export function serviceCategoryArt(service: PublicService, spaceCategory?: ClinicCategory | null) {
-  const category =
-    isEvaluation(service) && spaceCategory ? spaceCategory : categoryForService(service)
-  if (!category) return null
-  return `/clinic/categories/${category === 'barbearia' ? 'cabelo' : category}.webp`
+  const key =
+    isEvaluation(service) && spaceCategory
+      ? servicePhotoKey({ category: spaceCategory, name: '' })
+      : servicePhotoKey(service, spaceCategory)
+  return key ? `/clinic/categories/${key}.webp` : null
 }
 
 const linksBackgrounds: Record<ClinicCategory, string> = {
@@ -113,4 +90,14 @@ export function defaultLinksBackground(category: string | null | undefined) {
       ? linksBackgrounds[category as ClinicCategory]
       : 'salao-flores'
   return `/clinic/hero-bg/${id}.webp`
+}
+
+/** Keep the public gallery limited to uploads while filling service cards and detail sheets. */
+export function serviceDisplayPhotos(clinic: PublicClinic) {
+  const photos = clinicServicePhotos(clinic)
+  const category = spaceCategoryOf(clinic)
+  for (const service of clinic.services) {
+    if (!photos.get(service.id)) photos.set(service.id, serviceCategoryArt(service, category))
+  }
+  return photos
 }

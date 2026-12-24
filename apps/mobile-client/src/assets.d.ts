@@ -7,3 +7,8 @@ declare module '*.webp' {
   const id: number
   export default id
 }
+
+declare module '*.jpg' {
+  const id: number
+  export default id
+}

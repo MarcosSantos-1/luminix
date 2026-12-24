@@ -418,8 +418,8 @@ export default function Services() {
                 {serviceArt(service) ? (
                   <Image
                     source={serviceArt(service)!}
-                    resizeMode="contain"
-                    style={{ width: 58, height: 58 }}
+                    resizeMode="cover"
+                    style={{ width: 62, height: 62, borderRadius: 20 }}
                   />
                 ) : (
                   <Icon name="star" size={24} color={palette.accent} />

@@ -496,14 +496,7 @@ export function HomeView({
                   )}
                   <span className="ca-rail-art" aria-hidden>
                     {image ? (
-                      <Image
-                        src={image}
-                        alt=""
-                        width={160}
-                        height={110}
-                        data-category-art={photo ? undefined : true}
-                        unoptimized
-                      />
+                      <Image src={image} alt="" width={160} height={110} unoptimized />
                     ) : (
                       <b>{service.name.slice(0, 1)}</b>
                     )}
