@@ -7,7 +7,7 @@ import { MoneyField } from '@/components/ui/fields'
 import { money, moneyInput, parseMoney } from '../business/format'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import { methods, payment } from './complete-visit'
-import { needsAgreedPrice, serviceTitle, type AppointmentView } from './model'
+import { canSetFinalPrice, serviceTitle, type AppointmentView } from './model'
 
 /**
  * Money at the desk outside "Concluir": at check-in (where "a combinar"/"a partir de" get their
@@ -29,7 +29,7 @@ export function ChargeVisit({
 }) {
   const due = payment(item)
   const pk = item.package ?? null
-  const variable = needsAgreedPrice(item)
+  const variable = canSetFinalPrice(item)
   const paidSoFar = item.paidCents ?? 0
   const [agreed, setAgreed] = useState(
     variable && item.priceType === 'from' ? moneyInput(item.priceCents ?? 0) : '',
@@ -71,8 +71,14 @@ export function ChargeVisit({
     }
     setBusy(true)
     setError('')
+    // "A partir de" left at the starting price with nothing paid now: it stays open.
+    const untouched =
+      item.priceType === 'from' &&
+      !item.priceAgreed &&
+      !charging &&
+      agreedCents === (item.priceCents ?? 0)
     const body = {
-      ...(variable && agreedCents != null ? { agreedPriceCents: agreedCents } : {}),
+      ...(variable && agreedCents != null && !untouched ? { agreedPriceCents: agreedCents } : {}),
       ...(cents
         ? {
             payment: {

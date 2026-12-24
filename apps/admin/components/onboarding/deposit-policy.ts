@@ -24,11 +24,11 @@ export function serviceNeedsDeposit(service: Service, preferences: Payload['pref
 }
 
 /**
- * What this service asks as a deposit, in cents. Null when it cannot be known yet: no fixed
- * price or no usable percent.
+ * What this service asks as a deposit, in cents. Null when it cannot be known yet: no price
+ * ("sob consulta") or no usable percent. "A partir de" counts on the starting price.
  */
 export function depositAmountCents(service: Service, clinicPercent: number | undefined) {
-  if (service.priceType !== 'fixed' || service.priceCents <= 0) return null
+  if (service.priceType === 'quote' || service.priceCents <= 0) return null
   if (service.depositMode === 'fixed' && service.depositCents != null && service.depositCents > 0)
     return Math.min(service.priceCents, service.depositCents)
   const percent = service.depositMode === 'percent' ? service.depositPercent : clinicPercent

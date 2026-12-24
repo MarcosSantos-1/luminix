@@ -489,7 +489,8 @@ export default function AgendaPage() {
                 {open.onlinePayment.kind === 'deposit' && open.priceCents > open.paidCents ? (
                   <small>
                     {' '}
-                    Falta {formatMoney(open.priceCents - open.paidCents)}, pago no espaço no dia.
+                    Falta{open.priceType === 'from' && !open.priceAgreed ? ' a partir de' : ''}{' '}
+                    {formatMoney(open.priceCents - open.paidCents)}, pago no espaço no dia.
                   </small>
                 ) : null}
                 {canChange ? (

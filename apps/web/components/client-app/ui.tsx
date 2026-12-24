@@ -264,7 +264,8 @@ export function depositOf(
   policy: BookingPolicy | null,
   offer?: number | { percent?: number | null; cents?: number | null } | null,
 ) {
-  if (service.priceType !== 'fixed') return null
+  // "A partir de" takes its deposit from the starting price.
+  if (service.priceType === 'quote') return null
   if (policy && !policy.deposit?.serviceIds.includes(service.id)) return null
   const price = effectivePrice(service as PublicService)
   if (price <= 0) return null

@@ -90,6 +90,7 @@ type Row = {
   account_photo?: boolean
   package?: AppointmentPackage | null
   price_agreed_at?: string | null
+  from_cents?: number | null
   at_home?: boolean
   home_address?: string | null
   home_fee_cents?: number | null
@@ -210,6 +211,7 @@ function toView(row: Row): AppointmentView {
     package: row.package ?? null,
     requestedPackage: row.requested_package ?? null,
     priceAgreed: Boolean(row.price_agreed_at),
+    fromCents: row.from_cents ?? null,
     deposit:
       row.deposit_status && row.deposit_due_at
         ? {

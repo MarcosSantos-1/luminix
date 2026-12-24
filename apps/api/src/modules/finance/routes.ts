@@ -123,7 +123,8 @@ export async function financeRoutes(
           // Completed appointments without an income entry yet ("a lançar"). Free ones (avaliação,
           // cortesia) have nothing to receive; "a combinar" ones ask the amount when recorded.
           connection.query(
-            `SELECT a.id, a.starts_at, a.price_cents, s.price_type, c.display_name AS client,
+            `SELECT a.id, a.starts_at, a.price_cents, s.price_type, a.price_agreed_at,
+                    c.display_name AS client,
                     s.name AS service, luminix.appointment_paid_cents(a.clinic_id, a.id) AS paid_cents
                FROM luminix.appointments a
                JOIN luminix.clinic_clients c ON c.clinic_id = a.clinic_id AND c.id = a.clinic_client_id
@@ -133,9 +134,12 @@ export async function financeRoutes(
                 -- "A combinar" agreed at zero has nothing to receive.
                 AND (coalesce(a.price_cents, 0) > 0
                   OR (s.price_type = 'quote' AND a.price_agreed_at IS NULL))
-                -- Not paid yet, or paid in part ("a combinar": until something is received).
-                AND luminix.appointment_paid_cents(a.clinic_id, a.id)
+                -- Not paid yet, or paid in part ("a combinar": until something is received). A deposit
+                -- covering an "a partir de" starting price still waits for the final amount.
+                AND (luminix.appointment_paid_cents(a.clinic_id, a.id)
                   < greatest(coalesce(a.price_cents, 0), 1)
+                  OR (s.price_type = 'from' AND a.price_agreed_at IS NULL
+                    AND a.deposit_status = 'confirmed'))
               ORDER BY a.starts_at DESC LIMIT 50`,
             [tenant.clinicId],
           ),
@@ -292,6 +296,8 @@ export async function financeRoutes(
             paidCents: toNumber(row.paid_cents),
             // "A combinar": there is no agreed price yet, the amount is typed when recording.
             quote: row.price_type === 'quote' && toNumber(row.price_cents) === 0,
+            // "A partir de" without the final amount: asked when recording, from this value up.
+            from: row.price_type === 'from' && !row.price_agreed_at,
             client: String(row.client),
             service: String(row.service),
           })),

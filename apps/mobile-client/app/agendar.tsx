@@ -329,16 +329,19 @@ export default function Book() {
     price,
     rule?.cents ?? Math.max(1, Math.round((price * (rule?.percent ?? 0)) / 100)),
   )
+  // "A partir de": only the deposit can be paid ahead, the final price comes at the visit.
+  const fromDeposit =
+    !pack && service?.priceType === 'from' && Boolean(rule?.online) && deposit >= 50
   const payInApp = pack
     ? Boolean(packages?.payment.app)
-    : Boolean(priced && !variable && !free && current?.inAppPayments && !moving)
+    : Boolean(priced && (!variable || fromDeposit) && !free && current?.inAppPayments && !moving)
   const allowLocal = pack ? Boolean(packages?.payment.clinic) : !rule?.online
   const method = !payInApp
     ? 'local'
     : !allowLocal && selectedMethod === 'local'
       ? 'pix'
       : selectedMethod
-  const payAmount = rule?.online && deposit >= 50 ? amount : 'full'
+  const payAmount = fromDeposit ? 'deposit' : rule?.online && deposit >= 50 ? amount : 'full'
   const flow: Stage[] = [
     ...(moving || ownPack ? [] : (['service'] as Stage[])),
     ...(chooseProfessional && !moving ? (['pro'] as Stage[]) : []),
@@ -1078,7 +1081,7 @@ export default function Book() {
         {view === 'pay' && start && payInApp && (
           <Enter key="pay" style={{ gap: 12 }}>
             <StepTitle index={number('pay')}>Pagamento</StepTitle>
-            {rule?.online && deposit >= 50 && (
+            {rule?.online && deposit >= 50 && !fromDeposit && (
               <Button
                 label={
                   payAmount === 'deposit'
@@ -1088,6 +1091,12 @@ export default function Book() {
                 palette={palette}
                 onPress={() => setAmount(payAmount === 'deposit' ? 'full' : 'deposit')}
               />
+            )}
+            {fromDeposit && (
+              <Text style={type.body}>
+                Agora você paga só o sinal de {money(deposit)}. O restante do valor final é pago no
+                espaço.
+              </Text>
             )}
             {methods
               .filter((item) => allowLocal || item.value !== 'local')

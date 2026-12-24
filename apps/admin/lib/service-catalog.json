@@ -2,266 +2,287 @@
   {
     "categoria": "Estética facial",
     "nome": "Limpeza de pele profunda",
-    "descricao": "Higienização, esfoliação, extração e máscara conforme avaliação da pele.",
+    "descricao": "Higienização, esfoliação, extração e máscara. Ajuda a remover cravos e impurezas e a controlar a oleosidade, deixando a pele mais lisa.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 160
   },
   {
     "categoria": "Estética facial",
     "nome": "Limpeza de pele",
-    "descricao": "Higienização e cuidados faciais essenciais, sem extrações extensas.",
+    "descricao": "Higienização e cuidados essenciais, sem extrações extensas. Indicada para manter a pele limpa, fresca e preparada entre as limpezas profundas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Estética facial",
     "nome": "Peeling químico superficial",
-    "descricao": "Aplicação de ácido superficial conforme avaliação profissional.",
+    "descricao": "Ácido suave aplicado no rosto para renovar a superfície da pele. Indicado para melhorar manchas leves, textura, oleosidade e viço.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Estética facial",
     "nome": "Peeling de diamante",
-    "descricao": "Esfoliação mecânica superficial para renovação da pele.",
+    "descricao": "Esfoliação com ponteira que remove células mortas. Indicado para suavizar a textura, desobstruir poros e dar mais luminosidade.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Estética facial",
     "nome": "Hidratação facial",
-    "descricao": "Protocolo para hidratar a pele e melhorar o conforto cutâneo.",
+    "descricao": "Ativos hidratantes aplicados no rosto. Indicada para pele seca, repuxando ou sem viço, devolvendo maciez e conforto.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Estética facial",
     "nome": "Microagulhamento facial",
-    "descricao": "Procedimento com microagulhas conforme indicação e habilitação profissional.",
+    "descricao": "Microagulhas que estimulam a renovação e o colágeno. Ajuda a melhorar marcas de acne, poros, linhas finas e firmeza.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Estética facial",
     "nome": "Radiofrequência facial",
-    "descricao": "Sessão facial com equipamento de radiofrequência conforme avaliação.",
+    "descricao": "Aquecimento controlado da pele com aparelho. Indicada para melhorar firmeza, flacidez leve e linhas finas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética facial",
     "nome": "Massagem facial",
-    "descricao": "Manobras de relaxamento para rosto e região cervical.",
+    "descricao": "Manobras no rosto e pescoço. Ajuda a relaxar a musculatura, aliviar a tensão e deixar a aparência mais descansada.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Estética facial",
     "nome": "Dermaplaning",
-    "descricao": "Esfoliação superficial e remoção de pelos finos do rosto conforme avaliação da pele.",
+    "descricao": "Lâmina própria que remove células mortas e a penugem do rosto. Indicado para alisar a pele e ajudar a maquiagem a assentar melhor.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Estética facial",
     "nome": "Peeling ultrassônico",
-    "descricao": "Higienização facial com equipamento de peeling ultrassônico e finalização.",
+    "descricao": "Espátula ultrassônica que solta impurezas com suavidade. Indicado para limpar poros e reduzir oleosidade, inclusive em peles sensíveis.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Estética facial",
     "nome": "Revitalização facial",
-    "descricao": "Protocolo de cuidados faciais com ativos e máscara selecionados para a pele.",
+    "descricao": "Combinação de ativos e máscara escolhidos para a pele. Indicada para recuperar o viço de uma pele cansada ou opaca.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Estética facial",
     "nome": "Máscara facial personalizada",
-    "descricao": "Aplicação de máscara facial escolhida conforme avaliação da pele.",
+    "descricao": "Máscara escolhida conforme a necessidade da pele. Ajuda a hidratar, acalmar ou controlar a oleosidade em pouco tempo.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 70
   },
   {
     "categoria": "Estética facial",
     "nome": "Drenagem linfática facial",
-    "descricao": "Manobras suaves de drenagem no rosto conforme avaliação individual.",
+    "descricao": "Movimentos suaves que conduzem o líquido retido no rosto. Indicada para reduzir inchaço, inclusive ao redor dos olhos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Estética facial",
     "nome": "Fototerapia facial com LED",
-    "descricao": "Aplicação de LED em protocolo facial definido pelo profissional.",
+    "descricao": "Luz de LED aplicada no rosto. Usada como apoio para controlar a acne, acalmar a pele e estimular a renovação.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Estética facial",
     "nome": "Ultrassom microfocado: rosto completo",
-    "descricao": "Sessão facial com ultrassom microfocado. Valor e tempo ajustáveis conforme a área e o planejamento profissional.",
+    "descricao": "Ultrassom focado em camadas profundas do rosto. Indicado para estimular colágeno e melhorar a flacidez, com resultado gradual.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1500
   },
   {
     "categoria": "Estética facial",
     "nome": "Ultrassom microfocado: papada",
-    "descricao": "Sessão localizada na região da papada, conforme avaliação profissional.",
+    "descricao": "Ultrassom focado na região abaixo do queixo. Indicado para melhorar a flacidez e o contorno da papada.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 650
   },
   {
     "categoria": "Estética facial",
     "nome": "Ultrassom microfocado: pescoço e colo",
-    "descricao": "Sessão de ultrassom microfocado para pescoço e colo, conforme avaliação.",
+    "descricao": "Ultrassom focado no pescoço e no colo. Indicado para estimular colágeno e melhorar flacidez e linhas da região.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1000
   },
   {
     "categoria": "Estética facial",
     "nome": "Limpeza de pele com vapor de ozônio",
-    "descricao": "Limpeza facial com etapa de emoliência por vapor ozonizado, conforme protocolo profissional.",
+    "descricao": "Limpeza com vapor ozonizado para amolecer cravos. Indicada para peles oleosas ou com acne, facilitando a extração.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética facial",
     "nome": "Criofrequência facial",
-    "descricao": "Sessão de criofrequência facial conforme avaliação profissional.",
+    "descricao": "Frio e radiofrequência combinados no rosto. Indicada para melhorar firmeza, flacidez e contorno facial.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 220
   },
   {
+    "categoria": "Estética facial",
+    "nome": "Peeling coreano",
+    "descricao": "Esfoliação com ativos que renovam a pele sem descamação forte. Indicado para melhorar viço, textura, poros e manchas leves.",
+    "duracao_minutos": 60,
+    "preco_sugerido_brl": 200
+  },
+  {
+    "categoria": "Estética facial",
+    "nome": "Hidratação labial (hydra gloss)",
+    "descricao": "Ativos hidratantes aplicados nos lábios sem preenchimento. Indicada para lábios ressecados, dando brilho e cor mais viva.",
+    "duracao_minutos": 45,
+    "preco_sugerido_brl": 120
+  },
+  {
     "categoria": "Estética corporal",
     "nome": "Drenagem linfática corporal",
-    "descricao": "Manobras manuais de drenagem conforme avaliação individual.",
+    "descricao": "Manobras suaves que conduzem o líquido retido. Indicada para reduzir inchaço e a sensação de peso, muito usada em pós-operatório liberado.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Estética corporal",
     "nome": "Massagem modeladora",
-    "descricao": "Manobras corporais intensas com foco em regiões selecionadas.",
+    "descricao": "Massagem firme e ritmada em áreas escolhidas. Ajuda a ativar a circulação e melhorar o contorno e o aspecto da celulite.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 170
   },
   {
     "categoria": "Estética corporal",
     "nome": "Criolipólise por área",
-    "descricao": "Aplicação por área com equipamento específico, conforme avaliação.",
+    "descricao": "Resfriamento controlado de uma área com aparelho. Indicada para reduzir gordura localizada que resiste à dieta, com resultado gradual.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 480
   },
   {
     "categoria": "Estética corporal",
     "nome": "Radiofrequência corporal",
-    "descricao": "Sessão com equipamento aplicada à área corporal selecionada.",
+    "descricao": "Aquecimento controlado da pele com aparelho. Indicada para melhorar flacidez, firmeza e o aspecto da celulite.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Estética corporal",
     "nome": "Ultrassom estético",
-    "descricao": "Aplicação de ultrassom estético em região definida.",
+    "descricao": "Ondas de ultrassom em uma região definida. Indicado como apoio no tratamento de gordura localizada e celulite.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética corporal",
     "nome": "Esfoliação corporal",
-    "descricao": "Renovação superficial da pele com esfoliação e finalização hidratante.",
+    "descricao": "Esfoliação do corpo com finalização hidratante. Indicada para remover células mortas, deixar a pele macia e ajudar a evitar pelos encravados.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Estética corporal",
     "nome": "Limpeza de pele nas costas",
-    "descricao": "Higienização, esfoliação e extração na região das costas conforme avaliação.",
+    "descricao": "Higienização, esfoliação e extração nas costas. Indicada para cravos, oleosidade e espinhas na região.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 190
   },
   {
     "categoria": "Estética corporal",
     "nome": "Endermoterapia",
-    "descricao": "Sessão corporal com equipamento de sucção conforme avaliação da região.",
+    "descricao": "Aparelho que faz sucção e rolamento na pele. Indicada para melhorar o aspecto da celulite, a circulação e o contorno.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 160
   },
   {
     "categoria": "Estética corporal",
     "nome": "Criofrequência corporal",
-    "descricao": "Aplicação de equipamento de criofrequência em área corporal definida.",
+    "descricao": "Frio e radiofrequência combinados em uma área do corpo. Indicada para melhorar flacidez e gordura localizada.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 240
   },
   {
     "categoria": "Estética corporal",
     "nome": "Corrente russa corporal",
-    "descricao": "Sessão de eletroestimulação em região selecionada conforme avaliação.",
+    "descricao": "Estímulos elétricos que contraem o músculo. Indicada para ajudar a tonificar glúteos, abdômen e coxas.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 110
   },
   {
     "categoria": "Estética corporal",
     "nome": "Pressoterapia",
-    "descricao": "Sessão com equipamento de compressão sequencial conforme avaliação individual.",
+    "descricao": "Botas ou mangas que inflam em sequência. Indicada para aliviar pernas cansadas e reduzir o inchaço.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Estética corporal",
     "nome": "Manta térmica",
-    "descricao": "Sessão com manta térmica conforme protocolo e avaliação do profissional.",
+    "descricao": "Manta que aquece o corpo de forma controlada. Ajuda a relaxar e é usada junto a protocolos de ativos corporais.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 80
   },
   {
     "categoria": "Estética corporal",
     "nome": "Hidratação corporal",
-    "descricao": "Aplicação de produtos hidratantes e finalização corporal.",
+    "descricao": "Produtos hidratantes e finalização no corpo. Indicada para pele seca ou áspera, devolvendo maciez e viço.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Estética corporal",
     "nome": "Banho de lua",
-    "descricao": "Clareamento dos pelos corporais com cuidados de esfoliação e hidratação, conforme protocolo.",
+    "descricao": "Clareamento dos pelos do corpo com esfoliação e hidratação. Indicado para disfarçar os pelos e realçar o bronzeado.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética corporal",
     "nome": "Ultrassom microfocado corporal por área",
-    "descricao": "Sessão corporal por área. Ajuste o valor conforme o equipamento e o planejamento profissional.",
+    "descricao": "Ultrassom focado em camadas profundas do corpo. Indicado para estimular colágeno e melhorar flacidez na área, com resultado gradual.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1200
   },
   {
     "categoria": "Estética corporal",
     "nome": "Pump Up: vacuoterapia de glúteos",
-    "descricao": "Sessão de vacuoterapia com ventosas específicas para glúteos.",
+    "descricao": "Vácuo com ventosas nos glúteos. Ajuda a ativar a circulação e melhorar o contorno e o aspecto da pele, com efeito temporário.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Estética corporal",
     "nome": "Corrente Aussie corporal",
-    "descricao": "Sessão de eletroestimulação corporal conforme planejamento profissional.",
+    "descricao": "Estímulos elétricos confortáveis que contraem o músculo. Indicada para ajudar a tonificar e definir a área escolhida.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Estética corporal",
     "nome": "Microagulhamento corporal por área",
-    "descricao": "Sessão de microagulhamento localizada, com avaliação e planejamento individual.",
+    "descricao": "Microagulhas em uma área do corpo. Ajuda a melhorar o aspecto de estrias, cicatrizes e flacidez leve.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 400
   },
   {
+    "categoria": "Estética corporal",
+    "nome": "Drenagem pós-operatória",
+    "descricao": "Drenagem delicada após cirurgia, com liberação médica. Ajuda a reduzir inchaço e desconforto na recuperação.",
+    "duracao_minutos": 60,
+    "preco_sugerido_brl": 180
+  },
+  {
     "categoria": "Depilação",
     "nome": "Depilação com linha: buço",
-    "descricao": "Remoção dos pelos do buço com técnica de linha.",
+    "descricao": "Remove os pelos do buço com linha. Indicada para pele sensível, deixa o contorno preciso sem produtos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 35,
     "grupo": "linha"
@@ -269,7 +290,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com linha: rosto completo",
-    "descricao": "Remoção dos pelos faciais com técnica de linha; confirmar se inclui sobrancelhas.",
+    "descricao": "Remove a penugem do rosto com linha; sobrancelhas a combinar. Indicada para deixar a pele lisa e uniforme sem produtos.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 90,
     "grupo": "linha"
@@ -277,7 +298,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: axilas",
-    "descricao": "Remoção dos pelos das axilas com cera.",
+    "descricao": "Retira os pelos das axilas pela raiz. Indicada para manter a região lisa por mais tempo que a lâmina.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 35,
     "grupo": "cera"
@@ -285,7 +306,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: meia perna",
-    "descricao": "Remoção dos pelos de meia perna com cera.",
+    "descricao": "Retira os pelos abaixo do joelho pela raiz. Indicada para pele lisa por semanas e fios que tendem a crescer mais finos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 70,
     "grupo": "cera"
@@ -293,7 +314,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: perna inteira",
-    "descricao": "Remoção dos pelos das pernas com cera.",
+    "descricao": "Retira os pelos das pernas inteiras pela raiz. Indicada para pele lisa por semanas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 110,
     "grupo": "cera"
@@ -301,7 +322,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: virilha simples",
-    "descricao": "Depilação com cera só da linha da virilha, sem a região íntima completa.",
+    "descricao": "Retira os pelos só da linha da virilha. Indicada para usar biquíni com conforto, sem depilar a região íntima.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 75,
     "grupo": "cera"
@@ -309,7 +330,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: buço",
-    "descricao": "Remoção dos pelos da região acima do lábio superior com cera.",
+    "descricao": "Retira os pelos acima do lábio com cera. Indicada para um rosto liso por semanas.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 30,
     "grupo": "cera"
@@ -317,7 +338,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: queixo",
-    "descricao": "Remoção dos pelos da região do queixo com cera.",
+    "descricao": "Retira os pelos do queixo pela raiz. Indicada para fios mais grossos que voltam rápido com a lâmina.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 30,
     "grupo": "cera"
@@ -325,7 +346,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: rosto completo",
-    "descricao": "Remoção dos pelos faciais com cera; confirmar se inclui sobrancelhas.",
+    "descricao": "Retira os pelos do rosto com cera; sobrancelhas a combinar. Indicada para pele lisa e maquiagem mais uniforme.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 65,
     "grupo": "cera"
@@ -333,7 +354,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: braços completos",
-    "descricao": "Remoção dos pelos dos braços com cera.",
+    "descricao": "Retira os pelos dos braços inteiros pela raiz. Indicada para pele lisa por semanas.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 60,
     "grupo": "cera"
@@ -341,7 +362,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: antebraços",
-    "descricao": "Remoção dos pelos da região dos antebraços com cera.",
+    "descricao": "Retira os pelos dos antebraços pela raiz. Indicada para quem se incomoda com os fios nessa área.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 40,
     "grupo": "cera"
@@ -349,7 +370,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: costas",
-    "descricao": "Remoção dos pelos das costas com cera.",
+    "descricao": "Retira os pelos das costas com cera. Indicada para pele lisa em uma área difícil de depilar sozinho.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 65,
     "grupo": "cera"
@@ -357,7 +378,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: tórax",
-    "descricao": "Remoção dos pelos da região do tórax com cera.",
+    "descricao": "Retira os pelos do peito com cera. Indicada para pele lisa e conforto no treino ou na praia.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 55,
     "grupo": "cera"
@@ -365,7 +386,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: abdômen",
-    "descricao": "Remoção dos pelos do abdômen com cera.",
+    "descricao": "Retira os pelos da barriga com cera. Indicada para pele lisa na praia e no dia a dia.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 45,
     "grupo": "cera"
@@ -373,7 +394,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: nádegas",
-    "descricao": "Remoção dos pelos das nádegas com cera; região perianal não incluída.",
+    "descricao": "Retira os pelos dos glúteos com cera, sem a região perianal. Indicada para pele lisa e uniforme.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50,
     "grupo": "cera"
@@ -381,7 +402,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: íntima completa",
-    "descricao": "Depilação íntima conforme cobertura definida pela clínica; confirmar se inclui região perianal.",
+    "descricao": "Retira os pelos da região íntima com cera, na cobertura combinada. Indicada para conforto e higiene por semanas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 85,
     "sensivel": true,
@@ -390,7 +411,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação com cera: região perianal",
-    "descricao": "Remoção dos pelos da região externa ao redor do ânus com cera.",
+    "descricao": "Retira os pelos ao redor do ânus, só na parte externa. Indicada para conforto e higiene.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50,
     "sensivel": true,
@@ -399,7 +420,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: axilas",
-    "descricao": "Sessão de depilação a laser na região das axilas.",
+    "descricao": "Luz que atinge a raiz do pelo nas axilas. Indicada para reduzir os fios de forma duradoura, com várias sessões, e o escurecimento da lâmina.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 120,
     "grupo": "laser"
@@ -407,7 +428,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: pernas",
-    "descricao": "Sessão de depilação a laser nas pernas.",
+    "descricao": "Luz que atinge a raiz do pelo nas pernas. Indicada para reduzir os fios de forma duradoura, com várias sessões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 280,
     "grupo": "laser"
@@ -415,7 +436,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: virilha simples",
-    "descricao": "Sessão de laser só na linha da virilha, sem a região íntima completa.",
+    "descricao": "Laser só na linha da virilha. Indicada para reduzir os fios, a irritação e os pelos encravados, com várias sessões.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 160,
     "grupo": "laser"
@@ -423,7 +444,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: buço",
-    "descricao": "Sessão de laser na região do buço conforme avaliação.",
+    "descricao": "Laser na região acima do lábio. Indicada para reduzir os fios de forma duradoura, com várias sessões.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 70,
     "grupo": "laser"
@@ -431,7 +452,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: meia perna",
-    "descricao": "Sessão de laser em meia perna conforme avaliação.",
+    "descricao": "Laser abaixo do joelho. Indicada para reduzir os fios de forma duradoura e evitar o uso frequente de lâmina.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 160,
     "grupo": "laser"
@@ -439,7 +460,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: braços",
-    "descricao": "Sessão de laser nos braços conforme avaliação.",
+    "descricao": "Laser nos braços. Indicada para reduzir os fios de forma duradoura, com várias sessões.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 180,
     "grupo": "laser"
@@ -447,7 +468,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: costas",
-    "descricao": "Sessão de laser nas costas conforme avaliação.",
+    "descricao": "Laser nas costas. Indicada para reduzir pelos e encravamentos em uma área difícil de depilar, com várias sessões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 220,
     "grupo": "laser"
@@ -455,7 +476,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: tórax",
-    "descricao": "Sessão de laser na região do tórax conforme avaliação.",
+    "descricao": "Laser no peito. Indicada para reduzir o volume dos pelos e os encravamentos, com várias sessões.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 180,
     "grupo": "laser"
@@ -463,7 +484,7 @@
   {
     "categoria": "Depilação",
     "nome": "Depilação a laser: íntima completa",
-    "descricao": "Sessão de laser na região íntima conforme cobertura e público definidos pela clínica.",
+    "descricao": "Laser na região íntima, na cobertura combinada. Indicada para reduzir fios, irritação e encravamentos, com várias sessões.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 180,
     "sensivel": true,
@@ -472,770 +493,812 @@
   {
     "categoria": "Cabelo",
     "nome": "Corte feminino",
-    "descricao": "Corte e finalização básica de cabelos femininos.",
+    "descricao": "Corte e finalização básica. Indicado para renovar o visual, tirar pontas secas e devolver o caimento aos fios.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Cabelo",
     "nome": "Corte masculino",
-    "descricao": "Corte e acabamento de cabelos masculinos.",
+    "descricao": "Corte e acabamento. Indicado para manter o visual alinhado e prático no dia a dia.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 55
   },
   {
     "categoria": "Cabelo",
     "nome": "Escova simples",
-    "descricao": "Escovação e finalização, com variação conforme comprimento.",
+    "descricao": "Lavagem e escovação para alinhar os fios. Indicada para ficar com o cabelo liso e com brilho no dia ou em um evento.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 75
   },
   {
     "categoria": "Cabelo",
     "nome": "Hidratação capilar",
-    "descricao": "Aplicação de tratamento hidratante e finalização básica.",
+    "descricao": "Máscara que repõe água nos fios. Indicada para cabelo seco, opaco ou embaraçado, devolvendo maciez e brilho.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Cabelo",
     "nome": "Coloração de raiz",
-    "descricao": "Aplicação de coloração na raiz, conforme avaliação e produtos utilizados.",
+    "descricao": "Coloração só no crescimento. Indicada para cobrir brancos e igualar a raiz à cor do comprimento.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Cabelo",
     "nome": "Mechas",
-    "descricao": "Clareamento parcial e tonalização; preço e duração dependem do cabelo.",
+    "descricao": "Clareamento em mechas com tonalização. Indicado para iluminar o cabelo e dar movimento à cor.",
     "duracao_minutos": 240,
     "preco_sugerido_brl": 450
   },
   {
     "categoria": "Cabelo",
     "nome": "Progressiva",
-    "descricao": "Tratamento de alinhamento capilar; preço e duração dependem do cabelo.",
+    "descricao": "Tratamento que alinha os fios por semanas. Indicada para reduzir volume e frizz e facilitar o dia a dia.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Cabelo",
     "nome": "Corte infantil",
-    "descricao": "Corte de cabelo infantil com acabamento básico.",
+    "descricao": "Corte para crianças, com paciência e acabamento simples. Indicado para um visual confortável e fácil de cuidar.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50
   },
   {
     "categoria": "Cabelo",
     "nome": "Corte de franja",
-    "descricao": "Ajuste do comprimento e formato da franja.",
+    "descricao": "Ajuste do tamanho e do formato da franja. Indicado para manter o corte em dia sem mexer no restante.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 30
   },
   {
     "categoria": "Cabelo",
     "nome": "Barba",
-    "descricao": "Aparo, desenho e acabamento da barba.",
+    "descricao": "Aparo, desenho e acabamento. Indicada para deixar a barba alinhada e valorizar o contorno do rosto.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50
   },
   {
     "categoria": "Cabelo",
     "nome": "Corte e barba",
-    "descricao": "Corte de cabelo e acabamento da barba na mesma visita.",
+    "descricao": "Corte e acabamento da barba na mesma visita. Indicado para renovar o visual por completo de uma vez.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Cabelo",
     "nome": "Lavagem e secagem",
-    "descricao": "Lavagem dos cabelos e secagem simples, sem escova modelada.",
+    "descricao": "Lavagem e secagem simples. Indicada para sair com o cabelo limpo e seco, sem modelagem.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50
   },
   {
     "categoria": "Cabelo",
     "nome": "Escova modelada",
-    "descricao": "Escovação com modelagem dos fios conforme acabamento escolhido.",
+    "descricao": "Escovação com ondas ou volume. Indicada para um acabamento caprichado em eventos e ocasiões especiais.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Cabelo",
     "nome": "Penteado",
-    "descricao": "Preparação e montagem de penteado para evento, conforme estilo e comprimento.",
+    "descricao": "Montagem do penteado no estilo escolhido. Indicado para casamentos, formaturas e festas.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Cabelo",
     "nome": "Nutrição capilar",
-    "descricao": "Tratamento cosmético nutritivo dos fios e finalização básica.",
+    "descricao": "Máscara com óleos e nutrientes. Indicada para fios ressecados e com frizz, devolvendo maciez e brilho.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Cabelo",
     "nome": "Reconstrução capilar",
-    "descricao": "Tratamento cosmético reconstrutor dos fios conforme avaliação.",
+    "descricao": "Reposição de massa com produtos específicos. Indicada para fios danificados, quebradiços ou elásticos após química.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 170
   },
   {
     "categoria": "Cabelo",
     "nome": "Tonalização capilar",
-    "descricao": "Aplicação de tonalizante conforme cor desejada e avaliação dos fios.",
+    "descricao": "Tonalizante que ajusta o reflexo sem clarear. Indicada para realçar a cor, neutralizar amarelados e dar brilho.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Cabelo",
     "nome": "Coloração completa",
-    "descricao": "Coloração de toda a extensão dos fios; valor varia conforme comprimento e produto.",
+    "descricao": "Cor aplicada da raiz às pontas. Indicada para mudar o tom, uniformizar a cor ou cobrir brancos.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 230
   },
   {
     "categoria": "Cabelo",
     "nome": "Balayage",
-    "descricao": "Clareamento com técnica de balayage e finalização conforme avaliação dos fios.",
+    "descricao": "Mechas feitas à mão livre com transição suave. Indicado para um efeito iluminado e natural que pede menos retoque.",
     "duracao_minutos": 240,
     "preco_sugerido_brl": 500
   },
   {
     "categoria": "Cabelo",
     "nome": "Tranças",
-    "descricao": "Execução de tranças conforme modelo, quantidade e comprimento acordados.",
+    "descricao": "Fios trançados no modelo combinado. Indicadas para um visual estiloso, prático e que protege o cabelo.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 250
   },
   {
     "categoria": "Cabelo",
     "nome": "Aplicação de mega hair",
-    "descricao": "Aplicação de extensões capilares; cabelo e materiais sujeitos a orçamento separado.",
+    "descricao": "Extensões presas ao cabelo natural. Indicada para ganhar comprimento e volume.",
     "duracao_minutos": 240,
     "preco_sugerido_brl": 500
   },
   {
     "categoria": "Cabelo",
     "nome": "Manutenção de mega hair",
-    "descricao": "Revisão e reposicionamento das extensões conforme técnica utilizada.",
+    "descricao": "Reposicionamento das extensões que desceram com o crescimento. Indicada para manter o acabamento natural e cuidar dos fios.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Cabelo",
     "nome": "Remoção de mega hair",
-    "descricao": "Retirada das extensões conforme técnica de aplicação e avaliação.",
+    "descricao": "Retirada das extensões com a técnica certa. Indicada para trocar ou encerrar o uso sem puxar o cabelo natural.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Cabelo",
     "nome": "Hidratação capilar com vapor de ozônio",
-    "descricao": "Hidratação capilar com vapor como etapa complementar ao cuidado dos fios.",
+    "descricao": "Hidratação com vapor ozonizado, que ajuda o produto a agir. Indicada para fios ressecados e couro cabeludo oleoso.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Cabelo",
     "nome": "Spa capilar com vapor de ozônio",
-    "descricao": "Atendimento capilar com higienização, hidratação e vapor, conforme avaliação profissional.",
+    "descricao": "Higienização, hidratação e vapor em um momento de cuidado. Indicado para relaxar e cuidar do couro cabeludo e dos fios.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 200
   },
   {
+    "categoria": "Cabelo",
+    "nome": "Botox capilar",
+    "descricao": "Máscara de tratamento que preenche os fios, sem toxina botulínica. Indicado para reduzir frizz e volume e dar brilho.",
+    "duracao_minutos": 120,
+    "preco_sugerido_brl": 180
+  },
+  {
+    "categoria": "Cabelo",
+    "nome": "Cauterização capilar",
+    "descricao": "Queratina selada com calor nos fios. Indicada para cabelo danificado, poroso ou com pontas abertas.",
+    "duracao_minutos": 90,
+    "preco_sugerido_brl": 150
+  },
+  {
+    "categoria": "Cabelo",
+    "nome": "Luzes",
+    "descricao": "Mechas finas clareadas em todo o cabelo. Indicadas para iluminar o visual de forma uniforme.",
+    "duracao_minutos": 210,
+    "preco_sugerido_brl": 400
+  },
+  {
     "categoria": "Unhas",
     "nome": "Manicure tradicional",
-    "descricao": "Preparação das unhas das mãos e esmaltação tradicional.",
+    "descricao": "Cutículas, formato e esmaltação das mãos. Indicada para manter as unhas limpas, bonitas e cuidadas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 40
   },
   {
     "categoria": "Unhas",
     "nome": "Pedicure tradicional",
-    "descricao": "Preparação das unhas dos pés e esmaltação tradicional.",
+    "descricao": "Cutículas, formato e esmaltação dos pés. Indicada para higiene, conforto e pés bem cuidados.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 50
   },
   {
     "categoria": "Unhas",
     "nome": "Pé e mão",
-    "descricao": "Manicure e pedicure tradicionais na mesma visita.",
+    "descricao": "Manicure e pedicure na mesma visita. Indicado para cuidar de mãos e pés de uma vez.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 80
   },
   {
     "categoria": "Unhas",
     "nome": "Esmaltação em gel",
-    "descricao": "Preparação e aplicação de esmalte em gel.",
+    "descricao": "Esmalte em gel secado na cabine. Indicada para quem quer brilho e cor que duram mais, sem borrar.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 85
   },
   {
     "categoria": "Unhas",
     "nome": "Alongamento em gel",
-    "descricao": "Construção e acabamento de unhas alongadas em gel.",
+    "descricao": "Gel que aumenta o comprimento da unha. Indicado para unhas curtas, frágeis ou roídas, com acabamento natural.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Unhas",
     "nome": "Manutenção de alongamento",
-    "descricao": "Manutenção de alongamento em gel já existente.",
+    "descricao": "Preenchimento do crescimento e ajuste do formato. Indicada para manter o alongamento firme e bonito.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Unhas",
     "nome": "Remoção de alongamento",
-    "descricao": "Remoção técnica de alongamento e cuidados básicos.",
+    "descricao": "Retirada do alongamento sem forçar a unha natural. Indicada para descansar as unhas ou trocar de técnica.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 65
   },
   {
     "categoria": "Unhas",
     "nome": "Alongamento em fibra de vidro",
-    "descricao": "Construção e acabamento de unhas alongadas com fibra de vidro.",
+    "descricao": "Alongamento reforçado com fibra de vidro. Indicado para um resultado fino, resistente e natural.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 210
   },
   {
     "categoria": "Unhas",
     "nome": "Alongamento em acrílico",
-    "descricao": "Construção e acabamento de unhas alongadas em acrílico.",
+    "descricao": "Alongamento com pó e líquido acrílico. Indicado para unhas longas e bem resistentes.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 200
   },
   {
     "categoria": "Unhas",
     "nome": "Alongamento em polygel",
-    "descricao": "Construção e acabamento de unhas alongadas com polygel.",
+    "descricao": "Alongamento com material que une gel e acrílico. Indicado para unhas leves, resistentes e de formato preciso.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 190
   },
   {
     "categoria": "Unhas",
     "nome": "Banho de gel",
-    "descricao": "Aplicação de gel sobre unhas naturais, sem alongamento.",
+    "descricao": "Camada de gel sobre a unha natural. Indicado para fortalecer unhas que quebram ou descamam, sem alongar.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Unhas",
     "nome": "Blindagem de unhas",
-    "descricao": "Aplicação de camada de proteção sobre unhas naturais conforme técnica do profissional.",
+    "descricao": "Camada protetora fina sobre a unha natural. Indicada para reduzir quebras e fazer o esmalte durar mais.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Unhas",
     "nome": "Spa dos pés",
-    "descricao": "Cuidados cosméticos de esfoliação e hidratação dos pés; confirmar inclusão de pedicure.",
+    "descricao": "Esfoliação e hidratação dos pés; pedicure a combinar. Indicado para pés ressecados e cansados, devolvendo maciez.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Unhas",
     "nome": "Remoção de esmaltação em gel",
-    "descricao": "Remoção técnica do esmalte em gel sem nova aplicação.",
+    "descricao": "Retirada do esmalte em gel sem danificar a unha. Indicada para quem não vai reaplicar agora.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 40
   },
   {
     "categoria": "Unhas",
     "nome": "Reparo de unha alongada",
-    "descricao": "Reparo de uma unha alongada quebrada conforme avaliação; valor por unidade.",
+    "descricao": "Conserto de uma unha alongada quebrada ou trincada. Indicado para recuperar o conjunto entre as manutenções.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 25
   },
   {
+    "categoria": "Unhas",
+    "nome": "Spa das mãos",
+    "descricao": "Esfoliação, máscara e hidratação das mãos. Indicado para pele ressecada, devolvendo maciez.",
+    "duracao_minutos": 30,
+    "preco_sugerido_brl": 50
+  },
+  {
     "categoria": "Sobrancelhas",
     "nome": "Design de sobrancelhas",
-    "descricao": "Mapeamento e modelagem dos fios conforme o rosto.",
+    "descricao": "Medição e modelagem dos fios conforme o rosto. Indicado para valorizar o olhar e harmonizar os traços.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 55
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Design com henna",
-    "descricao": "Design seguido de aplicação de henna.",
+    "descricao": "Modelagem com aplicação de henna. Indicado para preencher falhas e definir o desenho por alguns dias.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 75
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Brow lamination",
-    "descricao": "Alinhamento e fixação temporária dos fios das sobrancelhas.",
+    "descricao": "Alinhamento dos fios com fixação temporária. Indicado para sobrancelhas cheias, penteadas e com falhas disfarçadas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Micropigmentação de sobrancelhas",
-    "descricao": "Implantação de pigmento conforme técnica e avaliação individual.",
+    "descricao": "Pigmento aplicado na pele para desenhar a sobrancelha. Indicada para corrigir falhas e acordar já com o desenho pronto.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 900
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Retoque de micropigmentação",
-    "descricao": "Retoque de micropigmentação previamente realizada.",
+    "descricao": "Reforço da micropigmentação já feita. Indicado para recuperar a cor e corrigir pontos que falharam.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Design com tintura",
-    "descricao": "Mapeamento e modelagem dos fios com aplicação de tintura apropriada.",
+    "descricao": "Modelagem com tintura nos fios. Indicado para escurecer fios claros ou brancos e realçar o desenho.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 85
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Design com linha",
-    "descricao": "Modelagem das sobrancelhas com técnica de remoção dos fios por linha.",
+    "descricao": "Retirada dos fios com linha para desenhar. Indicado para um contorno preciso, inclusive em pele sensível.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 60
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Micropigmentação fio a fio",
-    "descricao": "Micropigmentação de sobrancelhas com efeito de fios conforme avaliação.",
+    "descricao": "Traços finos que imitam fios. Indicada para preencher falhas com efeito natural.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 950
   },
   {
     "categoria": "Sobrancelhas",
     "nome": "Micropigmentação shadow",
-    "descricao": "Micropigmentação de sobrancelhas com efeito sombreado conforme avaliação.",
+    "descricao": "Pigmentação em efeito sombreado. Indicada para um visual preenchido e definido, como maquiagem suave.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 850
   },
   {
+    "categoria": "Sobrancelhas",
+    "nome": "Design com cera",
+    "descricao": "Modelagem das sobrancelhas retirando os fios com cera. Indicado para um contorno limpo e definido.",
+    "duracao_minutos": 30,
+    "preco_sugerido_brl": 50
+  },
+  {
     "categoria": "Cílios",
     "nome": "Lash lifting",
-    "descricao": "Curvatura e tratamento estético dos cílios naturais.",
+    "descricao": "Curvatura dos cílios naturais com tratamento. Indicado para abrir o olhar por semanas sem usar extensões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios clássica",
-    "descricao": "Aplicação de extensões fio a fio em efeito clássico.",
+    "descricao": "Uma extensão em cada cílio natural. Indicada para alongar e definir com aspecto natural.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios volume brasileiro",
-    "descricao": "Aplicação de extensões para maior volume dos cílios.",
+    "descricao": "Fios finos em formato de Y. Indicada para mais volume mantendo leveza e naturalidade.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Cílios",
     "nome": "Manutenção de extensão de cílios",
-    "descricao": "Reposição de extensões dentro do prazo definido pelo estúdio.",
+    "descricao": "Reposição dos fios que caíram. Indicada para manter o preenchimento sem refazer a aplicação.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Cílios",
     "nome": "Remoção de extensão de cílios",
-    "descricao": "Retirada das extensões com produto e técnica adequados.",
+    "descricao": "Retirada das extensões com removedor próprio. Indicada para descansar os cílios sem arrancar os fios naturais.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 55
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios híbrida",
-    "descricao": "Aplicação de extensões combinando técnicas clássica e volume.",
+    "descricao": "Mistura de fio a fio e leques. Indicada para volume com textura, entre o natural e o marcante.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios volume russo",
-    "descricao": "Aplicação de extensões com leques para efeito de volume.",
+    "descricao": "Leques de fios bem finos em cada cílio. Indicada para um olhar cheio e marcante.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 260
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios volume egípcio",
-    "descricao": "Aplicação de extensões com efeito de volume conforme técnica do estúdio.",
+    "descricao": "Leques em formato de W com volume equilibrado. Indicada para preencher com leveza e definição.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 230
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios efeito molhado",
-    "descricao": "Aplicação de extensões com acabamento agrupado para efeito molhado.",
+    "descricao": "Fios agrupados em pontas finas. Indicada para um efeito brilhante e definido, como cílios recém-molhados.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 220
   },
   {
     "categoria": "Cílios",
     "nome": "Extensão de cílios efeito fox eyes",
-    "descricao": "Aplicação de extensões com desenho alongado conforme avaliação do olhar.",
+    "descricao": "Fios mais longos no canto externo. Indicada para alongar o olhar com efeito puxado.",
     "duracao_minutos": 150,
     "preco_sugerido_brl": 230
   },
   {
     "categoria": "Cílios",
     "nome": "Tintura de cílios",
-    "descricao": "Coloração dos cílios naturais com produto apropriado.",
+    "descricao": "Cor aplicada nos cílios naturais. Indicada para realçar fios claros e dispensar o rímel por um tempo.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 60
   },
   {
     "categoria": "Tatuagem",
     "nome": "Tatuagem pequena",
-    "descricao": "Sessão de tatuagem pequena; valor depende de desenho, técnica e local.",
+    "descricao": "Desenho pequeno e simples. Indicada para a primeira tatuagem ou um detalhe discreto; o valor depende da arte.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Tatuagem",
     "nome": "Tatuagem média",
-    "descricao": "Sessão de tatuagem média; orçamento sujeito à arte e complexidade.",
+    "descricao": "Desenho de porte médio, com mais detalhes. Indicada para artes personalizadas; o orçamento depende da complexidade.",
     "duracao_minutos": 240,
     "preco_sugerido_brl": 750
   },
   {
     "categoria": "Tatuagem",
     "nome": "Sessão de tatuagem",
-    "descricao": "Bloco de trabalho para tatuagem personalizada, sujeito a orçamento.",
+    "descricao": "Bloco de horas para um trabalho personalizado. Indicada para projetos grandes, feitos em etapas.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 600
   },
   {
     "categoria": "Tatuagem",
     "nome": "Retoque de tatuagem",
-    "descricao": "Retoque de trabalho anterior, sujeito a avaliação e política do estúdio.",
+    "descricao": "Reforço de uma tatuagem já feita. Indicado para corrigir falhas na cor ou no traço após a cicatrização.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Tatuagem",
     "nome": "Tatuagem fine line",
-    "descricao": "Tatuagem com traços finos; desenho, tamanho e região sujeitos a orçamento.",
+    "descricao": "Tatuagem de traços finos e delicados. Indicada para desenhos sutis, frases e símbolos.",
     "duracao_minutos": 120,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Tatuagem",
     "nome": "Cobertura de tatuagem",
-    "descricao": "Sessão de cobertura de tatuagem existente, após avaliação da arte e região.",
+    "descricao": "Nova arte por cima de uma tatuagem antiga. Indicada para esconder ou transformar um desenho que não agrada mais.",
     "duracao_minutos": 240,
     "preco_sugerido_brl": 900
   },
   {
     "categoria": "Tatuagem",
     "nome": "Revitalização de tatuagem",
-    "descricao": "Sessão para retomar traços ou cores de tatuagem antiga conforme avaliação.",
+    "descricao": "Reforço de traços e cores apagados pelo tempo. Indicada para devolver definição à tatuagem.",
     "duracao_minutos": 180,
     "preco_sugerido_brl": 450
   },
   {
     "categoria": "Tatuagem",
     "nome": "Remoção de tatuagem a laser por sessão",
-    "descricao": "Sessão de remoção a laser. Ajuste preço e duração conforme tamanho, pigmento e avaliação.",
+    "descricao": "Laser que fragmenta o pigmento. Indicada para clarear ou remover a tatuagem, ao longo de várias sessões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Tatuagem",
     "nome": "Remoção de micropigmentação a laser por sessão",
-    "descricao": "Sessão de remoção de micropigmentação, conforme área, pigmento e avaliação profissional.",
+    "descricao": "Laser sobre o pigmento da micropigmentação. Indicada para clarear desenhos antigos ou fora do esperado, em várias sessões.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 300
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de lóbulo",
-    "descricao": "Perfuração do lóbulo; valor da joia pode ser cobrado à parte.",
+    "descricao": "Furo no lóbulo da orelha. Indicada para usar brincos, com material adequado e orientação de cuidados.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 100
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de cartilagem",
-    "descricao": "Perfuração de cartilagem; valor da joia pode ser cobrado à parte.",
+    "descricao": "Furo na cartilagem da orelha. Indicada para compor o visual, com orientação para uma boa cicatrização.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de septo",
-    "descricao": "Perfuração de septo; valor da joia pode ser cobrado à parte.",
+    "descricao": "Furo no septo, entre as narinas. Indicada para um adorno que pode ser escondido quando preciso.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 160
   },
   {
     "categoria": "Piercing",
     "nome": "Troca de joia",
-    "descricao": "Troca profissional da joia, mediante avaliação da cicatrização.",
+    "descricao": "Substituição da joia com higiene. Indicada para mudar o visual sem machucar o furo, após a cicatrização.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 60
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de nostril",
-    "descricao": "Perfuração na narina conforme avaliação; confirmar inclusão e material da joia.",
+    "descricao": "Furo na lateral do nariz. Indicada para um detalhe delicado no rosto.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de hélix",
-    "descricao": "Perfuração da borda superior da orelha; confirmar inclusão e material da joia.",
+    "descricao": "Furo na borda superior da orelha. Indicada para compor combinações de brincos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de tragus",
-    "descricao": "Perfuração do tragus conforme avaliação; confirmar inclusão e material da joia.",
+    "descricao": "Furo na cartilagem à frente do canal do ouvido. Indicada para um detalhe discreto e moderno.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de conch",
-    "descricao": "Perfuração da cartilagem interna da orelha; confirmar inclusão e material da joia.",
+    "descricao": "Furo na concha, a parte interna da orelha. Indicada para argolas ou joias em destaque.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de umbigo",
-    "descricao": "Perfuração na região do umbigo conforme avaliação; confirmar inclusão da joia.",
+    "descricao": "Furo na região do umbigo. Indicada para realçar a barriga; a anatomia é avaliada antes.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de sobrancelha",
-    "descricao": "Perfuração na região da sobrancelha; confirmar inclusão e material da joia.",
+    "descricao": "Furo na sobrancelha. Indicada para destacar o olhar com uma joia.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Piercing",
     "nome": "Perfuração de mamilo",
-    "descricao": "Perfuração de um mamilo conforme avaliação; valor por unidade e joia a confirmar.",
+    "descricao": "Furo em um mamilo, após avaliação. Indicada como adorno corporal, com orientação de cuidados.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 190
   },
   {
     "categoria": "Piercing",
     "nome": "Remoção de joia",
-    "descricao": "Retirada profissional de joia e orientações conforme avaliação.",
+    "descricao": "Retirada segura de uma joia presa ou difícil de soltar. Indicada para evitar machucar a região.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 50
   },
   {
     "categoria": "Quiropraxia",
     "nome": "Sessão de quiropraxia",
-    "descricao": "Atendimento manual conforme avaliação individual.",
+    "descricao": "Avaliação e ajustes manuais na coluna e articulações. Indicada para desconfortos de postura e tensão e para melhorar a mobilidade.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Quiropraxia",
     "nome": "Retorno quiroprático",
-    "descricao": "Sessão de acompanhamento conforme plano individual.",
+    "descricao": "Sessão de acompanhamento do plano. Indicado para manter a mobilidade e o alívio obtidos.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 130
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem relaxante",
-    "descricao": "Massagem corporal com foco em relaxamento.",
+    "descricao": "Movimentos suaves pelo corpo. Indicada para aliviar o estresse, relaxar a musculatura e ajudar a dormir melhor.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 140
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem terapêutica",
-    "descricao": "Massagem localizada conforme avaliação e objetivo do atendimento.",
+    "descricao": "Pressão direcionada nos pontos de tensão. Indicada para aliviar dores musculares e melhorar o movimento.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 170
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Drenagem linfática manual",
-    "descricao": "Sessão de drenagem por manobras manuais.",
+    "descricao": "Manobras leves que conduzem o líquido retido. Indicada para reduzir inchaço e a sensação de peso nas pernas.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Bambuterapia",
-    "descricao": "Massagem com bambus para relaxamento corporal.",
+    "descricao": "Massagem com hastes de bambu. Ajuda a relaxar, ativar a circulação e melhorar o contorno corporal.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 160
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Reflexologia podal",
-    "descricao": "Estimulação manual dos pés com foco em relaxamento.",
+    "descricao": "Pressão em pontos dos pés. Indicada para relaxar o corpo e aliviar pés cansados.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 120
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem com pedras quentes",
-    "descricao": "Massagem corporal com aplicação controlada de pedras aquecidas.",
+    "descricao": "Pedras aquecidas deslizadas pelo corpo. Indicada para soltar a tensão e promover relaxamento profundo.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 210
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Shiatsu",
-    "descricao": "Sessão de técnica manual com pressões conforme avaliação individual.",
+    "descricao": "Técnica japonesa de pressões com os dedos. Indicado para aliviar tensão e cansaço e dar sensação de equilíbrio.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 150
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem desportiva",
-    "descricao": "Massagem voltada a praticantes de atividade física conforme avaliação e objetivos.",
+    "descricao": "Massagem para quem treina. Indicada para preparar e recuperar os músculos e reduzir a sensação de fadiga.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Ventosaterapia",
-    "descricao": "Sessão com ventosas conforme avaliação e técnica do profissional.",
+    "descricao": "Ventosas que puxam a pele suavemente. Indicada para soltar pontos de tensão e ativar a circulação; pode deixar marcas temporárias.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Liberação miofascial",
-    "descricao": "Atendimento manual de liberação miofascial em áreas avaliadas pelo profissional.",
+    "descricao": "Pressão lenta sobre a fáscia, que envolve os músculos. Indicada para aliviar rigidez e melhorar a mobilidade.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem com aromaterapia",
-    "descricao": "Massagem de relaxamento com produtos aromáticos adequados ao atendimento.",
+    "descricao": "Massagem com óleos aromáticos. Indicada para relaxar o corpo e a mente e aliviar o estresse.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 170
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem localizada",
-    "descricao": "Massagem em região específica, como costas, ombros ou pernas.",
+    "descricao": "Massagem em uma área, como costas ou ombros. Indicada para aliviar a tensão de um ponto específico em menos tempo.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 90
   },
   {
     "categoria": "Massagem e Massoterapia",
     "nome": "Massagem dos pés",
-    "descricao": "Massagem de relaxamento nos pés e tornozelos.",
+    "descricao": "Massagem nos pés e tornozelos. Indicada para aliviar o cansaço e relaxar.",
     "duracao_minutos": 30,
     "preco_sugerido_brl": 80
   },
   {
+    "categoria": "Massagem e Massoterapia",
+    "nome": "Massagem para gestantes",
+    "descricao": "Massagem suave em posição confortável, após liberação médica. Indicada para aliviar inchaço e tensão na gravidez.",
+    "duracao_minutos": 60,
+    "preco_sugerido_brl": 160
+  },
+  {
     "categoria": "Estética avançada",
     "nome": "Toxina botulínica facial",
-    "descricao": "Aplicação conforme avaliação, produto, áreas e habilitação profissional.",
+    "descricao": "Aplicação que relaxa músculos do rosto. Indicada para suavizar rugas de expressão na testa e ao redor dos olhos.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1000
   },
   {
     "categoria": "Estética avançada",
     "nome": "Preenchimento labial",
-    "descricao": "Aplicação de preenchedor conforme avaliação, produto e habilitação.",
+    "descricao": "Preenchedor aplicado nos lábios. Indicado para dar volume, contorno e hidratação.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1400
   },
   {
     "categoria": "Estética avançada",
     "nome": "Bioestimulador de colágeno",
-    "descricao": "Aplicação conforme protocolo, produto e habilitação profissional.",
+    "descricao": "Substância injetável que estimula o colágeno. Indicado para melhorar flacidez e firmeza ao longo dos meses.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1900
   },
   {
     "categoria": "Estética avançada",
     "nome": "Skinbooster",
-    "descricao": "Procedimento injetável para hidratação conforme avaliação e habilitação.",
+    "descricao": "Microinjeções de ácido hialurônico. Indicado para hidratar por dentro e melhorar viço e textura da pele.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 1100
   },
   {
     "categoria": "Estética avançada",
     "nome": "Microagulhamento capilar",
-    "descricao": "Procedimento capilar com microagulhas conforme avaliação e habilitação profissional.",
+    "descricao": "Microagulhas no couro cabeludo. Usado como apoio para queda e afinamento dos fios.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 400
   },
   {
     "categoria": "Estética avançada",
     "nome": "Intradermoterapia capilar",
-    "descricao": "Procedimento capilar injetável conforme avaliação, produto e habilitação profissional.",
+    "descricao": "Ativos injetados no couro cabeludo. Usada como apoio para queda capilar e fortalecimento dos fios.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 450
   },
   {
     "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: rosto completo",
-    "descricao": "Sessão de laser fracionado facial, com avaliação e planejamento individual.",
+    "descricao": "Laser que renova a pele em pequenas colunas. Indicado para rugas, cicatrizes de acne, manchas e textura; pede alguns dias de recuperação.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 1500
   },
   {
     "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: cicatrizes por área",
-    "descricao": "Sessão localizada para cicatrizes, conforme avaliação profissional. Preço por área e sessão.",
+    "descricao": "Laser fracionado em áreas com cicatriz. Indicado para melhorar relevo e textura, ao longo de sessões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 800
   },
   {
     "categoria": "Estética avançada",
     "nome": "Laser de CO2 fracionado: estrias por área",
-    "descricao": "Sessão localizada para estrias, conforme avaliação profissional. Preço por área e sessão.",
+    "descricao": "Laser fracionado sobre as estrias. Indicado para melhorar textura e aparência, ao longo de sessões.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 700
   },
   {
     "categoria": "Estética avançada",
     "nome": "Carboxiterapia: corporal por área",
-    "descricao": "Sessão de carboxiterapia corporal localizada, conforme avaliação profissional.",
+    "descricao": "Pequenas aplicações de gás carbônico sob a pele. Ajuda a melhorar flacidez, celulite e gordura localizada.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética avançada",
     "nome": "Carboxiterapia: estrias por área",
-    "descricao": "Sessão localizada para estrias, conforme avaliação profissional.",
+    "descricao": "Gás carbônico aplicado ao longo das estrias. Ajuda a estimular colágeno e suavizar a aparência delas.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 180
   },
   {
     "categoria": "Estética avançada",
     "nome": "Carboxiterapia: facial",
-    "descricao": "Sessão de carboxiterapia facial com planejamento individual.",
+    "descricao": "Gás carbônico em pequenas aplicações no rosto. Ajuda a melhorar olheiras, viço e linhas finas.",
     "duracao_minutos": 45,
     "preco_sugerido_brl": 200
   },
   {
     "categoria": "Estética avançada",
     "nome": "Jato de plasma: facial por área",
-    "descricao": "Sessão localizada de jato de plasma, conforme avaliação e planejamento profissional.",
+    "descricao": "Energia que cria pequenos pontos na pele. Indicado para melhorar linhas finas e flacidez leve.",
     "duracao_minutos": 60,
     "preco_sugerido_brl": 350
   },
   {
     "categoria": "Estética avançada",
     "nome": "Jato de plasma: região dos olhos",
-    "descricao": "Atendimento localizado na região periocular, condicionado à avaliação profissional.",
+    "descricao": "Plasma ao redor dos olhos. Indicado para melhorar o excesso de pele nas pálpebras e as linhas finas.",
     "duracao_minutos": 90,
     "preco_sugerido_brl": 650
   }

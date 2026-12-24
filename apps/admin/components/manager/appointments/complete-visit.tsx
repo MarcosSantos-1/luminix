@@ -25,6 +25,7 @@ import { useRevealWarning } from '../use-reveal-warning'
 import { ClinicApiError, type ClinicApi } from '../settings/clinic-api'
 import {
   isFree,
+  canSetFinalPrice,
   isQuote,
   needsAgreedPrice,
   packagePlanLabel,
@@ -229,7 +230,9 @@ export function CompleteVisit({
     Boolean(draft && (draft.seen.length > 1 || draft.photos.length)),
   )
   // "A combinar"/"a partir de" without an amount yet: the clinic sets it here.
-  const variable = access.charge && needsAgreedPrice(item)
+  const variable = access.charge && canSetFinalPrice(item)
+  // The team (no access to money) may only raise an "a partir de" value.
+  const raise = !access.charge && item.priceType === 'from' && canSetFinalPrice(item)
   const [agreed, setAgreed] = useState(
     draft?.agreed ??
       (variable && item.priceType === 'from' ? moneyInput(item.priceCents ?? 0) : ''),
@@ -527,6 +530,11 @@ export function CompleteVisit({
       setUnpaid({})
       return
     }
+    const raised = raise ? parseMoney(agreed) : null
+    if (raised && item.fromCents && raised < item.fromCents) {
+      setError(`O valor final não pode ser menor que ${money(item.fromCents)}.`)
+      return
+    }
     setError('')
     try {
       setBusy('Concluindo…')
@@ -550,6 +558,7 @@ export function CompleteVisit({
             : null,
         ...(choosePlan && packagePlan ? { packagePlan } : {}),
         ...(variable && agreedCents != null ? { agreedPriceCents: agreedCents } : {}),
+        ...(raise && parseMoney(agreed) ? { agreedPriceCents: parseMoney(agreed)! } : {}),
       })
       finished.current = true
       clearDraft(item.id)
@@ -1001,6 +1010,23 @@ export function CompleteVisit({
 
         {step === 'review' ? (
           <div className="cv-pane">
+            {raise ? (
+              <div className="cv-agreed">
+                <MoneyField
+                  label={
+                    item.fromCents
+                      ? `💬 Valor final (a partir de ${money(item.fromCents)})`
+                      : '💬 Valor final'
+                  }
+                  description="Preencha só se ficou maior que o valor inicial."
+                  value={agreed}
+                  onChange={(value) => {
+                    setAgreed(value)
+                    setError('')
+                  }}
+                />
+              </div>
+            ) : null}
             <ul className="cv-review">
               {charge ? (
                 <li data-tone={owedAfter && !quote ? 'warn' : 'ok'}>

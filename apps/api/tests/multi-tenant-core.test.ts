@@ -302,6 +302,8 @@ describe('versioned core migration', () => {
       { name: '0190_estetica_avancada.sql' },
       { name: '0191_request_approval.sql' },
       { name: '0192_request_deposit_wording.sql' },
+      { name: '0193_from_price_deposit_and_final.sql' },
+      { name: '0194_catalog_descriptions.sql' },
     ])
   })
 

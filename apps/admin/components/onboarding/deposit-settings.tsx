@@ -135,7 +135,9 @@ function DepositExample({ rule, services }: { rule: DepositRule; services: Servi
 function DepositValue({ service, percent }: { service: Service; percent?: number }) {
   const amount = depositAmountCents(service, percent)
   const price =
-    service.priceType === 'fixed' && service.priceCents > 0 ? formatMoney(service.priceCents) : ''
+    service.priceType !== 'quote' && service.priceCents > 0
+      ? `${service.priceType === 'from' ? 'a partir de ' : ''}${formatMoney(service.priceCents)}`
+      : ''
   return (
     <small className="ob2-deposit-service-price">
       {service.depositRequired && amount != null ? (
@@ -545,8 +547,8 @@ export function DepositAmounts({
                 <li key={service.id}>
                   <strong>
                     {service.name}
-                    {service.priceType === 'fixed' && service.priceCents > 0
-                      ? ` · ${formatMoney(service.priceCents)}`
+                    {service.priceType !== 'quote' && service.priceCents > 0
+                      ? ` · ${service.priceType === 'from' ? 'a partir de ' : ''}${formatMoney(service.priceCents)}`
                       : ''}
                   </strong>
                   <GlassSelect

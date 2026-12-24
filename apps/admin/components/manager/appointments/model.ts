@@ -39,6 +39,8 @@ export type AppointmentView = {
   accountPhoto?: boolean
   /** "A combinar"/"a partir de": the clinic already set the final amount of this visit. */
   priceAgreed?: boolean
+  /** Starting price of "a partir de", also for who does not see money. */
+  fromCents?: number | null
   /** Home visit (0095): where to go and the travel fee. */
   atHome?: boolean
   /** Another time the space suggested for a home visit, waiting for the client (0099). */
@@ -169,16 +171,24 @@ export function isFree(
 
 /**
  * "A combinar" or "a partir de" whose final amount the clinic still has to set (at check-in, at
- * completion or when registering a payment). Paid only at the clinic.
+ * completion or when registering a payment). A deposit may already cover the starting price of
+ * "a partir de": until the visit is completed the final amount is still open.
  */
 export function needsAgreedPrice(
-  item: Pick<AppointmentView, 'priceType' | 'priceAgreed' | 'package' | 'paid'>,
+  item: Pick<AppointmentView, 'priceType' | 'priceAgreed' | 'package' | 'paid' | 'status'>,
+) {
+  if (item.package || item.priceAgreed) return false
+  if (item.priceType === 'from') return item.status !== 'completed' || !item.paid
+  return item.priceType === 'quote' && !item.paid
+}
+
+/** The final amount can still be typed: an agreed "a partir de" may go up until completion. */
+export function canSetFinalPrice(
+  item: Pick<AppointmentView, 'priceType' | 'priceAgreed' | 'package' | 'paid' | 'status'>,
 ) {
   return (
-    !item.package &&
-    !item.priceAgreed &&
-    !item.paid &&
-    (item.priceType === 'quote' || item.priceType === 'from')
+    needsAgreedPrice(item) ||
+    (!item.package && item.priceType === 'from' && item.status !== 'completed')
   )
 }
 

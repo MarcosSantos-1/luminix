@@ -428,12 +428,18 @@ export default function BookingPage() {
   const depositOnline = Boolean(depositRule?.online)
   const depositPix = Boolean(depositRule && !depositRule.online && depositRule.pix)
   // Paying only the deposit online needs at least R$ 0,50; below that it is the full price.
+  // "A partir de": only the deposit can be paid ahead, the final price comes at the visit.
+  const fromDeposit =
+    !pack && service?.priceType === 'from' && depositOnline && (depositCents ?? 0) >= MIN_ONLINE
   const payAmount: 'deposit' | 'full' =
-    depositOnline && (depositCents ?? 0) >= MIN_ONLINE && amount === 'deposit' ? 'deposit' : 'full'
+    fromDeposit ||
+    (depositOnline && (depositCents ?? 0) >= MIN_ONLINE && amount === 'deposit')
+      ? 'deposit'
+      : 'full'
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
   const payInApp = pack
     ? packApp
-    : Boolean(priced && !variable && !free && current?.inAppPayments && !moving)
+    : Boolean(priced && (!variable || fromDeposit) && !free && current?.inAppPayments && !moving)
   // A service with a deposit in the app (or a package only paid in the app) cannot be left for
   // the day: Pix or card now.
   const payMethod: Payment['method'] =
@@ -900,12 +906,15 @@ export default function BookingPage() {
                       <strong>Só o sinal</strong>
                       <b>{formatMoney(depositCents)}</b>
                       <small>
-                        Restante de {formatMoney(price - depositCents)} no espaço, no dia.
+                        {variable
+                          ? 'O restante do valor final é pago no espaço, no dia.'
+                          : `Restante de ${formatMoney(price - depositCents)} no espaço, no dia.`}
                       </small>
                     </span>
                   </button>
                 )}
-                <button
+                {!variable && (
+<button
                   type="button"
                   role="radio"
                   aria-checked={payAmount === 'full'}
@@ -919,6 +928,7 @@ export default function BookingPage() {
                     <small>Nada a pagar no dia.</small>
                   </span>
                 </button>
+)}
               </div>
             </>
           ) : null}
@@ -1059,7 +1069,10 @@ export default function BookingPage() {
             {priced && !moving && payNow > 0 && price > payNow && (
               <div>
                 <dt>No dia</dt>
-                <dd>{formatMoney(price - payNow)}</dd>
+                <dd>
+                  {variable ? 'A partir de ' : ''}
+                  {formatMoney(price - payNow)}
+                </dd>
               </div>
             )}
           </dl>
@@ -1132,7 +1145,8 @@ export default function BookingPage() {
               <small>Sinal por Pix</small>
               <span>
                 {formatMoney(depositCents)}, direto para o espaço. Depois de confirmar você recebe o
-                código Pix. O restante, {formatMoney(price - depositCents)}, é pago no dia.
+                código Pix. O restante{variable ? ' do valor final' : `, ${formatMoney(price - depositCents)},`} é
+                pago no dia.
               </span>
             </li>
           ) : null}

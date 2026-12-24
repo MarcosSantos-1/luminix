@@ -750,7 +750,7 @@ function ServiceTile({
             {service.audience === 'women' ? 'Feminino' : 'Masculino'}
           </li>
         ) : null}
-        {service.deposit?.required && service.priceType === 'fixed' ? (
+        {service.deposit?.required && service.priceType !== 'quote' ? (
           <li
             data-warn={!service.deposit.active || undefined}
             title={
@@ -1103,7 +1103,7 @@ function ServiceEditor({
   const icon = createElement(serviceIcon(service.category, service.name), { size: 22 })
   // What the client pays to book (the same math the server uses), over the typed price.
   const depositShare = (() => {
-    if (!dep.required || service.priceType !== 'fixed' || !priceCents) return null
+    if (!dep.required || service.priceType === 'quote' || !priceCents) return null
     if (dep.mode === 'fixed') return depositCents ? Math.min(priceCents, depositCents) : null
     const percent = dep.mode === 'percent' ? dep.percent : (depositInfo?.clinicPercent ?? 30)
     if (!percent) return null
@@ -1363,7 +1363,7 @@ function ServiceEditor({
 
       {step === 'price' ? (
         <div className="svc-step">
-          <div className="svc-pick" role="radiogroup" aria-label="Tipo de preço">
+          <div className="access-pick svc-mode" role="radiogroup" aria-label="Tipo de preço">
             {priceTypes.map((type) => (
               <button
                 key={type.id}
@@ -1372,6 +1372,7 @@ function ServiceEditor({
                 aria-checked={service.priceType === type.id}
                 onClick={() => set({ priceType: type.id })}
               >
+                <i aria-hidden />
                 <strong>{type.label}</strong>
                 <small>
                   {type.id === 'fixed'
@@ -1419,16 +1420,20 @@ function ServiceEditor({
 
       {step === 'deposit' ? (
         <div className="svc-step">
-          {service.priceType !== 'fixed' ? (
+          {service.priceType === 'quote' ? (
             <p className="settings-muted">
-              O sinal só vale para serviço de preço fixo. Em “Preço e tempo”, escolha “Valor fixo”
-              para cobrar sinal deste serviço.
+              “Sob consulta” não tem preço para calcular o sinal. Em “Preço e tempo”, escolha “Valor
+              fixo” ou “A partir de”.
             </p>
           ) : (
             <>
               <ToggleRow
                 title="Cobrar sinal deste serviço"
-                description="Parte do preço paga antes para garantir o horário. É descontada do valor final."
+                description={
+                  service.priceType === 'from'
+                    ? 'Calculado sobre o valor inicial e descontado do valor final do atendimento.'
+                    : 'Parte do preço paga antes para garantir o horário. É descontada do valor final.'
+                }
                 isSelected={dep.required}
                 onChange={(required) => setDep((current) => ({ ...current, required }))}
               />
@@ -1503,6 +1508,7 @@ function ServiceEditor({
                       {(priceCents ?? 0) > depositShare
                         ? `; os outros ${money((priceCents ?? 0) - depositShare)} ficam para o atendimento.`
                         : '.'}
+                      {service.priceType === 'from' ? ' O valor final pode ser maior.' : ''}
                     </p>
                   ) : null}
                   {depositInfo && !depositInfo.canCollect ? (

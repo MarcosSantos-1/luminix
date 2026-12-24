@@ -425,8 +425,10 @@ export async function workspaceRoutes(
                   WHERE a.clinic_id = $1 AND a.client_package_id IS NULL AND a.status = 'completed' AND a.starts_at > now() - interval '60 days'
                     AND (coalesce(a.price_cents, 0) > 0
                       OR (s.price_type = 'quote' AND a.price_agreed_at IS NULL))
-                    AND luminix.appointment_paid_cents(a.clinic_id, a.id)
-                      < greatest(coalesce(a.price_cents, 0), 1)`,
+                    AND (luminix.appointment_paid_cents(a.clinic_id, a.id)
+                      < greatest(coalesce(a.price_cents, 0), 1)
+                      OR (s.price_type = 'from' AND a.price_agreed_at IS NULL
+                        AND a.deposit_status = 'confirmed'))`,
                 [tenant.clinicId],
               )
             ).rows[0]?.total,

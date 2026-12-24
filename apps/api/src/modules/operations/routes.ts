@@ -1580,6 +1580,8 @@ export async function operationRoutes(
             appointments.rows.map(async ({ photo_key, ...row }) => ({
               ...row,
               price_cents: seesMoney ? row.price_cents : null,
+              // The team may raise an "a partir de" value: it needs the starting price.
+              from_cents: row.price_type === 'from' && !row.price_agreed_at ? row.price_cents : null,
               paid: isPaid(row),
               paid_cents: seesMoney ? toNumber(row.paid_cents) : null,
               online_no_show: seesMoney ? row.online_no_show : null,

@@ -2235,7 +2235,12 @@ export async function clientRoutes(app: FastifyInstance, dependencies: AuthDepen
             return reply.code(400).send({ error: 'Payment unavailable' })
           // "A combinar" and "a partir de": the clinic sets the amount at the visit, so these are
           // paid only at the clinic (no in-app charge of an amount that is not known yet).
-          if (request.body.paymentMethod !== 'local' && service.price_type !== 'fixed')
+          // "A partir de" is the exception for its deposit: it is a share of the starting price.
+          if (
+            request.body.paymentMethod !== 'local' &&
+            service.price_type !== 'fixed' &&
+            !(service.price_type === 'from' && onlineDeposit)
+          )
             return reply.code(400).send({ error: 'Pay at the clinic' })
           const homeAddress = request.body.homeAddress?.trim()
           // No studio (0186): a single visit only happens at the client's home.

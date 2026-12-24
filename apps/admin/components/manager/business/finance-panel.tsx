@@ -96,6 +96,9 @@ type Pending = {
   priceCents: number
   /** "A combinar": no agreed price, the amount is asked. */
   quote?: boolean
+  /** "A partir de": the final amount is confirmed; `priceCents` is what is missing of the start. */
+  from?: boolean
+  paidCents?: number
   client: string
   service: string
 }
@@ -316,17 +319,22 @@ export function FinancePanel({
     finance.reload()
   }
 
-  async function launch(item: Pending, cents = item.priceCents) {
+  // `agreedCents`: the visit's final amount ("a combinar" and "a partir de").
+  async function launch(item: Pending, cents = item.priceCents, agreedCents?: number) {
     setBusy(item.appointmentId)
     setNotice(null)
     try {
       await api.put(`appointments/${item.appointmentId}/charge`, {
-        ...(item.quote ? { agreedPriceCents: cents } : {}),
-        payment: {
-          amountCents: cents,
-          description: `${item.service} · ${item.client}`.slice(0, 160),
-          method,
-        },
+        ...(agreedCents != null ? { agreedPriceCents: agreedCents } : {}),
+        ...(cents
+          ? {
+              payment: {
+                amountCents: cents,
+                description: `${item.service} · ${item.client}`.slice(0, 160),
+                method,
+              },
+            }
+          : {}),
       })
       setAsking(null)
       done(`${money(cents)} lançado como entrada.`)
@@ -492,6 +500,10 @@ export function FinancePanel({
                   {item.quote ? (
                     <Button size="sm" variant="secondary" onPress={() => setAsking(item)}>
                       <Pencil size={14} aria-hidden /> A combinar: informar valor
+                    </Button>
+                  ) : item.from ? (
+                    <Button size="sm" variant="secondary" onPress={() => setAsking(item)}>
+                      <Pencil size={14} aria-hidden /> A partir de: confirmar valor final
                     </Button>
                   ) : (
                     <Button
@@ -969,7 +981,13 @@ export function FinancePanel({
           item={asking}
           busy={busy === asking.appointmentId}
           onClose={() => setAsking(null)}
-          onConfirm={(cents) => void launch(asking, cents)}
+          onConfirm={(cents) =>
+            void launch(
+              asking,
+              asking.from ? Math.max(0, cents - (asking.paidCents ?? 0)) : cents,
+              cents,
+            )
+          }
         />
       ) : null}
     </div>
@@ -1333,7 +1351,7 @@ function BillForm({
   )
 }
 
-/** A "a combinar" service was done: ask how much was agreed before recording it. */
+/** A "a combinar" or "a partir de" service was done: ask its amount before recording it. */
 function AskAmount({
   item,
   busy,
@@ -1345,26 +1363,43 @@ function AskAmount({
   onClose: () => void
   onConfirm: (cents: number) => void
 }) {
-  const [amount, setAmount] = useState('')
+  const paid = item.from ? (item.paidCents ?? 0) : 0
+  const [amount, setAmount] = useState(
+    item.from ? moneyInput(item.priceCents + (item.paidCents ?? 0)) : '',
+  )
   const cents = parseMoney(amount)
+  const short = cents != null && cents < paid
   return (
     <QuickModal
       isOpen
       onOpenChange={(open) => !open && onClose()}
-      title="Qual foi o valor combinado?"
+      title={item.from ? 'Qual foi o valor final?' : 'Qual foi o valor combinado?'}
       subtitle={`${item.service} · ${item.client}`}
       footer={
         <>
           <Button variant="secondary" onPress={onClose}>
             Cancelar
           </Button>
-          <Button isDisabled={!cents || busy} onPress={() => cents && onConfirm(cents)}>
+          <Button isDisabled={!cents || short || busy} onPress={() => cents && onConfirm(cents)}>
             {busy ? 'Lançando…' : 'Lançar entrada'}
           </Button>
         </>
       }
     >
-      <MoneyField label="Valor recebido" isRequired autoFocus value={amount} onChange={setAmount} />
+      <MoneyField
+        label={item.from ? 'Valor final do atendimento' : 'Valor recebido'}
+        description={
+          paid
+            ? short
+              ? `Já entrou ${money(paid)}: o valor final não pode ser menor.`
+              : `Já entrou ${money(paid)}. Falta lançar ${money(Math.max(0, (cents ?? 0) - paid))}.`
+            : undefined
+        }
+        isRequired
+        autoFocus
+        value={amount}
+        onChange={setAmount}
+      />
     </QuickModal>
   )
 }

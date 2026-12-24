@@ -313,7 +313,7 @@ function Row({
   onChange: (patch: Partial<Service>) => void
 }) {
   const on = service.depositRequired === true
-  const fixedPrice = service.priceType === 'fixed' && service.priceCents > 0
+  const priced = service.priceType !== 'quote' && service.priceCents > 0
   const amount = depositAmountCents(service, percent)
   const mode = service.depositMode ?? 'inherit'
   const [custom, setCustom] = useState(false)
@@ -330,7 +330,13 @@ function Row({
         />
         <div className="dep-name">
           <strong>{service.name}</strong>
-          <small>{fixedPrice ? `Preço ${money(service.priceCents)}` : 'Sem preço fixo'}</small>
+          <small>
+            {!priced
+              ? 'Sem preço definido'
+              : service.priceType === 'from'
+                ? `A partir de ${money(service.priceCents)}`
+                : `Preço ${money(service.priceCents)}`}
+          </small>
         </div>
         <div className="dep-value">
           {on ? (
@@ -343,7 +349,7 @@ function Row({
           )}
         </div>
       </div>
-      {on && fixedPrice ? (
+      {on && priced ? (
         custom || mode !== 'inherit' ? (
           <div className="dep-custom">
             <SelectField

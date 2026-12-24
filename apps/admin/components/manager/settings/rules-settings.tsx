@@ -183,7 +183,7 @@ function RulesEditor({
   const depositOn = (p.depositScope ?? 'none') !== 'none'
   const percent = p.depositPercent ?? 30
   const example = payload.services.find(
-    (service) => service.priceType === 'fixed' && service.depositRequired,
+    (service) => service.priceType !== 'quote' && service.depositRequired,
   )
   const validPercent = Number.isInteger(percent) && percent >= 1 && percent <= 100
   const estimate = (service: Service) => sinalCents(service, percent)
