@@ -33,6 +33,8 @@ export type Brief = {
     packageId?: string
     /** Before/after piece built on two real photos the client agreed to share. */
     beforeAfter?: boolean
+    /** Only a verse or a phrase: nothing is sold (see message.ts). */
+    message?: 'bible' | 'phrase'
     exactHeadline?: string
   }
   service: {

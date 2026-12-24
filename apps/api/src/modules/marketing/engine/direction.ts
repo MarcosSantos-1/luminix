@@ -1,6 +1,7 @@
 import type { Brief } from './brief.js'
 import { clipWords, treatmentName } from './treatment.js'
 import { families, familyIds, fontPairs } from './families.js'
+import { messageInstructions, messageText, shuffledVerses } from './message.js'
 import type { StructuredRequest } from './openai.js'
 import type { Reference } from './reference-schema.js'
 import { describeReference } from './references.js'
@@ -271,34 +272,47 @@ export function directionRequest(options: {
     .join('\n')
   return {
     model: options.model,
-    instructions: comparison
-      ? 'Você dirige a arte de um antes e depois. As únicas fotografias são as duas anexas, na ordem antes e depois; o sistema as coloca, intactas, em duas janelas da peça. A IA de imagem desenha todo o resto: título, rótulos, chamada, assinatura com a logo, molduras e decoração. Descreva em imageBrief, em inglês e em detalhe, um design acabado e com personalidade, coerente com a marca, o ramo do espaço e as cores dele: materiais, luz, profundidade, molduras, enfeites nas bordas e o estilo único das letras do título. Não descreva pessoas, corpos nem objetos fotografados. Não mande escrever texto algum além do título, dos rótulos e da chamada. Use stacked para fotos horizontais e side para verticais, salvo pedido contrário. Ative rótulos Antes e Depois, salvo pedido sem rótulos. Ative showBrand e showCta por padrão, com copy.cta curto e acolhedor, como Fale com a gente ou Saiba mais, e desative o que a pessoa pedir para omitir. Priorize o último ajuste pedido. Use o título exato. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
-      : mode === 'hybrid'
-        ? instructions
-        : artInstructions,
+    instructions: brief.request.message
+      ? messageInstructions
+      : comparison
+        ? 'Você dirige a arte de um antes e depois. As únicas fotografias são as duas anexas, na ordem antes e depois; o sistema as coloca, intactas, em duas janelas da peça. A IA de imagem desenha todo o resto: título, rótulos, chamada, assinatura com a logo, molduras e decoração. Descreva em imageBrief, em inglês e em detalhe, um design acabado e com personalidade, coerente com a marca, o ramo do espaço e as cores dele: materiais, luz, profundidade, molduras, enfeites nas bordas e o estilo único das letras do título. Não descreva pessoas, corpos nem objetos fotografados. Não mande escrever texto algum além do título, dos rótulos e da chamada. Use stacked para fotos horizontais e side para verticais, salvo pedido contrário. Ative rótulos Antes e Depois, salvo pedido sem rótulos. Ative showBrand e showCta por padrão, com copy.cta curto e acolhedor, como Fale com a gente ou Saiba mais, e desative o que a pessoa pedir para omitir. Priorize o último ajuste pedido. Use o título exato. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
+        : mode === 'hybrid'
+          ? instructions
+          : artInstructions,
     content: [
       {
         type: 'input_text',
-        text: comparison
+        text: brief.request.message
           ? JSON.stringify({
-              titulo: brief.request.exactHeadline,
-              pedido: brief.request.instructions,
-              espaco: brief.business.name,
-              ramo: brief.business.kind,
-              categorias: brief.business.categories,
-              identidadeVisual: brief.identity,
-              temLogo: Boolean(brief.media.logoKey),
+              tipo: brief.request.message === 'bible' ? 'mensagem bíblica' : 'mensagem comum',
+              pedido: brief.request.instructions || brief.request.occasion,
+              versiculos:
+                brief.request.message === 'bible'
+                  ? shuffledVerses().map(([texto, referencia]) => ({ texto, referencia }))
+                  : undefined,
               formatos: options.formats,
+              referencias: references.map((reference) => reference.id),
             })
-          : `${
-              brief.offers
-                ? 'FLYER DE PROMOÇÃO: a peça é uma vitrine de ofertas. Todos os serviços em promoção aparecem com preço, preço antigo e duração, escritos pelo sistema; não os repita no título nem invente outros. Preços grandes são o destaque; foto e enfeites ficam em segundo plano. Título curto e vendedor.\n\n'
-                : ''
-            }${
-              brief.request.beforeAfter
-                ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
-                : ''
-            }FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
+          : comparison
+            ? JSON.stringify({
+                titulo: brief.request.exactHeadline,
+                pedido: brief.request.instructions,
+                espaco: brief.business.name,
+                ramo: brief.business.kind,
+                categorias: brief.business.categories,
+                identidadeVisual: brief.identity,
+                temLogo: Boolean(brief.media.logoKey),
+                formatos: options.formats,
+              })
+            : `${
+                brief.offers
+                  ? 'FLYER DE PROMOÇÃO: a peça é uma vitrine de ofertas. Todos os serviços em promoção aparecem com preço, preço antigo e duração, escritos pelo sistema; não os repita no título nem invente outros. Preços grandes são o destaque; foto e enfeites ficam em segundo plano. Título curto e vendedor.\n\n'
+                  : ''
+              }${
+                brief.request.beforeAfter
+                  ? 'PEDIDO DE ANTES E DEPOIS: a dona enviou duas fotos reais de uma cliente que autorizou o uso. Aqui antes e depois é permitido (a proibição acima não vale para este pedido). Continua proibido prometer ou garantir resultado. Os rótulos "Antes" e "Depois" são escritos pelo sistema: não os repita no título. Título curto com o nome do tratamento; as duas fotos são as protagonistas.\n\n'
+                  : ''
+              }FAMÍLIAS\n${familyText}\n\nREFERÊNCIAS (use a linguagem, nunca copie layout, texto ou marca)\n${references.map(describeReference).join('\n')}\n\nPEDIDO\n${JSON.stringify(request)}`,
       },
     ],
     schemaName: 'direction',
@@ -330,6 +344,8 @@ export function allowedNumbers(brief: Brief) {
 }
 
 export function truthProblems(copy: Copy, brief: Brief): string[] {
+  // A message piece is a quote or a phrase: its numbers are chapter and verse.
+  if (brief.request.message) return []
   const allowed = allowedNumbers(brief)
   const problems: string[] = []
   const fields = {
@@ -406,6 +422,20 @@ export function readDirection(
     // Also fixes headlines stored before ("... a laser por sessão" was cut at "por").
     copy.headline = [clipWords(treatmentName(minimal.headline), 60)]
     copy.cta = clip(minimal.cta, 32)
+  }
+  const message = brief.request.message
+  if (message) {
+    const made = messageText(
+      message,
+      (data as { copy: { headline: string[] } }).copy.headline.join(' ').trim(),
+      (data as { copy: { subtitle: string } }).copy.subtitle,
+      brief.request.instructions,
+    )
+    copy.headline = [made.headline]
+    copy.subtitle = made.reference
+    copy.kicker = copy.accent = copy.cta = ''
+    copy.caption = copy.whatsappMessage = [made.headline, made.reference].filter(Boolean).join('\n')
+    copy.hashtags = []
   }
   if (brief.request.family !== 'auto') direction.family = brief.request.family
   direction.referenceIds = [...new Set(direction.referenceIds)].slice(0, 3)

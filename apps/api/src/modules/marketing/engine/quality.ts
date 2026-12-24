@@ -62,6 +62,10 @@ Dê notas de 1 (péssimo) a 5 (excelente) em cada critério. Aponte só o que re
 Caixa alta e quebras de linha não são erro. Preço riscado e centavos menores são intencionais.
 "retry" apenas para defeito sério: ortografia errada, texto ilegível ou cortado, anatomia ou objeto deformado, informação inventada, rosto coberto por texto, logo dentro de uma caixa branca que destoa do fundo.
 "attention" quando está usável mas fraco: sujeito pequeno demais, grandes áreas mortas sem intenção, formas cortando texto, recorte com borda reta no meio da peça. problem="image" se a foto/arte gerada é o defeito; "layout" se é a posição dos textos.${
+      options.brief.request.message
+        ? '\nA peça é só uma mensagem: não ter título, chamada, preço, contato ou as cores do espaço é o correto. Qualquer chamada comercial ou texto além dos esperados é defeito (retry).'
+        : ''
+    }${
       options.brief.request.beforeAfter
         ? '\nAntes e depois está autorizado neste pedido: nunca aponte a comparação como problema. As duas fotografias são originais da cliente: avalie só o design em volta, não a anatomia, a tatuagem, o fundo ou o enquadramento delas.'
         : ''

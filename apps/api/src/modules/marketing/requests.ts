@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { messageKind } from './engine/message.js'
 import { treatmentName } from './engine/treatment.js'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
@@ -57,7 +58,18 @@ export async function createPiece(
     !body.occasion?.trim()
   )
     throw fail(400, 'Say what to promote')
+  const message =
+    body.beforePhotoId || body.promotionId || body.packageId
+      ? undefined
+      : messageKind(`${body.instructions ?? ''} ${body.occasion ?? ''}`)
+  if (message) body.serviceId = null
   const brief = await buildBrief(connection, clinicId, body)
+  if (message) {
+    brief.request.message = message
+    brief.facts = {}
+    brief.media.photoKey = null
+    brief.request.showQr = false
+  }
   const title = (
     body.occasion?.trim() ||
     brief.promotionName ||

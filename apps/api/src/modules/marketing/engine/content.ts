@@ -13,6 +13,7 @@ export function pieceTexts(brief: Brief, direction: Direction): string[] {
       ...(direction.comparison?.showCta ? [copy.cta || 'Saiba mais'] : []),
       ...(direction.comparison?.showBrand && !brief.media.logoKey ? [brief.business.name] : []),
     ]
+  if (brief.request.message) return [copy.headline.join(' '), copy.subtitle].filter(Boolean)
   const { facts } = brief
   if (brief.request.minimal)
     return [copy.headline.join(' '), facts.date, copy.cta].filter((value): value is string =>

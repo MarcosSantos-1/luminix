@@ -64,14 +64,13 @@ const NOT_A_REQUEST =
   /^(como|onde|quanto|qual|o que|por ?que)\b|\b(ver|receber|enviar|envia|cade|nao)\b/
 
 const MESSAGE =
-  /\b(?:criar?|crie|fazer?|faz|faca|gerar?|gera|gere|montar?|monta|monte|quero|queria)\s+(?:uma?\s+)?(mensagem)\s+(?:biblica|do dia|de (?:bom dia|boa tarde|boa noite|natal|ano novo|pascoa|aniversario|motivacao|fe)|para (?:o |a )?(?:natal|ano novo|pascoa|dia))/
+  /(?:\b(?:criar?|crie|fazer?|faz|faca|gerar?|gera|gere|montar?|monta|monte|quero|queria|manda|envia)\s+(?:so\s+|apenas\s+)?(?:uma?\s+)?|^(?:uma?\s+)?)(mensagem|frase|versiculo)\s+(?:biblic[ao]|da biblia|do dia|motivacional|inspiradora|de (?:bom dia|boa tarde|boa noite|natal|ano novo|pascoa|aniversario|motivacao|fe|carinho|gratidao)|para (?:o |a )?(?:natal|ano novo|pascoa|dia)|sobre)/
 
 export function artRequest(text: string) {
   // Photo comparisons have their own conversation before the general art menu.
   if (/antes\s*e\s*depois/.test(text) || /montagem.*\bfotos?\b/.test(text)) return null
   const asked =
-    BARE.exec(text) ??
-    (NOT_A_REQUEST.test(text) ? null : (REQUEST.exec(text) ?? MESSAGE.exec(text)))
+    BARE.exec(text) ?? MESSAGE.exec(text) ?? (NOT_A_REQUEST.test(text) ? null : REQUEST.exec(text))
   return asked?.[1] ?? null
 }
 

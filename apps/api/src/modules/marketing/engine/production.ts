@@ -88,6 +88,33 @@ export function imagePrompt(options: {
     `Avoid: ${avoid.join('; ')}.`,
   ]
 
+  if (brief.request.message)
+    return [
+      `Create a beautiful, finished social media artwork (${format.label}) that carries only a message in Brazilian Portuguese. It is NOT an advertisement.`,
+      `Scene and design: ${piece.imageBrief}`,
+      'Free color palette that suits the message. Elegant, expressive lettering, very readable, with depth and light.',
+      'The scene fills the whole canvas edge to edge: no white border, frame, oval or vignette around it.',
+      `Write EXACTLY these texts, each once, with these accents, punctuation and digits: ${pieceTexts(
+        brief,
+        direction,
+      )
+        .map((line) => `"${line}"`)
+        .join(', ')}.`,
+      brief.request.message === 'bible'
+        ? 'The first text is the Bible verse, the hero of the piece. The second is its reference, much smaller, under it.'
+        : 'The text is the hero of the piece.',
+      'No other words at all: no heading such as "Mensagem do dia", no call to action, no button, no business offer, no price, no phone, no watermark.',
+      brief.media.logoKey && options.caution !== 2
+        ? 'The attached image is the logo of who shares the message: place it once, small and discreet, without its background box.'
+        : 'No logo or brand name.',
+      safeWardrobe,
+      cautionClauses[options.caution ?? 0],
+      `Keep all text inside a ${Math.round(format.safe.top * 100)}% top, ${Math.round(format.safe.bottom * 100)}% bottom and ${Math.round(format.safe.left * 100)}% side margin.`,
+      options.fix ? `Fix these problems from the previous attempt: ${options.fix}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+
   if (direction.mode === 'integral') {
     const art = direction.artDirection
     const looks = references
