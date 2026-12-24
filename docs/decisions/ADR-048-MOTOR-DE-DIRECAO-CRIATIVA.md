@@ -241,3 +241,12 @@ No painel, Refazer preserva o identificador da campanha original a partir desta 
 No WhatsApp, a série usa o mesmo par de arquivos importados, inclusive se a ordem mudar.
 Um novo envio das fotos inicia outra série. A IA vê as fotos para definir a composição.
 O modelo de imagem gera a camada de fundo e o compositor aplica fotos e título separadamente.
+
+### Antes e depois desenhado pela IA em 2026-12-24
+
+Substitui o último parágrafo acima. O modelo de imagem desenha a peça inteira (título, rótulos,
+chamada, assinatura com a logo e decoração) e deixa duas janelas para as fotos, guiado por um
+molde. O sistema encontra as janelas e coloca nelas as fotos originais, que continuam sem passar
+por edição generativa. Se o desenho perder uma janela, é pedido mais uma vez; depois disso o
+compositor por código monta a peça. A produção gera em qualidade `high` (cerca de US$ 0,08 por
+peça nos testes).

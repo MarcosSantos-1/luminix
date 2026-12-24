@@ -7,7 +7,7 @@ const svg = (body: string) =>
 const hex = (s: string | undefined, fallback: string) =>
   s && /^#[\da-f]{6}$/i.test(s) ? s : fallback
 
-// AI art is a separate layer. Neither original ever goes through a generative image edit.
+// Fallback for when the model's drawing loses the photo windows (see comparison-art.ts).
 export async function comparisonImage(
   before: Buffer,
   after: Buffer,
@@ -134,24 +134,19 @@ export async function comparisonImage(
   const first = words.shift()!
   const rest = words.join(' ')
   const face = font(style?.serif ? ['dm-serif-display', 400] : ['manrope', 800])
-  const second = font(
-    style?.finish === 'editorial' ? ['manrope', 500] : ['playfair-display', 400, 'italic'],
-  )
   const size = Math.min(
     style?.smallTitle ? 65 : 139,
-    920 / (textWidth(face, first, 1) + (rest ? 0.22 + textWidth(second, rest, 1) : 0)),
+    920 / (textWidth(face, first, 1) + (rest ? 0.22 + textWidth(face, rest, 1) : 0)),
   )
   const start =
-    (1080 -
-      textWidth(face, first, size) -
-      (rest ? size * 0.22 + textWidth(second, rest, size) : 0)) /
+    (1080 - textWidth(face, first, size) - (rest ? size * 0.22 + textWidth(face, rest, size) : 0)) /
     2
   const baseline = headingY + size * 0.31
   const paths =
     textPath(face, first, size, start, baseline) +
     (rest
       ? ' ' +
-        textPath(second, rest, size, start + textWidth(face, first, size) + size * 0.22, baseline)
+        textPath(face, rest, size, start + textWidth(face, first, size) + size * 0.22, baseline)
       : '')
   const rule = headingY + (bottom ? -86 : 86)
   const gradient = bottom ? '0%' : '100%'

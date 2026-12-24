@@ -171,6 +171,9 @@ const ai: AiClient = {
       throw new AiError('moderation', '400 moderation_blocked')
     }
     const [width, height] = request.size.split('x').map(Number)
+    // A before and after returns the layout guide: two windows exactly where asked.
+    const guide = request.inputs?.find((input) => input.name === 'layout.png')
+    if (guide) return answer(guide.bytes)
     const data = await sharp({
       create: { width: width!, height: height!, channels: 3, background: '#7a5560' },
     })
@@ -606,22 +609,19 @@ it('sends both originals, title and adjustment to direction and generates only t
   await db.exec('SET ROLE luminix_api')
   const start = calls.length
   await drain()
-  expect(calls.slice(start)).toEqual(['direction', 'image 1088x1360 0', 'review'])
-  expect(prompts.at(-1)).toContain('Abstract artwork only')
+  expect(calls.slice(start)).toEqual(['direction', 'image 1088x1360 2', 'review'])
+  expect(prompts.at(-1)).toContain('LAYOUT GUIDE')
+  expect(prompts.at(-1)).toContain('"Lipo enzimático"')
   expect(comparisonInput.match(/input_image/g)).toHaveLength(2)
   expect(comparisonInput).toContain('Lipo enzimático')
   expect(comparisonInput).toContain('Tire essa mulher da frente')
   const piece = (await campaigns('b')).campaigns.find((c) => c.id === id)!.pieces[0]!
   expect(piece.status).toBe('ready')
+  // The originals show through the windows: before on the left, after on the right.
   const final = [...files].find(([key]) => key.includes(piece.id) && key.endsWith('final.jpg'))![1]
   const pixels = await sharp(final).raw().toBuffer()
-  expect(pixels[(740 * 1080 + 280) * 3]).toBeGreaterThan(230)
-  expect(pixels[(740 * 1080 + 800) * 3 + 2]).toBeGreaterThan(230)
-  const pixel = (x: number, y: number) =>
-    Array.from(pixels.subarray((y * 1080 + x) * 3, (y * 1080 + x) * 3 + 3))
-  expect(pixel(801, 1234)[1]).toBeGreaterThan(235)
-  expect(pixel(801, 1234)[0]).toBeLessThan(20)
-  expect(Math.max(...pixel(125, 1234))).toBeLessThan(160)
+  expect(pixels[(670 * 1080 + 290) * 3]).toBeGreaterThan(230)
+  expect(pixels[(670 * 1080 + 790) * 3 + 2]).toBeGreaterThan(230)
 })
 
 it('groups panel redos under the original even after successive edits', async () => {

@@ -5,18 +5,20 @@ import { readImage } from '../../clinics/media-storage.js'
 import type { SqlConnection } from '../../../shared/database/migrations.js'
 import type { TenantPool } from '../../../shared/tenant/clinic-transaction.js'
 import { comparisonImage } from './comparison.js'
+import { comparisonPrompt, photoWindows, placePhotos, windowTemplate } from './comparison-art.js'
 import type { Brief } from './brief.js'
 import { compose, type Composition } from './compose.js'
 import type { MarketingConfig } from './config.js'
-import { compositionOf } from './content.js'
+import { compositionOf, pieceTexts } from './content.js'
 import { directionRequest, readDirection, truthProblems } from './direction.js'
 import { AiError, type AiClient, type AiResult, type ImageRequest } from './openai.js'
+import { paletteOf } from './identity.js'
 import type { Usage } from './pricing.js'
 import { imagePrompt } from './production.js'
 import { judge, readReview, reviewRequest, type QualityResult, type Review } from './quality.js'
 import { referenceById, shortlistReferences } from './references.js'
 import { marketingKey, type MarketingStorage } from './storage.js'
-import { formats, type Direction, type Format } from './types.js'
+import { formats, type Direction, type Format, type Piece } from './types.js'
 
 export type EngineDeps = {
   pool: TenantPool
@@ -244,6 +246,85 @@ async function direct(deps: EngineDeps, job: Job): Promise<Direction> {
   return direction
 }
 
+/** The model draws the whole design; the client's two photos go into it untouched. */
+async function beforeAfter(
+  deps: EngineDeps,
+  job: Job,
+  direction: Direction,
+  piece: Piece,
+  fix?: string,
+): Promise<{ bytes: Buffer; prompt: string }> {
+  const { beforeKey, afterKey, logoKey, logoPrivate } = job.brief.media
+  if (!beforeKey || !afterKey) throw new Error('Missing comparison photo')
+  const photos = [await deps.storage.get(beforeKey), await deps.storage.get(afterKey)]
+  const style = direction.comparison
+  const logo =
+    style?.showBrand && logoKey
+      ? await deps.storage.get(logoKey, !logoPrivate).catch(() => null)
+      : null
+  const [width, height] = formats[job.format].generate.split('x').map(Number) as [number, number]
+  const { stacked, windows } = await photoWindows(photos, width, height, style?.layout)
+  const inputs: NonNullable<ImageRequest['inputs']> = [
+    { name: 'layout.png', type: 'image/png', bytes: await windowTemplate(width, height, windows) },
+  ]
+  if (logo) inputs.push(photoInput('logo', logo))
+  const palette = paletteOf(job.brief.identity)
+  let prompt = ''
+  // A drawing that covered or lost a window is asked again once.
+  for (const again of [false, true]) {
+    prompt = comparisonPrompt({
+      brief: piece.imageBrief,
+      texts: pieceTexts(job.brief, direction),
+      stacked,
+      business: job.brief.business.name,
+      colors: `main ${palette.primary}, secondary ${palette.secondary}, accent ${palette.accent}`,
+      hasLogo: Boolean(logo),
+      signed: Boolean(style?.showBrand),
+      fix: again
+        ? 'the two windows must stay whole, flat green, exactly where the layout guide has them.'
+        : fix,
+    })
+    const art = await paid(deps, job, 'image', () =>
+      deps.ai.image({
+        model: deps.config.imageModel,
+        prompt,
+        size: formats[job.format].generate,
+        quality: deps.config.imageQuality,
+        inputs,
+      }),
+    )
+    const bytes = await placePhotos(art.data, photos)
+    if (bytes) return { bytes, prompt }
+    deps.log.warn(
+      { event: 'marketing_windows_redrawn', generationId: job.id },
+      'The drawing lost a photo window',
+    )
+  }
+  deps.log.warn({ event: 'marketing_windows_lost', generationId: job.id }, 'Composed by code')
+  // Last resort, so the owner still gets the piece: the code composes it on a plain background.
+  const plain = await sharp({
+    create: { width, height, channels: 3, background: palette.primary },
+  })
+    .png()
+    .toBuffer()
+  return {
+    bytes: await comparisonImage(
+      photos[0]!,
+      photos[1]!,
+      job.brief.request.exactHeadline!,
+      style,
+      plain,
+      {
+        logo: null,
+        name: job.brief.business.name,
+        cta: direction.copy.cta || 'Saiba mais',
+        primary: job.brief.identity.primary,
+      },
+    ),
+    prompt,
+  }
+}
+
 async function generate(
   deps: EngineDeps,
   job: Job,
@@ -251,49 +332,8 @@ async function generate(
   fix?: string,
 ): Promise<{ bytes: Buffer; prompt: string }> {
   const piece = direction.pieces.find((item) => item.format === job.format)!
-  const headline = job.brief.request.exactHeadline
-  if (job.brief.request.beforeAfter && headline) {
-    const { beforeKey, afterKey } = job.brief.media
-    if (!beforeKey || !afterKey) throw new Error('Missing comparison photo')
-    const style = direction.comparison
-    const logo =
-      style?.showBrand && job.brief.media.logoKey
-        ? await deps.storage
-            .get(job.brief.media.logoKey, !job.brief.media.logoPrivate)
-            .catch(() => null)
-        : null
-    const prompt = [
-      'Generate a bespoke full-bleed abstract art background for a luxury beauty editorial, portrait 4:5. Design only the material and light, no letters, numbers, logos, people, faces, bodies, photographs, frames or mockups.',
-      piece.imageBrief,
-      `Base tone ${style?.background}, accent ${style?.accent}. Sweeping layered asymmetrical curves with deep tonal contrast, thin metallic edge highlights, pearlescent paper grain and dimensional shadows running along both outer margins. Keep the bottom right light for a brand signature, with a quiet ${style?.titlePosition ?? 'top'} band for typography. The central area will be covered by two photographs.`,
-      'No flat solid fill. No typography. Abstract artwork only.',
-      fix ?? '',
-    ].join('\n')
-    const artwork = await paid(deps, job, 'image', () =>
-      deps.ai.image({
-        model: deps.config.imageModel,
-        prompt,
-        size: formats[job.format].generate,
-        quality: deps.config.imageQuality,
-      }),
-    )
-    return {
-      bytes: await comparisonImage(
-        await deps.storage.get(beforeKey),
-        await deps.storage.get(afterKey),
-        headline,
-        style,
-        artwork.data,
-        {
-          logo,
-          name: job.brief.business.name,
-          cta: direction.copy.cta || 'Saiba mais',
-          primary: job.brief.identity.primary,
-        },
-      ),
-      prompt,
-    }
-  }
+  if (job.brief.request.beforeAfter && job.brief.request.exactHeadline)
+    return beforeAfter(deps, job, direction, piece, fix)
   const own = job.brief.media.photoKey
   if (own && direction.mode === 'hybrid') {
     // The space's own authorized photo: nothing to pay for.
@@ -449,6 +489,10 @@ export async function runGeneration(deps: EngineDeps, clinicId: string, id: stri
     const reused = job.brief.media.photoKey && direction.mode === 'hybrid'
     if (!result.retry || retries >= deps.config.maxAutoRetries || reused) break
     retries += 1
+    deps.log.info(
+      { event: 'marketing_review_redraw', generationId: job.id, issues: result.issues },
+      'Drawn again after the review',
+    )
     fix = review?.fix
     base = null
     await save(deps, job, { baseKey: null, retries })

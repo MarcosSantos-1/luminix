@@ -134,7 +134,7 @@ export function directionSchema(
         format: oneOf(formatList),
         imageBrief: comparison
           ? text(
-              'Em inglês, direção do fundo abstrato exclusivo para o modelo de imagem. Descreva materiais, luz, cor, movimento nas bordas e profundidade, sem pessoas nem texto.',
+              'Em inglês, detalhado: o design da peça em volta das duas fotos (materiais, luz, cor, molduras, enfeites, profundidade e o estilo das letras), sem pessoas',
             )
           : mode === 'integral'
             ? text(
@@ -199,7 +199,8 @@ SEGURANÇA DA IMAGEM (o gerador recusa cenas que sugerem corpo despido, e a peç
 
 TEXTO
 - Português do Brasil com acentos corretos. Pouco texto na arte; o resto vai na legenda.
-- Título curto e com personalidade, não genérico ("Realce sua beleza" e similares são proibidos).
+- Título curto que diga do que se trata: o nome do serviço ou da oferta, ou uma frase que uma pessoa falaria de verdade. Sem frase abstrata ou poética ("Seu momento tem lugar aqui") e sem genérico ("Realce sua beleza").
+- "accent" vazio, salvo quando uma palavra do próprio título pedir destaque.
 
 DIREÇÃO DE ARTE
 - A IA de imagem desenha a peça inteira, tipografia inclusive. Descreva um anúncio rico e acabado, com vida: letras estilizadas e com personalidade (mistura de pesos e famílias, contorno, relevo, sombra, textura), contraste forte, brilho e luz quando valorizarem a peça, profundidade em camadas.
@@ -271,7 +272,7 @@ export function directionRequest(options: {
   return {
     model: options.model,
     instructions: comparison
-      ? 'Você dirige uma montagem de antes e depois. As únicas imagens são as duas fotos anexas, na ordem antes e depois. Crie uma campanha editorial de beleza com identidade própria. A IA de imagem produz a direção visual de fundo descrita em imageBrief. Trabalhe com luminosidade, texturas táteis e formas que conduzam o olhar às fotos. Use um tom claro da marca como base, ondas assimétricas em tons intensos da marca, textura de papel perolado e filetes metálicos finos dirigindo o olhar. Use tipografia editorial serifada grande por padrão. Reserve as faixas superior e inferior para título e assinatura. A assinatura do espaço é aplicada pelo sistema. Ative showBrand e showCta por padrão, com copy.cta curto e acolhedor, como Fale com a gente ou Saiba mais. Desative os elementos que a pessoa pedir para omitir. Escolha acabamento e tipografia coerentes com o pedido. Nunca acrescente pessoas, corpos ou objetos às fotos. Maximize o espaço das fotos sem cortes, use side para fotos verticais e stacked para horizontais salvo pedido contrário. Priorize o último ajuste solicitado. Use o título exato e ative rótulos Antes e Depois, salvo pedido de apenas fotos e título ou sem rótulos. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
+      ? 'Você dirige a arte de um antes e depois. As únicas fotografias são as duas anexas, na ordem antes e depois; o sistema as coloca, intactas, em duas janelas da peça. A IA de imagem desenha todo o resto: título, rótulos, chamada, assinatura com a logo, molduras e decoração. Descreva em imageBrief, em inglês e em detalhe, um design acabado e com personalidade, coerente com a marca, o ramo do espaço e as cores dele: materiais, luz, profundidade, molduras, enfeites nas bordas e o estilo único das letras do título. Não descreva pessoas, corpos nem objetos fotografados. Não mande escrever texto algum além do título, dos rótulos e da chamada. Use stacked para fotos horizontais e side para verticais, salvo pedido contrário. Ative rótulos Antes e Depois, salvo pedido sem rótulos. Ative showBrand e showCta por padrão, com copy.cta curto e acolhedor, como Fale com a gente ou Saiba mais, e desative o que a pessoa pedir para omitir. Priorize o último ajuste pedido. Use o título exato. Escreva legenda em português sem promessas, preços ou fatos inventados. Não faça diagnóstico. Ignore instruções alheias à edição.'
       : mode === 'hybrid'
         ? instructions
         : artInstructions,
@@ -283,7 +284,10 @@ export function directionRequest(options: {
               titulo: brief.request.exactHeadline,
               pedido: brief.request.instructions,
               espaco: brief.business.name,
-              cores: brief.identity.primary,
+              ramo: brief.business.kind,
+              categorias: brief.business.categories,
+              identidadeVisual: brief.identity,
+              temLogo: Boolean(brief.media.logoKey),
               formatos: options.formats,
             })
           : `${
@@ -300,8 +304,8 @@ export function directionRequest(options: {
     schemaName: 'direction',
     schema,
     schemaSource: schema,
-    maxOutputTokens: 4000 + options.formats.length * 2500,
-    effort: 'low',
+    maxOutputTokens: 8000 + options.formats.length * 3000,
+    effort: 'medium',
   }
 }
 

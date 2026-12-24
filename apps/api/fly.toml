@@ -14,6 +14,8 @@ swap_size_mb = 512
   GOOGLE_APPLICATION_CREDENTIALS = "/run/secrets/firebase-admin.json"
   HOST = "0.0.0.0"
   LOG_LEVEL = "info"
+  # Art is what the owner shows clients: the best drawing the image model makes.
+  MARKETING_IMAGE_QUALITY = "high"
   NODE_ENV = "production"
   PORT = "8080"
   # Birthday, "saudade" and voucher templates (ADR-054). A template still under review is refused
