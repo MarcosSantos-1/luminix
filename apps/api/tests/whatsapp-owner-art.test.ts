@@ -4,11 +4,13 @@ import { marketingConfig } from '../src/modules/marketing/engine/config.js'
 import type { MarketingStorage } from '../src/modules/marketing/engine/storage.js'
 import {
   artDeliveries,
+  adjustArt,
   artRequest,
   ownerArt,
   ownerArtKey,
   type OwnerArtDeps,
 } from '../src/modules/whatsapp/owner-art.js'
+import { supportAi } from '../src/modules/whatsapp/support-ai.js'
 import { applyMigrations, type SqlConnection } from '../src/shared/database/migrations.js'
 
 // ADR-052 §8: the owner asks for art and the app banner by WhatsApp. No AI call here: the piece
@@ -303,4 +305,61 @@ it('queues one comparison per title and reuses both photos for a WhatsApp correc
   expect((await say('Mude o fundo para dourado'))?.text).toContain('refazer')
   expect(await credits()).toBe(initial + 2)
   expect((await say('Troque a cor para azul'))?.text).toContain('limite')
+})
+
+it('redraws the latest art when the conversation forgot it, once per message', async () => {
+  deps.config.clinicMonthlyImages = 20
+  const input = {
+    spaces: [{ clinicId: clinic, identityId: identity }],
+    number: owner,
+    text: 'tire a mulher da frente',
+    messageId: 'adjust1',
+  }
+  expect((await adjustArt(deps, input, 'tirar a mulher da frente', ''))?.text).toContain('refazer')
+  expect((await adjustArt(deps, input, 'tirar a mulher da frente', ''))?.text).toContain(
+    'Já recebi',
+  )
+  const made = await asOwner(() =>
+    sql(
+      "SELECT count(*)::int AS n FROM luminix.marketing_campaigns WHERE brief->'request'->>'instructions' LIKE '%tirar a mulher da frente%'",
+    ),
+  )
+  expect(made[0]!.n).toBe(1)
+  expect(await adjustArt(deps, { ...input, number: '5511888880000' }, 'x', '')).toBeNull()
+})
+
+it('never sends an art request to the team', async () => {
+  const real = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        output: [
+          {
+            type: 'message',
+            content: [
+              {
+                type: 'output_text',
+                text: JSON.stringify({
+                  messages: ['Já vou ajustar'],
+                  handoff: true,
+                  art: 'adjust',
+                  request: 'tirar a mulher',
+                  title: '',
+                }),
+              },
+            ],
+          },
+        ],
+      }),
+    )) as typeof fetch
+  try {
+    const answer = await supportAi(connection, { OPENAI_API_KEY: 'test' })!(
+      'a'.repeat(64),
+      'não gostei',
+    )
+    expect(answer.handoff).toBe(false)
+    expect(answer.art).toEqual({ kind: 'adjust', request: 'tirar a mulher', title: '' })
+  } finally {
+    globalThis.fetch = real
+  }
 })

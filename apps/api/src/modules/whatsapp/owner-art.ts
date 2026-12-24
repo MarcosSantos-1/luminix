@@ -5,7 +5,7 @@ import { withClinicTransaction, type TenantPool } from '../../shared/tenant/clin
 import { invalidatePublicClinic } from '../clinics/public-cache.js'
 import type { MarketingConfig } from '../marketing/engine/config.js'
 import type { MarketingStorage } from '../marketing/engine/storage.js'
-import { createPiece, createRentalBanner } from '../marketing/requests.js'
+import { createPiece, createRentalBanner, remakeWhatsappArt } from '../marketing/requests.js'
 import { artFeedback } from './art-feedback.js'
 import { recordPhone } from './booking-chat.js'
 import type { Notice } from './notices.js'
@@ -138,6 +138,63 @@ export const ownerArtKey = (number: string) =>
 const photoGuide =
   'Me manda primeiro a foto do *antes* e depois a do *depois*. Vou juntar as duas em *uma imagem* e perguntar o título antes de criar 😊'
 
+/** A change to the latest art, when the conversation no longer holds it. Null: nothing to change. */
+export async function adjustArt(
+  deps: OwnerArtDeps,
+  input: OwnerArtInput,
+  change: string,
+  title: string,
+): Promise<Message | null> {
+  if (!deps.enabled) return null
+  const number = input.number
+  for (const space of await ownedSpaces(deps.pool, input.spaces, number)) {
+    const ref = digest(JSON.stringify(['art-adjust', number, input.messageId])).toString('hex')
+    try {
+      const made = await withClinicTransaction(
+        deps.pool,
+        space.identityId,
+        space.clinicId,
+        'marketing:manage',
+        async (conn, tenant) => {
+          const piece = await remakeWhatsappArt(
+            conn,
+            tenant.clinicId,
+            change.slice(0, 600),
+            title.slice(0, 60),
+            deps.config,
+          )
+          if (!piece) return null
+          const claim = await conn.query('SELECT luminix.claim_whatsapp_dispatch($1) AS claimed', [
+            ref,
+          ])
+          if (!claim.rows[0]?.claimed) throw new Error('repeated')
+          await conn.query('SELECT luminix.request_whatsapp_art($1, $2)', [
+            tenant.clinicId,
+            piece.generationId,
+          ])
+          return piece
+        },
+        { guardWrites: true },
+      )
+      if (made)
+        return { number, text: 'Vou refazer a sua arte com esse ajuste e já te mando aqui 🎨' }
+    } catch (error) {
+      const code = (error as { code?: string }).code
+      if ((error as Error).message === 'repeated')
+        return { number, text: 'Já recebi esse pedido 😊' }
+      deps.log.warn({ event: 'whatsapp_art_adjust_failed', code })
+      return {
+        number,
+        text:
+          code === '55000'
+            ? 'Você atingiu o limite de artes deste mês.'
+            : 'Não consegui refazer agora. Pode tentar de novo em instantes?',
+      }
+    }
+  }
+  return null
+}
+
 export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promise<Message | null> {
   const { db, pool } = deps
   const number = input.number
@@ -218,12 +275,16 @@ export async function ownerArt(deps: OwnerArtDeps, input: OwnerArtInput): Promis
     /\b(fotos?|imagens?|artes?|mulher da frente|montagem)\b/.test(text) &&
     !trigger
   )
-    return say(
-      'Pode reenviar as duas fotos na ordem? Assim consigo aplicar o ajuste à montagem certa.',
+    return (
+      (await adjustArt(deps, input, input.text.trim(), '')) ??
+      say('Pode reenviar as duas fotos na ordem? Assim consigo aplicar o ajuste à montagem certa.')
     )
   if (edit && !photos)
-    return say(
-      'Não encontrei as fotos dessa arte na conversa recente. Se for um antes e depois, pode reenviar as duas na ordem?',
+    return (
+      (await adjustArt(deps, input, input.text.trim(), '')) ??
+      say(
+        'Não encontrei as fotos dessa arte na conversa recente. Se for um antes e depois, pode reenviar as duas na ordem?',
+      )
     )
   if (photos && (!trigger || edit || visual)) {
     const space = owned.find((s) => s.clinicId === state?.clinicId)

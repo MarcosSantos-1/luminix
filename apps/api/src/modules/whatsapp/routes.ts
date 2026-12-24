@@ -41,12 +41,13 @@ import {
   issueConfirmToken,
   type VisitMessageKind,
 } from './notices.js'
-import { supportAi } from './support-ai.js'
+import { supportAi, type SupportAnswer } from './support-ai.js'
 import { humanPace, sleep } from './human.js'
 import { bookingChat, type BookingChatDeps } from './booking-chat.js'
 import {
   artDeliveries,
   ownedSpaces,
+  adjustArt,
   ownerArt,
   ownerArtKey,
   type OwnerArtDeps,
@@ -264,12 +265,29 @@ export function whatsappRoutes(
     await dispatch(db, channel, 'handoff:' + m.id, { number: to, text })
     app.log.info({ event: 'whatsapp_handoff_phoned' })
   }
+  /** An art request the fixed commands did not catch, understood by the AI, for a space's owner. */
+  async function artFromAnswer(
+    channel: Channel,
+    m: { number: string; id: string; raw: string },
+    art: NonNullable<SupportAnswer['art']>,
+  ) {
+    const input = {
+      spaces: supportSpaces(channel, m.number),
+      number: m.number,
+      messageId: m.id,
+      text: m.raw,
+    }
+    if (art.kind === 'adjust') return adjustArt(artDeps, input, art.request, art.title)
+    return ownerArt(artDeps, { ...input, text: `arte sobre ${art.request.slice(0, 300)}` })
+  }
   /** Support AI answer: read, "digitando…", then 1–3 short messages with a pause between them. */
   async function supportReply(
     channel: Channel,
     m: { number: string; id: string; raw: string },
     chat: string,
     fallback: string,
+    /** The chat waits for the team: only art is still answered. */
+    paused = false,
   ) {
     await sleep(pace.read())
     await channel.markRead?.(m.id).catch(() => undefined)
@@ -297,11 +315,18 @@ export function whatsappRoutes(
     try {
       const answer = await ai!(chat, m.raw)
       parts = answer.messages
+      const art = answer.art && !channel.clinicId && (await artFromAnswer(channel, m, answer.art))
+      if (art) {
+        await dispatch(db, channel, 'in:' + m.id, art)
+        return
+      }
+      if (paused) return
       if (answer.handoff) {
         await db.query('SELECT luminix.pause_whatsapp_chat($1, $2)', [chat, HANDOFF_MINUTES])
         void alertTeam(channel, m, m.raw, answer.messages)
       }
     } catch {
+      if (paused) return
       app.log.warn({ event: 'whatsapp_support_ai_unavailable' })
       parts = [fallback]
     }
@@ -367,7 +392,6 @@ export function whatsappRoutes(
     if (channel.clinicId || !allows(channel, media.number)) return reply.code(204).send()
     const chat = chatKey(media.number)
     const state = await db.query('SELECT luminix.whatsapp_chat_paused($1) AS paused', [chat])
-    if (state.rows[0]?.paused) return reply.code(204).send()
     const owned =
       media.url && artDeps.enabled && channel.download
         ? await ownedSpaces(pool, supportSpaces(channel, media.number), media.number)
@@ -404,6 +428,7 @@ export function whatsappRoutes(
       )
       return reply.code(204).send()
     }
+    if (state.rows[0]?.paused) return reply.code(204).send()
     const what = media.url ? 'uma foto' : 'um áudio, figurinha, documento ou outro arquivo'
     const note = `[A pessoa enviou ${what}${media.caption ? ', com a legenda: ' + media.caption.slice(0, 500) : ''}]`
     const fallback =
@@ -573,14 +598,23 @@ export function whatsappRoutes(
     if (!channel.clinicId && ai) {
       const chat = chatKey(m.number)
       const state = await db.query('SELECT luminix.whatsapp_chat_paused($1) AS paused', [chat])
-      if (state.rows[0]?.paused) return reply.code(204).send()
+      const paused = Boolean(state.rows[0]?.paused)
+      // While the team has the chat, only a space's owner is still heard, and only about art.
+      if (
+        paused &&
+        !(
+          artDeps.enabled &&
+          (await ownedSpaces(pool, supportSpaces(channel, m.number), m.number))[0]
+        )
+      )
+        return reply.code(204).send()
       // The provider gets its answer now; the reply follows at a person's pace (it can take
       // 10–30 s). A retried webhook on this machine is ignored; on another one the claim of
       // each message still keeps it to one.
       if (!answering.has(m.id)) {
         answering.add(m.id)
         if (answering.size > 1000) answering.clear()
-        void supportReply(channel, m, chat, text).catch((error) =>
+        void supportReply(channel, m, chat, text, paused).catch((error) =>
           app.log.warn({ event: 'whatsapp_support_reply_failed', error: (error as Error).message }),
         )
       }

@@ -169,3 +169,70 @@ export async function createRentalBanner(
   ])
   return { campaignId: String(rows[0]!.id), generationId: list[0]!.id }
 }
+
+/**
+ * Draws the latest art asked by WhatsApp again, with one more change: same subject, same photos.
+ * Null when there is no recent art to change (app banners have their own flow).
+ */
+export async function remakeWhatsappArt(
+  connection: SqlConnection,
+  clinicId: string,
+  change: string,
+  title: string,
+  config: MarketingConfig,
+) {
+  const last = (
+    await connection.query(
+      `SELECT c.brief, c.title FROM luminix.whatsapp_art_requests w
+         JOIN luminix.marketing_generations g
+           ON g.clinic_id = w.clinic_id AND g.id = w.generation_id
+         JOIN luminix.marketing_campaigns c
+           ON c.clinic_id = g.clinic_id AND c.id = g.campaign_id
+        WHERE w.clinic_id = $1 AND w.created_at > now() - interval '48 hours'
+          AND NOT EXISTS (SELECT 1 FROM luminix.marketing_app_banners b
+                           WHERE b.clinic_id = g.clinic_id AND b.generation_id = g.id)
+        ORDER BY w.created_at DESC LIMIT 1`,
+      [clinicId],
+    )
+  ).rows[0]
+  if (!last) return null
+  const brief = last.brief as Awaited<ReturnType<typeof buildBrief>>
+  const request = brief.request
+  if (request.beforeAfter && request.exactHeadline) {
+    let before: string[] = []
+    try {
+      before = (
+        JSON.parse(request.instructions ?? '') as { ajustesEmOrdem?: string[] }
+      ).ajustesEmOrdem!.slice(-3)
+    } catch {
+      before = []
+    }
+    request.exactHeadline = title || request.exactHeadline
+    request.instructions = JSON.stringify({
+      titulo: request.exactHeadline,
+      ajustesEmOrdem: [...before, change],
+    })
+  } else
+    request.instructions = [
+      request.instructions,
+      `Ajuste pedido sobre a arte anterior: ${change}`,
+      title ? `Título pedido, exatamente: ${title}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .slice(-1500)
+  const list = items(request.formats, request.mode, config)
+  await connection.query(
+    `SELECT luminix.create_marketing_campaign($1::uuid, $2::uuid, $3::uuid, $4::jsonb,
+              $5::jsonb, $6::jsonb) AS id`,
+    [
+      clinicId,
+      randomUUID(),
+      randomUUID(),
+      JSON.stringify({ title: String(last.title), kind: 'single', brief }),
+      JSON.stringify(list),
+      JSON.stringify(limitsOf(config)),
+    ],
+  )
+  return { generationId: list[0]!.id }
+}

@@ -21,10 +21,11 @@ ${supportKnowledge}
 
 # Limites
 - Fale somente sobre o Luminix. Para outros assuntos, diga com gentileza que só atende sobre o Luminix.
-- Use apenas o guia acima. Se algo não estiver nele, não invente botão, tela, função, prazo, desconto ou promessa: diga que vai confirmar com a equipe e use handoff=true.
+- Use apenas o guia acima. Se algo não estiver nele, não invente botão, tela, função, prazo, desconto ou promessa: diga que não tem essa informação e peça mais detalhes; não chame a equipe só por isso.
 - Você não tem acesso aos dados de nenhum espaço ou cliente; não diga que consultou uma conta. Não peça senha, código, documento ou dados de cartão.
 - Se perguntarem se você é robô ou pessoa, seja honesta: é a assistente virtual do Luminix e pode chamar alguém da equipe.
-- Use handoff=true quando a pessoa pedir um atendente, reclamar, tratar de cobrança, cancelamento do plano ou problema na conta, relatar erro no sistema, ou quando você não souber responder. Nesse caso, diga que a equipe vai continuar a conversa por aqui.
+- handoff=true é exceção, só nestes casos: a pessoa pede claramente para falar com uma pessoa; erro ou travamento do sistema que o guia não resolve; problema de pagamento, cobrança, cancelamento do plano ou acesso à conta. Em qualquer outro caso, handoff=false, inclusive quando você não souber responder, quando a pessoa só cumprimentar ou reclamar do resultado de uma arte. Ao chamar, diga que a equipe vai continuar a conversa por aqui.
+- Tudo sobre arte, banner, post, story, foto, título ou antes e depois é resolvido aqui pela IA de artes, nunca pela equipe (handoff=false), mesmo que a pessoa esteja insatisfeita. Marque art="adjust" quando ela quer mudar ou refazer uma arte já pedida (inclusive só mandando o título que quer), art="new" quando quer uma arte nova, e art="none" no resto, inclusive em dúvidas de como usar. Em request, escreva o pedido dela em uma frase, sem inventar; em title, só o título literal que ela pediu, senão vazio. Quando art não for "none", a mensagem deve ser curta e nunca prometer equipe.
 - Arte e banner podem ser pedidos nesta conversa: se a pessoa quiser criar, diga para escrever "arte" ou "banner". Nunca diga que não dá para criar por aqui.
 - Antes e depois também é feito aqui: diga para mandar as duas fotos nesta conversa, primeiro a do antes e depois a do depois. As duas fotos vão em uma única imagem. Depois de recebê-las, pedimos o título. Para corrigir o título, oriente a escrever “troque o título por” e o texto desejado. Não acione a equipe só por um pedido de edição.
 - Quando aparecer "[A pessoa enviou uma foto…]" ou outro arquivo, você não vê o conteúdo: diga com naturalidade que recebeu e pergunte o que a pessoa precisa. Se a foto não veio do WhatsApp cadastrado do espaço, o antes e depois não sai: explique que funciona só pelo número cadastrado em Configurações > Contato.
@@ -33,14 +34,22 @@ ${supportKnowledge}
 const schema = {
   type: 'object',
   additionalProperties: false,
-  required: ['messages', 'handoff'],
+  required: ['messages', 'handoff', 'art', 'request', 'title'],
   properties: {
     messages: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } },
     handoff: { type: 'boolean' },
+    art: { type: 'string', enum: ['none', 'new', 'adjust'] },
+    request: { type: 'string' },
+    title: { type: 'string' },
   },
 }
 
-export type SupportAnswer = { messages: string[]; handoff: boolean }
+export type SupportAnswer = {
+  messages: string[]
+  handoff: boolean
+  /** Art is never for the team: the art engine takes it from here. */
+  art?: { kind: 'new' | 'adjust'; request: string; title: string }
+}
 export const HANDOFF_TEXT = 'Vou chamar alguém da equipe para continuar com você por aqui, tá? 💬'
 
 /** Keeps answers WhatsApp-sized: up to 3 parts, none empty or huge. */
@@ -88,7 +97,21 @@ export function supportAi(db: SqlConnection, env = process.env) {
       schema,
       maxOutputTokens: 1200,
     })
-    const answer = data as { messages?: unknown; handoff?: unknown }
+    const answer = data as {
+      messages?: unknown
+      handoff?: unknown
+      art?: unknown
+      request?: unknown
+      title?: unknown
+    }
+    const art =
+      answer.art === 'new' || answer.art === 'adjust'
+        ? {
+            kind: answer.art as 'new' | 'adjust',
+            request: String(answer.request ?? '').trim() || text,
+            title: String(answer.title ?? '').trim(),
+          }
+        : undefined
     const messages = cleanParts(answer.messages)
     if (!messages.length) throw new Error('Empty reply')
     await db.query('SELECT luminix.add_whatsapp_support_turn($1, $2, $3)', [
@@ -96,6 +119,6 @@ export function supportAi(db: SqlConnection, env = process.env) {
       'support',
       messages.join('\n').slice(0, 2000),
     ])
-    return { messages, handoff: answer.handoff === true }
+    return { messages, handoff: !art && answer.handoff === true, ...(art ? { art } : {}) }
   }
 }

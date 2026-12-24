@@ -2,7 +2,10 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { SqlConnection } from '../../shared/database/migrations.js'
-import { accessRecoveryEmail, spaceCreatedEmail } from '../../shared/integrations/email/access-email.js'
+import {
+  accessRecoveryEmail,
+  spaceCreatedEmail,
+} from '../../shared/integrations/email/access-email.js'
 import type { Mailer } from '../../shared/integrations/email/mailer.js'
 import type {
   StaffAccountInfo,
@@ -257,7 +260,10 @@ export function memberAccessRoutes(
       const identity = await admin(request, reply)
       if (!identity) return reply
       const expected = process.env.PLATFORM_REMOVE_PIN
-      if (!expected) return reply.code(503).send({ error: 'Remoção indisponível: PIN não configurado no servidor' })
+      if (!expected)
+        return reply
+          .code(503)
+          .send({ error: 'Remoção indisponível: PIN não configurado no servidor' })
       const now = Date.now()
       const wrong = (wrongPins.get(identity) ?? []).filter((at) => at > now - 900_000)
       if (wrong.length >= 5)
@@ -386,7 +392,8 @@ export function memberAccessRoutes(
         })
         return reply.code(502).send({ error: 'Não foi possível criar o espaço. Tente de novo.' })
       }
-      if (!created?.clinic_id) return reply.code(502).send({ error: 'Não foi possível criar o espaço.' })
+      if (!created?.clinic_id)
+        return reply.code(502).send({ error: 'Não foi possível criar o espaço.' })
       const clinicId = String(created.clinic_id)
       await database.query(
         'SELECT * FROM luminix.platform_support_access($1::uuid, $2::uuid, true)',
@@ -421,7 +428,13 @@ export function memberAccessRoutes(
           request.log.warn({ event: 'platform_space_create_mail_failed' })
         }
       }
-      return { ok: true, id: clinicId, code: created.clinic_code ?? null, created: created.created, sent }
+      return {
+        ok: true,
+        id: clinicId,
+        code: created.clinic_code ?? null,
+        created: created.created,
+        sent,
+      }
     },
   )
 }
