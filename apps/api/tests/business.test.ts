@@ -1356,3 +1356,34 @@ describe('home visits', () => {
     expect((await profileOf()).homeOnly).toBe(false)
   })
 })
+
+describe('nome da profissional no Início', () => {
+  it('informa a profissional única e se cala quando há equipe', async () => {
+    const clinic = c('a').id
+    const solo = async () =>
+      (await call('owner-a', 'GET', `/clinics/${clinic}/dashboard`)).json().soloProfessional
+    const admin = async (sql: string, values: unknown[]) => {
+      await db.exec('RESET ROLE')
+      await connection.query(sql, values)
+      await db.exec('SET ROLE luminix_api')
+    }
+    await admin("UPDATE luminix.professionals SET status = 'archived' WHERE clinic_id = $1", [
+      clinic,
+    ])
+    expect(await solo()).toBeNull()
+    const add =
+      'INSERT INTO luminix.professionals (clinic_id, display_name, attends) VALUES ($1, $2, $3)'
+    await admin(add, [clinic, 'Sonia Única', true])
+    expect(await solo()).toBe('Sonia Única')
+    // Someone who does not attend is not a second agenda.
+    await admin(add, [clinic, 'Só recepção', false])
+    expect(await solo()).toBe('Sonia Única')
+    await admin(add, [clinic, 'Bia Segunda', true])
+    expect(await solo()).toBeNull()
+    await admin(
+      "UPDATE luminix.professionals SET status = 'archived' WHERE clinic_id = $1 AND display_name = $2",
+      [clinic, 'Bia Segunda'],
+    )
+    expect(await solo()).toBe('Sonia Única')
+  })
+})

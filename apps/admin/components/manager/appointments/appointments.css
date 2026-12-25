@@ -402,8 +402,10 @@
 .apt-next {
   padding-inline: 4px;
 }
-.apt-next h3 {
-  margin: 10px 16px 6px 24px;
+/* `.manager-shell h3` zera a margem dos títulos: o seletor precisa ser mais forte que ele. */
+.manager-shell .apt-next h3 {
+  /* Alinhado ao horário das linhas logo abaixo. */
+  margin: 14px 16px 6px;
   color: var(--manager-muted);
   font-size: 12px;
   font-weight: 700;
@@ -519,8 +521,8 @@
   .manager-agenda.card .manager-agenda-footer {
     margin-inline: 10px;
   }
-  .apt-next h3 {
-    margin-inline: 16px 10px;
+  .manager-shell .apt-next h3 {
+    margin-inline: 10px;
   }
   /* The phone keeps the page short: four recent activities are enough. */
   .manager-activity .manager-event:nth-child(n + 5) {

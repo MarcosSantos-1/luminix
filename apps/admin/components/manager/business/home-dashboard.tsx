@@ -32,6 +32,7 @@ import { GiftChecklist, type PendingGift } from './gift-checklist'
 import { AppointmentSheet, ClientAvatar } from '../appointments/appointment-sheet'
 import { BookingModal, QuickClientModal } from '../appointments/booking-modal'
 import {
+  hideSoloProfessional,
   clock,
   dayLabel,
   localDate,
@@ -56,6 +57,8 @@ type Dashboard = {
   upcoming?: AppointmentView[]
   unlinkedRentalServices?: string[]
   upcomingWeek: number
+  /** Name of the only professional of the space; null when there is a team. */
+  soloProfessional?: string | null
   canManageAgenda: boolean
   canCharge?: boolean
   canOpenClients?: boolean
@@ -275,7 +278,14 @@ export function HomeDashboard({
   if (dashboard.error && !dashboard.data)
     return <LoadError message={dashboard.error} onRetry={dashboard.reload} />
   if (!dashboard.data) return <SettingsSkeleton cards={2} />
-  const data = dashboard.data
+  const visible = (item: AppointmentView) =>
+    hideSoloProfessional(item, dashboard.data?.soloProfessional)
+  const data = {
+    ...dashboard.data,
+    appointments: dashboard.data.appointments.map(visible),
+    upcoming: dashboard.data.upcoming?.map(visible),
+    overdue: dashboard.data.overdue ? visible(dashboard.data.overdue) : null,
+  }
   const live = data.appointments.filter((item) => item.status !== 'canceled')
   const done = live.filter((item) => item.status === 'completed').length
   const upcoming = data.upcoming ?? []

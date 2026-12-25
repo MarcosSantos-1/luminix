@@ -32,6 +32,7 @@ import {
   type SpecialDay,
 } from '../appointments/day-config'
 import {
+  hideSoloProfessional,
   clock,
   dayLabel,
   localDate,
@@ -363,7 +364,10 @@ export function AgendaPanel({
 
   const timezone = data?.timezone ?? 'America/Sao_Paulo'
   const today = localDate(new Date(), timezone)
-  const views = useMemo(() => (data?.appointments ?? []).map(toView), [data])
+  const views = useMemo(() => {
+    const solo = data?.professionals.length === 1 ? data.professionals[0].display_name : null
+    return (data?.appointments ?? []).map((row) => hideSoloProfessional(toView(row), solo))
+  }, [data])
   const holidayByDate = useMemo(() => {
     const first = view === 'week' ? ymd(days[0]) : ymd(monthDays[0])
     const last = view === 'week' ? ymd(days[6]) : ymd(monthDays[41])

@@ -874,6 +874,15 @@
 :root[data-manager-mode='light'] .lx-popover .calendar {
   color: var(--ml-ink);
 }
+:root[data-manager-mode='light'] .lx-popover .calendar__nav-button {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light']
+  .lx-popover
+  .calendar__cell[data-today='true']:not([data-selected='true']) {
+  background: var(--ml-accent);
+  color: #fff;
+}
 :root[data-manager-mode='light'] .lx-popover .calendar__cell[data-selected='true'] {
   color: #fff;
   background: var(--space-accent, #ec287a);

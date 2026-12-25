@@ -1327,3 +1327,32 @@
   color: var(--ml-accent-ink);
   background: #fff;
 }
+
+/* Alertas de saúde e observações da cliente: precisam saltar aos olhos antes do atendimento. O
+   amarelo claro do modo escuro sumia no branco; aqui a cor é cheia, com texto branco. */
+:root[data-manager-mode='light'] .anm-alerts li.is-stop {
+  color: #fff;
+  background: #b91c1c;
+}
+:root[data-manager-mode='light'] .anm-alerts li.is-care,
+:root[data-manager-mode='light'] .sh-attention:not(.sh-birthday) {
+  color: #fff;
+  background: #b45309;
+}
+:root[data-manager-mode='light'] .anm-alerts li small {
+  opacity: 1;
+}
+:root[data-manager-mode='light'] .anm-alerts.is-compact li {
+  padding: 7px 13px;
+  font-size: 14px;
+}
+:root[data-manager-mode='light'] .sh-attention:not(.sh-birthday) {
+  font-weight: 600;
+}
+:root[data-manager-mode='light'] .sh-attention:not(.sh-birthday) svg {
+  margin-top: 3px;
+}
+:root[data-manager-mode='light'] .apt-flag {
+  color: #b45309;
+  filter: none;
+}

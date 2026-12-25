@@ -128,7 +128,7 @@ export async function insightsRoutes(
         const today = isoDate(
           (await connection.query('SELECT luminix.clinic_today() AS d')).rows[0]?.d,
         )!
-        const [appointments, week, upcoming, overdue] = await Promise.all([
+        const [appointments, week, upcoming, overdue, solo] = await Promise.all([
           connection.query(
             `${appointmentRows}
               WHERE a.clinic_id = $1 AND ${onLocalDays('a.starts_at', '$2', '$2')}
@@ -158,6 +158,13 @@ export async function insightsRoutes(
                 [tenant.clinicId],
               )
             : null,
+          // A space with one professional: the panel does not repeat her name on every visit.
+          connection.query(
+            `SELECT min(display_name) AS name FROM luminix.professionals
+              WHERE clinic_id = $1 AND status = 'active' AND attends
+             HAVING count(*) = 1`,
+            [tenant.clinicId],
+          ),
         ])
         const seesClients = can.has('client:read')
         const view = async (row: Record<string, unknown>) => ({
@@ -278,6 +285,7 @@ export async function insightsRoutes(
           overdue: overdue?.rows[0] ? await view(overdue.rows[0]) : null,
           upcoming: await Promise.all(upcoming.rows.map(view)),
           upcomingWeek: toNumber(week.rows[0]?.upcoming),
+          soloProfessional: solo.rows[0]?.name ? String(solo.rows[0].name) : null,
           canManageAgenda: can.has('agenda:manage'),
           canCharge: can.has('finance:manage'),
           canOpenClients: can.has('client:manage'),

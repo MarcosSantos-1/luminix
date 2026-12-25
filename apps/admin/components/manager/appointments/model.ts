@@ -149,6 +149,14 @@ export type AppointmentAccess = {
   openClients: boolean
 }
 
+/**
+ * With a single professional in the space, her name on every visit says nothing: drop it. A visit of
+ * someone else (who left the team, for instance) keeps the name.
+ */
+export function hideSoloProfessional(item: AppointmentView, solo?: string | null): AppointmentView {
+  return solo && item.professional === solo ? { ...item, professional: null } : item
+}
+
 export type BookingWarning = { code: string; title: string; detail: string }
 
 export const zone = 'America/Sao_Paulo'
