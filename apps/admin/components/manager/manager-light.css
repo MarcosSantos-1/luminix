@@ -1199,3 +1199,123 @@
   color: #fff;
   background: var(--ml-fill);
 }
+/*
+ * Janelas flutuantes (calendário, notificações, listas, dicas): abrem fora do painel e traziam o
+ * texto branco e o vidro translúcido do escuro. No claro são um cartão branco opaco.
+ */
+:root[data-manager-mode='light'] .lx-popover {
+  --foreground: var(--ml-ink);
+  --muted: var(--ml-ink-soft);
+  --default: var(--ml-tint);
+  --default-foreground: var(--ml-ink);
+  --overlay: #fff;
+  --overlay-foreground: var(--ml-ink);
+  --accent: var(--ml-accent);
+  border: 1px solid var(--ml-line);
+  color: var(--ml-ink);
+  background: #fff;
+  box-shadow: var(--ml-shadow-float);
+  backdrop-filter: none;
+}
+:root[data-manager-mode='light'] .report-tip {
+  border: 1px solid var(--ml-line);
+  color: var(--ml-ink);
+  background: #fff;
+  box-shadow: var(--ml-shadow-float);
+}
+:root[data-manager-mode='light'] .report-tip span {
+  color: var(--ml-ink-soft);
+}
+:root[data-manager-mode='light'] .report-tip :is(strong, b) {
+  color: var(--ml-ink);
+}
+/* Calendário: setas e dia de hoje na cor do tema (vinham em azul). */
+:root[data-manager-mode='light'] .lx-popover .calendar__nav-button {
+  color: var(--ml-accent);
+}
+:root[data-manager-mode='light']
+  .lx-popover
+  .calendar__cell[data-today='true']:not([data-selected='true']) {
+  color: var(--ml-accent-ink);
+  background: var(--ml-tint-strong);
+}
+/* Menu de filtros e atalhos de WhatsApp: mesmo cartão claro. */
+:root[data-manager-mode='light'] .filter-popover {
+  --manager-text: var(--ml-ink);
+  --manager-muted: var(--ml-ink-soft);
+  border: 1px solid var(--ml-line);
+  color: var(--ml-ink);
+  background: #fff;
+  box-shadow: var(--ml-shadow-float);
+  backdrop-filter: none;
+}
+/* Relatórios: horário vazio aparece como casa neutra; barras da semana na cor do tema. */
+:root[data-manager-mode='light'] .report-heat i {
+  background: color-mix(in srgb, var(--ml-accent) var(--level), #efe7ea);
+}
+:root[data-manager-mode='light'] .report-heat i:is(:hover, :focus-visible) {
+  box-shadow: 0 0 0 2px var(--ml-ink);
+}
+:root[data-manager-mode='light'] .report-week-track {
+  background: #f3ecef;
+}
+:root[data-manager-mode='light'] .report-week-track span {
+  background: color-mix(in srgb, var(--ml-accent) 62%, #fff);
+}
+:root[data-manager-mode='light'] .filter-option[aria-checked='true'] {
+  background: var(--ml-tint);
+  box-shadow: none;
+}
+/* Prévia da ficha de anamnese. */
+:root[data-manager-mode='light'] .anp {
+  background: rgb(45 14 30 / 55%);
+}
+:root[data-manager-mode='light'] .anp-box {
+  background: #fff;
+  box-shadow: var(--ml-shadow-float);
+}
+:root[data-manager-mode='light'] .anp-switch {
+  background: var(--ml-tint);
+}
+:root[data-manager-mode='light'] .anp-switch button[aria-checked='true'],
+:root[data-manager-mode='light'] .anp nav button[aria-current='true'] {
+  color: #fff;
+  background: var(--ml-fill);
+  box-shadow: none;
+}
+/* Guia passo a passo: balão branco de borda fina, sem o brilho neon. */
+:root[data-manager-mode='light'] .mt-pop {
+  border: 1px solid var(--ml-line);
+  color: var(--ml-ink);
+  background: #fff;
+  box-shadow: var(--ml-shadow-float);
+}
+:root[data-manager-mode='light'] .mt-text {
+  color: var(--ml-ink-soft);
+}
+:root[data-manager-mode='light'] .mt-hole {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px var(--ml-accent),
+    0 0 0 200vmax rgb(45 14 30 / 38%);
+}
+:root[data-manager-mode='light'] .mt-hole::before {
+  box-shadow: 0 0 16px 2px var(--ml-accent);
+}
+:root[data-manager-mode='light'] .mt-progress button::before {
+  background: var(--ml-tint-strong);
+}
+/* Primeiros passos. */
+:root[data-manager-mode='light'] .fs-panel {
+  background: #fff;
+}
+:root[data-manager-mode='light'] .fs-list li[data-done] .fs-check {
+  border-color: transparent;
+  color: #fff;
+  background: #16803f;
+}
+:root[data-manager-mode='light'] .fs-list .button:not(.button--primary) {
+  border: 1px solid var(--ml-line-strong);
+  color: var(--ml-accent-ink);
+  background: #fff;
+}
