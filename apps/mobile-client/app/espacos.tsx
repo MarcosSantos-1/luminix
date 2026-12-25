@@ -71,7 +71,14 @@ function SpaceCard({
       >
         <Lines />
         <SpaceLogo space={space} size={single ? 84 : 60} inverted />
-        <Text style={[type.h2, { color: '#fff', fontSize: single ? 30 : 22 }]}>{space.name}</Text>
+        <Text
+          style={[
+            type.h2,
+            { color: '#fff', fontSize: single ? 30 : 22, lineHeight: single ? 38 : 28 },
+          ]}
+        >
+          {space.name}
+        </Text>
         {!!details && <Text style={[type.small, { color: '#fff' }]}>{details}</Text>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Text

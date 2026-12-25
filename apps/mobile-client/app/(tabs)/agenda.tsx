@@ -486,13 +486,17 @@ export default function Agenda() {
 
       <Modal visible={Boolean(open)} transparent animationType="slide" onRequestClose={closeOpen}>
         <View style={{ flex: 1 }}>
-          <Pressable
+          <View
             style={{ flex: 1, backgroundColor: 'rgba(15,15,20,0.5)', justifyContent: 'flex-end' }}
-            onPress={closeOpen}
           >
+            {/* Behind the sheet, not around it: a pressable parent holds the drag and nothing scrolls. */}
+            <Pressable
+              accessibilityLabel="Fechar"
+              style={{ position: 'absolute', inset: 0 }}
+              onPress={closeOpen}
+            />
             {open && (
-              <Pressable
-                onPress={() => {}}
+              <View
                 style={{
                   backgroundColor: colors.bg,
                   borderTopLeftRadius: 30,
@@ -743,9 +747,9 @@ export default function Agenda() {
                     />
                   )}
                 </ScrollView>
-              </Pressable>
+              </View>
             )}
-          </Pressable>
+          </View>
           {/* Drawn inside this window: iOS drops a second Modal over an open one. */}
           {open && (
             <AppDialog

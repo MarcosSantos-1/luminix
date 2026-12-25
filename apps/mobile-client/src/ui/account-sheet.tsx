@@ -208,12 +208,15 @@ export function AccountSheet({
     <Modal visible={panel !== null} transparent animationType="slide" onRequestClose={close}>
       {/* The keyboard does not cover the sheet's fields. */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <Pressable
+        <View
           style={{ flex: 1, backgroundColor: 'rgba(15,15,20,0.5)', justifyContent: 'flex-end' }}
-          onPress={close}
         >
           <Pressable
-            onPress={() => {}}
+            accessibilityLabel="Fechar"
+            style={{ position: 'absolute', inset: 0 }}
+            onPress={close}
+          />
+          <View
             style={{
               backgroundColor: colors.bg,
               borderTopLeftRadius: 30,
@@ -367,8 +370,8 @@ export function AccountSheet({
                 ))}
               </>
             )}
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   )

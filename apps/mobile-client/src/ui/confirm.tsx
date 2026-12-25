@@ -35,12 +35,13 @@ export function ConfirmSheet({
   const strong = tone === 'danger' ? '#c4204f' : brand.pink
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable
-        style={{ flex: 1, backgroundColor: 'rgba(36,4,15,0.55)', justifyContent: 'flex-end' }}
-        onPress={busy ? undefined : onCancel}
-      >
+      <View style={{ flex: 1, backgroundColor: 'rgba(36,4,15,0.55)', justifyContent: 'flex-end' }}>
         <Pressable
-          onPress={() => undefined}
+          accessibilityLabel="Fechar"
+          style={{ position: 'absolute', inset: 0 }}
+          onPress={busy ? undefined : onCancel}
+        />
+        <View
           style={{
             backgroundColor: colors.card,
             borderTopLeftRadius: 30,
@@ -124,8 +125,8 @@ export function ConfirmSheet({
               Cancelar
             </Text>
           </Press>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   )
 }

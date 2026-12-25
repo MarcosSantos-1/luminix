@@ -46,15 +46,19 @@ export function AppDialog({
   const { color, icon } = tones[tone]
   const close = busy ? undefined : onClose
   const window = (
-    <Pressable
-      onPress={close}
+    <View
       style={[
         { justifyContent: 'center', padding: 22, backgroundColor: 'rgba(36,4,15,0.6)' },
         inline ? { position: 'absolute', inset: 0 } : { flex: 1 },
       ]}
     >
+      {/* Behind the sheet, not around it: a pressable parent holds the drag and nothing scrolls. */}
       <Pressable
-        onPress={() => undefined}
+        accessibilityLabel="Fechar"
+        style={{ position: 'absolute', inset: 0 }}
+        onPress={close}
+      />
+      <View
         accessibilityViewIsModal
         style={{
           maxHeight: '88%',
@@ -128,8 +132,8 @@ export function AppDialog({
             </Press>
           )}
         </View>
-      </Pressable>
-    </Pressable>
+      </View>
+    </View>
   )
   if (inline) return window
   return (
