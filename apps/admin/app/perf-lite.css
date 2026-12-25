@@ -18,6 +18,11 @@ html[data-perf='lite'] .manager-sidebar {
   background-color: color-mix(in srgb, var(--space-deep, #662640) 78%, transparent);
 }
 
+/* Calendário, listas e avisos: sem desfoque, o texto de trás aparecia entre os números. */
+html[data-perf='lite'] .lx-popover {
+  background: var(--space-deep, rgb(92, 16, 48));
+}
+
 /* 2. Modais: fundo escuro liso, janela sólida e entrada curta (era ~0,45 s com blur animado). */
 html[data-perf='lite'] .qm-back.qm-back-glow {
   background: color-mix(in srgb, var(--space-deep, #1a0610) 82%, transparent);

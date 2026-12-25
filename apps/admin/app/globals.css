@@ -45,6 +45,14 @@ body:has(.ob2, .manager-shell) {
   background-color: var(--space-deep, #a8105a);
   overscroll-behavior-y: none;
 }
+/* Painel escuro aberto: a beirada da página usa a cor do tema (a paleta fica no body), e não o
+   fundo da tela de carregamento, que é aplicado com !important antes da primeira pintura. */
+html:not([data-manager-mode='light']):has(.manager-shell):not(:has(.app-status.is-loading)) {
+  background: transparent !important;
+}
+html:not([data-manager-mode='light']):not(:has(.app-status.is-loading)) body:has(.manager-shell) {
+  background: var(--space-deep, #a8105a) !important;
+}
 
 html:has(.ob2[data-surface='solid']),
 body:has(.ob2[data-surface='solid']) {
