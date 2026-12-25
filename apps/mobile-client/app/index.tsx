@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router'
 import { Text, View } from 'react-native'
-import { useStore } from '../src/store'
+import { hasAnyRecord, useStore } from '../src/store'
 import { Button } from '../src/ui'
 import { useSignOut } from '../src/ui/confirm'
 import { StartupLoading } from '../src/ui/loading'
@@ -20,6 +20,6 @@ export default function Gate() {
     )
   if (!ready) return <StartupLoading />
   if (!account) return <Redirect href={seenIntro ? '/entrar' : '/boas-vindas'} />
-  if (!account.anamnesis) return <Redirect href="/anamnese" />
+  if (!hasAnyRecord(account)) return <Redirect href="/anamnese" />
   return <Redirect href="/espacos" />
 }

@@ -3,7 +3,13 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { recordState, type Level } from '@luminix/contracts/anamnesis'
-import { fetchSpaceAnamnesis, useStore, type SpaceAnamnesis } from '../src/store'
+import {
+  fetchSpaceAnamnesis,
+  loadKnownIdentity,
+  useStore,
+  type KnownIdentity,
+  type SpaceAnamnesis,
+} from '../src/store'
 import { colors } from '../src/theme'
 import { AnamnesisWizard, type WizardMode, type WizardResult } from '../src/ui/anamnesis-wizard'
 import { Preparing } from '../src/ui/preparing'
@@ -80,6 +86,15 @@ function Form(props: {
       live = false
     }
   }, [slug])
+  // Sex, birth date and CPF already on record are not asked again.
+  const [locked, setLocked] = useState<KnownIdentity>()
+  useEffect(() => {
+    let live = true
+    void loadKnownIdentity(slug).then((found) => live && setLocked(found))
+    return () => {
+      live = false
+    }
+  }, [slug])
   const initial = own ? (space?.ownAnamnesis ?? null) : (account?.anamnesis ?? null)
 
   async function save({ discovery, discoveryOnly, ...record }: WizardResult) {
@@ -107,7 +122,7 @@ function Form(props: {
       />
     )
 
-  if (!account || settings === undefined)
+  if (!account || settings === undefined || locked === undefined)
     return (
       <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
         <LoadingStatus label="Carregando sua ficha…" />
@@ -118,6 +133,7 @@ function Form(props: {
     <AnamnesisWizard
       mode={mode}
       level={level}
+      locked={locked}
       initial={initial}
       space={space?.summary ?? null}
       saving={saving}

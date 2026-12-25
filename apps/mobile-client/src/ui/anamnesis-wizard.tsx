@@ -537,7 +537,10 @@ export function AnamnesisWizard({
   account,
   onContact,
   preview,
+  locked = {},
 }: {
+  /** Already on record: not asked again, and only the space can change it. */
+  locked?: { sex?: string; birthDate?: string; cpf?: boolean }
   /** The space's own questions (asked last, before consent). */
   extra?: ExtraQuestion[]
   /** Steps the space turned off. */
@@ -562,9 +565,11 @@ export function AnamnesisWizard({
 }) {
   const insets = useSafeAreaInsets()
   const palette = paletteFor(space?.theme)
-  const [answers, setAnswers] = useState<Answers>(
-    mode === 'new' ? {} : { ...(initial?.answers ?? {}) },
-  )
+  const [answers, setAnswers] = useState<Answers>(() => ({
+    ...(mode === 'new' ? {} : initial?.answers),
+    ...(locked.sex ? { sex: locked.sex } : {}),
+    ...(locked.birthDate ? { birthDate: locked.birthDate } : {}),
+  }))
   const [photo, setPhoto] = useState(mode === 'new' ? '' : (initial?.photo ?? ''))
   const [viewingPhoto, setViewingPhoto] = useState(false)
   const [contact, setContact] = useState<Contact>(account)
@@ -600,13 +605,19 @@ export function AnamnesisWizard({
     discovery,
     extra,
     identity,
-  }).filter(
-    (step) =>
-      !plan ||
-      plan.includes(step.id) ||
-      step.id === 'discovery' ||
-      (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
-  )
+  })
+    .filter(
+      (step) =>
+        !plan ||
+        plan.includes(step.id) ||
+        step.id === 'discovery' ||
+        (step.id === 'space-extra' && !stepComplete(step, initial?.answers ?? {})),
+    )
+    .filter(
+      (step) =>
+        !(step.id === 'cpf' && locked.cpf) &&
+        !(step.id === 'about' && locked.sex && locked.birthDate),
+    )
   const total = visible.length
   const index = preview
     ? preview === 'intro'
@@ -897,133 +908,142 @@ export function AnamnesisWizard({
               </View>
               <Text style={type.h1}>{step.title}</Text>
               <Text style={[type.body, { color: palette.muted }]}>{step.subtitle}</Text>
-              {step.questions.map((question, position) =>
-                question.kind === 'cpf' ? (
-                  <IdentityField
-                    key="cpf"
-                    answers={answers}
-                    set={set}
-                    image={documentPhoto}
-                    onImage={setDocumentPhoto}
-                    palette={palette}
-                  />
-                ) : question.kind === 'contact' ? (
-                  <ContactFields
-                    key="contact"
-                    value={contact}
-                    onChange={(value) => {
-                      setProblem('')
-                      setContact(value)
-                    }}
-                    palette={palette}
-                  />
-                ) : question.kind === 'photo' ? (
-                  <View key="photo" style={{ alignItems: 'center', gap: 16, paddingVertical: 10 }}>
-                    <Press
-                      label={photo ? 'Ver foto maior' : 'Sua foto'}
-                      disabled={!photo}
-                      onPress={() => setViewingPhoto(true)}
-                      style={{
-                        width: 168,
-                        height: 168,
-                        borderRadius: 84,
-                        overflow: 'hidden',
-                        backgroundColor: palette.light,
-                        alignItems: 'center',
-                        justifyContent: 'center',
+              {step.questions
+                .filter(
+                  (question) =>
+                    !('key' in question && question.key === 'sex' && locked.sex) &&
+                    !('key' in question && question.key === 'birthDate' && locked.birthDate),
+                )
+                .map((question, position) =>
+                  question.kind === 'cpf' ? (
+                    <IdentityField
+                      key="cpf"
+                      answers={answers}
+                      set={set}
+                      image={documentPhoto}
+                      onImage={setDocumentPhoto}
+                      palette={palette}
+                    />
+                  ) : question.kind === 'contact' ? (
+                    <ContactFields
+                      key="contact"
+                      value={contact}
+                      onChange={(value) => {
+                        setProblem('')
+                        setContact(value)
                       }}
+                      palette={palette}
+                    />
+                  ) : question.kind === 'photo' ? (
+                    <View
+                      key="photo"
+                      style={{ alignItems: 'center', gap: 16, paddingVertical: 10 }}
                     >
-                      {photo ? (
-                        <Image source={{ uri: photo }} style={{ width: 168, height: 168 }} />
-                      ) : (
-                        <Icon name="user" size={54} color={palette.accent} />
-                      )}
-                    </Press>
-                    {photo ? (
-                      <Text style={{ color: palette.muted, fontSize: 13 }}>
-                        Toque na foto para ver maior
-                      </Text>
-                    ) : null}
-                    <Modal
-                      visible={viewingPhoto && Boolean(photo)}
-                      transparent
-                      animationType="fade"
-                      onRequestClose={() => setViewingPhoto(false)}
-                    >
-                      <View
+                      <Press
+                        label={photo ? 'Ver foto maior' : 'Sua foto'}
+                        disabled={!photo}
+                        onPress={() => setViewingPhoto(true)}
                         style={{
-                          flex: 1,
-                          backgroundColor: 'rgba(10,4,8,0.92)',
+                          width: 168,
+                          height: 168,
+                          borderRadius: 84,
+                          overflow: 'hidden',
+                          backgroundColor: palette.light,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          padding: 24,
-                          gap: 22,
                         }}
                       >
                         {photo ? (
-                          <Image
-                            source={{ uri: photo }}
-                            style={{ width: '100%', aspectRatio: 1, borderRadius: 28 }}
-                            resizeMode="cover"
-                          />
-                        ) : null}
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                          <Press
-                            label="Remover foto"
-                            onPress={() => {
-                              setPhoto('')
-                              setViewingPhoto(false)
-                            }}
-                            style={[styles.chip, { backgroundColor: colors.danger }]}
-                          >
-                            <Icon name="trash-2" size={17} color="#fff" />
-                            <Text style={[styles.chipText, { color: '#fff' }]}>Remover</Text>
-                          </Press>
-                          <Press
-                            label="Fechar"
-                            onPress={() => setViewingPhoto(false)}
-                            style={[styles.chip, { backgroundColor: '#ffffff' }]}
-                          >
-                            <Icon name="x" size={17} color={colors.ink} />
-                            <Text style={styles.chipText}>Fechar</Text>
-                          </Press>
+                          <Image source={{ uri: photo }} style={{ width: 168, height: 168 }} />
+                        ) : (
+                          <Icon name="user" size={54} color={palette.accent} />
+                        )}
+                      </Press>
+                      {photo ? (
+                        <Text style={{ color: palette.muted, fontSize: 13 }}>
+                          Toque na foto para ver maior
+                        </Text>
+                      ) : null}
+                      <Modal
+                        visible={viewingPhoto && Boolean(photo)}
+                        transparent
+                        animationType="fade"
+                        onRequestClose={() => setViewingPhoto(false)}
+                      >
+                        <View
+                          style={{
+                            flex: 1,
+                            backgroundColor: 'rgba(10,4,8,0.92)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: 24,
+                            gap: 22,
+                          }}
+                        >
+                          {photo ? (
+                            <Image
+                              source={{ uri: photo }}
+                              style={{ width: '100%', aspectRatio: 1, borderRadius: 28 }}
+                              resizeMode="cover"
+                            />
+                          ) : null}
+                          <View style={{ flexDirection: 'row', gap: 10 }}>
+                            <Press
+                              label="Remover foto"
+                              onPress={() => {
+                                setPhoto('')
+                                setViewingPhoto(false)
+                              }}
+                              style={[styles.chip, { backgroundColor: colors.danger }]}
+                            >
+                              <Icon name="trash-2" size={17} color="#fff" />
+                              <Text style={[styles.chipText, { color: '#fff' }]}>Remover</Text>
+                            </Press>
+                            <Press
+                              label="Fechar"
+                              onPress={() => setViewingPhoto(false)}
+                              style={[styles.chip, { backgroundColor: '#ffffff' }]}
+                            >
+                              <Icon name="x" size={17} color={colors.ink} />
+                              <Text style={styles.chipText}>Fechar</Text>
+                            </Press>
+                          </View>
                         </View>
+                      </Modal>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <Press
+                          onPress={() => void pick('camera')}
+                          style={[styles.chip, { ...deepFill(palette) }]}
+                        >
+                          <Icon name="camera" size={17} color="#fff" />
+                          <Text style={[styles.chipText, { color: '#fff' }]}>Tirar foto</Text>
+                        </Press>
+                        <Press
+                          onPress={() => void pick('library')}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: colors.card,
+                              borderWidth: 1.5,
+                              borderColor: colors.line,
+                            },
+                          ]}
+                        >
+                          <Icon name="image" size={17} color={colors.ink} />
+                          <Text style={styles.chipText}>Galeria</Text>
+                        </Press>
                       </View>
-                    </Modal>
-                    <View style={{ flexDirection: 'row', gap: 10 }}>
-                      <Press
-                        onPress={() => void pick('camera')}
-                        style={[styles.chip, { ...deepFill(palette) }]}
-                      >
-                        <Icon name="camera" size={17} color="#fff" />
-                        <Text style={[styles.chipText, { color: '#fff' }]}>Tirar foto</Text>
-                      </Press>
-                      <Press
-                        onPress={() => void pick('library')}
-                        style={[
-                          styles.chip,
-                          {
-                            backgroundColor: colors.card,
-                            borderWidth: 1.5,
-                            borderColor: colors.line,
-                          },
-                        ]}
-                      >
-                        <Icon name="image" size={17} color={colors.ink} />
-                        <Text style={styles.chipText}>Galeria</Text>
-                      </Press>
                     </View>
-                  </View>
-                ) : (
-                  <QuestionField
-                    key={position}
-                    question={question}
-                    answers={answers}
-                    set={set}
-                    palette={palette}
-                  />
-                ),
-              )}
+                  ) : (
+                    <QuestionField
+                      key={position}
+                      question={question}
+                      answers={answers}
+                      set={set}
+                      palette={palette}
+                    />
+                  ),
+                )}
             </>
           )}
           {atConsent && (

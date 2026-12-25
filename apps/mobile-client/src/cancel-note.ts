@@ -1,6 +1,9 @@
 export type CancelPreview = {
   /** The deadline to change without cost has passed. */
   late?: boolean
+  /** The last moment to cancel with no cost (ISO) and how long before the visit that is. */
+  deadlineAt?: string
+  noticeMinutes?: number
   paidCents: number | null
   refundCents: number | null
   package: boolean
@@ -30,8 +33,7 @@ const ask = 'Em caso de dúvidas, entre em contato com o espaço.'
 /** What canceling does with the money, said before she confirms. Null: could not be checked. */
 export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: number) => string) {
   if (!preview) return 'Se você pagou pelo app, o estorno segue a regra de cancelamento do espaço.'
-  if (preview.closed)
-    return 'O prazo para cancelar por aqui já passou. Fale com o espaço para saber o que acontece com o que você pagou.'
+  if (preview.closed) return 'Este espaço não permite cancelar por aqui.'
   const { paidCents: paid, refundCents: back, pixDepositCents: pix } = preview
   if (pix != null) {
     const returns = preview.pixReturnCents ?? pix
@@ -53,4 +55,34 @@ export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: nu
   if (back > 0)
     return `O prazo sem custo já passou. Vamos estornar ${money(back)} dos ${money(paid)} pagos; o espaço fica com ${money(paid - back)}. ${when}`
   return `O prazo sem custo já passou. Não há estorno: o espaço fica com os ${money(paid)} pagos.`
+}
+
+/** "8 horas antes", "1 dia antes", "na hora": how long before the visit she can still cancel. */
+export function noticeText(minutes: number) {
+  if (minutes <= 0) return 'até a hora do atendimento'
+  if (minutes < 60) return `${minutes} minutos antes`
+  const hours = minutes / 60
+  if (hours < 24 || hours % 24) {
+    const whole = Math.round(hours * 10) / 10
+    return `${String(whole).replace('.', ',')} ${whole === 1 ? 'hora' : 'horas'} antes`
+  }
+  const days = hours / 24
+  return `${days} ${days === 1 ? 'dia' : 'dias'} antes`
+}
+
+const weekdays = [
+  'domingo',
+  'segunda-feira',
+  'terça-feira',
+  'quarta-feira',
+  'quinta-feira',
+  'sexta-feira',
+  'sábado',
+]
+const two = (value: number) => String(value).padStart(2, '0')
+
+/** "quinta-feira, 17/12, às 09:00" in the space's time (São Paulo, fixed -03:00). */
+export function deadlineText(iso: string) {
+  const at = new Date(Date.parse(iso) - 3 * 3_600_000)
+  return `${weekdays[at.getUTCDay()]}, ${two(at.getUTCDate())}/${two(at.getUTCMonth() + 1)}, às ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`
 }

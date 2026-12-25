@@ -82,3 +82,9 @@ export function formatPhone(value: string) {
   const split = rest.length > 8 ? 5 : 4
   return `${area}${rest.slice(0, split)}-${rest.slice(split)}`
 }
+
+/** "14:30" of an instant, in the space's time (São Paulo, fixed -03:00). */
+export function clockOf(iso: string) {
+  const at = new Date(Date.parse(iso) - 3 * 3_600_000)
+  return `${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`
+}

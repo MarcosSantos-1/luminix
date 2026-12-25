@@ -14,9 +14,12 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  unlink,
   updatePassword,
+  verifyBeforeUpdateEmail,
+  type User,
 } from 'firebase/auth'
-import { socialReauthenticate } from './social-auth'
+import { socialLink, socialReauthenticate, socialSignOut } from './social-auth'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -53,16 +56,26 @@ export type OnlinePayment = {
 export type Deposit = {
   cents: number
   status: 'awaiting' | 'reported' | 'confirmed' | 'expired'
+  /** The space looked for the Pix and did not find it. */
+  disputed?: boolean
   dueAt: string
   /** Only while it is still owed. */
   pix: { code: string; key: string; keyType: string; holder: string } | null
 }
 
-export type PackagePayment = { clinic: boolean; app: boolean }
+export type PackagePayment = {
+  clinic: boolean
+  app: boolean
+  /** Gifts paid straight to the space's Pix (payments in the app are off). */
+  giftPix?: boolean
+  /** False when the space turned gifts off. */
+  gifts?: boolean
+}
 export type SpacePackages = { payment: PackagePayment; packages: SpacePackage[] }
 
 /** A package the space sells (sessions of one service, or a combo). Sold by the team. */
 export type SpacePackage = {
+  audience?: 'women' | 'men' | 'none' | null
   id: string
   name: string
   kind: 'sessions' | 'combo'
@@ -90,6 +103,8 @@ export type Appointment = {
   /** Clinic local time, 2026-11-20T14:30 */
   start: string
   durationMinutes: number
+  /** "HH:MM" when a combo pauses at the break and ends later than its work time. */
+  endsAt?: string | null
   priceCents: number
   priceType?: 'fixed' | 'from' | 'quote'
   /** The space already set the final amount of an "a partir de"/"sob consulta" visit. */
@@ -110,6 +125,8 @@ export type Appointment = {
   onlinePayment?: OnlinePayment | null
   deposit?: Deposit | null
   paid: boolean
+  /** Already paid for this visit (deposit, app or at the space). */
+  paidCents: number
   createdAt: string
   updatedAt: string
 }
@@ -139,6 +156,8 @@ export type Policy = {
   cancellationNoticeMinutes: number
   reschedulingNoticeMinutes: number | null
   instructions: string
+  /** What the space keeps of a payment after the deadline, or on a no-show. */
+  retention?: { lateChangePercent: number; noShowPercent: number } | null
   deposit?: {
     percent: number
     serviceIds: string[]
@@ -161,8 +180,12 @@ export type Availability = {
   /** Pix/card are offered only when the space accepts payments in the app. */
   deposit?: { percent: number | null; cents?: number | null; online: boolean; pix: boolean } | null
   inAppPayments: boolean
+  /** Minutes before the visit up to which this service can be canceled with no cost. */
+  cancelNoticeMinutes?: number
   professionals: Professional[]
   slots: Record<string, string[]>
+  /** Combo times that pause over the break: where each one ends, per professional. */
+  ends?: Record<string, Record<string, string>>
 }
 export type LinkedSpace = {
   summary: SpaceSummary
@@ -183,6 +206,27 @@ export type Account = {
   createdAt: string
   anamnesis: Anamnesis | null
   spaces: LinkedSpace[]
+}
+
+/**
+ * Whether she has filled a health record anywhere. A space she did not share the record with keeps
+ * its own, and then the account has none: that is not a missing record.
+ */
+export const hasAnyRecord = (account: Pick<Account, 'anamnesis' | 'spaces'>) =>
+  Boolean(account.anamnesis) ||
+  account.spaces.some((space) => !space.shareAnamnesis && Boolean(space.ownAnamnesis))
+
+/** Already on record: not asked again, and only the space can change it. */
+export type KnownIdentity = { sex?: string; birthDate?: string; cpf?: boolean }
+export async function loadKnownIdentity(slug: string | null): Promise<KnownIdentity> {
+  try {
+    return await api<KnownIdentity>(
+      `/client/me/identity${slug ? `?space=${encodeURIComponent(slug)}` : ''}`,
+    )
+  } catch {
+    // The server keeps the recorded values anyway; the screen just asks.
+    return {}
+  }
 }
 
 type ApiAnamnesis = unknown
@@ -234,6 +278,7 @@ type ApiAppointment = {
   onlinePayment?: OnlinePayment | null
   deposit?: Deposit | null
   paid: boolean
+  paidCents?: number
   rentalDates?: string[] | null
   canceledBySpace?: boolean
   cancelReason?: string | null
@@ -247,6 +292,17 @@ type Local = {
   hidden?: string[]
   notify?: { reminders: boolean; promotions: boolean }
   read: string[]
+  /** Gift links sent from this phone (gift → link): a new link counts as not sent. */
+  sentGifts?: Record<string, string>
+}
+
+/** Google/Apple opened an account that answers to another e-mail: she says whether it is hers. */
+export type OtherIdentity = {
+  provider: 'google.com' | 'apple.com'
+  providerEmail: string
+  accountEmail: string
+  /** False when this is the account's only way in: unlinking would lock it. */
+  canUnlink: boolean
 }
 
 class ApiError extends Error {
@@ -289,7 +345,7 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
 }
 
 export function fetchOpenDays(slug: string, serviceId: string, atHome: boolean) {
-  return api<{ days: string[]; professionals: Professional[] }>(
+  return api<{ days: string[]; lastDate?: string; professionals: Professional[] }>(
     `/client/spaces/${encodeURIComponent(slug)}/open-days?${new URLSearchParams({ serviceId, ...(atHome ? { home: '1' } : {}) })}`,
   )
 }
@@ -366,7 +422,12 @@ async function forgetPushDevice() {
 }
 
 export function fetchPackages(slug: string) {
-  return api<SpacePackages>(`/client/spaces/${encodeURIComponent(slug)}/packages`)
+  return api<{ packages: SpacePackage[]; payment?: PackagePayment }>(
+    `/client/spaces/${encodeURIComponent(slug)}/packages`,
+  ).then((data): SpacePackages => ({
+    packages: data.packages,
+    payment: data.payment ?? { clinic: true, app: false },
+  }))
 }
 
 // ---------- Presente (ADR-049) ----------
@@ -385,6 +446,13 @@ export type Gift = {
   openedAt: string | null
   claimedAt: string | null
   createdAt: string
+  /** Paid straight to the space's Pix and still to be confirmed by it. */
+  directPix?: {
+    reported: boolean
+    disputed: boolean
+    contactPhone: string | null
+    pix: { code: string; key: string; holder: string } | null
+  } | null
   /** Once taken: booked and used sessions of the gift. */
   usage?: {
     sessionsTotal: number
@@ -429,11 +497,12 @@ export const buyGift = (
     item: { kind: 'package' | 'service'; id: string }
     recipientName: string
     message: string
-    method: 'pix' | 'card'
+    /** pix_direct: straight to the space's Pix, no payment page. */
+    method: 'pix' | 'card' | 'pix_direct'
   },
 ) =>
   attempt(() =>
-    api<{ id: string; paymentUrl: string }>(`${spacePath(slug)}/gifts`, {
+    api<{ id: string; paymentUrl: string | null }>(`${spacePath(slug)}/gifts`, {
       method: 'POST',
       body: {
         ...(input.item.kind === 'service'
@@ -447,6 +516,9 @@ export const buyGift = (
       },
     }),
   )
+/** "Já fiz o Pix" of a gift paid straight to the space. */
+export const reportGiftPix = (slug: string, id: string) =>
+  attempt(() => api<unknown>(`${spacePath(slug)}/gifts/${id}/report`, { method: 'POST' }))
 export const resumeGiftPayment = (slug: string, id: string) =>
   attempt(() => api<{ url: string }>(`${spacePath(slug)}/gifts/${id}/payment`, { method: 'POST' }))
 export const renewGiftLink = (slug: string, id: string) =>
@@ -488,6 +560,16 @@ const messages: Record<string, string> = {
   'Contact the space': 'Este horário já foi pago pelo app. Para cancelar, fale com o espaço.',
   'Package unavailable': 'Este pacote não está mais disponível. Fale com o espaço.',
   'Gift unavailable': 'Este presente não está mais disponível.',
+  'Space not linked': 'Este espaço não está mais na sua conta.',
+  'Deposit unavailable': 'O prazo do sinal acabou. Agende de novo ou fale com o espaço.',
+  'Deposit required': 'Este serviço pede um sinal para reservar o horário. Escolha como pagar.',
+  'Package payment unavailable':
+    'Este espaço não recebe pacotes dessa forma. Escolha outra forma de pagamento.',
+  'Appointment closed': 'Este horário já passou ou foi encerrado.',
+  'Service audience mismatch': 'Este espaço não realiza este serviço para o seu sexo biológico.',
+  'Client sex required':
+    'Para agendar este serviço, informe seu sexo biológico na sua ficha (Perfil → Ficha).',
+  'Receipt unavailable': 'O comprovante ainda não está disponível. Tente de novo em instantes.',
   'Too many open gifts': 'Você tem presentes esperando pagamento. Conclua ou aguarde uma hora.',
 }
 export function friendly(error: unknown) {
@@ -495,7 +577,7 @@ export function friendly(error: unknown) {
     return messages[error.code] ?? 'Não foi possível concluir. Tente de novo.'
   return 'Sem conexão com o Luminix. Verifique a internet.'
 }
-function firebaseMessage(error: unknown) {
+export function firebaseMessage(error: unknown) {
   const code = (error as { code?: string })?.code ?? ''
   if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(code))
     return 'E-mail ou senha incorretos.'
@@ -505,6 +587,10 @@ function firebaseMessage(error: unknown) {
     return 'Escolha uma senha mais forte (pelo menos 8 caracteres).'
   if (code.includes('too-many-requests')) return 'Muitas tentativas. Aguarde alguns minutos.'
   if (code.includes('network')) return 'Sem conexão. Verifique a internet.'
+  if (code.includes('account-exists-with-different-credential'))
+    return 'Este e-mail já tem conta no Luminix. Entre com o mesmo jeito que você usou antes.'
+  if (code.includes('operation-not-allowed'))
+    return 'Esta forma de entrar ainda está sendo ativada. Use outra por enquanto.'
   return 'Não foi possível entrar agora. Tente de novo.'
 }
 
@@ -522,17 +608,22 @@ function toLocal(iso: string) {
 }
 
 function toAppointment(row: ApiAppointment): Appointment {
+  const minutes = Math.round((Date.parse(row.endsAt) - Date.parse(row.startsAt)) / 60_000)
+  const work = row.package?.workMinutes
   return {
     id: row.id,
     rentalDates: row.rentalDates,
     canceledBySpace: row.canceledBySpace === true,
     cancelReason: row.cancelReason ?? null,
     serviceId: row.service.id,
-    serviceName: row.service.name,
+    // A combo visit is the combo, not its first service.
+    serviceName: row.package?.kind === 'combo' ? row.package.name : row.service.name,
     packageName: row.package?.name ?? null,
     category: row.service.category ?? '',
     start: `${row.start.date}T${row.start.clock}`,
-    durationMinutes: Math.round((Date.parse(row.endsAt) - Date.parse(row.startsAt)) / 60_000),
+    durationMinutes: minutes,
+    // A combo that pauses at lunch: it ends later than its work time.
+    endsAt: work && work < minutes ? toLocal(row.endsAt).slice(11, 16) : null,
     priceCents: row.priceCents ?? 0,
     priceType: row.priceType,
     priceAgreed: row.priceAgreed,
@@ -551,6 +642,7 @@ function toAppointment(row: ApiAppointment): Appointment {
     rescheduledAt: row.rescheduledAt,
     paymentMethod: row.paymentMethod,
     paid: row.paid,
+    paidCents: row.paidCents ?? 0,
     onlinePayment: row.onlinePayment,
     deposit: row.deposit,
     createdAt: row.createdAt,
@@ -563,16 +655,19 @@ export const startTime = (start: string) => Date.parse(`${start}:00-03:00`)
 
 /** A confirmed time that already ended counts as done; an unanswered request, as lapsed. */
 export function displayStatus(item: Appointment, now = Date.now()): AppointmentStatus {
-  if (
-    item.deposit &&
-    ['awaiting', 'reported'].includes(item.deposit.status) &&
-    Date.parse(item.deposit.dueAt) <= now
-  )
-    return 'cancelled'
   const ended = startTime(item.start) + item.durationMinutes * 60_000 < now
   if (item.status === 'confirmed' && ended) return 'done'
   if (item.status === 'requested' && ended) return 'cancelled'
   return item.status
+}
+
+/** Booked by the space, still in the future and not confirmed by the client (ADR-043). */
+export function awaitsPresence(item: Appointment, now = Date.now()) {
+  return (
+    !item.presenceConfirmed &&
+    ['confirmed', 'requested'].includes(displayStatus(item, now)) &&
+    startTime(item.start) > now
+  )
 }
 
 export function paymentsOf(appointments: Appointment[]): Payment[] {
@@ -712,6 +807,18 @@ type Store = {
   policy: Policy | null
   /** Vouchers she can still use at this space. */
   vouchers: ClientVoucher[]
+  /** Services whose audience is not hers: not offered to her. */
+  blockedServiceIds: string[]
+  /** The discount she switched on in a list: it goes with her into the booking. */
+  discount: ClientVoucher | null
+  toggleDiscount: (id: string) => void
+  /** Sent from this phone, or already opened by whoever received it. */
+  giftWasSent: (gift: Gift) => boolean
+  markGiftSent: (gift: Gift) => void
+  /** Google/Apple opened someone else's account: nothing is shown until she answers. */
+  otherIdentity: OtherIdentity | null
+  keepThisAccount: () => Promise<void>
+  unlinkOtherAccount: () => Promise<string | null>
   payments: Payment[]
   notices: Notice[]
   unreadBySpace: Record<string, number>
@@ -772,6 +879,8 @@ type Store = {
     homePoint?: { lat: number; lng: number }
   }) => Promise<{
     error: string | null
+    /** The health record is what is missing: the screen offers to open it. */
+    needsRecord?: boolean
     status?: 'confirmed' | 'scheduled'
     paymentUrl?: string
     id?: string
@@ -804,6 +913,64 @@ export function signedInWithSocial() {
 
 export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
 
+const ownKey = (uid: string, provider: string) => `luminix.conta.${uid}.${provider}`
+
+async function otherIdentityOf(user: User): Promise<OtherIdentity | null> {
+  if (DEMO) return null
+  try {
+    const provider = (await user.getIdTokenResult()).signInProvider
+    if (provider !== 'google.com' && provider !== 'apple.com') return null
+    const used = user.providerData.find((item) => item.providerId === provider)?.email
+    if (!used || !user.email || used.toLowerCase() === user.email.toLowerCase()) return null
+    if (await AsyncStorage.getItem(ownKey(user.uid, provider))) return null
+    return {
+      provider,
+      providerEmail: used,
+      accountEmail: user.email,
+      canUnlink: user.providerData.length > 1,
+    }
+  } catch {
+    return null
+  }
+}
+
+export const loginEmail = () => clientAuth().currentUser?.email ?? ''
+export const hasGoogle = () =>
+  (clientAuth().currentUser?.providerData ?? []).some((item) => item.providerId === 'google.com')
+
+const recentLogin = 'Por segurança, saia da conta, entre de novo e repita.'
+
+/** Error text, '' when she gave up at Google, or null once connected. */
+export async function connectGoogle(): Promise<string | null> {
+  if (!clientAuth().currentUser) return 'Sessão encerrada. Entre de novo.'
+  try {
+    return (await socialLink('google')) ? null : ''
+  } catch (error) {
+    const code = String((error as { code?: string })?.code ?? '')
+    if (/CANCELED|popup-closed-by-user|cancelled-popup-request/i.test(code)) return ''
+    if (code.includes('requires-recent-login')) return recentLogin
+    if (code.includes('credential-already-in-use'))
+      return 'Essa conta Google já é usada em outro cadastro.'
+    return firebaseMessage(error)
+  }
+}
+
+/** The change happens only after the link sent to the new address is opened. */
+export async function changeLoginEmail(email: string): Promise<string | null> {
+  const user = clientAuth().currentUser
+  const next = email.trim().toLowerCase()
+  if (!user) return 'Sessão encerrada. Entre de novo.'
+  if (!isEmail(next)) return 'Digite um e-mail válido.'
+  try {
+    await verifyBeforeUpdateEmail(user, next)
+    return null
+  } catch (error) {
+    if (String((error as { code?: string })?.code).includes('requires-recent-login'))
+      return recentLogin
+    return firebaseMessage(error)
+  }
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [local, setLocal] = useState<Local | null>(null)
   const [accountError, setAccountError] = useState<string | null>(null)
@@ -820,10 +987,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         appointments: Appointment[]
         voucherNotices?: VoucherNotice[]
         vouchers?: ClientVoucher[]
+        blockedServiceIds?: string[]
       }
     >
   >({})
   const [refreshing, setRefreshing] = useState(false)
+  const [discountId, setDiscountId] = useState<string | null>(null)
+  const [otherIdentity, setOtherIdentity] = useState<OtherIdentity | null>(null)
   const signingUp = useRef(false)
   const summariesRef = useRef(summaries)
   summariesRef.current = summaries
@@ -852,6 +1022,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         appointments: ApiAppointment[]
         voucherNotices?: VoucherNotice[]
         vouchers?: ClientVoucher[]
+        blockedServiceIds?: string[]
       }>(`/client/spaces/${encodeURIComponent(slug)}/appointments`)
       if (clientAuth().currentUser?.uid !== owner) return
       setData((current) => ({
@@ -861,6 +1032,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           appointments: result.appointments.map(toAppointment),
           voucherNotices: result.voucherNotices,
           vouchers: result.vouchers,
+          blockedServiceIds: result.blockedServiceIds,
         },
       }))
     } catch {
@@ -897,14 +1069,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             setUser(null)
             setMe(null)
             setData({})
+            setDiscountId(null)
+            setOtherIdentity(null)
             setAuthReady(true)
             return
           }
           const email = current.email ?? ''
           // Not ready until the account is loaded, so the gate never routes on half the data.
           setAuthReady(false)
-          setUser({ uid: current.uid, email })
           void (async () => {
+            // Before anything is read or written: the account may belong to someone else (an
+            // Apple ID linked to a space's management login, for instance).
+            const other = await otherIdentityOf(current)
+            if (clientAuth().currentUser?.uid !== current.uid) return
+            if (other) {
+              setUser(null)
+              setMe(null)
+              setData({})
+              setOtherIdentity(other)
+              setAuthReady(true)
+              return
+            }
+            setOtherIdentity(null)
+            setUser({ uid: current.uid, email })
             try {
               const loaded = await loadMe()
               if (!loaded.profile && !signingUp.current) {
@@ -1044,6 +1231,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       appointments,
       policy: current?.policy ?? null,
       vouchers: current?.vouchers ?? [],
+      blockedServiceIds: current?.blockedServiceIds ?? [],
+      discount:
+        current?.vouchers?.find((item) => item.id === discountId && item.type !== 'service') ??
+        null,
+      toggleDiscount: (id) => setDiscountId((value) => (value === id ? null : id)),
+      giftWasSent: (gift) =>
+        Boolean(gift.openedAt) || Boolean(gift.url && local?.sentGifts?.[gift.id] === gift.url),
+      markGiftSent: (gift) => {
+        if (gift.url)
+          patchLocal({ sentGifts: { ...(local?.sentGifts ?? {}), [gift.id]: gift.url } })
+      },
+      otherIdentity,
+      async keepThisAccount() {
+        const signed = clientAuth().currentUser
+        if (!signed || !otherIdentity) return
+        await AsyncStorage.setItem(ownKey(signed.uid, otherIdentity.provider), '1').catch(() => {})
+        setAuthReady(false)
+        setOtherIdentity(null)
+        // Listens again: this time the account opens.
+        setAttempt((value) => value + 1)
+      },
+      async unlinkOtherAccount() {
+        const signed = clientAuth().currentUser
+        if (!signed || !otherIdentity?.canUnlink) return 'Sessão encerrada. Entre de novo.'
+        try {
+          await unlink(signed, otherIdentity.provider)
+          await socialSignOut()
+          await firebaseSignOut(clientAuth())
+          return null
+        } catch (error) {
+          return firebaseMessage(error)
+        }
+      },
       payments: appointments ? paymentsOf(appointments) : [],
       notices,
       unreadBySpace,
@@ -1127,7 +1347,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       signOut: () => {
         patchLocal({ activeSlug: null, read: [], hidden: [], notify: undefined })
-        void forgetPushDevice().finally(() => firebaseSignOut(clientAuth()))
+        setDiscountId(null)
+        void forgetPushDevice()
+          .then(socialSignOut)
+          .finally(() => firebaseSignOut(clientAuth()))
       },
       async deleteAccount(password) {
         const signed = clientAuth().currentUser
@@ -1306,7 +1529,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             deposit: result.deposit,
           }
         } catch (error) {
-          return { error: friendly(error) }
+          return {
+            error: friendly(error),
+            needsRecord:
+              error instanceof ApiError &&
+              ['Client sex required', 'Record required', 'Record expired'].includes(error.code),
+          }
         }
       },
       async reschedule(id, start) {
@@ -1401,6 +1629,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       refreshing,
       refreshNotices,
       slug,
+      discountId,
+      otherIdentity,
       patchLocal,
       loadMe,
       loadAppointments,

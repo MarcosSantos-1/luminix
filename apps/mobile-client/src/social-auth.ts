@@ -1,6 +1,7 @@
 import {
   GoogleAuthProvider,
   OAuthProvider,
+  linkWithPopup,
   reauthenticateWithPopup,
   signInWithPopup,
 } from 'firebase/auth'
@@ -25,3 +26,16 @@ export async function socialReauthenticate(provider: 'google' | 'apple') {
   )
   return true
 }
+
+export async function socialLink(provider: 'google' | 'apple') {
+  const user = clientAuth().currentUser
+  if (!user) return false
+  await linkWithPopup(
+    user,
+    provider === 'google' ? new GoogleAuthProvider() : new OAuthProvider('apple.com'),
+  )
+  return true
+}
+
+/** The browser always asks which account to use. */
+export async function socialSignOut() {}

@@ -1,11 +1,11 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
 import { openPayment } from '../src/payment-browser'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { durationLabel, priceLabel } from '../src/api'
-import { groupServices } from '../src/service-order'
-import { addDays, dateLabel, dayKey, weekdayShort } from '../src/format'
+import { deadlineText, noticeText } from '../src/cancel-note'
+import { dateLabel, dayKey } from '../src/format'
 import { voucherDiscount, voucherFor, voucherLabel } from '../src/voucher'
 import {
   fetchOpenDays,
@@ -18,15 +18,14 @@ import {
   type PaymentMethod,
 } from '../src/store'
 import { deepFill, colors, fonts, radius, shadow } from '../src/theme'
-import { Button, Enter, Icon, Press, Lines, type, type IconName } from '../src/ui'
-import { ConfirmSheet } from '../src/ui/confirm'
+import { Button, Enter, ErrorText, Icon, Press, Lines, type, type IconName } from '../src/ui'
+import { AppDialog, DialogRule, PixReportedDialog } from '../src/ui/dialog'
+import { MonthPicker } from '../src/ui/month-picker'
 import { PixDeposit } from '../src/ui/pix-deposit'
 import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-search'
 import {
   Avatar,
-  PackageCard,
-  CategoryHeading,
-  bookable,
+  depositRefundNote,
   money,
   usePalette,
   usePackages,
@@ -36,10 +35,18 @@ import {
 
 /** "" = no preference: the space gives the time to the first professional free. */
 const ANY = ''
+/** Stripe does not charge less than R$ 0,50. */
+const MIN_ONLINE = 50
 
-type Stage = 'service' | 'pro' | 'time' | 'pay' | 'review'
+/** Times grouped by part of the day, like the space's own day. */
+const periods: { label: string; icon: IconName; has: (slot: string) => boolean }[] = [
+  { label: 'Manhã', icon: 'sunrise', has: (slot) => slot < '12:00' },
+  { label: 'Tarde', icon: 'sun', has: (slot) => slot >= '12:00' && slot < '18:00' },
+  { label: 'Noite', icon: 'moon', has: (slot) => slot >= '18:00' },
+]
+
+type Stage = 'pro' | 'time' | 'pay' | 'review'
 const stageTitles: Record<Stage, string> = {
-  service: 'Serviço',
   pro: 'Profissional',
   time: 'Dia e horário',
   pay: 'Pagamento',
@@ -126,6 +133,99 @@ function Done({
   )
 }
 
+/** What is being booked, always in sight; changing it goes back to Serviços. */
+function Picked({
+  kicker,
+  name,
+  detail,
+  onChange,
+}: {
+  kicker: string
+  name: string
+  detail: string
+  onChange?: () => void
+}) {
+  const palette = usePalette()
+  return (
+    <View
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          padding: 16,
+          borderRadius: 20,
+          backgroundColor: colors.card,
+        },
+        shadow,
+      ]}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.small, { color: palette.muted }]}>{kicker}</Text>
+        <Text style={type.strong}>{name}</Text>
+        <Text style={[type.small, { color: palette.muted }]}>{detail}</Text>
+      </View>
+      {onChange && (
+        <Press onPress={onChange} label="Trocar serviço" style={{ padding: 8 }}>
+          <Text style={{ fontFamily: fonts.bodyBold, color: palette.accent }}>Trocar</Text>
+        </Press>
+      )}
+    </View>
+  )
+}
+
+/** A choice of the payment step: amount or method. */
+function Option({
+  icon,
+  label,
+  value,
+  hint,
+  active,
+  onPress,
+}: {
+  icon: IconName
+  label: string
+  value?: string
+  hint: string
+  active: boolean
+  onPress: () => void
+}) {
+  const palette = usePalette()
+  return (
+    <Press
+      onPress={onPress}
+      selected={active}
+      label={value ? `${label}, ${value}` : label}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 14,
+        borderRadius: 18,
+        backgroundColor: colors.card,
+        borderWidth: active ? 2 : 1.5,
+        borderColor: active ? palette.deep : colors.line,
+      }}
+    >
+      <Icon name={icon} size={20} color={palette.deep} />
+      <View style={{ flex: 1 }}>
+        <Text style={type.strong}>{label}</Text>
+        <Text style={[type.small, { color: palette.muted }]}>{hint}</Text>
+      </View>
+      {value && (
+        <Text style={{ fontFamily: fonts.display, fontSize: 16, color: palette.deep }}>
+          {value}
+        </Text>
+      )}
+      <Icon
+        name={active ? 'check-circle' : 'circle'}
+        size={21}
+        color={active ? palette.deep : '#b5adb2'}
+      />
+    </Press>
+  )
+}
+
 export default function Book() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
@@ -138,6 +238,7 @@ export default function Book() {
     meuPacote?: string
   }>()
   const {
+    ready,
     space,
     appointments,
     availability,
@@ -146,13 +247,14 @@ export default function Book() {
     appointmentAction,
     policy,
     vouchers,
+    discount,
   } = useStore()
   const [useVoucher, setUseVoucher] = useState(true)
   const services = useServices(true)
   const moving = appointments?.find((item) => item.id === params.remarcar) ?? null
-  const [serviceId, setServiceId] = useState<string | null>(params.servico ?? null)
   const [professional, setProfessional] = useState<string | null>(null)
   const [chosenDay, setDay] = useState<string | null>(null)
+  const [lastDay, setLastDay] = useState<string | null>(null)
   const [time, setTime] = useState<string | null>(null)
   const [homeChoice, setHomeChoice] = useState(false)
   // Home visit (0098): the address picked in the Google search, with its map point.
@@ -164,18 +266,20 @@ export default function Book() {
   const [slotRetry, setSlotRetry] = useState(0)
   const [result, setResult] = useState<{ key: string; data: Availability | null } | null>(null)
   const [busy, setBusy] = useState(false)
-  // One window per step: service → professional → day and time → payment → review.
-  const [at, setAt] = useState<Stage>('service')
+  // One window per step: professional → day and time → payment → review. The service is chosen in
+  // Serviços, where its details are.
+  const [at, setAt] = useState<Stage>('time')
   const [error, setError] = useState('')
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState('')
-  const [depositDialog, setDepositDialog] = useState(false)
+  const [needsRecord, setNeedsRecord] = useState(false)
+  // Before a new booking is sent, a dialog states the deposit and the cancellation rule.
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [reported, setReported] = useState(false)
   const [pixBooking, setPixBooking] = useState<{ id: string; deposit: Deposit } | null>(null)
-  const [done, setDone] = useState<{ title: string; body: string } | null>(null)
+  const [done, setDone] = useState<{ title: string; body: string; id?: string } | null>(null)
 
   const slug = space?.summary.slug
   const packages = usePackages()
-  const [packId, setPackId] = useState<string | null>(params.pack ?? null)
+  const packId = params.pack ?? null
   const [amount, setAmount] = useState<'deposit' | 'full'>('deposit')
   const pack = packages?.packages.find((item) => item.id === packId)
   const [owned, setOwned] = useState<OwnPackage | null>(null)
@@ -195,30 +299,10 @@ export default function Book() {
   const chosen =
     moving?.serviceId ??
     pack?.items[0]?.serviceId ??
-    serviceId ??
+    params.servico ??
     ownPack?.items.find((item) => item.left > 0)?.serviceId ??
     null
   const allServices = services ?? []
-  const bookableServices = bookable(allServices)
-  const fold = (value: string) =>
-    value
-      .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
-      .toLowerCase()
-  const filteredServices = bookableServices.filter(
-    (item) =>
-      filter !== '__packages' &&
-      (!filter || (filter === '__promo' ? Boolean(item.promoPercent) : item.category === filter)) &&
-      fold(item.name + ' ' + item.category).includes(fold(query.trim())),
-  )
-  const filteredPackages = (packages?.packages ?? []).filter(
-    (item) =>
-      (!filter || filter === '__packages') &&
-      fold(item.name + ' ' + item.items.map((part) => part.name).join(' ')).includes(
-        fold(query.trim()),
-      ),
-  )
-  const categories = [...new Set(bookableServices.map((item) => item.category))]
   const service = allServices.find((item) => item.id === chosen) ?? null
   // Home visit (0095): only for a single service the space also does at the client's home.
   const homeOffer =
@@ -233,6 +317,7 @@ export default function Book() {
     serviceId: string
     days: string[]
     professionals: Professional[]
+    lastDate?: string
     atHome: boolean
   } | null>(null)
   const [calendarError, setCalendarError] = useState<string | null>(null)
@@ -283,11 +368,15 @@ export default function Book() {
     // `availability` changes identity with the store; the key already captures what matters.
   }, [key])
 
-  const days = useMemo(
-    () => Array.from({ length: 28 }, (_, index) => addDays(new Date(), index)),
-    [],
-  )
-  if (!space) return null
+  // Opened from a link with no space chosen: the start screen decides, like the tabs do.
+  if (!space) return ready ? <Redirect href="/" /> : null
+  // Nothing chosen (an old link): Serviços has the list, with search and details.
+  if (!params.servico && !params.pack && !params.meuPacote && !params.remarcar)
+    return <Redirect href="/servicos" />
+  const leave = () => {
+    if (moving) router.replace('/agenda')
+    else router.replace('/servicos')
+  }
 
   const current = result && result.key === key ? result.data : undefined
   const team = current?.professionals ?? activeCalendar?.professionals ?? []
@@ -303,6 +392,13 @@ export default function Book() {
       : agenda === ANY && team.length
         ? [...new Set(team.flatMap((item) => current.slots[item.id] ?? []))].sort()
         : (current.slots[agenda] ?? [])
+  // Where a combo that pauses over the break ends, for this time.
+  const endOf = (slot: string | null) =>
+    (slot &&
+      (agenda === ANY && team.length ? team.map((item) => item.id) : [agenda ?? ''])
+        .map((id) => current?.ends?.[id]?.[slot])
+        .find(Boolean)) ||
+    null
   // A session of her own package is already paid: nothing to charge.
   const priced =
     !ownPack &&
@@ -314,66 +410,73 @@ export default function Book() {
   const homeFee = atHome && homeOffer ? homeOffer.feeCents : 0
   const serviceCents = service?.promoPriceCents ?? service?.priceCents ?? 0
   const voucher =
-    service && priced && !pack && !moving ? voucherFor(vouchers, service, serviceCents, day) : null
+    service && priced && !pack && !moving
+      ? // The discount she switched on in the list wins over the best one.
+        voucherFor(discount ? [discount] : vouchers, service, serviceCents, day)
+      : null
   const applied = voucher && useVoucher ? voucher : null
   const fullPrice = pack?.priceCents ?? serviceCents + homeFee
   const price = applied ? fullPrice - voucherDiscount(applied, serviceCents) : fullPrice
   // Covered by the voucher (or below Stripe's minimum): nothing to pay ahead.
-  const free = Boolean(applied) && price < 50
+  const free = Boolean(applied) && price < MIN_ONLINE
   const start = day && time ? `${day}T${time}` : null
   // "A partir de" and "sob consulta": the space sets the amount at the visit, paid there.
   const variable = !pack && Boolean(service && service.priceType !== 'fixed')
   // Pix/card only when the space accepts payments in the app; otherwise it is paid there.
-  const rule = !pack && !moving && !ownPack && !free ? current?.deposit : null
-  const deposit = Math.min(
-    price,
-    rule?.cents ?? Math.max(1, Math.round((price * (rule?.percent ?? 0)) / 100)),
-  )
+  const rule = !pack && !moving && !ownPack && !free && priced ? current?.deposit : null
+  const deposit = rule
+    ? Math.min(price, rule.cents ?? Math.max(1, Math.round((price * (rule.percent ?? 0)) / 100)))
+    : 0
+  const depositOnline = Boolean(rule?.online)
+  const depositPix = Boolean(rule && !rule.online && rule.pix)
   // "A partir de": only the deposit can be paid ahead, the final price comes at the visit.
   const fromDeposit =
-    !pack && service?.priceType === 'from' && Boolean(rule?.online) && deposit >= 50
+    !pack && service?.priceType === 'from' && depositOnline && deposit >= MIN_ONLINE
   const payInApp = pack
     ? Boolean(packages?.payment.app)
     : Boolean(priced && (!variable || fromDeposit) && !free && current?.inAppPayments && !moving)
-  const allowLocal = pack ? Boolean(packages?.payment.clinic) : !rule?.online
+  const allowLocal = pack ? Boolean(packages?.payment.clinic) : !depositOnline
   const method = !payInApp
     ? 'local'
     : !allowLocal && selectedMethod === 'local'
       ? 'pix'
       : selectedMethod
-  const payAmount = fromDeposit ? 'deposit' : rule?.online && deposit >= 50 ? amount : 'full'
+  const payAmount = fromDeposit
+    ? 'deposit'
+    : depositOnline && deposit >= MIN_ONLINE
+      ? amount
+      : 'full'
+  const payNow =
+    method === 'local' ? (depositPix ? deposit : 0) : payAmount === 'deposit' ? deposit : price
+  // The last moment to cancel with no cost, from this service's rule, and what is paid ahead.
+  const noticeMinutes = current?.cancelNoticeMinutes
+  const cancelDeadline =
+    start && noticeMinutes != null
+      ? new Date(Date.parse(`${start}:00-03:00`) - noticeMinutes * 60_000).toISOString()
+      : null
+  const latePercent = policy?.retention?.lateChangePercent ?? 0
+  // What the space keeps if she cancels after the deadline (never more than the deposit).
+  const keptCents = depositPix ? Math.round((deposit * latePercent) / 100) : 0
+  const lossRule = latePercent > 0 && (depositPix ? keptCents > 0 : payNow > 0 && payInApp)
   const flow: Stage[] = [
-    ...(moving || ownPack ? [] : (['service'] as Stage[])),
     ...(chooseProfessional && !moving ? (['pro'] as Stage[]) : []),
     'time',
-    ...(payInApp ? (['pay'] as Stage[]) : []),
+    ...(payInApp || depositPix || pack ? (['pay'] as Stage[]) : []),
     'review',
   ]
   // A step the client cannot be on yet falls back to the first one still open.
   const view: Stage =
-    !moving && !service
-      ? 'service'
-      : at === 'service' && (moving || ownPack)
-        ? chooseProfessional && !moving
-          ? 'pro'
+    agenda === null
+      ? 'pro'
+      : (at === 'pay' || at === 'review') && !start
+        ? 'time'
+        : flow.includes(at)
+          ? at
           : 'time'
-        : (at === 'time' || at === 'pay' || at === 'review') && agenda === null
-          ? 'pro'
-          : (at === 'pay' || at === 'review') && !start
-            ? 'time'
-            : flow.includes(at)
-              ? at
-              : 'time'
   const position = flow.indexOf(view)
   const number = (stage: Stage) => flow.indexOf(stage) + 1
   const canContinue =
-    view === 'service'
-      ? Boolean(service)
-      : view === 'pro'
-        ? agenda !== null
-        : view === 'time'
-          ? Boolean(start && current)
-          : true
+    view === 'pro' ? agenda !== null : view === 'time' ? Boolean(start && current) : true
   const who = moving?.professionalName ?? team.find((item) => item.id === agenda)?.name ?? null
 
   const noDates = Boolean(chosen && service && allDates && allDates.length === 0)
@@ -381,16 +484,6 @@ export default function Book() {
     chosen && calendarError === `${slug}|${chosen}|${atHome}` && !opening && !noDates,
   )
   if (noDates || failedDates) {
-    const goBack = () => {
-      if (params.servico || params.pack || moving) {
-        if (router.canGoBack()) router.back()
-        else router.replace('/servicos')
-      } else {
-        setServiceId(null)
-        setPackId(null)
-        setAt('service')
-      }
-    }
     return (
       <View
         style={{
@@ -435,7 +528,7 @@ export default function Book() {
           label="Voltar"
           variant={failedDates ? 'ghost' : 'solid'}
           palette={palette}
-          onPress={goBack}
+          onPress={leave}
         />
       </View>
     )
@@ -447,13 +540,30 @@ export default function Book() {
         style={{ backgroundColor: colors.bg }}
         contentContainerStyle={{ padding: 20, paddingTop: insets.top + 24, gap: 18 }}
       >
-        <Text style={type.h1}>Confirmação de pagamento</Text>
+        <View style={{ gap: 6 }}>
+          <Text style={type.h1}>Falta o sinal</Text>
+          {start && (
+            <Text style={[type.body, { color: palette.muted }]}>
+              {service?.name} · {dateLabel(start)} às {time}
+            </Text>
+          )}
+        </View>
         <PixDeposit
           deposit={pixBooking.deposit}
           onReport={() => appointmentAction(pixBooking.id, 'deposit-paid')}
+          onReported={() => setReported(true)}
+        />
+        <PixReportedDialog
+          open={reported}
+          kind="deposit"
+          onDone={() => {
+            setReported(false)
+            // The window closes first: iOS drops a screen change under a closing one.
+            setTimeout(() => router.replace('/(tabs)'), 280)
+          }}
         />
         <Button
-          label="Acompanhar na agenda"
+          label="Ver na agenda"
           variant="ghost"
           palette={palette}
           onPress={() =>
@@ -468,7 +578,11 @@ export default function Book() {
       <Done
         title={done.title}
         body={done.body}
-        onAgenda={() => router.replace('/agenda')}
+        onAgenda={() =>
+          router.replace(
+            done.id ? { pathname: '/agenda', params: { horario: done.id } } : '/agenda',
+          )
+        }
         onHome={() => router.replace('/(tabs)')}
       />
     )
@@ -482,13 +596,16 @@ export default function Book() {
     }
     setBusy(true)
     setError('')
+    setNeedsRecord(false)
     if (moving) {
       const failure = await reschedule(moving.id, start)
       setBusy(false)
       if (failure) return setError(failure)
       return setDone({
         title: 'Horário remarcado',
-        body: `${moving.serviceName} · ${dateLabel(start)} às ${time}.`,
+        id: moving.id,
+        // Moving a home visit sends it back to the space for approval (0099).
+        body: `${moving.serviceName} · ${dateLabel(start)} às ${time}.${moving.atHome || moving.status === 'requested' ? ' O espaço confirma em seguida e você recebe um aviso.' : ''}`,
       })
     }
     if (!service) return setBusy(false)
@@ -507,6 +624,7 @@ export default function Book() {
     setBusy(false)
     if (answer.error) {
       setError(answer.error)
+      setNeedsRecord(answer.needsRecord === true)
       setDay(null)
       setTime(null)
       return
@@ -515,6 +633,7 @@ export default function Book() {
       // Stripe opens inside the app and closes by itself when she is done.
       const outcome = await openPayment(answer.paymentUrl)
       return setDone({
+        id: answer.id,
         title: outcome === 'paid' ? 'Pagamento enviado' : 'Horário reservado para pagamento',
         body:
           outcome === 'paid'
@@ -522,14 +641,15 @@ export default function Book() {
             : 'Se não terminou de pagar, abra o horário na agenda e toque em Continuar pagamento.',
       })
     }
-    if (answer.id && answer.deposit?.status === 'awaiting') {
+    if (answer.id && answer.deposit) {
       setPixBooking({ id: answer.id, deposit: answer.deposit })
       return
     }
-    const who = team.find((item) => item.id === agenda)?.name
+    const until = endOf(time)
     setDone({
+      id: answer.id,
       title: answer.status === 'confirmed' ? 'Horário confirmado' : 'Pedido enviado',
-      body: `${service.name} · ${dateLabel(start)} às ${time}${who ? ` com ${who}` : ''}.${answer.status === 'confirmed' ? '' : ' O espaço confirma e você recebe um aviso.'}`,
+      body: `${pack?.name ?? service.name} · ${dateLabel(start)} às ${time}${until ? ` até ${until}, com pausa no intervalo` : ''}${who ? ` com ${who}` : ''}.${answer.status === 'confirmed' ? '' : ' O espaço confirma e você recebe um aviso.'}`,
     })
   }
 
@@ -588,205 +708,50 @@ export default function Book() {
           </View>
         </View>
 
-        {view === 'service' && (
-          <Enter key="service" style={{ gap: 12 }}>
-            <StepTitle index={number('service')}>Serviço</StepTitle>
-            {!moving && !service && (
-              <>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 10,
-                    paddingHorizontal: 14,
-                    borderRadius: 16,
-                    backgroundColor: colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.line,
-                  }}
-                >
-                  <Icon name="search" size={18} color={palette.muted} />
-                  <TextInput
-                    accessibilityLabel="Buscar serviço ou pacote"
-                    placeholder="Buscar serviço ou pacote"
-                    value={query}
-                    onChangeText={setQuery}
-                    style={{ flex: 1, minHeight: 50, color: colors.ink, fontFamily: fonts.body }}
-                  />
-                </View>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={{ gap: 8 }}
-                >
-                  {[
-                    ['', 'Todos'],
-                    ...(bookableServices.some((item) => item.promoPercent)
-                      ? [['__promo', 'Promoções']]
-                      : []),
-                    ...(packages?.packages.length ? [['__packages', 'Pacotes']] : []),
-                    ...categories.map((name) => [name, name]),
-                  ].map(([value, label]) => (
-                    <Press
-                      key={value || 'all'}
-                      selected={filter === value}
-                      onPress={() => setFilter(value)}
-                      style={{
-                        paddingHorizontal: 14,
-                        paddingVertical: 10,
-                        borderRadius: radius.pill,
-                        backgroundColor: filter === value ? palette.deep : colors.card,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: fonts.bodySemi,
-                          color: filter === value ? '#fff' : colors.ink,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </Press>
-                  ))}
-                </ScrollView>
-              </>
-            )}
-            {!moving &&
-              !service &&
-              filteredPackages.map((item) => (
-                <PackageCard
-                  key={item.id}
-                  name={item.name}
-                  sessions={item.sessions}
-                  priceCents={item.priceCents}
-                  palette={palette}
-                  onPress={() => {
-                    setPackId(item.id)
-                    setDay(null)
-                    setTime(null)
-                    setProfessional(null)
-                    setAt('time')
-                  }}
-                />
-              ))}
-            {moving || service ? (
-              <View
-                style={[
-                  {
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: 16,
-                    borderRadius: 20,
-                    backgroundColor: colors.card,
-                  },
-                  shadow,
-                ]}
-              >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={type.strong}>
-                    {pack?.name ?? moving?.serviceName ?? service?.name}
-                  </Text>
-                  <Text style={[type.small, { color: palette.muted }]}>
-                    {service
-                      ? `${priceLabel(service)} · ${durationLabel(service.durationMinutes)}`
-                      : durationLabel(moving!.durationMinutes)}
-                    {moving?.professionalName ? ` · com ${moving.professionalName}` : ''}
-                  </Text>
-                </View>
-                {!moving && (
-                  <Press
-                    onPress={() => {
-                      setPackId(null)
-                      setServiceId(null)
-                      setAt('service')
-                      setProfessional(null)
-                      setTime(null)
-                    }}
-                  >
-                    <Text style={{ fontFamily: fonts.bodySemi, color: palette.accent }}>
-                      Trocar
-                    </Text>
-                  </Press>
-                )}
-              </View>
-            ) : services === null ? (
-              <View
-                style={{
-                  height: 120,
-                  borderRadius: 20,
-                  backgroundColor: palette.light,
-                  opacity: 0.6,
-                }}
+        <Picked
+          kicker={
+            moving
+              ? 'Remarcando'
+              : ownPack
+                ? 'Sessão do seu pacote'
+                : pack
+                  ? pack.kind === 'combo'
+                    ? 'Combo'
+                    : 'Pacote'
+                  : 'Serviço'
+          }
+          name={pack?.name ?? (moving ? moving.serviceName : (service?.name ?? 'Carregando…'))}
+          detail={[
+            pack
+              ? `${pack.sessions} ${pack.sessions === 1 ? 'sessão' : 'sessões'} · ${money(pack.priceCents)}`
+              : ownPack
+                ? `${ownPack.name} · já pago`
+                : !moving && service
+                  ? priceLabel(service)
+                  : null,
+            durationLabel(
+              pack?.durationMinutes ?? moving?.durationMinutes ?? service?.durationMinutes ?? 0,
+            ),
+            moving?.professionalName ? `com ${moving.professionalName}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          onChange={moving || ownPack ? undefined : leave}
+        />
+
+        {error ? (
+          <View style={{ gap: 10 }}>
+            <ErrorText>{error}</ErrorText>
+            {needsRecord && (
+              <Button
+                label="Abrir minha ficha"
+                icon="clipboard"
+                palette={palette}
+                onPress={() => router.push('/ficha')}
               />
-            ) : !filteredServices.length && !filteredPackages.length ? (
-              <Text style={type.body}>
-                Nenhum serviço encontrado. Tente outra busca ou categoria.
-              </Text>
-            ) : (
-              groupServices(filteredServices).flatMap((group) => [
-                <CategoryHeading
-                  key={`cat-${group.name}`}
-                  name={group.name}
-                  count={group.items.length}
-                />,
-                ...group.items.map((item) => (
-                  <Press
-                    key={item.id}
-                    onPress={() => {
-                      setPackId(null)
-                      setServiceId(item.id)
-                      setDay(null)
-                      setHomeChoice(false)
-                      setAt('time')
-                      setProfessional(null)
-                      setTime(null)
-                    }}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: 14,
-                      borderRadius: 18,
-                      backgroundColor: colors.card,
-                      borderWidth: 1,
-                      borderColor: colors.line,
-                    }}
-                  >
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={type.strong}>{item.name}</Text>
-                      <Text style={[type.small, { color: palette.muted }]}>
-                        {durationLabel(item.durationMinutes)}
-                      </Text>
-                      {policy?.deposit?.serviceIds.includes(item.id) && (
-                        <Text
-                          style={[
-                            type.small,
-                            {
-                              alignSelf: 'flex-start',
-                              color: palette.deep,
-                              backgroundColor: palette.light,
-                              paddingHorizontal: 8,
-                              paddingVertical: 3,
-                              borderRadius: 10,
-                            },
-                          ]}
-                        >
-                          Requer sinal
-                        </Text>
-                      )}
-                    </View>
-                    <Text
-                      style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}
-                    >
-                      {priceLabel(item)}
-                    </Text>
-                  </Press>
-                )),
-              ])
             )}
-          </Enter>
-        )}
+          </View>
+        ) : null}
 
         {view === 'pro' && chosen && chooseProfessional && !moving && (
           <Enter key="pro" style={{ gap: 12 }}>
@@ -930,15 +895,14 @@ export default function Book() {
                 )}
               </View>
             )}
-            {current?.bookingMode === 'manual_release' && (
+            {service?.bookingMode === 'manual_release' && (
               <Text style={[type.body, { color: '#87570b' }]}>
                 Agenda especial: escolha uma das datas liberadas pelo espaço.
               </Text>
             )}
             {rule && (
               <Text style={[type.body, { color: palette.deep }]}>
-                Este serviço requer sinal de {money(deposit)} para reservar o horário. O espaço
-                define essa condição para o atendimento.
+                Este serviço pede um sinal de {money(deposit)} para reservar o horário.
               </Text>
             )}
             {!chooseProfessional && team[0] && !moving && (
@@ -957,73 +921,45 @@ export default function Book() {
                 </Text>
               </View>
             )}
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 14 }}>
-              <Text style={[type.strong, { color: palette.deep }]}>
-                Deslize para escolher o dia
-              </Text>
-              <Icon name="arrow-right" size={16} color={palette.deep} />
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: -20 }}
-              contentContainerStyle={{ paddingHorizontal: 20, gap: 8, paddingVertical: 4 }}
-            >
-              {(dates ? dates.map((value) => new Date(value + 'T12:00:00')) : days)
-                .filter((date) => !current?.lastDate || dayKey(date) <= current.lastDate)
-                .filter((date) => goesOut(dayKey(date)))
-                .map((date) => {
-                  const value = dayKey(date)
-                  const active = value === day
-                  return (
-                    <Press
-                      key={value}
-                      onPress={() => {
-                        setDay(value)
-                        setTime(null)
-                      }}
-                      selected={active}
-                      style={[
-                        {
-                          minWidth: dates ? 64 : 52,
-                          paddingHorizontal: 8,
-                          paddingVertical: 12,
-                          borderRadius: 26,
-                          alignItems: 'center',
-                          gap: 4,
-                          backgroundColor: active ? palette.deep : colors.card,
-                        },
-                        active && shadow,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          type.small,
-                          { color: active ? 'rgba(255,255,255,0.75)' : palette.muted },
-                        ]}
-                      >
-                        {weekdayShort(date)}
-                      </Text>
-                      <Text
-                        style={{
-                          fontFamily: fonts.display,
-                          fontSize: dates ? 15 : 18,
-                          color: active ? '#fff' : colors.ink,
-                        }}
-                      >
-                        {dates
-                          ? date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-                          : date.getDate()}
-                      </Text>
-                    </Press>
-                  )
-                })}
-            </ScrollView>
             {!day ? (
-              <Text style={[type.small, { color: palette.muted }]}>
-                Escolha um dia para ver os horários.
-              </Text>
-            ) : current === undefined ? (
+              <MonthPicker
+                key={`${chosen}|${atHome}`}
+                days={dates}
+                start={lastDay}
+                lastDate={activeCalendar?.lastDate}
+                palette={palette}
+                onPick={(value) => {
+                  setDay(value)
+                  setTime(null)
+                }}
+              />
+            ) : (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: 14,
+                  borderRadius: 18,
+                  backgroundColor: palette.deep,
+                }}
+              >
+                <Icon name="calendar" size={18} color="#fff" />
+                <Text style={[type.strong, { flex: 1, color: '#fff' }]}>{dateLabel(day)}</Text>
+                <Press
+                  onPress={() => {
+                    setLastDay(day)
+                    setDay(null)
+                    setTime(null)
+                  }}
+                  label="Trocar dia"
+                  style={{ padding: 6 }}
+                >
+                  <Text style={{ fontFamily: fonts.bodyBold, color: '#fff' }}>Trocar dia</Text>
+                </Press>
+              </View>
+            )}
+            {!day ? null : current === undefined ? (
               <Shimmer />
             ) : current === null ? (
               <View style={{ gap: 6 }}>
@@ -1038,37 +974,59 @@ export default function Book() {
                 />
               </View>
             ) : slots.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {slots.map((slot) => {
-                  const active = slot === time
+              <View style={{ gap: 16 }}>
+                {periods.map(({ label, icon, has }) => {
+                  const items = slots.filter(has)
+                  if (!items.length) return null
                   return (
-                    <Press
-                      key={slot}
-                      onPress={() => setTime(slot)}
-                      selected={active}
-                      style={{
-                        width: 74,
-                        minHeight: 46,
-                        borderRadius: 14,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: active ? palette.deep : colors.card,
-                        borderWidth: active ? 0 : 1,
-                        borderColor: colors.line,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: fonts.bodySemi,
-                          fontSize: 14.5,
-                          color: active ? '#fff' : colors.ink,
-                        }}
-                      >
-                        {slot}
-                      </Text>
-                    </Press>
+                    <View key={label} style={{ gap: 10 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Icon name={icon} size={17} color={palette.deep} />
+                        <Text style={[type.strong, { flex: 1 }]}>{label}</Text>
+                        <Text style={[type.small, { color: palette.muted }]}>
+                          {items.length} {items.length === 1 ? 'horário' : 'horários'}
+                        </Text>
+                      </View>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {items.map((slot) => {
+                          const active = slot === time
+                          return (
+                            <Press
+                              key={slot}
+                              onPress={() => setTime(slot)}
+                              selected={active}
+                              style={{
+                                width: 74,
+                                minHeight: 46,
+                                borderRadius: 14,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: active ? palette.deep : colors.card,
+                                borderWidth: active ? 0 : 1,
+                                borderColor: colors.line,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: fonts.bodySemi,
+                                  fontSize: 14.5,
+                                  color: active ? '#fff' : colors.ink,
+                                }}
+                              >
+                                {slot}
+                              </Text>
+                            </Press>
+                          )
+                        })}
+                      </View>
+                    </View>
                   )
                 })}
+                {endOf(time) && (
+                  <Text style={[type.body, { color: palette.deep }]}>
+                    Das {time} às {endOf(time)}, com pausa no intervalo do espaço.
+                  </Text>
+                )}
               </View>
             ) : (
               <Text style={[type.body, { color: palette.muted }]}>
@@ -1078,57 +1036,94 @@ export default function Book() {
           </Enter>
         )}
 
-        {view === 'pay' && start && payInApp && (
+        {view === 'pay' && start && (
           <Enter key="pay" style={{ gap: 12 }}>
             <StepTitle index={number('pay')}>Pagamento</StepTitle>
-            {rule?.online && deposit >= 50 && !fromDeposit && (
-              <Button
-                label={
-                  payAmount === 'deposit'
-                    ? `Pagar sinal de ${money(deposit)} · Alterar para total`
-                    : `Pagar total de ${money(price)} · Alterar para sinal`
-                }
-                palette={palette}
-                onPress={() => setAmount(payAmount === 'deposit' ? 'full' : 'deposit')}
-              />
+            <Text style={[type.body, { color: palette.muted }]}>
+              {pack
+                ? `Pacote ${pack.name} · ${money(pack.priceCents)} por ${pack.sessions} ${pack.sessions === 1 ? 'sessão' : 'sessões'}.`
+                : rule
+                  ? 'Este serviço pede um sinal para reservar o horário.'
+                  : 'Escolha como prefere pagar.'}
+            </Text>
+            {depositOnline && (
+              <>
+                <Text style={type.strong}>Quanto pagar agora</Text>
+                {deposit >= MIN_ONLINE && (
+                  <Option
+                    icon="shield"
+                    label="Só o sinal"
+                    value={money(deposit)}
+                    hint={
+                      variable
+                        ? 'O restante do valor final é pago no espaço, no dia.'
+                        : `Restante de ${money(price - deposit)} no espaço, no dia.`
+                    }
+                    active={payAmount === 'deposit'}
+                    onPress={() => setAmount('deposit')}
+                  />
+                )}
+                {!variable && (
+                  <Option
+                    icon="check-square"
+                    label="Tudo agora"
+                    value={money(price)}
+                    hint="Nada a pagar no dia."
+                    active={payAmount === 'full'}
+                    onPress={() => setAmount('full')}
+                  />
+                )}
+              </>
             )}
-            {fromDeposit && (
-              <Text style={type.body}>
-                Agora você paga só o sinal de {money(deposit)}. O restante do valor final é pago no
-                espaço.
+            {depositPix && (
+              <View style={{ gap: 4, padding: 16, borderRadius: 18, backgroundColor: colors.card }}>
+                <Text style={type.strong}>Sinal de {money(deposit)} por Pix</Text>
+                <Text style={[type.small, { color: palette.muted }]}>
+                  Direto para o espaço. O código aparece depois que você confirmar.{' '}
+                  {variable
+                    ? 'O restante do valor final é pago no dia.'
+                    : `Restante de ${money(price - deposit)} no espaço, no dia.`}
+                </Text>
+              </View>
+            )}
+            {pack && !payInApp && (
+              <View style={{ gap: 4, padding: 16, borderRadius: 18, backgroundColor: colors.card }}>
+                <Text style={type.strong}>Pago no espaço</Text>
+                <Text style={[type.small, { color: palette.muted }]}>
+                  Lá dá para combinar o parcelamento com a equipe. Aqui você só reserva a primeira
+                  sessão.
+                </Text>
+              </View>
+            )}
+            {payInApp && (
+              <>
+                <Text style={type.strong}>Forma de pagamento</Text>
+                {methods
+                  .filter((item) => allowLocal || item.value !== 'local')
+                  .map((item) => (
+                    <Option
+                      key={item.value}
+                      icon={item.icon}
+                      label={item.label}
+                      hint={
+                        !pack
+                          ? item.hint
+                          : item.value === 'local'
+                            ? 'Parcele com a equipe'
+                            : 'À vista, agora'
+                      }
+                      active={method === item.value}
+                      onPress={() => setMethod(item.value)}
+                    />
+                  ))}
+              </>
+            )}
+            {payInApp && method !== 'local' && (
+              <Text style={[type.small, { color: palette.muted }]}>
+                Pix e cartão abrem a página segura da Stripe. O horário fica guardado por 30 minutos
+                até o pagamento.
               </Text>
             )}
-            {methods
-              .filter((item) => allowLocal || item.value !== 'local')
-              .map((item) => {
-                const active = method === item.value
-                return (
-                  <Press
-                    key={item.value}
-                    onPress={() => setMethod(item.value)}
-                    selected={active}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: 14,
-                      borderRadius: 18,
-                      backgroundColor: colors.card,
-                      borderWidth: active ? 2 : 1.5,
-                      borderColor: active ? palette.deep : colors.line,
-                    }}
-                  >
-                    <Icon name={item.icon} size={20} color={palette.deep} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={type.strong}>{item.label}</Text>
-                      <Text style={[type.small, { color: palette.muted }]}>{item.hint}</Text>
-                    </View>
-                  </Press>
-                )
-              })}
-            <Text style={[type.small, { color: palette.muted }]}>
-              Pix e cartão abrem a página segura da Stripe. O horário fica guardado por 30 minutos.
-            </Text>
           </Enter>
         )}
 
@@ -1151,7 +1146,11 @@ export default function Book() {
                   : agenda === ANY && chooseProfessional
                     ? [['Com', 'Primeira profissional livre']]
                     : []),
-                ['Quando', `${dateLabel(start)} às ${time}`],
+                ...(ownPack ? [['Pacote', `${ownPack.name} · sessão já paga`]] : []),
+                [
+                  'Quando',
+                  `${dateLabel(start)} às ${time}${endOf(time) ? ` · até ${endOf(time)}, com pausa no intervalo` : ''}`,
+                ],
                 ...(atHome
                   ? [
                       [
@@ -1178,28 +1177,31 @@ export default function Book() {
                                 ? { ...service, priceCents: price, promoPriceCents: null }
                                 : service,
                             )
-                          : money(price),
+                          : `${money(price)}${pack ? ` · ${pack.sessions} ${pack.sessions === 1 ? 'sessão' : 'sessões'}` : ''}`,
                       ],
                     ]
-                  : []),
-                ...(rule && (payAmount === 'deposit' || method === 'local')
-                  ? [['Sinal', money(deposit)]]
                   : []),
                 ...((priced || variable) && !moving
                   ? [
                       [
                         'Pagamento',
-                        payInApp
-                          ? (methods.find((item) => item.value === method)?.label ?? 'No espaço')
-                          : atHome
-                            ? 'No dia, depois que o espaço aprovar'
-                            : 'No espaço, no dia',
+                        payInApp && method !== 'local'
+                          ? `${methods.find((item) => item.value === method)?.label}${payAmount === 'deposit' ? ' · só o sinal' : ''}`
+                          : depositPix
+                            ? 'Sinal por Pix'
+                            : atHome
+                              ? 'No dia, depois que o espaço aprovar'
+                              : 'No espaço, no dia',
                       ],
                     ]
                   : []),
+                ...(priced && !moving && payNow > 0 ? [['Agora', money(payNow)]] : []),
+                ...(priced && !moving && payNow > 0 && price > payNow
+                  ? [['No dia', `${variable ? 'A partir de ' : ''}${money(price - payNow)}`]]
+                  : []),
               ].map(([label, value], index) => (
                 <View
-                  key={label}
+                  key={`${label}-${index}`}
                   style={{
                     flexDirection: 'row',
                     justifyContent: 'space-between',
@@ -1251,10 +1253,13 @@ export default function Book() {
                 O valor final é definido pelo espaço no atendimento.
               </Text>
             )}
+            {!moving && !pack && payNow > 0 && (
+              <Text style={[type.small, { color: palette.muted }]}>
+                {depositRefundNote(policy?.retention, !depositPix)}
+              </Text>
+            )}
           </Enter>
         )}
-
-        {error ? <Text style={[type.small, { color: colors.danger }]}>{error}</Text> : null}
       </ScrollView>
 
       <View
@@ -1342,9 +1347,7 @@ export default function Book() {
             </Text>
           </View>
           <Press
-            onPress={() =>
-              rule?.pix && method === 'local' ? setDepositDialog(true) : void confirm()
-            }
+            onPress={() => (moving ? void confirm() : setRulesOpen(true))}
             disabled={busy}
             style={{
               flexDirection: 'row',
@@ -1363,19 +1366,67 @@ export default function Book() {
           </Press>
         </Enter>
       )}
-      <ConfirmSheet
-        visible={depositDialog}
-        icon="zap"
-        tone="brand"
-        title={`Sinal de ${money(deposit)} por Pix`}
-        body="Pague o sinal para reservar o horário. A equipe tem até 1 hora para confirmar o Pix. Sem confirmação nesse prazo, a reserva é cancelada e o horário volta a ficar disponível."
-        confirmLabel="Reservar e ver o Pix"
-        onConfirm={() => {
-          setDepositDialog(false)
-          void confirm()
+      <AppDialog
+        open={rulesOpen && !moving && Boolean(start)}
+        tone={lossRule ? 'warning' : 'info'}
+        title="Antes de confirmar"
+        busy={busy}
+        onClose={() => setRulesOpen(false)}
+        secondary={{ label: 'Voltar', onPress: () => setRulesOpen(false) }}
+        primary={{
+          label:
+            payInApp && method !== 'local'
+              ? `Confirmar e pagar · ${money(payNow)}`
+              : 'Confirmar agendamento',
+          onPress: () => {
+            setRulesOpen(false)
+            // The window closes first: Stripe's page cannot open over a closing one.
+            setTimeout(() => void confirm(), 280)
+          },
         }}
-        onCancel={() => setDepositDialog(false)}
-      />
+      >
+        {start && (
+          <DialogRule label="Seu horário">
+            {pack?.name ?? service?.name} · {dateLabel(start)} às {time}
+          </DialogRule>
+        )}
+        {depositPix && (
+          <DialogRule label="Sinal por Pix">
+            {money(deposit)}, direto para o espaço. Depois de confirmar você recebe o código Pix. O
+            restante{variable ? ' do valor final' : `, ${money(price - deposit)},`} é pago no dia.
+          </DialogRule>
+        )}
+        {payInApp && method !== 'local' && (
+          <DialogRule label="Pagamento agora">
+            {money(payNow)} pelo app, por {method === 'pix' ? 'Pix' : 'cartão'}.
+            {payAmount === 'deposit' && price > payNow
+              ? ` O restante, ${money(price - payNow)}, é pago no dia.`
+              : ''}
+          </DialogRule>
+        )}
+        {pack && !payInApp && (
+          <DialogRule label="Pacote">
+            O pacote é pago no espaço, onde dá para combinar o parcelamento. Aqui você só reserva a
+            primeira sessão.
+          </DialogRule>
+        )}
+        <DialogRule label="Cancelamento">
+          {policy && !policy.allowCancellation
+            ? 'Este espaço não permite cancelar pelo app. Para cancelar, fale com o espaço.'
+            : cancelDeadline
+              ? `Sem custo até ${deadlineText(cancelDeadline)} (${noticeText(noticeMinutes ?? 0)} do horário).`
+              : 'Você pode cancelar pelo app.'}
+        </DialogRule>
+        {payNow > 0 && (
+          <DialogRule label="Depois do prazo" loss={lossRule}>
+            {depositPix
+              ? keptCents > 0
+                ? `Se cancelar depois desse prazo, o espaço fica com ${money(keptCents)} do sinal. Se faltar sem avisar, também.`
+                : 'Se cancelar depois do prazo, o sinal é devolvido pela regra do espaço.'
+              : depositRefundNote(policy?.retention, true)}
+          </DialogRule>
+        )}
+      </AppDialog>
     </View>
   )
 }

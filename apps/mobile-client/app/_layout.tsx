@@ -10,6 +10,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { preloadOnboardingImages } from '../src/onboarding-images'
 import { StoreProvider } from '../src/store'
 import { colors } from '../src/theme'
+import { IdentityChoice } from '../src/ui/identity-choice'
 import { StartupLoading } from '../src/ui/loading'
 
 void SplashScreen.preventAutoHideAsync().catch(() => {})
@@ -80,6 +81,7 @@ export default function RootLayout() {
           <Stack.Screen name="conta" />
           <Stack.Screen name="excluir-conta" />
         </Stack>
+        <IdentityChoice />
       </StoreProvider>
     </SafeAreaProvider>
   )

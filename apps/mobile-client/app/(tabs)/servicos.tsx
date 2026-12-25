@@ -4,12 +4,14 @@ import { Image, Modal, ScrollView, Text, TextInput, View } from 'react-native'
 import type { Service } from '../../src/api'
 import type { OwnPackage, SpacePackage } from '../../src/store'
 import { fetchOwnPackages, useStore } from '../../src/store'
-import { durationLabel, priceLabel } from '../../src/api'
+import { durationLabel, effectivePrice, priceLabel } from '../../src/api'
+import { serviceVoucher, voucherLabel, voucherUntil } from '../../src/voucher'
 import { serviceArt } from '../../src/service-art'
 import { groupServices } from '../../src/service-order'
 import { deepFill, colors, fonts, radius, shadow } from '../../src/theme'
 import { Enter, Icon, Press, type } from '../../src/ui'
 import {
+  depositOf,
   money,
   EmptyState,
   PackageCard,
@@ -33,7 +35,7 @@ export default function Services() {
   const router = useRouter()
   const services = useServices()
   const palette = usePalette()
-  const { policy, space } = useStore()
+  const { policy, space, vouchers, discount, toggleDiscount } = useStore()
   const slug = space?.summary.slug
   // Packages she already has, with sessions left: booked here without paying again.
   const [own, setOwn] = useState<{ slug: string; list: OwnPackage[] } | null>(null)
@@ -73,7 +75,9 @@ export default function Services() {
       (item) =>
         (!onlyPromo || Boolean(item.promoPercent)) &&
         (!category || item.category === category) &&
-        fold(`${item.name} ${item.category}`).includes(fold(query.trim())),
+        fold(`${item.name} ${item.category} ${item.description ?? ''}`).includes(
+          fold(query.trim()),
+        ),
     )
     .sort((a, b) =>
       sort === 'name'
@@ -81,12 +85,16 @@ export default function Services() {
         : sort === 'duration'
           ? a.durationMinutes - b.durationMinutes
           : sort === 'price'
-            ? (a.promoPriceCents ?? a.priceCents) - (b.promoPriceCents ?? b.priceCents)
+            ? // Quotes have no price to compare: last.
+              Number(a.priceType === 'quote') - Number(b.priceType === 'quote') ||
+              effectivePrice(a) - effectivePrice(b)
             : 0,
     )
   const shownPackages = !onlyPromo
     ? (catalog?.packages ?? []).filter(
         (pack) =>
+          // Every service of the package must still be open to her.
+          pack.items.every((item) => services?.some((service) => service.id === item.serviceId)) &&
           (!category ||
             pack.items.some((item) =>
               services?.some(
@@ -98,6 +106,12 @@ export default function Services() {
           ),
       )
     : []
+
+  const canGift = Boolean(
+    (catalog?.payment.app && catalog.payment.gifts !== false) || catalog?.payment.giftPix,
+  )
+  const discounts = vouchers.filter((item) => item.type !== 'service')
+  const detailDeposit = detail?.service ? depositOf(detail.service, policy) : null
 
   return (
     <TabPage title="Serviços">
@@ -163,6 +177,22 @@ export default function Services() {
           style={{ marginHorizontal: -20 }}
           contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
         >
+          {!!services?.some((item) => item.promoPercent) && (
+            <Press
+              onPress={() => setOnlyPromo(!onlyPromo)}
+              selected={onlyPromo}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: radius.pill,
+                backgroundColor: onlyPromo ? palette.deep : colors.card,
+              }}
+            >
+              <Text style={{ fontFamily: fonts.bodySemi, color: onlyPromo ? '#fff' : colors.ink }}>
+                Em promoção
+              </Text>
+            </Press>
+          )}
           {['', ...categories].map((name) => (
             <Press
               key={name || 'all'}
@@ -247,6 +277,9 @@ export default function Services() {
               <Text style={{ color: 'rgba(255,255,255,0.9)', fontFamily: fonts.bodySemi }}>
                 {item.sessionsLeft} de {item.sessionsTotal}{' '}
                 {item.sessionsTotal === 1 ? 'sessão' : 'sessões'} para usar
+                {item.expiresOn
+                  ? ` · até ${item.expiresOn.slice(0, 10).split('-').reverse().join('/')}`
+                  : ''}
               </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                 {choices.map((part) => (
@@ -276,10 +309,42 @@ export default function Services() {
             </View>
           )
         })}
+      {discounts.map((voucher) => {
+        const on = discount?.id === voucher.id
+        return (
+          <Press
+            key={voucher.id}
+            onPress={() => toggleDiscount(voucher.id)}
+            selected={on}
+            label={`${voucherLabel(voucher)}, ${on ? 'aplicado' : 'usar desconto'}`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              padding: 16,
+              borderRadius: 20,
+              backgroundColor: on ? '#1a7a4a' : palette.accent,
+            }}
+          >
+            <Icon name={on ? 'check' : 'tag'} size={20} color="#fff" />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.strong, { color: '#fff' }]}>{voucherLabel(voucher)}</Text>
+              <Text style={[type.small, { color: '#fff' }]}>
+                Válido até {voucherUntil(voucher)}
+              </Text>
+            </View>
+            <Text style={{ fontFamily: fonts.bodyBold, color: '#fff' }}>
+              {on ? 'Aplicado' : 'Usar desconto'}
+            </Text>
+          </Press>
+        )
+      })}
       {shownPackages.map((pack) => (
         <PackageCard
           key={pack.id}
           name={pack.name}
+          kind={pack.kind}
+          singleCents={pack.singleCents}
           sessions={pack.sessions}
           priceCents={pack.priceCents}
           palette={palette}
@@ -388,102 +453,130 @@ export default function Services() {
       )}
       {groupServices(visible).flatMap((group, groupIndex) => [
         <CategoryHeading key={`cat-${group.name}`} name={group.name} count={group.items.length} />,
-        ...group.items.map((service, index) => (
-          <Enter key={service.id} delay={Math.min(groupIndex * 2 + index, 6) * 60}>
-            <Press
-              onPress={() => setDetail({ service })}
-              label={`Agendar ${service.name}`}
-              style={[
-                {
-                  flexDirection: 'row',
-                  gap: 14,
-                  alignItems: 'center',
-                  padding: 14,
-                  borderRadius: 24,
-                  backgroundColor: colors.card,
-                },
-                shadow,
-              ]}
-            >
-              <View
-                style={{
-                  width: 62,
-                  height: 62,
-                  borderRadius: 20,
-                  backgroundColor: palette.light,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+        ...group.items.map((service, index) => {
+          const offer = serviceVoucher(vouchers, service, discount)
+          return (
+            <Enter key={service.id} delay={Math.min(groupIndex * 2 + index, 6) * 60}>
+              <Press
+                onPress={() => setDetail({ service })}
+                label={`Agendar ${service.name}`}
+                style={[
+                  {
+                    flexDirection: 'row',
+                    gap: 14,
+                    alignItems: 'center',
+                    padding: 14,
+                    borderRadius: 24,
+                    backgroundColor: colors.card,
+                  },
+                  shadow,
+                ]}
               >
-                {serviceArt(service) ? (
-                  <Image
-                    source={serviceArt(service)!}
-                    resizeMode="cover"
-                    style={{ width: 62, height: 62, borderRadius: 20 }}
-                  />
-                ) : (
-                  <Icon name="star" size={24} color={palette.accent} />
-                )}
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text
-                  style={{
-                    fontFamily: fonts.display,
-                    fontSize: 16.5,
-                    lineHeight: 20,
-                    color: colors.ink,
-                  }}
-                >
-                  {service.name}
-                </Text>
-                <Text style={[type.small, { color: palette.muted }]}>
-                  {durationLabel(service.durationMinutes)}
-                  {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
-                </Text>
-                {homeService?.serviceIds.includes(service.id) && (
-                  <Text style={[type.small, { color: '#1d6b3c', fontFamily: fonts.bodyBold }]}>
-                    🏠 Atende em casa
-                  </Text>
-                )}
-                {service.bookingMode === 'manual_release' && (
-                  <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
-                    Agenda especial
-                  </Text>
-                )}
-                {policy?.deposit?.serviceIds.includes(service.id) && (
-                  <Text style={[type.small, { color: palette.accent, fontFamily: fonts.bodyBold }]}>
-                    Requer sinal
-                  </Text>
-                )}
-              </View>
-              <View style={{ alignItems: 'flex-end', gap: 8 }}>
-                <Text
-                  style={{
-                    fontFamily: fonts.bodyBold,
-                    fontSize: 13.5,
-                    color: palette.deep,
-                    maxWidth: 104,
-                    textAlign: 'right',
-                  }}
-                >
-                  {priceLabel(service)}
-                </Text>
                 <View
                   style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
-                    ...deepFill(palette),
+                    width: 62,
+                    height: 62,
+                    borderRadius: 20,
+                    backgroundColor: palette.light,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Icon name="plus" size={16} color="#fff" />
+                  {serviceArt(service) ? (
+                    <Image
+                      source={serviceArt(service)!}
+                      resizeMode="cover"
+                      style={{ width: 62, height: 62, borderRadius: 20 }}
+                    />
+                  ) : (
+                    <Icon name="star" size={24} color={palette.accent} />
+                  )}
                 </View>
-              </View>
-            </Press>
-          </Enter>
-        )),
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={{
+                      fontFamily: fonts.display,
+                      fontSize: 16.5,
+                      lineHeight: 20,
+                      color: colors.ink,
+                    }}
+                  >
+                    {service.name}
+                  </Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    {durationLabel(service.durationMinutes)}
+                    {service.promoPercent ? ` · -${service.promoPercent}%` : ''}
+                  </Text>
+                  {homeService?.serviceIds.includes(service.id) && (
+                    <Text style={[type.small, { color: '#1d6b3c', fontFamily: fonts.bodyBold }]}>
+                      🏠 Atende em casa
+                    </Text>
+                  )}
+                  {service.bookingMode === 'manual_release' && (
+                    <Text style={[type.small, { color: '#87570b', fontFamily: fonts.bodyBold }]}>
+                      Agenda especial
+                    </Text>
+                  )}
+                  {offer && (
+                    <Text style={[type.small, { color: '#1a7a4a', fontFamily: fonts.bodyBold }]}>
+                      {offer.kind === 'free'
+                        ? 'Serviço grátis'
+                        : offer.kind === 'discount'
+                          ? 'Desconto aplicado'
+                          : 'Voucher disponível'}
+                    </Text>
+                  )}
+                  {policy?.deposit?.serviceIds.includes(service.id) && (
+                    <Text
+                      style={[type.small, { color: palette.accent, fontFamily: fonts.bodyBold }]}
+                    >
+                      Requer sinal
+                    </Text>
+                  )}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                  {offer && offer.kind !== 'available' && (
+                    <Text
+                      style={[
+                        type.small,
+                        { color: palette.muted, textDecorationLine: 'line-through' },
+                      ]}
+                    >
+                      {money(effectivePrice(service))}
+                    </Text>
+                  )}
+                  <Text
+                    style={{
+                      fontFamily: fonts.bodyBold,
+                      fontSize: 13.5,
+                      color: palette.deep,
+                      maxWidth: 104,
+                      textAlign: 'right',
+                    }}
+                  >
+                    {offer && offer.kind !== 'available'
+                      ? offer.cents <= 0
+                        ? 'Grátis'
+                        : money(offer.cents)
+                      : priceLabel(service)}
+                  </Text>
+                  <View
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      ...deepFill(palette),
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Icon name="plus" size={16} color="#fff" />
+                  </View>
+                </View>
+              </Press>
+            </Enter>
+          )
+        }),
       ])}
       <Modal
         visible={!!detail}
@@ -551,8 +644,8 @@ export default function Services() {
               )}
               {detail?.service && policy?.deposit?.serviceIds.includes(detail.service.id) && (
                 <Text style={[type.body, { color: palette.deep }]}>
-                  Este serviço requer sinal para reservar o horário. O valor e a forma de pagamento
-                  serão informados durante o agendamento, conforme as regras do espaço.
+                  Este serviço pede um sinal{detailDeposit ? ` de ${money(detailDeposit)}` : ''}{' '}
+                  para reservar o horário. Você vê a forma de pagamento antes de confirmar.
                 </Text>
               )}
               {detail?.pack?.items.map((item) => (
@@ -573,17 +666,22 @@ export default function Services() {
                   <Text style={type.body}>
                     Por sessão: {money(Math.round(detail.pack.priceCents / detail.pack.sessions))}
                   </Text>
-                  {detail.pack.validityDays != null && (
-                    <Text style={type.body}>
-                      Validade: {detail.pack.validityDays} dias após a compra
-                    </Text>
-                  )}
+                  <Text style={type.body}>
+                    Validade:{' '}
+                    {detail.pack.validityDays
+                      ? `${detail.pack.validityDays} dias após a compra`
+                      : 'sem prazo'}
+                  </Text>
                 </View>
               )}
               {detail?.pack && (
                 <Text style={type.small}>
-                  Agende a primeira sessão. As condições de pagamento serão apresentadas no
-                  agendamento.
+                  {catalog?.payment.app && catalog.payment.clinic
+                    ? 'Agende a primeira sessão e pague o pacote à vista pelo app (Pix ou cartão) ou no espaço, onde dá para parcelar.'
+                    : catalog?.payment.app
+                      ? 'Agende a primeira sessão e pague o pacote à vista pelo app, por Pix ou cartão.'
+                      : 'Agende a primeira sessão; o pacote é pago no espaço, onde dá para combinar o parcelamento.'}{' '}
+                  As próximas sessões você agenda aqui, sem pagar de novo.
                 </Text>
               )}
               <Press
@@ -605,7 +703,7 @@ export default function Services() {
                   Continuar para agendamento →
                 </Text>
               </Press>
-              {catalog?.payment.app &&
+              {canGift &&
                 (detail?.pack ||
                   (detail?.service?.priceType === 'fixed' && detail.service.priceCents > 0)) && (
                   <Press

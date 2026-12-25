@@ -14,11 +14,26 @@ import {
   useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { durationLabel, loadSpace, priceLabel, type Banner, type Service } from '../../src/api'
+import {
+  durationLabel,
+  loadSpace,
+  visitLength,
+  priceLabel,
+  type Banner,
+  type Service,
+} from '../../src/api'
 import { serviceArt } from '../../src/service-art'
 import { homeServices } from '../../src/service-order'
 import { firstName, relativeDay } from '../../src/format'
-import { displayStatus, fetchOwnPackages, useStore, type OwnPackage } from '../../src/store'
+import {
+  displayStatus,
+  fetchGifts,
+  fetchOwnPackages,
+  useStore,
+  type Gift,
+  type OwnPackage,
+} from '../../src/store'
+import { voucherHref, voucherTitle, voucherUntil } from '../../src/voucher'
 import { deepFill, colors, fonts, paletteFor, radius, shadow } from '../../src/theme'
 import {
   Enter,
@@ -30,6 +45,7 @@ import {
   type IconName,
   useTopBounce,
 } from '../../src/ui'
+import { giftStatusText, sendGiftByWhatsapp } from '../../src/ui/gift-pix'
 import { PendingPayment } from '../../src/ui/pending-payment'
 import { Avatar, StatusBadge, money, useServices } from '../../src/ui/space'
 
@@ -120,6 +136,66 @@ function Slider({ slides }: { slides: Slide[] }) {
   )
 }
 
+/** A gift box drawn with blocks, floating on the right. */
+function GiftArt() {
+  const { space } = useStore()
+  const palette = paletteFor(space?.summary.theme)
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        right: 18,
+        bottom: 26,
+        width: 92,
+        height: 92,
+        transform: [{ rotate: '-8deg' }],
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: 26,
+          top: 0,
+          width: 40,
+          height: 20,
+          borderRadius: 10,
+          borderWidth: 6,
+          borderColor: '#fff',
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: 20,
+          height: 20,
+          borderRadius: 8,
+          backgroundColor: '#fff',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ width: 14, height: 20, backgroundColor: palette.deep }} />
+      </View>
+      <View
+        style={{
+          position: 'absolute',
+          left: 7,
+          right: 7,
+          top: 44,
+          bottom: 0,
+          borderRadius: 8,
+          backgroundColor: 'rgba(255,255,255,0.94)',
+          alignItems: 'center',
+        }}
+      >
+        <View style={{ width: 14, height: '100%', backgroundColor: palette.accent }} />
+      </View>
+    </View>
+  )
+}
+
 export default function Home() {
   const [query, setQuery] = useState('')
   const router = useRouter()
@@ -131,7 +207,18 @@ export default function Home() {
       pageScroll.current?.scrollTo({ y: 0, animated: false })
     }, []),
   )
-  const { account, space, anamnesis, appointments, unread, refresh, refreshing } = useStore()
+  const {
+    account,
+    space,
+    anamnesis,
+    appointments,
+    vouchers,
+    unread,
+    refresh,
+    refreshing,
+    giftWasSent,
+    markGiftSent,
+  } = useStore()
   const [contact, setContact] = useState<{ slug: string; phone: string } | null>(null)
   const [announced, setAnnounced] = useState<{ slug: string; banners: Banner[] } | null>(null)
   // What the clinic pinned and the photos it chose for its services.
@@ -179,6 +266,21 @@ export default function Home() {
       active = false
     }
   }, [space?.summary.slug])
+  // Gifts she bought that still ask something of her: paying, or sending the link.
+  const [bought, setBought] = useState<{ slug: string; list: Gift[] } | null>(null)
+  const homeSlug = space?.summary.slug
+  useFocusEffect(
+    useCallback(() => {
+      if (!homeSlug) return
+      let active = true
+      void fetchGifts(homeSlug)
+        .then((list) => active && setBought({ slug: homeSlug, list }))
+        .catch(() => {})
+      return () => {
+        active = false
+      }
+    }, [homeSlug]),
+  )
   const services = useServices()
   if (!account || !space) return null
   const palette = paletteFor(space.summary.theme)
@@ -205,59 +307,7 @@ export default function Home() {
           onPress: openGift,
           node: (
             <>
-              {/* A gift box drawn with blocks, floating on the right. */}
-              <View
-                pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  right: 18,
-                  bottom: 26,
-                  width: 92,
-                  height: 92,
-                  transform: [{ rotate: '-8deg' }],
-                }}
-              >
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: 26,
-                    top: 0,
-                    width: 40,
-                    height: 20,
-                    borderRadius: 10,
-                    borderWidth: 6,
-                    borderColor: '#fff',
-                  }}
-                />
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: 20,
-                    height: 20,
-                    borderRadius: 8,
-                    backgroundColor: '#fff',
-                    alignItems: 'center',
-                  }}
-                >
-                  <View style={{ width: 14, height: 20, backgroundColor: palette.deep }} />
-                </View>
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: 7,
-                    right: 7,
-                    top: 44,
-                    bottom: 0,
-                    borderRadius: 8,
-                    backgroundColor: 'rgba(255,255,255,0.94)',
-                    alignItems: 'center',
-                  }}
-                >
-                  <View style={{ width: 14, height: '100%', backgroundColor: palette.accent }} />
-                </View>
-              </View>
+              <GiftArt />
               <View
                 style={{
                   alignSelf: 'flex-start',
@@ -314,20 +364,60 @@ export default function Home() {
       ]
     : []
 
+  const voucherSlides = vouchers.slice(0, 3).map((voucher): Slide => ({
+    key: `voucher-${voucher.id}`,
+    tone: 'accent',
+    onPress: () => router.push(voucherHref(voucher)),
+    node: (
+      <>
+        <GiftArt />
+        <Text style={[type.kicker, { color: '#fff' }]}>Voucher para você</Text>
+        <View style={{ gap: 4, maxWidth: '64%' }}>
+          <Text style={[type.h2, { color: '#fff', fontSize: 22 }]}>
+            {voucherTitle(voucher, services?.find((item) => item.id === voucher.serviceId)?.name)}
+          </Text>
+          <Text style={[type.body, { color: '#fff' }]}>Válido até {voucherUntil(voucher)}</Text>
+        </View>
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: radius.pill,
+            backgroundColor: '#fff',
+          }}
+        >
+          <Text style={{ fontFamily: fonts.bodyBold, fontSize: 13.5, color: palette.deep }}>
+            Usar voucher
+          </Text>
+          <Icon name="arrow-right" size={16} color={palette.deep} />
+        </View>
+      </>
+    ),
+  }))
+  const pendingGifts = (bought?.slug === space.summary.slug ? bought.list : []).filter(
+    (item) =>
+      item.status === 'awaiting' || (item.status === 'ready' && item.url && !giftWasSent(item)),
+  )
+
   const slides: Slide[] = [
     // A gift waiting to be used comes first: it is hers and already paid.
     ...giftSlides,
+    ...voucherSlides,
     // What the space is announcing comes first.
     ...(announced?.slug === space.summary.slug ? announced.banners : []).map((banner): Slide => ({
       key: `banner-${banner.id}`,
       tone: 'light',
       banner: true,
-      onPress: () =>
-        router.push(
-          banner.serviceId
-            ? `/agendar?servico=${encodeURIComponent(banner.serviceId)}`
-            : '/agendar',
-        ),
+      // The service family it announces, never the times of one single service.
+      onPress: () => {
+        const name = services?.find((item) => item.id === banner.serviceId)?.name ?? ''
+        const term = name.split(/\s[-–—:]\s|\s\(/)[0].trim()
+        router.push(term.length >= 3 ? `/servicos?q=${encodeURIComponent(term)}` : '/servicos')
+      },
       node: (
         <Image
           source={{ uri: banner.imageUrl }}
@@ -351,8 +441,7 @@ export default function Home() {
                 <View style={{ gap: 6 }}>
                   <Text style={[type.h2, { color: '#fff', fontSize: 23 }]}>{next.serviceName}</Text>
                   <Text style={[type.body, { color: light }]}>
-                    {relativeDay(next.start)} · {next.start.slice(11, 16)} ·{' '}
-                    {durationLabel(next.durationMinutes)}
+                    {relativeDay(next.start)} · {next.start.slice(11, 16)} · {visitLength(next)}
                     {next.professionalName ? `\ncom ${next.professionalName}` : ''}
                   </Text>
                 </View>
@@ -387,7 +476,7 @@ export default function Home() {
                   Que tal reservar um tempo para você?
                 </Text>
                 <Press
-                  onPress={() => router.push('/agendar')}
+                  onPress={() => router.push('/servicos')}
                   style={{
                     alignSelf: 'flex-start',
                     flexDirection: 'row',
@@ -489,9 +578,9 @@ export default function Home() {
   const actions: {
     label: string
     icon: IconName
-    href: '/agendar' | '/agenda' | '/historico' | '/notificacoes'
+    href: '/servicos' | '/agenda' | '/historico' | '/notificacoes'
   }[] = [
-    { label: 'Agendar', icon: 'plus', href: '/agendar' },
+    { label: 'Agendar', icon: 'plus', href: '/servicos' },
     { label: 'Meus horários', icon: 'calendar', href: '/agenda' },
     { label: 'Histórico', icon: 'clock', href: '/historico' },
   ]
@@ -700,6 +789,71 @@ export default function Home() {
           </View>
         )}
       </Enter>
+
+      {pendingGifts.length > 0 && (
+        <Enter delay={220} style={{ paddingHorizontal: 20, gap: 10 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+            }}
+          >
+            <Text style={type.h2}>Presentes</Text>
+            <Press onPress={() => router.push('/presentes')}>
+              <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13.5, color: palette.accent }}>
+                Seus presentes
+              </Text>
+            </Press>
+          </View>
+          {pendingGifts.map((item) => {
+            const ready = item.status === 'ready'
+            return (
+              <View
+                key={item.id}
+                style={[
+                  { gap: 12, padding: 16, borderRadius: 22, backgroundColor: colors.card },
+                  shadow,
+                ]}
+              >
+                <View style={{ gap: 2 }}>
+                  <Text style={type.strong}>Para {item.recipientName}</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    {item.packageName} · {giftStatusText(item)}
+                  </Text>
+                </View>
+                <Press
+                  onPress={() => {
+                    if (!ready)
+                      return router.push({ pathname: '/presentes', params: { pagar: item.id } })
+                    void sendGiftByWhatsapp(item, space.summary.name)
+                      .then(() => markGiftSent(item))
+                      .catch(() => Alert.alert('Não foi possível abrir o WhatsApp.'))
+                  }}
+                  style={{
+                    minHeight: 46,
+                    paddingHorizontal: 16,
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: ready ? '#168a45' : palette.deep,
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontFamily: fonts.bodyBold }}>
+                    {ready
+                      ? 'Enviar pelo WhatsApp'
+                      : !item.directPix
+                        ? 'Concluir pagamento'
+                        : item.directPix.reported && !item.directPix.disputed
+                          ? 'Acompanhar'
+                          : 'Ver código Pix'}
+                  </Text>
+                </Press>
+              </View>
+            )
+          })}
+        </Enter>
+      )}
 
       {upcoming.length > 1 && (
         <Enter delay={240} style={{ paddingHorizontal: 20, gap: 10 }}>

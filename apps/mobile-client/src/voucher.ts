@@ -40,3 +40,32 @@ export const voucherLabel = (voucher: ClientVoucher) =>
     : voucher.type === 'percent'
       ? `${voucher.value}% de desconto`
       : `${formatMoney(voucher.value)} de desconto`
+
+export const voucherTitle = (voucher: ClientVoucher, serviceName?: string) =>
+  voucher.type === 'service' ? `${serviceName ?? 'Um serviço'} grátis` : voucherLabel(voucher)
+
+export const voucherUntil = (voucher: ClientVoucher) =>
+  voucher.expiresOn.slice(0, 10).split('-').reverse().join('/')
+
+/** Opens booking: on the voucher's own service when it pays for one. */
+export const voucherHref = (voucher: ClientVoucher) =>
+  voucher.serviceId
+    ? (`/agendar?servico=${encodeURIComponent(voucher.serviceId)}` as const)
+    : ('/servicos' as const)
+
+/** What her vouchers do to this service: free, discounted (switched on) or only available. */
+export function serviceVoucher(
+  vouchers: ClientVoucher[],
+  service: { id: string; priceType: string; priceCents: number; promoPriceCents?: number | null },
+  active: ClientVoucher | null,
+) {
+  const base = service.promoPriceCents ?? service.priceCents
+  if (service.priceType !== 'fixed' || base <= 0) return null
+  if (vouchers.some((item) => item.type === 'service' && item.serviceId === service.id))
+    return { kind: 'free' as const, cents: 0 }
+  if (active) return { kind: 'discount' as const, cents: base - voucherDiscount(active, base) }
+  if (vouchers.some((item) => item.type !== 'service'))
+    return { kind: 'available' as const, cents: base }
+  return null
+}
+export type ServiceVoucher = ReturnType<typeof serviceVoucher>

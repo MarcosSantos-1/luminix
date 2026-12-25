@@ -6,8 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { loadSpace, type Service, type HomeService } from '../api'
 import { initials } from '../format'
 import {
+  awaitsPresence,
   displayStatus,
   fetchPackages,
+  type Policy,
   type SpacePackages,
   useStore,
   type Appointment,
@@ -38,10 +40,11 @@ export function bookable(services: Service[], today = localToday()) {
 
 /**
  * Services of the active space, from the public projection. `null` while loading. Only what can
- * be booked now, unless `all` (needed to reschedule something already booked).
+ * be booked now by her, unless `all` (to reschedule something already booked, or to give a gift to
+ * somebody else).
  */
 export function useServices(all = false) {
-  const { space } = useStore()
+  const { space, blockedServiceIds } = useStore()
   const slug = space?.summary.slug ?? null
   const [result, setResult] = useState<{ slug: string; services: Service[] } | null>(null)
   useEffect(() => {
@@ -67,7 +70,8 @@ export function useServices(all = false) {
     }
   }, [slug])
   if (!result || result.slug !== slug) return null
-  return all ? result.services : bookable(result.services)
+  if (all) return result.services
+  return bookable(result.services).filter((item) => !blockedServiceIds.includes(item.id))
 }
 
 /** The space's home visit offer, or null. */
@@ -272,7 +276,8 @@ const statusColors = {
 
 export function StatusBadge({ appointment }: { appointment: Appointment }) {
   const status = displayStatus(appointment)
-  const color = statusColors[status]
+  const pending = awaitsPresence(appointment)
+  const color = pending ? { bg: '#b45309', fg: '#fff' } : statusColors[status]
   return (
     <View
       style={{
@@ -287,9 +292,11 @@ export function StatusBadge({ appointment }: { appointment: Appointment }) {
         {/* Home visit: a suggested time (0099), or waiting for the space to approve (0096). */}
         {appointment.proposedStart && (status === 'requested' || status === 'confirmed')
           ? '🏠 Novo horário sugerido'
-          : appointment.atHome && status === 'requested'
-            ? '🏠 Pendente aprovação'
-            : `${appointment.atHome && status === 'confirmed' ? '🏠 ' : ''}${statusText[status]}`}
+          : pending
+            ? 'Confirme sua presença'
+            : appointment.atHome && status === 'requested'
+              ? '🏠 Pendente aprovação'
+              : `${appointment.atHome && status === 'confirmed' ? '🏠 ' : ''}${statusText[status]}`}
       </Text>
     </View>
   )
@@ -301,15 +308,48 @@ export const money = (cents: number) =>
     .replace('.', ',')
     .replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`
 
+/** What the client is told before paying, matching the retention the Stripe will apply. */
+export function depositRefundNote(
+  retention: { lateChangePercent: number; noShowPercent: number } | null | undefined,
+  online: boolean,
+) {
+  if (!online)
+    return 'O espaço trata a devolução do Pix diretamente com você, conforme a regra combinada.'
+  const late = retention?.lateChangePercent ?? 0
+  const missed = retention?.noShowPercent ?? 0
+  if (late <= 0 && missed <= 0)
+    return 'Se você cancelar, o espaço cancelar ou você faltar, devolvemos pela Stripe o valor pago.'
+  if (late <= 0)
+    return 'Dentro do prazo, devolvemos tudo. Se faltar sem avisar, o espaço fica com o sinal e devolvemos o que passou dele.'
+  return 'Dentro do prazo, devolvemos tudo. Depois do prazo ou se faltar, o espaço fica com o sinal e devolvemos o que passou dele.'
+}
+
+/** Deposit of a service right now (ADR-042): the service's own amount, or the clinic percent. */
+export function depositOf(service: Service, policy: Policy | null) {
+  if (service.priceType === 'quote' || !policy?.deposit?.serviceIds.includes(service.id))
+    return null
+  const price = service.promoPriceCents ?? service.priceCents
+  if (price <= 0) return null
+  const own = policy.deposit.amounts?.find((item) => item.id === service.id)
+  if (own?.cents) return Math.min(price, own.cents)
+  const percent = own?.percent ?? policy.deposit.percent
+  return percent ? Math.min(price, Math.max(1, Math.round((price * percent) / 100))) : null
+}
+
 /** A package the space sells: same card in Serviços and in Agendar. */
 export function PackageCard({
   name,
+  kind,
+  singleCents,
   sessions,
   priceCents,
   palette,
   onPress,
 }: {
   name: string
+  kind?: string
+  /** The same sessions bought one by one. */
+  singleCents?: number | null
   sessions: number
   priceCents: number
   palette: Palette
@@ -358,15 +398,30 @@ export function PackageCard({
             letterSpacing: 0.6,
           }}
         >
-          PACOTE · {sessions} {sessions === 1 ? 'SESSÃO' : 'SESSÕES'}
+          {kind === 'combo' ? 'COMBO' : 'PACOTE'} · {sessions}{' '}
+          {sessions === 1 ? 'SESSÃO' : 'SESSÕES'}
         </Text>
         <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15.5, color: '#fff' }}>
           {name.replace(/\s·\s\d+\s+sess(ões|ão)$/i, '')}
         </Text>
       </View>
-      <Text style={{ fontFamily: fonts.display, fontSize: 16, color: '#fff' }}>
-        {money(priceCents)}
-      </Text>
+      <View style={{ alignItems: 'flex-end' }}>
+        {singleCents != null && singleCents > priceCents && (
+          <Text
+            style={{
+              fontFamily: fonts.bodySemi,
+              fontSize: 12,
+              color: 'rgba(255,255,255,0.75)',
+              textDecorationLine: 'line-through',
+            }}
+          >
+            {money(singleCents)}
+          </Text>
+        )}
+        <Text style={{ fontFamily: fonts.display, fontSize: 16, color: '#fff' }}>
+          {money(priceCents)}
+        </Text>
+      </View>
     </Press>
   )
 }

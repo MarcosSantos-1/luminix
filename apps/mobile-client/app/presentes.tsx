@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
 import { openPayment } from '../src/payment-browser'
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Linking, ScrollView, Share, Text, View } from 'react-native'
@@ -16,20 +16,14 @@ import {
 import { colors, deepFill, fonts, shadow } from '../src/theme'
 import { Button, ErrorText, Field, Icon, Lines, Press, type, type IconName } from '../src/ui'
 import { LoadingStatus } from '../src/ui/loading'
-import { usePackages, usePalette, useServices } from '../src/ui/space'
+import { GiftPix, giftShareText, giftStatusText, sendGiftByWhatsapp } from '../src/ui/gift-pix'
+import { bookable, usePackages, usePalette, useServices } from '../src/ui/space'
+import { voucherHref, voucherTitle, voucherUntil } from '../src/voucher'
+import { copyText } from '../src/clipboard'
 
 // Presente (ADR-049): buy a package for someone and send the link yourself.
 
 const card = { backgroundColor: colors.card, borderRadius: 22, padding: 16, gap: 10, ...shadow }
-
-const statusLabel: Record<Gift['status'], string> = {
-  awaiting: 'Aguardando pagamento',
-  ready: 'Pronto para enviar',
-  claimed: 'Resgatado',
-  kept: 'Ficou com você',
-  unclaimed: 'Ninguém resgatou',
-  expired: 'Pagamento não concluído',
-}
 
 const shortDate = (value: string) =>
   new Date(value.length === 10 ? `${value}T12:00:00Z` : value).toLocaleDateString('pt-BR', {
@@ -37,11 +31,6 @@ const shortDate = (value: string) =>
     month: 'short',
     timeZone: value.length === 10 ? 'UTC' : 'America/Sao_Paulo',
   })
-
-function shareText(gift: Gift, spaceName: string) {
-  const name = gift.recipientName.split(' ')[0]
-  return `${name}, tenho um presente para você: ${gift.packageName} no ${spaceName}. Abra o link para ver e resgatar: ${gift.url}`
-}
 
 function Chip({
   label,
@@ -119,11 +108,18 @@ export default function GiftsScreen() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const palette = usePalette()
-  const params = useLocalSearchParams<{ pacote?: string; servico?: string; pagamento?: string }>()
-  const { space } = useStore()
+  const params = useLocalSearchParams<{
+    pacote?: string
+    servico?: string
+    pagamento?: string
+    pagar?: string
+  }>()
+  const { ready, space, vouchers, markGiftSent } = useStore()
   const slug = space?.summary.slug
   const catalog = usePackages()
-  const services = useServices()
+  // Every service on sale: the one who gets the gift may be someone she could not book as.
+  const everything = useServices(true)
+  const services = everything && bookable(everything)
   const [gifts, setGifts] = useState<Gift[] | null>(null)
   const [chosen, setChosen] = useState<{ kind: 'package' | 'service'; id: string } | null>(
     params.servico
@@ -136,6 +132,11 @@ export default function GiftsScreen() {
   const [message, setMessage] = useState('')
   const [method, setMethod] = useState<'pix' | 'card'>('pix')
   const [busy, setBusy] = useState(false)
+  // Only women or only men can use it: she confirms who gets it can.
+  const [fits, setFits] = useState(false)
+  // Right after "Gerar Pix" (or from the home): the code first, without looking for it.
+  const [paying, setPaying] = useState<string | null>(params.pagar ?? null)
+  const [copied, setCopied] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [keeping, setKeeping] = useState<string | null>(null)
   // Back from Stripe (or the push): show "confirming" and then the green "paid".
@@ -157,7 +158,7 @@ export default function GiftsScreen() {
     })
     return () => listener.remove()
   }, [load])
-  const waiting = gifts?.some((item) => item.status === 'awaiting') ?? false
+  const waiting = gifts?.some((item) => item.status === 'awaiting' && !item.directPix) ?? false
   useEffect(() => {
     if (!waiting) return
     const timer = setInterval(() => void load(), 5000)
@@ -168,66 +169,109 @@ export default function GiftsScreen() {
     }
   }, [waiting, load])
 
-  if (!space || !slug) return null
+  // Waiting for the space to check its bank: the link shows up without reloading.
+  const checking =
+    gifts?.some((item) => item.status === 'awaiting' && item.directPix?.reported) ?? false
+  useEffect(() => {
+    if (!checking) return
+    const timer = setInterval(() => void load(), 15_000)
+    return () => clearInterval(timer)
+  }, [checking, load])
+
+  if (!space || !slug) return ready ? <Redirect href="/" /> : null
+  // Without payments in the app, the gift can go straight to the space's Pix.
+  const directPix = Boolean(catalog && !catalog.payment.app && catalog.payment.giftPix)
+  const canGive = Boolean(catalog?.payment.app && catalog.payment.gifts !== false) || directPix
+  const payingGift = gifts?.find(
+    (item) => item.id === paying && item.status === 'awaiting' && item.directPix,
+  )
   // What can be given: the packages and the fixed-price treatments (paid in the app).
-  const offer = catalog?.payment.app
-    ? [
-        ...catalog.packages.map((item) => ({
-          kind: 'package' as const,
-          id: item.id,
-          name: item.name,
-          detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
-          priceCents: item.priceCents,
-        })),
-        ...(services ?? [])
-          .filter(
-            (item) => item.priceType === 'fixed' && (item.promoPriceCents ?? item.priceCents) >= 50,
-          )
-          .map((item) => ({
-            kind: 'service' as const,
+  const offer =
+    catalog && canGive
+      ? [
+          ...catalog.packages.map((item) => ({
+            kind: 'package' as const,
             id: item.id,
             name: item.name,
-            detail: '1 atendimento',
-            priceCents: item.promoPriceCents ?? item.priceCents,
+            detail: item.items.map((part) => `${part.sessions}× ${part.name}`).join(' · '),
+            priceCents: item.priceCents,
+            audience: item.audience,
           })),
-      ]
-    : []
+          ...(services ?? [])
+            .filter(
+              (item) =>
+                item.priceType === 'fixed' && (item.promoPriceCents ?? item.priceCents) >= 50,
+            )
+            .map((item) => ({
+              kind: 'service' as const,
+              id: item.id,
+              name: item.name,
+              detail: '1 atendimento',
+              priceCents: item.promoPriceCents ?? item.priceCents,
+              audience: item.audience,
+            })),
+        ]
+      : []
   const pack = offer.find((item) => item.kind === chosen?.kind && item.id === chosen?.id) ?? null
+  const only = pack?.audience === 'women' ? 'mulheres' : pack?.audience === 'men' ? 'homens' : null
+  const choose = (item: typeof chosen) => {
+    setChosen(item)
+    setFits(false)
+    setError('')
+  }
 
   async function pay() {
     if (!pack) return
     if (!name.trim()) return setError('Escreva o nome de quem vai ganhar.')
+    if (only && !fits) return setError('Confirme que quem vai ganhar pode fazer o tratamento.')
     setBusy(true)
     setError('')
     const result = await buyGift(slug!, {
       item: { kind: pack.kind, id: pack.id },
       recipientName: name,
       message,
-      method,
+      method: directPix ? 'pix_direct' : method,
     })
     setBusy(false)
     if (result.error || !result.value) return setError(result.error ?? '')
     setChosen(null)
     setName('')
     setMessage('')
+    const url = result.value.paymentUrl
+    if (!url) {
+      setPaying(result.value.id)
+      return load()
+    }
     await load()
     // Stripe opens inside the app; when it closes, the list shows the payment.
-    const outcome = await openPayment(result.value.paymentUrl)
-    if (outcome === 'failed') await Linking.openURL(result.value.paymentUrl)
+    const outcome = await openPayment(url)
+    if (outcome === 'failed') await Linking.openURL(url)
     setReturned(true)
     await load()
   }
 
   async function send(gift: Gift) {
     if (!gift.url) return
-    await Share.share({ message: shareText(gift, space!.summary.name) }).catch(() => undefined)
+    const answer = await Share.share({ message: giftShareText(gift, space!.summary.name) }).catch(
+      () => null,
+    )
+    if (answer?.action === Share.sharedAction) markGiftSent(gift)
   }
 
   async function whatsapp(gift: Gift) {
-    const text = encodeURIComponent(shareText(gift, space!.summary.name))
-    await Linking.openURL(`whatsapp://send?text=${text}`).catch(() =>
-      Linking.openURL(`https://wa.me/?text=${text}`),
-    )
+    try {
+      await sendGiftByWhatsapp(gift, space!.summary.name)
+      markGiftSent(gift)
+    } catch {
+      setError('Não foi possível abrir o WhatsApp.')
+    }
+  }
+
+  async function copy(gift: Gift) {
+    if (!gift.url) return
+    if (!(await copyText(gift.url))) return setError('Não foi possível copiar o link.')
+    markGiftSent(gift)
+    setCopied(gift.id)
   }
 
   async function renew(gift: Gift) {
@@ -254,6 +298,12 @@ export default function GiftsScreen() {
     setKeeping(null)
     if (result.error) return setError(result.error)
     await load()
+  }
+
+  const reported = () => {
+    setPaying(null)
+    void load()
+    router.replace('/(tabs)')
   }
 
   return (
@@ -311,13 +361,51 @@ export default function GiftsScreen() {
         </View>
       )}
 
-      {catalog && !catalog.payment.app && (
+      {payingGift && (
+        <View style={card}>
+          <Text style={type.strong}>
+            Pix do presente para {payingGift.recipientName.split(' ')[0]}
+          </Text>
+          <GiftPix slug={slug} gift={payingGift} onReported={reported} />
+        </View>
+      )}
+
+      {catalog && !canGive && (
         <View style={card}>
           <Text style={type.strong}>Presentes indisponíveis</Text>
           <Text style={[type.small, { color: palette.muted }]}>
             {space.summary.name} ainda não recebe pacotes pelo app. Fale com o espaço para
             presentear.
           </Text>
+        </View>
+      )}
+
+      {!pack && !payingGift && vouchers.length > 0 && (
+        <View style={{ gap: 10 }}>
+          <Text style={type.strong}>Seus vouchers</Text>
+          {vouchers.map((voucher) => {
+            const title = voucherTitle(
+              voucher,
+              everything?.find((item) => item.id === voucher.serviceId)?.name,
+            )
+            return (
+              <Press
+                key={voucher.id}
+                onPress={() => router.push(voucherHref(voucher))}
+                label={`Agendar com o voucher ${title}`}
+                style={[card, { flexDirection: 'row', alignItems: 'center' }]}
+              >
+                <Icon name="tag" size={20} color={palette.deep} />
+                <View style={{ flex: 1 }}>
+                  <Text style={type.strong}>{title}</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>
+                    Válido até {voucherUntil(voucher)}
+                  </Text>
+                </View>
+                <Icon name="chevron-right" size={20} color={palette.muted} />
+              </Press>
+            )
+          })}
         </View>
       )}
 
@@ -334,7 +422,7 @@ export default function GiftsScreen() {
             <Text style={{ color: '#fff', fontFamily: fonts.bodySemi }}>
               {pack.detail} · {formatMoney(pack.priceCents)}
             </Text>
-            <Press onPress={() => setChosen(null)} label="Trocar pacote" style={{ marginTop: 8 }}>
+            <Press onPress={() => choose(null)} label="Trocar presente" style={{ marginTop: 8 }}>
               <Text style={{ color: '#fff', fontFamily: fonts.bodyBold }}>Trocar</Text>
             </Press>
           </View>
@@ -356,46 +444,71 @@ export default function GiftsScreen() {
             palette={palette}
             style={{ minHeight: 80, textAlignVertical: 'top' }}
           />
-          <Text style={type.strong}>Como pagar</Text>
-          {(
-            [
-              { value: 'pix', label: 'Pix', hint: 'Na hora', icon: 'zap' },
-              { value: 'card', label: 'Cartão', hint: 'À vista', icon: 'credit-card' },
-            ] as const
-          ).map((item) => (
-            <Press
-              key={item.value}
-              onPress={() => setMethod(item.value)}
-              selected={method === item.value}
-              style={[
-                card,
-                {
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  borderWidth: 2,
-                  borderColor: method === item.value ? palette.deep : 'transparent',
-                },
-              ]}
-            >
-              <Icon name={item.icon} size={20} color={palette.deep} />
-              <View style={{ flex: 1 }}>
-                <Text style={type.strong}>{item.label}</Text>
-                <Text style={[type.small, { color: palette.muted }]}>{item.hint}</Text>
-              </View>
-              <Icon
-                name={method === item.value ? 'check-circle' : 'circle'}
-                size={20}
-                color={palette.deep}
-              />
-            </Press>
-          ))}
+          {!directPix && <Text style={type.strong}>Como pagar</Text>}
+          {!directPix &&
+            (
+              [
+                { value: 'pix', label: 'Pix', hint: 'Na hora', icon: 'zap' },
+                { value: 'card', label: 'Cartão', hint: 'À vista', icon: 'credit-card' },
+              ] as const
+            ).map((item) => (
+              <Press
+                key={item.value}
+                onPress={() => setMethod(item.value)}
+                selected={method === item.value}
+                style={[
+                  card,
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    borderWidth: 2,
+                    borderColor: method === item.value ? palette.deep : 'transparent',
+                  },
+                ]}
+              >
+                <Icon name={item.icon} size={20} color={palette.deep} />
+                <View style={{ flex: 1 }}>
+                  <Text style={type.strong}>{item.label}</Text>
+                  <Text style={[type.small, { color: palette.muted }]}>{item.hint}</Text>
+                </View>
+                <Icon
+                  name={method === item.value ? 'check-circle' : 'circle'}
+                  size={20}
+                  color={palette.deep}
+                />
+              </Press>
+            ))}
           <Text style={[type.small, { color: palette.muted }]}>
-            Depois do pagamento, você envia o link pelo WhatsApp. Quem ganhar cria a conta no
-            Luminix e recebe o presente já pago. Se ninguém resgatar, ele fica com você.
+            {directPix
+              ? 'Você paga por Pix direto para o espaço. Depois que ele confirmar o recebimento, o link para enviar aparece aqui.'
+              : 'Depois do pagamento, você envia o link pelo WhatsApp.'}{' '}
+            Quem ganhar cria a conta no Luminix e recebe o presente já pago. Se ninguém resgatar,
+            ele fica com você.
           </Text>
+          {only && (
+            <Press
+              onPress={() => setFits(!fits)}
+              selected={fits}
+              label={`Confirmo que quem vai ganhar pode fazer: só em ${only}`}
+              style={[card, { flexDirection: 'row', alignItems: 'center' }]}
+            >
+              <Icon name={fits ? 'check-square' : 'square'} size={22} color={palette.deep} />
+              <Text style={[type.small, { flex: 1, color: colors.ink }]}>
+                Este tratamento é feito só em{' '}
+                <Text style={{ fontFamily: fonts.bodyBold }}>{only}</Text>. Confirmo que quem vai
+                ganhar pode fazê-lo.
+              </Text>
+            </Press>
+          )}
           {error ? <ErrorText>{error}</ErrorText> : null}
           <Button
-            label={busy ? 'Abrindo pagamento…' : `Pagar ${formatMoney(pack.priceCents)}`}
+            label={
+              busy
+                ? 'Aguarde…'
+                : directPix
+                  ? `Gerar Pix de ${formatMoney(pack.priceCents)}`
+                  : `Pagar ${formatMoney(pack.priceCents)}`
+            }
             icon="gift"
             palette={palette}
             disabled={busy}
@@ -409,7 +522,7 @@ export default function GiftsScreen() {
             {offer.map((item) => (
               <Press
                 key={`${item.kind}-${item.id}`}
-                onPress={() => setChosen({ kind: item.kind, id: item.id })}
+                onPress={() => choose({ kind: item.kind, id: item.id })}
                 label={`Presentear ${item.name}`}
                 style={[card, { flexDirection: 'row', alignItems: 'center' }]}
               >
@@ -466,7 +579,7 @@ export default function GiftsScreen() {
                   }}
                 >
                   <Text style={{ color: '#fff', fontFamily: fonts.bodyBold, fontSize: 11.5 }}>
-                    {statusLabel[gift.status]}
+                    {giftStatusText(gift)}
                   </Text>
                 </View>
               </View>
@@ -495,6 +608,12 @@ export default function GiftsScreen() {
                     </Text>
                   </Press>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Chip
+                      label={copied === gift.id ? 'Link copiado!' : 'Copiar link'}
+                      icon="copy"
+                      color={palette.deep}
+                      onPress={() => void copy(gift)}
+                    />
                     <Chip
                       label="Outro app"
                       icon="share-2"
@@ -532,7 +651,10 @@ export default function GiftsScreen() {
                   />
                 </View>
               )}
-              {gift.status === 'awaiting' && (
+              {gift.status === 'awaiting' && gift.directPix && gift.id !== payingGift?.id && (
+                <GiftPix slug={slug} gift={gift} onReported={reported} />
+              )}
+              {gift.status === 'awaiting' && !gift.directPix && (
                 <Chip
                   label="Concluir pagamento"
                   icon="credit-card"
@@ -544,6 +666,13 @@ export default function GiftsScreen() {
                 <Text style={[type.small, { color: '#1f7a4d', fontFamily: fonts.bodyBold }]}>
                   {gift.recipientName.split(' ')[0]} resgatou em {shortDate(gift.claimedAt)}
                 </Text>
+              )}
+              {gift.status === 'kept' && (
+                <Press onPress={() => router.push('/servicos')} label="Ver em Seus pacotes">
+                  <Text style={[type.small, { color: palette.deep, fontFamily: fonts.bodyBold }]}>
+                    Está em Seus pacotes
+                  </Text>
+                </Press>
               )}
               {usageText(gift) && (
                 <Text style={[type.small, { color: palette.deep, fontFamily: fonts.bodyBold }]}>

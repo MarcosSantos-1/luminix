@@ -42,10 +42,11 @@ export default function Profile() {
         row('user', 'Meus dados', 'Nome, celular e e-mail', () => setPanel('data')),
         row('clipboard', 'Ficha de anamnese', recordHint, () => router.push('/ficha')),
         row('credit-card', 'Pagamentos', 'Cartões salvos', () => router.push('/pagamentos')),
-        row('gift', 'Presentes', 'Dar um pacote de presente', () => router.push('/presentes')),
+        row('gift', 'Presentes', 'Dar e acompanhar presentes', () => router.push('/presentes')),
         row('clock', 'Histórico', 'Atendimentos e pagamentos', () =>
           router.push('/(tabs)/historico'),
         ),
+        row('log-in', 'Formas de entrar', 'E-mail de acesso e Google', () => setPanel('signin')),
         ...(social
           ? []
           : [row('lock', 'Acesso e senha', 'Senha de entrada', () => setPanel('password'))]),

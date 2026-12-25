@@ -124,3 +124,11 @@ export function durationLabel(minutes: number) {
   const rest = minutes % 60
   return rest ? `${Math.floor(minutes / 60)}h${String(rest).padStart(2, '0')}` : `${minutes / 60}h`
 }
+
+/** How long a visit takes: a combo that pauses at lunch says until when, not 6h30. */
+export function visitLength(visit: { durationMinutes: number; endsAt?: string | null }) {
+  return visit.endsAt ? `até ${visit.endsAt}` : durationLabel(visit.durationMinutes)
+}
+
+export const effectivePrice = (service: Pick<Service, 'priceCents' | 'promoPriceCents'>) =>
+  service.promoPriceCents ?? service.priceCents

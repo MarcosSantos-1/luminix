@@ -77,6 +77,8 @@ export default function History() {
                 type.small,
                 { color: index === 0 ? 'rgba(255,255,255,0.75)' : palette.muted },
               ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               {stat.label}
             </Text>

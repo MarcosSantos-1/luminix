@@ -5,6 +5,7 @@ import * as Crypto from 'expo-crypto'
 import {
   GoogleAuthProvider,
   OAuthProvider,
+  linkWithCredential,
   reauthenticateWithCredential,
   signInWithCredential,
 } from 'firebase/auth'
@@ -67,4 +68,23 @@ export async function socialReauthenticate(provider: 'google' | 'apple') {
   if (!credential) return false
   await reauthenticateWithCredential(user, credential)
   return true
+}
+
+/** Adds this Google/Apple as another way into the signed-in account. */
+export async function socialLink(provider: 'google' | 'apple') {
+  const user = clientAuth().currentUser
+  if (!user) return false
+  const credential = await credentialFrom(provider)
+  if (!credential) return false
+  await linkWithCredential(user, credential)
+  return true
+}
+
+/** Forgets the Google account picked on this phone, so the next sign-in asks again. */
+export async function socialSignOut() {
+  try {
+    await GoogleSignin.signOut()
+  } catch {
+    // Nobody signed in with Google here.
+  }
 }

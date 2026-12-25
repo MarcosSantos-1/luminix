@@ -2,14 +2,44 @@ import { Link, useRouter } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
 import FontAwesome from '@expo/vector-icons/FontAwesome'
-import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import {
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import logoWord from '../../assets/brand/logo-word.png'
 import { availableProviders, socialSignIn } from '../social-auth'
-import { useStore } from '../store'
+import { firebaseMessage, useStore } from '../store'
 import { brand, colors, fonts, palettes, radius } from '../theme'
 import { Button, Enter, Field, Icon, Press, Lines, type } from './index'
 import { LoadingStatus } from './loading'
+
+const openPage = (path: string) =>
+  void Linking.openURL(
+    (process.env.EXPO_PUBLIC_WEB_URL ?? 'https://luminix.beauty').replace(/\/$/, '') + path,
+  ).catch(() => {})
+
+/** "Termos" and "Política de Privacidade", opened on the site. */
+function LegalLinks() {
+  const look = { fontFamily: fonts.bodySemi, color: brand.berry }
+  return (
+    <>
+      <Text accessibilityRole="link" style={look} onPress={() => openPage('/termos')}>
+        Termos
+      </Text>{' '}
+      e a{' '}
+      <Text accessibilityRole="link" style={look} onPress={() => openPage('/privacidade')}>
+        Política de Privacidade
+      </Text>{' '}
+      do Luminix.
+    </>
+  )
+}
 
 export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
   const router = useRouter()
@@ -55,7 +85,11 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
           'auth/cancelled-popup-request',
         ].includes(code ?? '')
       )
-        setError('Não foi possível entrar. Tente novamente ou use seu e-mail.')
+        setError(
+          code?.startsWith('auth/')
+            ? firebaseMessage(cause)
+            : 'Não foi possível entrar. Tente novamente ou use seu e-mail.',
+        )
     } finally {
       setBusy(false)
     }
@@ -187,12 +221,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
               </View>
               <SocialButton provider="email" onPress={() => setEmailForm(true)} />
               <Text style={[type.small, { color: palette.muted, textAlign: 'center' }]}>
-                Ao continuar, você aceita os{' '}
-                <Text style={{ fontFamily: fonts.bodySemi, color: brand.berry }}>Termos</Text> e a{' '}
-                <Text style={{ fontFamily: fonts.bodySemi, color: brand.berry }}>
-                  Política de Privacidade
-                </Text>{' '}
-                do Luminix.
+                Ao continuar, você aceita os <LegalLinks />
               </Text>
               <AuthError text={error} />
             </>
@@ -267,7 +296,7 @@ export function AuthScreen({ mode }: { mode: 'entrar' | 'cadastro' }) {
                     {accepted && <Icon name="check" size={15} color="#fff" />}
                   </View>
                   <Text style={[type.small, { flex: 1, color: palette.muted }]}>
-                    Li e aceito os Termos e a Política de Privacidade do Luminix.
+                    Li e aceito os <LegalLinks />
                   </Text>
                 </Press>
               )}

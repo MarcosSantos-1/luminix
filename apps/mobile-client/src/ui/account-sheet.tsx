@@ -10,18 +10,18 @@ import {
   Text,
   View,
 } from 'react-native'
-import { useStore } from '../store'
+import { changeLoginEmail, connectGoogle, hasGoogle, loginEmail, useStore } from '../store'
 import { accentFill, colors, shadow, type Palette } from '../theme'
 import { contactProblem, ContactFields } from './contact-fields'
 import { Button, Enter, ErrorText, Field, Icon, Press, type, type IconName } from '.'
 
-export type Panel = 'data' | 'password' | 'help' | 'notify' | 'language' | 'about' | null
+export type Panel = 'data' | 'signin' | 'password' | 'help' | 'notify' | 'language' | 'about' | null
 export type MenuRow = { icon: IconName; label: string; hint: string; onPress: () => void }
 
 const faq = [
   [
     'Como marco um horário?',
-    'Toque em Agendar, escolha o serviço, a profissional (quando houver mais de uma), o dia e o horário.',
+    'Toque em Serviços, escolha o serviço, a profissional (quando houver mais de uma), o dia e o horário.',
   ],
   [
     'Posso remarcar ou cancelar?',
@@ -92,6 +92,89 @@ export function MenuSection({
         ))}
       </View>
     </Enter>
+  )
+}
+
+/**
+ * How she signs in: connect Google, or move to another e-mail (confirmed by a link sent to the new
+ * address; until then the old one keeps working).
+ */
+function SignInOptions({ palette }: { palette: Palette }) {
+  const [google, setGoogle] = useState(hasGoogle)
+  const [editing, setEditing] = useState(false)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const run = async (work: () => Promise<string | null>, done: () => void) => {
+    setBusy(true)
+    setMessage('')
+    const problem = await work()
+    setBusy(false)
+    // '' is giving up at Google: nothing to say.
+    if (problem === null) done()
+    else setMessage(problem)
+  }
+  return (
+    <>
+      <Text style={type.h2}>Formas de entrar</Text>
+      <Text style={type.body}>Hoje: {loginEmail()}</Text>
+      {editing ? (
+        <>
+          <Field
+            label="Novo e-mail"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            maxLength={254}
+            palette={palette}
+          />
+          <Button
+            label={busy ? 'Enviando…' : 'Enviar confirmação'}
+            palette={palette}
+            disabled={busy}
+            onPress={() =>
+              void run(
+                () => changeLoginEmail(email),
+                () => {
+                  setEditing(false)
+                  setMessage(
+                    'Enviamos um link para o novo e-mail. A troca vale depois que você tocar nele.',
+                  )
+                },
+              )
+            }
+          />
+          <Button label="Cancelar" variant="ghost" onPress={() => setEditing(false)} />
+        </>
+      ) : (
+        <>
+          <Button
+            label="Trocar e-mail de acesso"
+            icon="mail"
+            palette={palette}
+            onPress={() => setEditing(true)}
+          />
+          {google ? (
+            <Text style={type.body}>Google conectado</Text>
+          ) : (
+            <Button
+              label={busy ? 'Aguarde…' : 'Conectar conta Google'}
+              variant="ghost"
+              disabled={busy}
+              onPress={() =>
+                void run(connectGoogle, () => {
+                  setGoogle(true)
+                  setMessage('Conta Google conectada. Agora você também pode entrar por ela.')
+                })
+              }
+            />
+          )}
+        </>
+      )}
+      {message ? <Text style={type.small}>{message}</Text> : null}
+    </>
   )
 }
 
@@ -178,6 +261,7 @@ export function AccountSheet({
                 />
               </>
             )}
+            {panel === 'signin' && <SignInOptions palette={palette} />}
             {panel === 'password' && (
               <>
                 <Text style={type.h2}>Acesso e senha</Text>
