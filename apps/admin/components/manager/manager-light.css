@@ -1170,3 +1170,32 @@
 :root[data-manager-mode='light'] .apt-step-foot {
   gap: 10px;
 }
+/* Pontos que só aparecem com dados reais. */
+:root[data-manager-mode='light'] .manager-shell time.lx-neon small {
+  color: #fff;
+}
+:root[data-manager-mode='light'] .manager-shell .inv-setup-cta,
+:root[data-manager-mode='light'] .manager-shell .inv-setup-cta strong {
+  color: var(--ml-ink);
+}
+:root[data-manager-mode='light'] .ws-steps button[aria-current='step'] {
+  background: var(--ml-accent);
+}
+:root[data-manager-mode='light'] .manager-shell .manager-receipts-link,
+:root[data-manager-mode='light'] .manager-shell .manager-receipts-link:hover {
+  border-color: #d9a441;
+  color: #6b4400;
+  background: #fff6de;
+}
+:root[data-manager-mode='light'] .manager-shell .biz-month-actions .button.fin-add-out,
+:root[data-manager-mode='light']
+  .manager-shell
+  .biz-month-actions
+  .button.fin-add-out:is(:hover, [data-pressed='true']) {
+  background: linear-gradient(120deg, #c81e1e, #b4540a);
+}
+/* Prévia do gestor (/dashboard). */
+:root[data-manager-mode='light'] .manager-shell .manager-client > time:not(.lx-neon) {
+  color: #fff;
+  background: var(--ml-fill);
+}
