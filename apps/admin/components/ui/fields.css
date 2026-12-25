@@ -148,6 +148,14 @@
 .lx-popover .calendar {
   color: #fff;
 }
+/* Setas e dia de hoje na cor do tema (vinham no azul padrão da biblioteca). */
+.lx-popover .calendar__nav-button {
+  color: #fff;
+}
+.lx-popover .calendar__cell[data-today='true']:not([data-selected='true']) {
+  color: #fff;
+  background: color-mix(in srgb, var(--space-accent, #ec287a) 38%, transparent);
+}
 .lx-popover .calendar__cell[data-selected='true'] {
   color: #fff;
   background: var(--space-accent, #ec287a);

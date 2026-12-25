@@ -4,18 +4,16 @@ import { Avatar, Button, Card, Chip, ProgressBar } from '@heroui/react'
 import {
   ArrowRight,
   CalendarDays,
-  CalendarPlus,
-  ChevronRight,
   Megaphone,
   MessageCircle,
   MoreHorizontal,
   Package,
   Flower2,
   Star,
-  UserPlus,
   Wallet,
   X,
 } from 'lucide-react'
+import { AddClientIcon, NewBookingIcon, WeekAgendaIcon } from '../appointments/quick-icons'
 import { demoAppointments, managerNavigation } from '../demo-data'
 
 export function HomePanels({
@@ -31,21 +29,13 @@ export function HomePanels({
     <>
       <section className="manager-actions" aria-label="Ações principais">
         {[
-          {
-            title: 'Novo agendamento',
-            detail: 'Abra espaço para um novo cuidado',
-            icon: CalendarPlus,
-          },
-          { title: 'Agenda semanal', detail: 'Sua semana, bem organizada', icon: CalendarDays },
-          { title: 'Adicionar cliente', detail: 'Uma nova história começa aqui', icon: UserPlus },
-        ].map(({ title, detail, icon: Icon }) => (
-          <Button key={title} className="manager-action" onPress={() => onNavigate(title)}>
-            <div>
-              <strong>{title}</strong>
-              <span>{detail}</span>
-            </div>
-            <ChevronRight size={16} />
-            <Icon size={32} strokeWidth={1.5} />
+          { title: 'Novo agendamento', icon: NewBookingIcon },
+          { title: 'Agenda semanal', icon: WeekAgendaIcon },
+          { title: 'Adicionar cliente', icon: AddClientIcon },
+        ].map(({ title, icon: Icon }) => (
+          <Button key={title} className="manager-action lx-neon" onPress={() => onNavigate(title)}>
+            <Icon />
+            <strong>{title}</strong>
           </Button>
         ))}
       </section>
