@@ -6,6 +6,8 @@
 //
 // EXPO_PUBLIC_DEMO_SCENARIO=app: pagamentos pelo app ligados (Stripe). Qualquer outro valor: só o
 // Pix do espaço.
+import { optionalSteps } from '@luminix/contracts/anamnesis'
+
 const variant = process.env.EXPO_PUBLIC_DEMO_SCENARIO ?? ''
 export const SCENARIO = Boolean(variant)
 const inApp = variant === 'app'
@@ -149,7 +151,9 @@ const json = (body: unknown, status = 200) =>
 // Situações da ficha, escolhidas no navegador: localStorage['demo-ficha'] =
 //   'nova' (conta sem ficha) | 'nova-conhecida' (sem ficha, sexo, nascimento e CPF já no espaço)
 //   'cpf' (falta o CPF) | 'cpf-conhecido' (falta na ficha, mas o espaço já tem)
-//   'cpf-conhecido-origem' (idem, e o espaço ainda pergunta como ela o descobriu).
+//   'cpf-conhecido-origem' (idem, e o espaço ainda pergunta como ela o descobriu)
+//   'nivel' (ficha de nível menor que o pedido, com as etapas extras desligadas pelo espaço)
+//   'nivel-origem' (idem, e pergunta a origem) | 'pronta-origem' (só falta a origem).
 const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//2Q=='
 const situation = () =>
   (typeof localStorage === 'undefined' ? null : localStorage.getItem('demo-ficha')) ?? ''
@@ -162,12 +166,20 @@ export function scenarioAccount(url: URL, method: string, input: unknown, slug: 
   const which = situation()
   if (!which) return null
   const known = which.includes('conhecid')
+  // Everything the higher level adds is turned off: no question left, but the level is not saved.
+  const higher = which.startsWith('nivel')
   const base = {
     version: 2,
-    level: 1,
+    level: higher ? 2 : 1,
     answeredAt: new Date(Date.now() - 24 * HOUR).toISOString(),
     photo: JPEG,
-    answers: { ...identity, allergies: 'no', cosmeticAllergy: 'no' },
+    answers: {
+      ...identity,
+      allergies: 'no',
+      cosmeticAllergy: 'no',
+      ...(higher ? { pregnant: 'no', aestheticReaction: 'no' } : {}),
+      ...(higher || which.startsWith('pronta') ? { cpf: '52998224725' } : {}),
+    },
   }
   const record = saved
     ? { ...base, ...saved, answeredAt: new Date().toISOString() }
@@ -192,13 +204,16 @@ export function scenarioAccount(url: URL, method: string, input: unknown, slug: 
           shareAnamnesis: true,
           ownAnamnesis: null,
           ownPhoto: null,
-          requiredLevel: 1,
+          requiredLevel: higher ? 3 : 1,
+          hidden: higher ? optionalSteps : [],
           identityRequired: true,
           discoveryPending: which.endsWith('origem') && !discovered,
           linkedAt: base.answeredAt,
         },
       ],
     })
+  if (url.pathname.endsWith('/anamnesis-settings'))
+    return json({ level: higher ? 3 : 1, extra: [], hidden: higher ? optionalSteps : [] })
   if (url.pathname === '/client/me/anamnesis' && method === 'PUT') {
     const body = input as NonNullable<typeof saved> & {
       consent: boolean
@@ -220,6 +235,7 @@ export function scenarioAccount(url: URL, method: string, input: unknown, slug: 
   }
   if (url.pathname.endsWith('/discovery') && method !== 'GET') {
     discovered = true
+    console.log('[demo] origem enviada', JSON.stringify(input))
     return json({ ok: true })
   }
   return null

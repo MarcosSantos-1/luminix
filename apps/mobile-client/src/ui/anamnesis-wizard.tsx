@@ -628,8 +628,12 @@ export function AnamnesisWizard({
     : at
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total
-  // Missing in the record but already known by the space (CPF): nothing to ask, still to be saved.
-  const discoveryOnly = plan?.length === 0 && visible.every((item) => item.id === 'discovery')
+  // Nothing to ask is not nothing to save: a CPF the space already knows, or a record of a lower
+  // level whose extra steps the space turned off, still has to be saved.
+  const discoveryOnly =
+    plan?.length === 0 &&
+    (initial?.level ?? 0) >= level &&
+    visible.every((item) => item.id === 'discovery')
 
   useEffect(() => {
     Animated.timing(progress, {

@@ -1,5 +1,4 @@
 import { recordState } from '@luminix/contracts/anamnesis'
-import { Redirect } from 'expo-router'
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs'
 import { useEffect, useRef } from 'react'
 import { Animated, StyleSheet, Text, View } from 'react-native'
@@ -15,6 +14,7 @@ import {
   type Palette,
 } from '../../src/theme'
 import { Icon, Press, type IconName } from '../../src/ui'
+import Gate from '../index'
 
 const tabs: Record<string, { label: string; icon: IconName }> = {
   historico: { label: 'Histórico', icon: 'clock' },
@@ -163,9 +163,11 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
 export default function TabsLayout() {
   const { ready, account, space, anamnesis } = useStore()
   // Deep links and reloads land here directly: anything missing goes back through the gate.
+  // Rendered here, not by redirecting to "/": from inside the tabs that address is the tabs' own
+  // home, which would come back to this check forever (blank screen).
   if (!ready) return null
   if (!account || !space || recordState(anamnesis, space.requiredLevel, space.rules) !== 'ok')
-    return <Redirect href="/" />
+    return <Gate />
   return (
     <Tabs
       key={`${account.uid}:${space.summary.slug}`}
