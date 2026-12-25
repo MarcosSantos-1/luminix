@@ -146,6 +146,85 @@ let gifts = [
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
+// Situações da ficha, escolhidas no navegador: localStorage['demo-ficha'] =
+//   'nova' (conta sem ficha) | 'nova-conhecida' (sem ficha, sexo, nascimento e CPF já no espaço)
+//   'cpf' (falta o CPF) | 'cpf-conhecido' (falta na ficha, mas o espaço já tem)
+//   'cpf-conhecido-origem' (idem, e o espaço ainda pergunta como ela o descobriu).
+const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//2Q=='
+const situation = () =>
+  (typeof localStorage === 'undefined' ? null : localStorage.getItem('demo-ficha')) ?? ''
+const identity = { sex: 'female', birthDate: '1991-03-14' }
+let saved: { level: number; answers: Record<string, unknown>; photo: string } | null = null
+let discovered = false
+
+/** The account and its record, only when a record situation was chosen. */
+export function scenarioAccount(url: URL, method: string, input: unknown, slug: string) {
+  const which = situation()
+  if (!which) return null
+  const known = which.includes('conhecid')
+  const base = {
+    version: 2,
+    level: 1,
+    answeredAt: new Date(Date.now() - 24 * HOUR).toISOString(),
+    photo: JPEG,
+    answers: { ...identity, allergies: 'no', cosmeticAllergy: 'no' },
+  }
+  const record = saved
+    ? { ...base, ...saved, answeredAt: new Date().toISOString() }
+    : which.startsWith('nova')
+      ? null
+      : base
+  if (url.pathname === '/client/me/identity')
+    return json(known ? { ...identity, cpf: true } : { cpf: false })
+  if (url.pathname === '/client/me' && method === 'GET')
+    return json({
+      profile: {
+        name: 'Helena Duarte',
+        email: 'helena@exemplo.com',
+        phone: '+5511981230001',
+        anamnesis: record,
+        photo: record?.photo ?? null,
+        createdAt: base.answeredAt,
+      },
+      spaces: [
+        {
+          slug,
+          shareAnamnesis: true,
+          ownAnamnesis: null,
+          ownPhoto: null,
+          requiredLevel: 1,
+          identityRequired: true,
+          discoveryPending: which.endsWith('origem') && !discovered,
+          linkedAt: base.answeredAt,
+        },
+      ],
+    })
+  if (url.pathname === '/client/me/anamnesis' && method === 'PUT') {
+    const body = input as NonNullable<typeof saved> & {
+      consent: boolean
+      document?: string
+      space?: string
+    }
+    // Same checks as the API: known answers are filled in by the server, not demanded.
+    const answers = { ...body.answers, ...(known ? { ...identity, cpf: '52998224725' } : {}) }
+    const missing = ['sex', 'birthDate', 'allergies', 'cosmeticAllergy'].filter(
+      (key) => !(key in answers),
+    )
+    const valid = body.consent === true && /^data:image\/jpeg;base64,/.test(body.photo)
+    console.log('[demo] ficha enviada', JSON.stringify({ ...body, photo: body.photo.length }))
+    if (missing.length || !valid) return json({ error: `Missing ${missing.join()}` }, 400)
+    if (body.space && !('cpf' in answers) && !body.document)
+      return json({ error: 'Identification required' }, 400)
+    saved = { level: body.level, answers, photo: body.photo }
+    return json({ ok: true })
+  }
+  if (url.pathname.endsWith('/discovery') && method !== 'GET') {
+    discovered = true
+    return json({ ok: true })
+  }
+  return null
+}
+
 /** Null: the marketing demo answers. */
 export function scenario(url: URL, method: string, input: unknown, slug: string) {
   const base = `/client/spaces/${slug}`
@@ -181,7 +260,9 @@ export function scenario(url: URL, method: string, input: unknown, slug: string)
     const deposited = body.deposit === 'pix' && ['s1', 's3', 's5'].includes(body.serviceId)
     const row = visit(id, body.serviceId === 's5' ? relax : skin, 0, clock.slice(0, 5), 60, {
       status: deposited ? 'scheduled' : 'confirmed',
-      deposit: deposited ? { cents: 4800, status: 'awaiting' } : undefined,
+      deposit: deposited
+        ? { cents: body.voucherId === 'v-percent' ? 4320 : 4800, status: 'awaiting' }
+        : undefined,
     })
     row.start = { date, clock: clock.slice(0, 5) }
     row.startsAt = `${body.localStartsAt}:00-03:00`
@@ -255,7 +336,7 @@ export function scenario(url: URL, method: string, input: unknown, slug: string)
         },
         {
           id: 'k-blocked',
-          name: 'Sobrancelhas (não pode aparecer)',
+          name: 'Sobrancelhas · 3 sessões',
           kind: 'sessions',
           sessions: 3,
           priceCents: 15000,

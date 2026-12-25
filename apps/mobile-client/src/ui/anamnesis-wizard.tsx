@@ -628,7 +628,8 @@ export function AnamnesisWizard({
     : at
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total
-  const discoveryOnly = Boolean(plan) && visible.every((item) => item.id === 'discovery')
+  // Missing in the record but already known by the space (CPF): nothing to ask, still to be saved.
+  const discoveryOnly = plan?.length === 0 && visible.every((item) => item.id === 'discovery')
 
   useEffect(() => {
     Animated.timing(progress, {
@@ -745,8 +746,12 @@ export function AnamnesisWizard({
       body: `${total} etapas rápidas, cerca de ${minutesFor(total)} min. Você responde uma vez e reaproveita nos espaços que quiser.`,
     },
     upgrade: {
-      title: 'Faltam só algumas perguntas',
-      body: `${space?.name ?? 'Este espaço'} pede a ${levelNames[level].toLowerCase()}. Seus dados básicos já estão aqui: são ${total} etapas, cerca de ${minutesFor(total)} min.`,
+      title: total ? 'Faltam só algumas perguntas' : 'Falta só confirmar',
+      body: `${space?.name ?? 'Este espaço'} pede a ${levelNames[level].toLowerCase()}. ${
+        total
+          ? `Seus dados básicos já estão aqui: ${total === 1 ? 'é 1 etapa' : `são ${total} etapas`}, cerca de ${minutesFor(total)} min.`
+          : 'Suas respostas já estão aqui.'
+      }`,
     },
     renew: {
       title: 'Hora de atualizar sua ficha',

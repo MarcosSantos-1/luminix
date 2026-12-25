@@ -1,7 +1,7 @@
 // Modo demonstração (EXPO_PUBLIC_DEMO=1): o app roda sem conta e sem servidor, com o espaço
 // fictício "Aurora Lume Estética". Serve para prints e vídeos de divulgação. Em produção a variável
 // não existe e nada daqui é usado. Nenhuma pessoa, telefone ou endereço é real.
-import { SCENARIO, scenario, scenarioAvailability } from './demo-scenario'
+import { SCENARIO, scenario, scenarioAccount, scenarioAvailability } from './demo-scenario'
 
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1'
 
@@ -145,7 +145,7 @@ const json = (body: unknown, status = 200) =>
 async function route(url: URL, method: string, body: unknown) {
   const path = url.pathname
   if (SCENARIO) {
-    const answer = scenario(url, method, body, SLUG)
+    const answer = scenarioAccount(url, method, body, SLUG) ?? scenario(url, method, body, SLUG)
     if (answer) return answer
   }
   if (path === '/api/espacos') return json({ spaces: [summary] })

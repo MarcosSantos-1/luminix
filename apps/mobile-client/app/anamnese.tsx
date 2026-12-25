@@ -1,5 +1,5 @@
 import { LoadingStatus } from '../src/ui/loading'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { recordState, type Level } from '@luminix/contracts/anamnesis'
@@ -22,14 +22,16 @@ import { Preparing } from '../src/ui/preparing'
  */
 export default function AnamnesisScreen() {
   const { espaco, entrar } = useLocalSearchParams<{ espaco?: string; entrar?: string }>()
-  const { account } = useStore()
+  const { account, ready } = useStore()
+  // The form keeps the situation it opens with, so the account has to be here first.
+  if (!account) return ready ? <Redirect href="/" /> : <LoadingRecord />
   const space = espaco
-    ? (account?.spaces.find((item) => item.summary.slug === espaco) ?? null)
+    ? (account.spaces.find((item) => item.summary.slug === espaco) ?? null)
     : null
   const own = Boolean(space && !space.shareAnamnesis)
-  const initial = own ? space!.ownAnamnesis : (account?.anamnesis ?? null)
+  const initial = own ? space!.ownAnamnesis : account.anamnesis
   const level = (
-    own ? space!.requiredLevel : Math.max(account?.anamnesis?.level ?? 1, space?.requiredLevel ?? 1)
+    own ? space!.requiredLevel : Math.max(account.anamnesis?.level ?? 1, space?.requiredLevel ?? 1)
   ) as Level
   const state = recordState(initial, level, space?.rules)
   const mode: WizardMode = !initial
@@ -50,8 +52,16 @@ export default function AnamnesisScreen() {
       own={own}
       slug={space?.summary.slug ?? null}
       entering={entrar === '1'}
-      nothingToAsk={state === 'ok' && !space?.discoveryPending && Boolean(account?.phone)}
+      nothingToAsk={state === 'ok' && !space?.discoveryPending && Boolean(account.phone)}
     />
+  )
+}
+
+function LoadingRecord() {
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
+      <LoadingStatus label="Carregando sua ficha…" />
+    </View>
   )
 }
 
@@ -122,12 +132,7 @@ function Form(props: {
       />
     )
 
-  if (!account || settings === undefined || locked === undefined)
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', backgroundColor: colors.bg }}>
-        <LoadingStatus label="Carregando sua ficha…" />
-      </View>
-    )
+  if (!account || settings === undefined || locked === undefined) return <LoadingRecord />
 
   return (
     <AnamnesisWizard
