@@ -94,6 +94,10 @@
 :root[data-manager-mode='light'] body {
   background: #fbf3f6 !important;
 }
+:root[data-manager-mode='light']:has(body[data-manager-palette]:not([data-manager-palette='rosa'])),
+:root[data-manager-mode='light'] body[data-manager-palette]:not([data-manager-palette='rosa']) {
+  background: #f4f4f5 !important;
+}
 :root[data-manager-mode='light'],
 :root[data-manager-mode='light']
   :is(.lx-popover .list-box, .lx-scroll, .modal__body, .drawer__body) {
@@ -1251,13 +1255,17 @@
 }
 /* Relatórios: horário vazio aparece como casa neutra; barras da semana na cor do tema. */
 :root[data-manager-mode='light'] .report-heat i {
-  background: color-mix(in srgb, var(--ml-accent) var(--level), #efe7ea);
+  background: color-mix(
+    in srgb,
+    var(--ml-accent) var(--level),
+    color-mix(in srgb, var(--ml-accent) 8%, #eeeeee)
+  );
 }
 :root[data-manager-mode='light'] .report-heat i:is(:hover, :focus-visible) {
   box-shadow: 0 0 0 2px var(--ml-ink);
 }
 :root[data-manager-mode='light'] .report-week-track {
-  background: #f3ecef;
+  background: color-mix(in srgb, var(--ml-accent) 7%, #f3f3f3);
 }
 :root[data-manager-mode='light'] .report-week-track span {
   background: color-mix(in srgb, var(--ml-accent) 62%, #fff);
