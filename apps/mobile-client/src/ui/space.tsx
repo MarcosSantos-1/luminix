@@ -324,6 +324,21 @@ export function depositRefundNote(
   return 'Dentro do prazo, devolvemos tudo. Depois do prazo ou se faltar, o espaço fica com o sinal e devolvemos o que passou dele.'
 }
 
+/** What the space keeps of a Pix deposit: a late cancel and a no-show have separate rules. */
+export function pixDepositLoss(
+  deposit: number,
+  retention: { lateChangePercent: number; noShowPercent: number } | null | undefined,
+) {
+  const late = Math.round((deposit * (retention?.lateChangePercent ?? 0)) / 100)
+  const missed = Math.round((deposit * (retention?.noShowPercent ?? 0)) / 100)
+  const kept = (cents: number) =>
+    cents >= deposit ? `todo o sinal (${money(cents)})` : `${money(cents)} do sinal`
+  if (!late && !missed) return 'Se cancelar depois do prazo ou faltar, o espaço devolve o sinal.'
+  if (late === missed)
+    return `Se cancelar depois desse prazo ou faltar sem avisar, o espaço fica com ${kept(late)}.`
+  return `Se cancelar depois desse prazo, o espaço ${late ? `fica com ${kept(late)}` : 'devolve o sinal'}. Se faltar sem avisar, ${missed ? `fica com ${kept(missed)}` : 'devolve o sinal'}.`
+}
+
 /** Deposit of a service right now (ADR-042): the service's own amount, or the clinic percent. */
 export function depositOf(service: Service, policy: Policy | null) {
   if (service.priceType === 'quote' || !policy?.deposit?.serviceIds.includes(service.id))

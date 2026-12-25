@@ -26,6 +26,7 @@ import { AddressSearch, placeText, type HomePlace } from '../src/ui/address-sear
 import {
   Avatar,
   depositRefundNote,
+  pixDepositLoss,
   money,
   usePalette,
   usePackages,
@@ -454,10 +455,11 @@ export default function Book() {
     start && noticeMinutes != null
       ? new Date(Date.parse(`${start}:00-03:00`) - noticeMinutes * 60_000).toISOString()
       : null
-  const latePercent = policy?.retention?.lateChangePercent ?? 0
-  // What the space keeps if she cancels after the deadline (never more than the deposit).
-  const keptCents = depositPix ? Math.round((deposit * latePercent) / 100) : 0
-  const lossRule = latePercent > 0 && (depositPix ? keptCents > 0 : payNow > 0 && payInApp)
+  const worstPercent = Math.max(
+    policy?.retention?.lateChangePercent ?? 0,
+    policy?.retention?.noShowPercent ?? 0,
+  )
+  const lossRule = worstPercent > 0 && (depositPix ? deposit > 0 : payNow > 0 && payInApp)
   const flow: Stage[] = [
     ...(chooseProfessional && !moving ? (['pro'] as Stage[]) : []),
     'time',
@@ -1420,9 +1422,7 @@ export default function Book() {
         {payNow > 0 && (
           <DialogRule label="Depois do prazo" loss={lossRule}>
             {depositPix
-              ? keptCents > 0
-                ? `Se cancelar depois desse prazo, o espaço fica com ${money(keptCents)} do sinal. Se faltar sem avisar, também.`
-                : 'Se cancelar depois do prazo, o sinal é devolvido pela regra do espaço.'
+              ? pixDepositLoss(deposit, policy?.retention)
               : depositRefundNote(policy?.retention, true)}
           </DialogRule>
         )}
