@@ -1,6 +1,8 @@
 // Modo demonstração (EXPO_PUBLIC_DEMO=1): o app roda sem conta e sem servidor, com o espaço
 // fictício "Aurora Lume Estética". Serve para prints e vídeos de divulgação. Em produção a variável
 // não existe e nada daqui é usado. Nenhuma pessoa, telefone ou endereço é real.
+import { SCENARIO, scenario, scenarioAvailability } from './demo-scenario'
+
 export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1'
 
 const SLUG = 'aurora-lume'
@@ -142,6 +144,10 @@ const json = (body: unknown, status = 200) =>
 
 async function route(url: URL, method: string, body: unknown) {
   const path = url.pathname
+  if (SCENARIO) {
+    const answer = scenario(url, method, body, SLUG)
+    if (answer) return answer
+  }
   if (path === '/api/espacos') return json({ spaces: [summary] })
   if (path === `/api/espacos/${SLUG}`)
     return json({
@@ -212,7 +218,12 @@ async function route(url: URL, method: string, body: unknown) {
     if (item) item.status = 'canceled'
     return json({ ok: true })
   }
-  if (rest === '/availability') return json(availability(url))
+  if (rest === '/availability') {
+    const data = availability(url)
+    // The API lists the free times of that day per professional.
+    const slots = Object.fromEntries(team.map((item) => [item.id, data.slots[data.date] ?? []]))
+    return json(SCENARIO ? scenarioAvailability(url, { ...data, slots }) : { ...data, slots })
+  }
   if (rest === '/open-days') {
     const days = Object.keys(availability(url).slots)
     return json({ days, professionals: team })
@@ -221,6 +232,10 @@ async function route(url: URL, method: string, body: unknown) {
   if (rest === '/packages') return json({ payment: { clinic: true, app: true }, packages: [] })
   if (rest === '/my-packages') return json({ packages: [] })
   if (rest === '/gifts') return json({ gifts: [] })
+  if (SCENARIO) {
+    console.error('[demo] sem resposta:', method, path)
+    return json({ error: `Scenario: ${method} ${rest}` }, 501)
+  }
   return json({})
 }
 
