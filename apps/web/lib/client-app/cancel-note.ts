@@ -57,6 +57,22 @@ export function cancelMoneyNote(preview: CancelPreview | null, money: (cents: nu
   return `O prazo sem custo já passou. Não há estorno: o espaço fica com os ${money(paid)} pagos.`
 }
 
+/** What the space keeps of a Pix deposit: a late cancel and a no-show have separate rules. */
+export function pixDepositLoss(
+  deposit: number,
+  retention: { lateChangePercent: number; noShowPercent: number } | null | undefined,
+  money: (cents: number) => string,
+) {
+  const late = Math.round((deposit * (retention?.lateChangePercent ?? 0)) / 100)
+  const missed = Math.round((deposit * (retention?.noShowPercent ?? 0)) / 100)
+  const kept = (cents: number) =>
+    cents >= deposit ? `todo o sinal (${money(cents)})` : `${money(cents)} do sinal`
+  if (!late && !missed) return 'Se cancelar depois do prazo ou faltar, o espaço devolve o sinal.'
+  if (late === missed)
+    return `Se cancelar depois desse prazo ou faltar sem avisar, o espaço fica com ${kept(late)}.`
+  return `Se cancelar depois desse prazo, o espaço ${late ? `fica com ${kept(late)}` : 'devolve o sinal'}. Se faltar sem avisar, ${missed ? `fica com ${kept(missed)}` : 'devolve o sinal'}.`
+}
+
 /** "8 horas antes", "1 dia antes", "na hora": how long before the visit she can still cancel. */
 export function noticeText(minutes: number) {
   if (minutes <= 0) return 'até a hora do atendimento'

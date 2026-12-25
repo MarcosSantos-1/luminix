@@ -2,7 +2,7 @@
 
 import { AppDialog } from '../../../../components/client-app/dialog'
 import { DepositPix } from '../../../../components/client-app/deposit-pix'
-import { deadlineText, noticeText } from '../../../../lib/client-app/cancel-note'
+import { deadlineText, noticeText, pixDepositLoss } from '../../../../lib/client-app/cancel-note'
 import { useChosenDiscount } from '../../../../components/client-app/voucher-cards'
 import { VoucherToggle } from '../../../../components/client-app/voucher-toggle'
 import { voucherDiscount, voucherFor } from '../../../../lib/client-app/voucher'
@@ -459,10 +459,12 @@ export default function BookingPage() {
       ? new Date(Date.parse(`${start}:00-03:00`) - noticeMinutes * 60_000).toISOString()
       : null
   const moneyAhead = payNow
-  const latePercent = space?.policy?.retention?.lateChangePercent ?? 0
-  // What the space keeps if she cancels after the deadline (never more than the deposit).
-  const keptCents = depositPix && depositCents ? Math.round((depositCents * latePercent) / 100) : 0
-  const lossRule = latePercent > 0 && (depositPix ? keptCents > 0 : moneyAhead > 0 && payInApp)
+  // A late cancel and a no-show have separate rules: either one is money she can lose.
+  const worstPercent = Math.max(
+    space?.policy?.retention?.lateChangePercent ?? 0,
+    space?.policy?.retention?.noShowPercent ?? 0,
+  )
+  const lossRule = worstPercent > 0 && moneyAhead > 0 && (depositPix || payInApp)
   const flow: Stage[] = [
     ...(current?.choose && !moving ? (['pro'] as Stage[]) : []),
     'time',
@@ -1185,9 +1187,7 @@ export default function BookingPage() {
               <small>Depois do prazo</small>
               <span>
                 {depositPix
-                  ? keptCents > 0
-                    ? `Se cancelar depois desse prazo, o espaço fica com ${formatMoney(keptCents)} do sinal. Se faltar sem avisar, também.`
-                    : 'Se cancelar depois do prazo, o sinal é devolvido pela regra do espaço.'
+                  ? pixDepositLoss(depositCents ?? 0, space?.policy?.retention, formatMoney)
                   : depositRefundNote(space?.policy?.retention, true)}
               </span>
             </li>

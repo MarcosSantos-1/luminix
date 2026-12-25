@@ -486,7 +486,12 @@ export function AnamnesisWizard({
     : at
   const step = index >= 0 && index < total ? visible[index] : null
   const atConsent = index >= total
-  const discoveryOnly = Boolean(plan) && visible.every((item) => item.id === 'discovery')
+  // Nothing to ask is not nothing to save: a CPF the space already knows, or a record of a lower
+  // level whose extra steps the space turned off, still has to be saved.
+  const discoveryOnly =
+    plan?.length === 0 &&
+    (initial?.level ?? 0) >= level &&
+    visible.every((item) => item.id === 'discovery')
 
   // "Continuar" sits at the bottom: each step still opens from its top.
   const top = useRef<HTMLDivElement>(null)
@@ -577,8 +582,12 @@ export function AnamnesisWizard({
       body: `${total} etapas rápidas, cerca de ${minutesFor(total)} min. Você responde uma vez e reaproveita nos espaços que quiser.`,
     },
     upgrade: {
-      title: 'Faltam só algumas perguntas',
-      body: `${space?.name ?? 'Este espaço'} pede a ${levelNames[level].toLowerCase()}. Seus dados básicos já estão aqui: são ${total} etapas, cerca de ${minutesFor(total)} min.`,
+      title: total ? 'Faltam só algumas perguntas' : 'Falta só confirmar',
+      body: `${space?.name ?? 'Este espaço'} pede a ${levelNames[level].toLowerCase()}. ${
+        total
+          ? `Seus dados básicos já estão aqui: ${total === 1 ? 'é 1 etapa' : `são ${total} etapas`}, cerca de ${minutesFor(total)} min.`
+          : 'Suas respostas já estão aqui.'
+      }`,
     },
     renew: {
       title: 'Hora de atualizar sua ficha',

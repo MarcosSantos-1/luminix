@@ -106,7 +106,7 @@ export default function AgendaPage() {
     const id = search.get('horario')
     const day = search.get('dia')
     const found = id ? space.appointments.find((item) => item.id === id) : null
-    if (!found && !(day && /^d{4}-d{2}-d{2}$/.test(day))) return
+    if (!found && !(day && /^\d{4}-\d{2}-\d{2}$/.test(day))) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after the data arrives
     goTo(found ? found.start.slice(0, 10) : day!, found?.id)
     requestAnimationFrame(() =>
