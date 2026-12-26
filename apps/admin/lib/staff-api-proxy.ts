@@ -25,6 +25,7 @@ export async function staffApiGet(
     | `/clinics/${string}/inventory`
     | `/clinics/${string}/activity`
     | `/clinics/${string}/notices`
+    | `/clinics/${string}/announcements`
     | `/clinics/${string}/search`
     | `/clinics/${string}/payments/connect`
     | `/clinics/${string}/payments/in-app`

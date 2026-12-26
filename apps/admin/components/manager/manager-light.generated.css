@@ -4577,6 +4577,10 @@
 :root[data-manager-mode='light'] .ws-steps button[aria-current='step'] {
   background: #fff;
 }
+:root[data-manager-mode='light'] .ws-announcement {
+  color: var(--ml-ink);
+  background: color-mix(in srgb, var(--tone) 16%, #fff);
+}
 :root[data-manager-mode='light'] .ws-search-item {
   color: var(--ml-ink);
   background: #fff;

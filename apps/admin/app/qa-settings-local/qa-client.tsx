@@ -955,6 +955,27 @@ const qaActivity = [
   state,
   createdAt: minutesAgo(minutes as number),
 }))
+const qaDismissed = new Set<string>()
+const qaAnnouncements = [
+  {
+    id: 'a9000000-0000-4000-8000-000000000001',
+    title: 'Manutenção hoje à meia-noite',
+    body: 'O Luminix fica fora do ar por cerca de 10 minutos, a partir das 00:00.\nOs agendamentos já feitos não mudam.',
+    tone: 'warning',
+    kind: 'manutencao',
+    ctaLabel: null,
+    ctaUrl: null,
+  },
+  {
+    id: 'a9000000-0000-4000-8000-000000000002',
+    title: 'Agora dá para conferir o Pix pelo celular',
+    body: 'Quando a cliente avisa que pagou o sinal, o aviso aparece na tela na hora. Você confere no extrato, confirma e a reserva fica garantida.\n\nTambém melhoramos a lista de presentes: os pagos aparecem primeiro, e dá para falar com a cliente pelo WhatsApp sem sair da página.',
+    tone: 'success',
+    kind: 'novidade',
+    ctaLabel: 'Ver novidade',
+    ctaUrl: 'https://luminix.beauty',
+  },
+]
 const qaNotices = [
   {
     id: 'rental-qa',
@@ -1362,6 +1383,10 @@ export default function QASettings({
         }
         if (path === 'first-steps')
           return { services: 6, hours: true, published: false, clients: 3, appointments: 4 } as T
+        if (path === 'announcements')
+          return {
+            announcements: qaAnnouncements.filter((item) => !qaDismissed.has(item.id)),
+          } as T
         if (path === 'notices')
           return {
             notices: [
@@ -1850,6 +1875,10 @@ export default function QASettings({
           libraryItems.set(id, uploads.get(assetId) ?? '')
           return { id } as T
         }
+        if (/^announcements\/.+\/dismiss$/.test(path)) {
+          qaDismissed.add(path.split('/')[1]!)
+          return { dismissed: true } as T
+        }
         if (path === 'activity/state') {
           const { ids, all, state } = body as { ids?: string[]; all?: boolean; state: string }
           for (const item of qaActivity)
@@ -1937,6 +1966,7 @@ export default function QASettings({
       ...baseApi,
       async get<T>(path: string, query?: Record<string, string>) {
         if (path === 'notices') return { notices: [] } as T
+        if (path === 'announcements') return { announcements: [] } as T
         if (path === 'first-steps')
           return {
             services: 8,

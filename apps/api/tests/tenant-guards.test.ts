@@ -13,7 +13,6 @@ const trustedClinicArgument: Record<string, string> = {
   // Read-only answers about one clinic's configuration (no client data); also used by workers.
   clinic_access_state: 'read: subscription state',
   clinic_anamnesis_level: 'read: configuration',
-  clinic_announcements: 'read: platform notices for that clinic',
   clinic_online_account: 'read: Stripe account id, used only by the client area with its scope',
   clinic_online_ready: 'read: configuration',
   clinic_requires_identity: 'read: configuration',

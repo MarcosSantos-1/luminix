@@ -19,6 +19,7 @@ import {
 } from './shared/integrations/firebase/admin.js'
 import { createFirebaseStaffDirectory } from './shared/integrations/firebase/staff-directory.js'
 import { createResendMailer } from './shared/integrations/email/mailer.js'
+import { startPlatformNotifier } from './modules/platform/notifier.js'
 import { startPlatformWatchdog } from './modules/platform/watchdog.js'
 
 if (existsSync('.env')) {
@@ -89,6 +90,7 @@ const heartbeatTimer = setInterval(() => void beat(), 60_000)
 heartbeatTimer.unref()
 if (sentryOn) app.log.info({ event: 'sentry_enabled' })
 const stopWatchdog = startPlatformWatchdog(database, platformMailer, app.log)
+const stopNotifier = startPlatformNotifier(database, app.log)
 if (background) void expirePixHolds()
 const stopPush = background ? startPushWorker(database, app.log) : () => undefined
 const stopBirthdays = background
@@ -117,6 +119,7 @@ app.addHook('onClose', async () => {
   if (pixTimer) clearInterval(pixTimer)
   clearInterval(heartbeatTimer)
   stopWatchdog?.()
+  stopNotifier?.()
   stopPush()
   stopBirthdays()
   stopMarketing?.()

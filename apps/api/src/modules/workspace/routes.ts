@@ -7,6 +7,7 @@ import {
 } from '../../shared/tenant/authorized-route.js'
 import type { TenantPool } from '../../shared/tenant/clinic-transaction.js'
 import {
+  clinicItemParams,
   isoDate,
   rolePermissions,
   toNumber,
@@ -192,6 +193,33 @@ export async function workspaceRoutes(
           )
         ).rows[0]?.changed
         return { changed: toNumber(changed) }
+      }),
+  )
+
+  // Kommite's own announcements on the home screen (any active member). Dismissing is per person.
+  app.get<{ Params: { clinicId: string } }>(
+    '/clinics/:clinicId/announcements',
+    { schema: { params: clinicRefParams } },
+    async (request, reply) =>
+      authorized(request, reply, null, async (connection, tenant) => {
+        const row = (
+          await connection.query('SELECT luminix.clinic_announcements($1::uuid) AS v', [
+            tenant.clinicId,
+          ])
+        ).rows[0]
+        return { announcements: row?.v ?? [] }
+      }),
+  )
+  app.post<{ Params: { clinicId: string; announcementId: string } }>(
+    '/clinics/:clinicId/announcements/:announcementId/dismiss',
+    { schema: { params: clinicItemParams('announcementId') } },
+    async (request, reply) =>
+      authorized(request, reply, null, async (connection, tenant) => {
+        await connection.query('SELECT luminix.dismiss_clinic_announcement($1::uuid, $2::uuid)', [
+          tenant.clinicId,
+          request.params.announcementId,
+        ])
+        return { dismissed: true }
       }),
   )
 

@@ -25,6 +25,7 @@ const readable = [
   'inventory',
   'activity',
   'notices',
+  'announcements',
   'search',
   'account',
   'closures',

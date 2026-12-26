@@ -66,6 +66,7 @@ import {
   type GoTarget,
   type SearchFocus,
 } from './workspace/workspace-signals'
+import { PlatformAnnouncements } from './workspace/platform-announcements'
 import { WorkspaceSearch } from './workspace/workspace-search'
 
 export type MediaIncoming = { files: File[]; nonce: number }
@@ -678,6 +679,7 @@ export function ManagerHome({
             }}
           />
         ) : null}
+        {workspace && isHome ? <PlatformAnnouncements api={workspace.api} /> : null}
         {workspace && isHome ? <NoticeCarousel go={go} /> : null}
         {canManageSettings &&
         (workspace || !realClinic) &&

@@ -5,6 +5,7 @@ import type { Mailer } from '../../shared/integrations/email/mailer.js'
 import { platformAlertEmail } from './alert-email.js'
 import { emailSamples, previewHtml } from './email-samples.js'
 import { installRequestMetrics } from './request-metrics.js'
+import { growthRoutes } from './growth-routes.js'
 import { memberAccessRoutes, type MemberAccessDependencies } from './member-access.js'
 
 type Authenticate = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>
@@ -75,6 +76,7 @@ export async function platformRoutes(
   }
 
   memberAccessRoutes(app, admin, database, mailer, access)
+  growthRoutes(app, admin, database)
 
   app.get('/platform/me', async (request, reply) => {
     const identity = await admin(request, reply)
@@ -516,12 +518,13 @@ export async function platformRoutes(
   })
   const affiliateBody = {
     type: 'object',
-    required: ['name', 'kind', 'code', 'rewardCents'],
+    required: ['name', 'kind', 'rewardCents'],
     additionalProperties: false,
     properties: {
       name: { type: 'string', minLength: 1, maxLength: 120 },
-      kind: { type: 'string', enum: ['friend', 'partner'] },
-      code: { type: 'string', pattern: '^[A-Za-z0-9]{3,20}$' },
+      kind: { type: 'string', enum: ['friend', 'acquaintance', 'partner'] },
+      // Absent: the database makes one from the name.
+      code: { type: ['string', 'null'], pattern: '^[A-Za-z0-9]{3,20}$' },
       email: { type: ['string', 'null'], maxLength: 320 },
       phone: { type: ['string', 'null'], maxLength: 30 },
       pixKey: { type: ['string', 'null'], maxLength: 140 },

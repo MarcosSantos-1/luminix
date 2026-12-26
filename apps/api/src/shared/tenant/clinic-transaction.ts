@@ -22,7 +22,7 @@ export function subscriptionRequired(): Error {
 // Paying, finishing the first setup, marking notices as read and giving money back to a client
 // stay open in read-only mode.
 const openWhenReadOnly =
-  /^\/clinics\/:clinicId\/(?:billing(?:\/|$)|onboarding(?:\/|$)|activity\/state$|appointments\/:appointmentId\/refund$)/
+  /^\/clinics\/:clinicId\/(?:billing(?:\/|$)|onboarding(?:\/|$)|activity\/state$|announcements\/:announcementId\/dismiss$|appointments\/:appointmentId\/refund$)/
 
 /**
  * Whether this request changes clinic data and so needs a valid plan (ADR-039). Reads (GET)

@@ -307,6 +307,9 @@ describe('versioned core migration', () => {
       { name: '0195_search_listing.sql' },
       { name: '0196_marketing_revision_credits.sql' },
       { name: '0197_clinic_contacts.sql' },
+      { name: '0198_platform_account_independent.sql' },
+      { name: '0199_platform_growth.sql' },
+      { name: '0200_announcement_dismissals.sql' },
     ])
   })
 

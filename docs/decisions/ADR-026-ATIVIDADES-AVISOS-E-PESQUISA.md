@@ -47,6 +47,21 @@ que encontre clientes, serviços e ajustes de verdade.
     destacado e focado.
   - Dá para navegar pelos resultados com ↑ ↓ e Enter.
 
+## Avisos da Kommite no Início (2026-12-26, migration 0200)
+
+Os avisos escritos no painel da Kommite (`platform_announcements`) aparecem em uma faixa própria no
+topo do Início, acima do carrossel de avisos calculados.
+
+- `GET /clinics/:id/announcements` devolve só o que está no ar para todos ou para o espaço da
+  sessão. Qualquer pessoa ativa da equipe vê. `clinic_announcements` também confere no banco que o
+  espaço pedido é o da transação.
+- `POST /clinics/:id/announcements/:announcementId/dismiss` dispensa por **pessoa** (identidade),
+  em `platform_announcement_dismissals`: quem cuida de dois espaços fecha um aviso geral uma vez.
+  Continua liberado no modo só leitura (ADR-039).
+- Editar um aviso não o mostra de novo a quem já fechou. Mudar o início para depois da dispensa
+  mostra. Apagar o aviso apaga as dispensas.
+- O botão aceita uma página do próprio app (`/c/…`) ou um site `https://`, que abre em outra aba.
+
 ## Consequências
 
 - Nenhuma escrita no `audit_logs`. Retenção e expurgo continuam valendo para ele. Estados
